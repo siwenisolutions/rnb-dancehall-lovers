@@ -243,14 +243,18 @@ function requireAdmin(req, res, next) {
 // Flyers (category 'flyer', slot 'tickets' or 'tables') belong to an event
 // but are not among its photos.
 const eventColumns = `e.id, e.title, e.venue, e.starts_at, e.description, e.ticket_url, e.tables_url, e.cover_media_id,
-  e.megaticket_slug,
+  e.megaticket_slug, e.ends_at,
   (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.slot = 'tickets' ORDER BY m.id DESC LIMIT 1) AS tickets_flyer_id,
   (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.slot = 'tables' ORDER BY m.id DESC LIMIT 1) AS tables_flyer_id,
   (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer') AS photo_count,
   ARRAY(SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer'
         ORDER BY (m.id = e.cover_media_id) DESC, m.created_at, m.id LIMIT ${SLOT_MAX}) AS photo_ids`;
-// An event counts as "upcoming" until 12 hours after it starts.
-const UPCOMING = "e.starts_at >= now() - interval '12 hours'";
+// An event is shown until it ends: its end time, or 6 hours after it starts
+// when no end time is set. Once over it is taken off the website (home page,
+// tickets and the Events page); its photos stay in the gallery and the event
+// stays in the admin panel. Checked on every page load, so nothing has to run.
+const EVENT_LENGTH_HOURS = 6;
+const UPCOMING = `COALESCE(e.ends_at, e.starts_at + interval '${EVENT_LENGTH_HOURS} hours') > now()`;
 // How long a past event stays in the home page's Recent events.
 const RECENT_DAYS = 30;
 
@@ -343,7 +347,7 @@ async function ticketsOnSale(settings) {
 // alive. Photos and videos are cached by Cloudflare (worker.js). Anything the
 // admin changes clears this instance's memory straight away; other instances
 // catch up within 2 minutes.
-const API_TTL = 2 * 60 * 1000;
+const API_TTL = 60 * 1000;
 const apiCache = new Map();
 let heroCache = null;
 function clearPublicCache() {
@@ -384,7 +388,7 @@ app.get('/api/home', wrap(async (req, res) => {
     pool.query(`SELECT ${eventColumns} FROM events e WHERE ${UPCOMING} ORDER BY e.starts_at ASC LIMIT 3`),
     // Home page "Recent events": past events from the last 30 days only. Older ones
     // stay on the Events page (event history), photos and all.
-    pool.query(`SELECT ${eventColumns} FROM events e WHERE NOT (${UPCOMING}) AND e.starts_at >= now() - interval '${RECENT_DAYS} days' ORDER BY e.starts_at DESC LIMIT 8`),
+    Promise.resolve({ rows: [] }), // finished events are no longer listed (see UPCOMING)
     getSlots(),
   ]);
   const tickets = await ticketsOnSale(settings);
@@ -479,7 +483,7 @@ app.get('/api/settings', wrap(async (req, res) => {
 app.get('/api/events', wrap(async (req, res) => {
   const [upcoming, past] = await Promise.all([
     pool.query(`SELECT ${eventColumns} FROM events e WHERE ${UPCOMING} ORDER BY e.starts_at ASC`),
-    pool.query(`SELECT ${eventColumns} FROM events e WHERE NOT (${UPCOMING}) ORDER BY e.starts_at DESC`),
+    Promise.resolve({ rows: [] }), // finished events are no longer listed (see UPCOMING)
   ]);
   res.json({ upcoming: upcoming.rows, past: past.rows });
 }));
@@ -487,7 +491,7 @@ app.get('/api/events', wrap(async (req, res) => {
 app.get('/api/events/:id', wrap(async (req, res) => {
   const id = parseId(req.params.id);
   const ev = await pool.query(`SELECT ${eventColumns}, (${UPCOMING}) AS is_upcoming FROM events e WHERE e.id = $1`, [id]);
-  if (ev.rowCount === 0) throw httpError(404, 'Event not found.');
+  if (ev.rowCount === 0 || !ev.rows[0].is_upcoming) throw httpError(404, 'This event has finished.');
   const photos = await pool.query(
     "SELECT id, caption, width, height FROM media WHERE event_id = $1 AND category <> 'flyer' ORDER BY created_at DESC, id DESC",
     [id]
@@ -779,14 +783,19 @@ function eventFromBody(body) {
     title,
     venue: cleanText(body.venue, 200, 'Venue'),
     startsAt: parseEventTime(body.starts_at),
+    endsAt: body.ends_at ? parseEventTime(body.ends_at) : null,
     description: cleanText(body.description, 5000, 'Description'),
     ticketUrl: cleanUrl(body.ticket_url, 'Where to buy tickets'),
     tablesUrl: cleanUrl(body.tables_url, 'Where to book tables'),
   };
 }
+function checkEnd(e) {
+  if (e.endsAt && new Date(e.endsAt) <= new Date(e.startsAt)) throw httpError(400, 'The end time must be after the start time.');
+  return e;
+}
 
 admin.post('/events', wrap(async (req, res) => {
-  const e = eventFromBody(req.body || {});
+  const e = checkEnd(eventFromBody(req.body || {}));
   // Probably the same night as an event that already exists: ask first (the admin
   // can update that event instead, or confirm with force: true).
   if (!(req.body || {}).force) {
@@ -799,9 +808,9 @@ admin.post('/events', wrap(async (req, res) => {
     }
   }
   const { rows } = await pool.query(
-    `INSERT INTO events (title, venue, starts_at, description, ticket_url, tables_url)
-     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-    [e.title, e.venue, e.startsAt, e.description, e.ticketUrl, e.tablesUrl]
+    `INSERT INTO events (title, venue, starts_at, description, ticket_url, tables_url, ends_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+    [e.title, e.venue, e.startsAt, e.description, e.ticketUrl, e.tablesUrl, e.endsAt]
   );
   res.status(201).json({ id: rows[0].id });
 }));
@@ -923,11 +932,11 @@ admin.delete('/events/:id/drive', wrap(async (req, res) => {
 
 admin.put('/events/:id', wrap(async (req, res) => {
   const id = parseId(req.params.id);
-  const e = eventFromBody(req.body || {});
+  const e = checkEnd(eventFromBody(req.body || {}));
   const r = await pool.query(
-    `UPDATE events SET title = $1, venue = $2, starts_at = $3, description = $4, ticket_url = $5, tables_url = $6
+    `UPDATE events SET title = $1, venue = $2, starts_at = $3, description = $4, ticket_url = $5, tables_url = $6, ends_at = $8
      WHERE id = $7`,
-    [e.title, e.venue, e.startsAt, e.description, e.ticketUrl, e.tablesUrl, id]
+    [e.title, e.venue, e.startsAt, e.description, e.ticketUrl, e.tablesUrl, id, e.endsAt]
   );
   if (r.rowCount === 0) throw httpError(404, 'Event not found.');
   res.json({ ok: true });

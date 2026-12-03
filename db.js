@@ -212,6 +212,8 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS tables_url text NOT NULL DEFAULT '';
 -- Events found on Megaticket (see megaticket.js). A slug once seen is never
 -- added again, so an event the admin deleted stays deleted.
 ALTER TABLE events ADD COLUMN IF NOT EXISTS megaticket_slug text;
+-- When the event finishes (optional). Without it an event is over 6 hours after it starts.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS ends_at timestamptz;
 -- Merchandise shop (shop.js). Prices in US cents. sizes: one per line,
 -- empty for one-size items.
 CREATE TABLE IF NOT EXISTS products (
@@ -342,7 +344,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-4';
+const SCHEMA_VERSION = 'cf-5';
 
 // Creates or updates tables, default settings and the first admin login.
 // Runs from the scheduled job (and is cheap to repeat).

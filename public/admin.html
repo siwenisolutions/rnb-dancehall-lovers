@@ -270,6 +270,9 @@
           <input type="text" id="evTitle" maxlength="200" required placeholder="e.g. Old Is The New Vibe">
           <label for="evStart">Date and start time</label>
           <input type="datetime-local" id="evStart" required>
+          <label for="evEnd">End time <small>(optional)</small></label>
+          <input type="datetime-local" id="evEnd">
+          <p class="hint">The event comes off the website as soon as it ends. Leave this empty and it comes off 6 hours after it starts.</p>
           <label for="evVenue">Venue</label>
           <input type="text" id="evVenue" maxlength="200" placeholder="e.g. Bakerloo Bar, Harare">
           <label for="evTicket">Where to buy tickets <small>(optional)</small></label>
@@ -313,7 +316,7 @@
         <div class="card">
           <div class="mt-box" id="mtBox">
             <span class="mt-ic"><svg viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 7v12" stroke-dasharray="2 2"/></svg></span>
-            <div class="mt-txt"><b>Megaticket events add themselves</b><small id="mtStatus">Checks every day at 12:00 and 21:00.</small></div>
+            <div class="mt-txt"><b>Megaticket events add themselves</b><small id="mtStatus">Checks every 3 hours, and follows date and venue changes.</small></div>
             <button class="btn btn-light btn-sm" type="button" id="mtCheck">Check now</button>
           </div>
           <div class="card-row wrap">

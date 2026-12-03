@@ -25,7 +25,7 @@
     { "binding": "FLAGS" }
   ],
   // Every 5 minutes: Drive import steps (only when there is work, see jobs.js),
-  // Megaticket at 10:00 and 19:00 UTC, tidy-up every 6 hours (worker.js).
+  // Megaticket every 3 hours, tidy-up every 6 hours (worker.js).
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "NODE_ENV": "production",

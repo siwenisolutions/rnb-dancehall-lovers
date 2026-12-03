@@ -80,15 +80,11 @@ module.exports = function seo({ pool, siteUrl, getSettings, eventColumns, UPCOMI
       const list = rows.map(tidy);
       list.forEach((e) => graph.push(eventLd(e, siteName)));
       out.lists = { upcomingList: list.map(card).join('') };
-      if (file === 'events.html') {
-        const past = await pool.query(`SELECT ${eventColumns} FROM events e WHERE NOT (${UPCOMING}) ORDER BY e.starts_at DESC LIMIT 30`);
-        out.lists.pastList = past.rows.map(tidy).map(card).join('');
-      }
     }
     if (file === 'event.html') {
       const id = parseInt((/^\/events\/(\d+)/.exec(req.path) || [])[1], 10);
       if (id) {
-        const { rows } = await pool.query(`SELECT ${eventColumns} FROM events e WHERE e.id = $1`, [id]);
+        const { rows } = await pool.query(`SELECT ${eventColumns} FROM events e WHERE e.id = $1 AND ${UPCOMING}`, [id]);
         const e = rows[0] && tidy(rows[0]);
         if (e) {
           graph.push(eventLd(e, siteName));
@@ -132,8 +128,9 @@ module.exports = function seo({ pool, siteUrl, getSettings, eventColumns, UPCOMI
       { loc: '/privacy', freq: 'yearly', pri: '0.2' },
       { loc: '/returns', freq: 'yearly', pri: '0.2' },
     ];
-    const ev = await pool.query('SELECT id, created_at, starts_at FROM events ORDER BY starts_at DESC LIMIT 500');
-    ev.rows.forEach((e) => urls.push({ loc: `/events/${e.id}`, freq: new Date(e.starts_at) > new Date() ? 'daily' : 'monthly', pri: '0.6' }));
+    // Only events that haven't finished: finished ones are taken off the website.
+    const ev = await pool.query(`SELECT e.id FROM events e WHERE ${UPCOMING} ORDER BY e.starts_at LIMIT 500`);
+    ev.rows.forEach((e) => urls.push({ loc: `/events/${e.id}`, freq: 'daily', pri: '0.6' }));
     const body = urls.map((u) => `  <url><loc>${esc(abs(u.loc))}</loc><changefreq>${u.freq}</changefreq><priority>${u.pri}</priority></url>`).join('\n');
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
   }

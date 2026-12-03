@@ -5,8 +5,10 @@ const { findDuplicateEvent } = require('./duplicates');
 // page or API, so this reads its public events list and each event's page
 // (name, date, start time, venue, flyer, ticket link).
 //
-// Runs twice a day, at 12:00 and 21:00 Harare time (from the Worker's
-// scheduled job), and from the admin panel's "Check now".
+// Runs every 3 hours (from the Worker's scheduled job on Cloudflare, so it
+// works with nobody signed in), and from the admin panel's "Check now".
+// Events already on the website follow Megaticket: a new date, start time or
+// venue there is copied across.
 // A Megaticket event is only ever added once: deleting it on the website
 // keeps it deleted.
 
@@ -17,7 +19,8 @@ const BASE = (process.env.MEGATICKET_BASE || 'https://www.megaticket.africa').re
 const LIST_PAGES = ['/events', '/events?category=music'];
 // The event's name must say "Dancehall Lovers" (any spacing or case).
 const MATCH = /dance\s*hall\s*lovers/i;
-const CHECK_HOURS = [12, 21]; // Harare time (UTC+2, no daylight saving)
+const CHECK_HOURS = [0, 3, 6, 9, 12, 15, 18, 21]; // Harare time (UTC+2, no daylight saving)
+const MAX_REFRESH_PER_RUN = 10; // upcoming events re-read for date or venue changes
 const HARARE_MS = 2 * 3600 * 1000;
 // Megaticket shows start times in UTC: its "11:00" is the flyer's 1 PM.
 const SITE_OFFSET = process.env.MEGATICKET_TIME_OFFSET || '+00:00';
@@ -159,13 +162,15 @@ async function run(reason) {
       }
     }
 
-    // 3. Add the new ones; fill in venues that were "TBA" before.
+    // 3. Add the new ones; bring upcoming ones up to date (date, time, venue).
     let added = 0;
+    let refreshed = 0;
     for (const slug of slugs) {
       const mine = onSite.get(slug);
-      const needsVenue = mine && !mine.venue && new Date(mine.starts_at) > new Date();
-      if (seen.has(slug) && !needsVenue) continue;
-      if (!mine && added >= MAX_NEW_PER_RUN) break;
+      const refresh = mine && new Date(mine.starts_at) > new Date() && refreshed < MAX_REFRESH_PER_RUN;
+      if (seen.has(slug) && !refresh) continue;
+      if (!mine && added >= MAX_NEW_PER_RUN) continue;
+      if (refresh) refreshed += 1;
       let ev;
       try {
         ev = parseEvent(await get(`${BASE}/events/${slug}`), slug);
@@ -177,10 +182,21 @@ async function run(reason) {
         console.warn(`[megaticket] ${slug}: could not read the date; will try again`);
         continue;
       }
-      if (needsVenue) {
-        if (ev && ev.venue) {
-          await pool.query("UPDATE events SET venue = $1 WHERE id = $2 AND venue = ''", [ev.venue, mine.id]);
+      if (refresh) {
+        if (!ev) continue;
+        const changes = [];
+        // Moved to another day or time on Megaticket (more than 30 minutes).
+        if (Math.abs(ev.startsAt - new Date(mine.starts_at)) > 30 * 60 * 1000) {
+          await pool.query('UPDATE events SET starts_at = $1, ends_at = NULL WHERE id = $2', [ev.startsAt, mine.id]);
+          changes.push('date');
+        }
+        if (ev.venue && ev.venue !== mine.venue) {
+          await pool.query('UPDATE events SET venue = $1 WHERE id = $2', [ev.venue, mine.id]);
+          changes.push('venue');
+        }
+        if (changes.length) {
           result.updated.push(ev.title);
+          console.log(`[megaticket] updated ${changes.join(' and ')} of "${ev.title}"`);
         }
         continue;
       }

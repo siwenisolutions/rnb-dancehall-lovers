@@ -63,8 +63,9 @@
     if (detail.querySelector('.event-detail')) return; // the server already put the event in the page
     detail.textContent = '';
     detail.appendChild(el('div', { class: 'empty-state' }, [
-      el('b', { text: 'Event not found' }), 'It may have been removed. ',
-      el('a', { href: '/events', text: 'See all events', style: 'text-decoration:underline;' })
+      el('b', { text: 'This event has finished' }), 'See what is coming up next, or the photos in the gallery. ',
+      el('a', { href: '/events', text: 'Upcoming events', style: 'text-decoration:underline;' }), ' · ',
+      el('a', { href: '/gallery', text: 'Gallery', style: 'text-decoration:underline;' })
     ]));
   });
 })();

@@ -655,6 +655,7 @@
       $('evCancel').hidden = false;
       $('evTitle').value = ev.title;
       $('evStart').value = toLocalInput(ev.starts_at);
+      $('evEnd').value = ev.ends_at ? toLocalInput(ev.ends_at) : '';
       $('evVenue').value = ev.venue;
       $('evTicket').value = ev.ticket_url;
       $('evTables').value = ev.tables_url || '';
@@ -687,7 +688,7 @@
     var btn = $('evSubmit');
     var id = $('evId').value;
     var body = {
-      title: $('evTitle').value, starts_at: $('evStart').value, venue: $('evVenue').value,
+      title: $('evTitle').value, starts_at: $('evStart').value, ends_at: $('evEnd').value, venue: $('evVenue').value,
       ticket_url: $('evTicket').value, tables_url: $('evTables').value, description: $('evDesc').value
     };
     var flyerFiles = { tickets: $('evFlyerTickets').files[0], tables: $('evFlyerTables').files[0] };
@@ -2056,7 +2057,7 @@
       else parts.push('Nothing new.');
     }
     if (d.next) parts.push('Next check ' + mtWhen(d.next) + '.');
-    box.textContent = parts.join(' ') || 'Checks every day at 12:00 and 21:00.';
+    box.textContent = parts.join(' ') || 'Checks every 3 hours, and follows date and venue changes.';
   }
   function loadMegaticket() { get('/api/admin/megaticket').then(showMegaticket).catch(function () { /* optional */ }); }
   $('mtCheck').addEventListener('click', function () {

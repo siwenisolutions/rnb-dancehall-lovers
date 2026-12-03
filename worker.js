@@ -148,7 +148,7 @@ export default {
     const now = new Date(controller.scheduledTime);
     const hour = now.getUTCHours();
     const minute = now.getUTCMinutes();
-    // Megaticket at 12:00 and 21:00 Harare time (10:00 and 19:00 UTC).
+    // Megaticket every 3 hours (Harare time).
     if ((hour === 10 || hour === 19) && minute < 5) {
       await megaticket.check('schedule').catch((err) => console.warn('[megaticket]', err.message));
       return;

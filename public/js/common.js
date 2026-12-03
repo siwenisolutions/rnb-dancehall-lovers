@@ -240,7 +240,6 @@
         el('div', { class: 'footer-col' }, [
           el('h4', { text: t('footer_events') }),
           el('a', { href: '/events#upcoming', text: t('footer_upcoming') }),
-          el('a', { href: '/events#past', text: t('footer_past') }),
           el('a', { href: '/gallery', text: t('footer_gallery') }),
           el('a', { href: '/shop', text: t('footer_shop') }),
           el('a', { href: '/gallery?category=experience', text: t('footer_experience') })
@@ -317,7 +316,7 @@
   var IC_DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
   var IC_SHARE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8 15.8 6.2M8.2 13.2l7.6 4.6"/></svg>';
   function jpgUrl(id, download) { return '/media/' + encodeURIComponent(id) + '.jpg' + (download ? '?dl=1' : ''); }
-  function photoPage(p) { return location.origin + (p.event_id ? '/events/' + p.event_id : '/gallery'); }
+  function photoPage(p) { return location.origin + '/gallery'; } // event pages close once the event ends
   // Share: the photo itself where the phone allows it (WhatsApp, Instagram,
   // etc.), otherwise a link to the event's page, otherwise copy the link.
   function sharePhoto() {

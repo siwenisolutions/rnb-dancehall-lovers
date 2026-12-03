@@ -34,7 +34,7 @@ The site runs as one Cloudflare Worker (`wrangler.jsonc`). It moved off Render i
   fetches itself (Megaticket flyers, social posts) are shrunk with Cloudflare Images (`IMAGES` binding,
   5,000 a month free); Google Drive photos come already resized from Drive.
 - **Videos are stored as uploaded** (no compression on Workers), up to 40 MB each.
-- Scheduled job (`*/5 * * * *`): Megaticket at 12:00 and 21:00 Harare time; every 6 hours the schema,
+- Scheduled job (`*/5 * * * *`): Megaticket every 3 hours (adds new events, follows date and venue changes); finished events leave the site when they end; every 6 hours the schema,
   Drive folder checks, storage tidy-up, old visitor codes and unpaid orders; otherwise one step of a waiting
   Drive import, only when the `drive-work` flag in Workers KV (`FLAGS`) says there is one, so the database
   can sleep when nothing is happening.
