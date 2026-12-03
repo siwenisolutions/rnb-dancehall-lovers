@@ -685,7 +685,7 @@
     if (mine) return { href: mine, ticket: true };
     // No table booking page yet: book on WhatsApp with the business number.
     var digits = String(sitePhone).replace(/\D/g, '').replace(/^0/, '263');
-    var msg = 'Hi! I’d like to book a table for ' + (o.title || t('site_name')) + (o.when ? ' (' + o.when + ')' : '') + '. How many people can a table take, and how much is it?';
+    var msg = 'Hi! How much is each table for ' + (o.title || t('site_name')) + (o.when ? ' on ' + o.when : '') + '?';
     return { href: 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg), ticket: false };
   }
   function ticketActions(o, cls) {
