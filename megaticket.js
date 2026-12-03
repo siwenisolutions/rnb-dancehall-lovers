@@ -80,6 +80,17 @@ const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 
 
 // Reads one event page. Returns null when it isn't a Dancehall Lovers event,
 // and startsAt: null when its date can't be read.
+
+// If `megaticketStart` falls on a different Harare calendar day than `current`,
+// the same Harare time of day on the new day; otherwise null.
+function movedToDay(current, megaticketStart) {
+  const a = new Date(current.getTime() + HARARE_MS);
+  const b = new Date(megaticketStart.getTime() + HARARE_MS);
+  if (a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10)) return null;
+  const day = Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate());
+  const timeOfDay = a.getTime() - Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate());
+  return new Date(day + timeOfDay - HARARE_MS);
+}
 function parseEvent(html, slug) {
   const title = (meta(html, 'og:title') || (/<title>([^<]*)<\/title>/i.exec(html) || [])[1] || '')
     .replace(/\s*[—|-]\s*MegaTicket\s*$/i, '').trim();
@@ -185,9 +196,11 @@ async function run(reason) {
       if (refresh) {
         if (!ev) continue;
         const changes = [];
-        // Moved to another day or time on Megaticket (more than 30 minutes).
-        if (Math.abs(ev.startsAt - new Date(mine.starts_at)) > 30 * 60 * 1000) {
-          await pool.query('UPDATE events SET starts_at = $1, ends_at = NULL WHERE id = $2', [ev.startsAt, mine.id]);
+        // Moved to another day on Megaticket. Only the day is copied: Megaticket's
+        // clock times aren't reliably in one time zone, so the site keeps its own start time.
+        const moved = movedToDay(new Date(mine.starts_at), ev.startsAt);
+        if (moved) {
+          await pool.query('UPDATE events SET starts_at = $1, ends_at = NULL WHERE id = $2', [moved, mine.id]);
           changes.push('date');
         }
         if (ev.venue && ev.venue !== mine.venue) {
@@ -279,4 +292,5 @@ async function due(now = new Date()) {
   return !last || new Date(last.at) < slots(now).last;
 }
 
-module.exports = { check, lastResult, slots, due, configure, parseEvent, findSlugs };
+module.exports = {
+  movedToDay, check, lastResult, slots, due, configure, parseEvent, findSlugs };
