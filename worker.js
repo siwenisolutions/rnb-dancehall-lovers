@@ -15,13 +15,14 @@ import { handleAsNodeRequest } from 'cloudflare:node';
 globalThis.__env = env;
 globalThis.__waitUntil = waitUntil;
 
-const { app } = require('./server');
+const { app, clearPublicCache } = require('./server');
 const { pool, migrate, sweepOrphanFiles } = require('./db');
 const storage = require('./storage');
 const jobs = require('./jobs');
 const megaticket = require('./megaticket');
 const visits = require('./visits');
 const shop = require('./shop');
+const { seedMerch } = require('./merch-seed');
 
 const PORT = 3000;
 app.listen(PORT);
@@ -120,6 +121,7 @@ let schemaChecked = false;
 async function tidyUp() {
   const steps = [
     ['schema', () => migrate()],
+    ['merch photos', () => seedMerch(env).then(clearPublicCache)],
     ['drive sync', () => jobs.syncDriveFolders()],
     ['storage sweep', () => sweepOrphanFiles({ max: 25 })],
     ['visitors', () => visits.tidy()],
@@ -134,7 +136,11 @@ export default {
   async fetch(request, workerEnv, ctx) {
     const url = new URL(request.url);
     // After a deploy, bring the database up to date straight away (not only on the timer).
-    if (!schemaChecked) { schemaChecked = true; ctx.waitUntil(migrate().catch((err) => console.warn('[schema]', err.message))); }
+    if (!schemaChecked) {
+      schemaChecked = true;
+      ctx.waitUntil(migrate().catch((err) => console.warn('[schema]', err.message))
+        .then(() => seedMerch(env)).then(clearPublicCache).catch((err) => console.warn('[merch]', err.message)));
+    }
     try {
       if (url.pathname.startsWith('/media/')) return await serveMedia(request, url, ctx);
       return await handleAsNodeRequest(PORT, request);
