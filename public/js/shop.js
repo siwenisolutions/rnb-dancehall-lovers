@@ -221,7 +221,7 @@
     box.textContent = '';
     box.href = '/shop?item=' + p.id;
     box.appendChild(el('span', { class: 'sfeat-img', style: p.photo_ids.length ? "background-image:url('" + photo(p.photo_ids[0], true) + "')" : '' }));
-    box.appendChild(el('span', { class: 'sfeat-txt' }, [el('small', { text: 'New drop' }), el('b', { text: p.name }), el('span', { text: priceText(p) })]));
+    box.appendChild(el('span', { class: 'sfeat-txt' }, [el('small', { text: 'New drop' }), el('b', { text: p.name }), el('span', null, [priced(p) ? null : R.icon2('clock'), priceText(p)])]));
     box.appendChild(el('span', { class: 'sfeat-go', 'aria-hidden': 'true', text: '→' }));
     box.onclick = function (e) { e.preventDefault(); showItem(p); };
     box.hidden = false;
@@ -282,7 +282,7 @@
     if (!priced(p)) {
       open([
         photoStrip(p),
-        el('div', { class: 'shop-item-head' }, [el('h2', { class: 'shop-h', id: 'sheetTitle', text: p.name }), el('span', { class: 'price soon', text: priceText(p) })]),
+        el('div', { class: 'shop-item-head' }, [el('h2', { class: 'shop-h', id: 'sheetTitle', text: p.name }), el('span', { class: 'price soon' }, [R.icon2('clock'), priceText(p)])]),
         p.description ? el('p', { class: 'shop-desc', text: p.description }) : null,
         el('p', { class: 'shop-desc', text: tx('shop_soon_text', "This item isn't on sale online yet. Message us on WhatsApp to reserve one or to hear first when it's available.") }),
         el('a', { class: 'btn btn-primary btn-block', href: enquireUrl(p), target: '_blank', rel: 'noopener', text: tx('shop_enquire', 'Enquire on WhatsApp') })

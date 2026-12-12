@@ -123,7 +123,7 @@
       return R.photoCard({
         url: url, tablesUrl: tk.tables_url, eventId: tk.event_id, card: tk.card, title: title, when: when, bg: thumb,
         ticketText: label + ' →', link: tk.kind === 'event' ? '/events/' + tk.event_id : '', cls: 'tcard',
-        tags: [{ text: R.t('ticket_chip') || 'Tickets on sale', cls: 'new' }, tk.country ? { text: (tk.flag ? tk.flag + ' ' : '') + tk.country } : null],
+        tags: [{ text: R.t('ticket_chip') || 'Tickets on sale', cls: 'new', ic: 'ticket' }, tk.country ? { text: tk.country, ic: 'pin' } : null],
         meta: tk.kind === 'event' ? [['pin', tk.venue]] : [['pin', sub]],
         pill: when || null
       });

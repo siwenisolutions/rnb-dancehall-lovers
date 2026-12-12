@@ -220,7 +220,7 @@
       if (!url) return;
       var where = [tk.place || tk.title, tk.when].filter(Boolean).join(' · ');
       buttons.push(el('a', { class: 'btn btn-outline btn-ticket', href: url, target: '_blank', rel: 'noopener', 'data-ticket': '' }, [
-        tk.flag ? el('span', { class: 'flag', 'aria-hidden': 'true', text: tk.flag }) : null,
+        (tk.flag || tk.country) ? el('span', { class: 'flag', 'aria-hidden': 'true' }, [biEl('pin')]) : null,
         el('span', { class: 'bt-txt' }, [
           el('b', { text: tk.label + (tk.country ? ' · ' + tk.country : '') }),
           where ? el('small', { text: where }) : null
@@ -230,7 +230,7 @@
       var tables = safeLink(tk.tables_url);
       if (tables) {
         buttons.push(el('a', { class: 'btn btn-outline btn-ticket btn-tables', href: tables, target: '_blank', rel: 'noopener', 'data-ticket': '' }, [
-          tk.flag ? el('span', { class: 'flag', 'aria-hidden': 'true', text: tk.flag }) : null,
+          (tk.flag || tk.country) ? el('span', { class: 'flag', 'aria-hidden': 'true' }, [biEl('pin')]) : null,
           el('span', { class: 'bt-txt' }, [
             el('b', { text: (t('tables_btn') || 'Buy Tables') + (tk.country ? ' · ' + tk.country : '') }),
             where ? el('small', { text: where }) : null
@@ -317,7 +317,7 @@
       url: upcoming ? ev.ticket_url : '', tablesUrl: upcoming ? ev.tables_url : '', eventId: ev.id, title: ev.title,
       when: fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at), photo: ev.cover_media_id, link: '/events/' + ev.id,
       fallbackText: upcoming ? 'See details' : 'See photos',
-      tags: [upcoming && safeLink(ev.ticket_url) ? { text: 'Tickets on sale', cls: 'new' } : null],
+      tags: [upcoming && safeLink(ev.ticket_url) ? { text: 'Tickets on sale', cls: 'new', ic: 'ticket' } : null],
       meta: [['clock', timeOf(ev.starts_at)], ['pin', ev.venue]],
       pill: fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at)
     });
@@ -502,6 +502,7 @@
     truck: '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3.5V16h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
     cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
     star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
   };
@@ -532,7 +533,7 @@
         el('h3', { text: p.name }),
         el('div', { class: 'mcard-meta' }, meta),
         el('div', { class: 'mcard-foot' }, [
-          el('span', { class: 'mcard-price' + (priced ? '' : ' soon') }, priced ? [mcMoney(p.price_cents)] : [el('span', { class: 'mp-long', text: 'Price\u00a0' }), 'soon']),
+          el('span', { class: 'mcard-price' + (priced ? '' : ' soon') }, priced ? [mcMoney(p.price_cents)] : [biEl('clock'), el('span', { class: 'mp-long', text: 'Price\u00a0' }), 'soon']),
           btn
         ])
       ]),
@@ -554,7 +555,7 @@
     var meta = (o.meta || []).filter(function (m) { return m && m[1]; }).map(function (m) { return el('span', null, [mcIcon(m[0]), m[1]]); });
     return el('article', { class: 'mcard ecard' + (o.cls ? ' ' + o.cls : '') }, [
       bg,
-      el('div', { class: 'mcard-tags' }, (o.tags || []).filter(Boolean).map(function (tg) { return el('span', { class: 'mtag' + (tg.cls ? ' ' + tg.cls : ''), text: tg.text }); })),
+      el('div', { class: 'mcard-tags' }, (o.tags || []).filter(Boolean).map(function (tg) { return el('span', { class: 'mtag' + (tg.cls ? ' ' + tg.cls : '') }, [tg.ic ? biEl(tg.ic) : null, tg.text]); })),
       el('div', { class: 'mcard-body' }, [
         el('h3', { text: o.title }),
         meta.length ? el('div', { class: 'mcard-meta' }, meta) : null,
@@ -813,6 +814,12 @@
     [function (h, x) { return /details|view|see/.test(x); }, 'eye']
   ];
   var BI_SEL = '.btn, .mcard-btn, .mcard-chip, .view-all, .back-link, .mail-opt, .updates-link, .upd-send, .shop-filter-btn, .footer-col a';
+  function biEl(name, cls) {
+    var span = document.createElement('span');
+    span.className = 'bi' + (cls ? ' ' + cls : ''); span.setAttribute('aria-hidden', 'true'); span.setAttribute('data-n', name);
+    span.innerHTML = '<svg viewBox="0 0 24 24">' + (BI[name] || '') + '</svg>';
+    return span;
+  }
   function biPick(node) {
     var x = (node.textContent || '').trim().toLowerCase();
     var h = node.getAttribute('href') || '';
@@ -856,7 +863,7 @@
 
   window.RNB = {
     t: t, el: el, api: api, mediaUrl: mediaUrl, fmtLong: fmtLong, fmtDay: fmtDay, fmtMonth: fmtMonth,
-    safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates
+    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates
   };
 
   renderHeader();

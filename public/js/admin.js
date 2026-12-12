@@ -2271,3 +2271,86 @@
       if (['events', 'photos', 'details', 'text', 'shop', 'account'].indexOf(startTab) >= 0) goTo(startTab);
     }, showLogin);
 })();
+
+// ---------- button icons (admin) ----------
+// A line icon in front of buttons and tabs, picked from what the button says.
+// Runs on whatever is on the page, including buttons added later. Fixed
+// markup from IC below only.
+(function () {
+  'use strict';
+  if (!window.MutationObserver) return;
+  var IC = {
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+    sliders: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+    type: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+    bag: '<path d="M6 7h12l1 14H5z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
+    save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>',
+    login: '<path d="M10 17l5-5-5-5M15 12H3"/><path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/>',
+    logout: '<path d="M14 17l5-5-5-5M19 12H7"/><path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/>',
+    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
+    folder: '<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+    swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+    down: '<path d="M6 9l6 6 6-6"/>',
+    external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    wa: '<path d="M4.2 19.8l1.1-3.9a8.2 8.2 0 1 1 3 2.9z"/><path d="M9.5 8.5c0 3 2.5 6 6 6"/>',
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    wand: '<path d="M4 20 15 9M14 4v3M19 9h-3M18 5l-2 2"/><path d="M8 4l.5 1.5L10 6l-1.5.5L8 8l-.5-1.5L6 6l1.5-.5z"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    unlink: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l1.6-1.6M14 10a4.5 4.5 0 0 0-6.4 0L6 11.6M4 4l16 16"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    card: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/>',
+    drive: '<path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10h8M2 13h12l-4 7"/>'
+  };
+  var TAB = { overview: 'grid', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', contacts: 'users', account: 'key' };
+  var RULES = [
+    [/log ?in\b/, 'login'], [/log out/, 'logout'], [/password/, 'key'],
+    [/google drive/, 'drive'], [/folder/, 'folder'],
+    [/remove|delete/, 'trash'], [/cancel|^×$/, 'x'], [/stop linking/, 'unlink'],
+    [/fill in the form/, 'wand'], [/see it on the website/, 'external'], [/whatsapp/, 'wa'],
+    [/payments/, 'card'], [/save|^update/, 'save'], [/edit|change/, 'edit'],
+    [/make cover/, 'star'], [/replace/, 'swap'], [/check/, 'refresh'], [/load more/, 'down'],
+    [/upload|add photos|bring in/, 'upload'], [/photos/, 'image'],
+    [/^\+|^add|different event/, 'plus'], [/go back/, 'back'], [/got it|dashboard/, 'arrow'], [/^show$|^hide$/, 'eye']
+  ];
+  var SEL = '.btn, .link-btn, .nav-pill [role="tab"]';
+  function pick(n) {
+    if (n.getAttribute('role') === 'tab') return TAB[n.getAttribute('data-tab')] || '';
+    var x = (n.textContent || '').trim().toLowerCase();
+    for (var i = 0; i < RULES.length; i++) if (RULES[i][0].test(x)) return RULES[i][1];
+    return '';
+  }
+  function apply(n) {
+    var cur = n.querySelector(':scope > .bi');
+    if (!cur && n.querySelector('svg, img')) return;
+    var name = pick(n);
+    if (cur && cur.getAttribute('data-n') === name) return;
+    if (cur) cur.remove();
+    if (!name) return;
+    var s = document.createElement('span');
+    s.className = 'bi'; s.setAttribute('aria-hidden', 'true'); s.setAttribute('data-n', name);
+    s.innerHTML = '<svg viewBox="0 0 24 24">' + IC[name] + '</svg>';
+    n.insertBefore(s, n.firstChild);
+  }
+  function scan(root) {
+    if (root.matches && root.matches(SEL)) apply(root);
+    if (root.querySelectorAll) root.querySelectorAll(SEL).forEach(apply);
+  }
+  new MutationObserver(function (list) {
+    list.forEach(function (m) {
+      var tg = m.target.nodeType === 1 ? m.target : m.target.parentNode;
+      if (tg && tg.closest) { var b = tg.closest(SEL); if (b) apply(b); }
+      m.addedNodes.forEach(function (n) { if (n.nodeType === 1) scan(n); });
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  scan(document.body);
+})();

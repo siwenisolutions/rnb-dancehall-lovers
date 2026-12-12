@@ -1020,3 +1020,7 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 .view-all .bi svg, .back-link .bi svg{width:15px; height:15px;}
 .mcard-chip .bi{margin-right:5px;} .mcard-chip .bi svg{width:13px; height:13px;}
 .footer-col a .bi{margin-right:7px;} .footer-col a .bi svg{width:14px; height:14px;}
+.mtag .bi{margin-right:5px; vertical-align:-2px;} .mtag .bi svg{width:12px; height:12px; stroke-width:2.2;}
+.mcard-price .bi{margin-right:5px;} .mcard-price .bi svg{width:13px; height:13px;}
+.btn-ticket .flag .bi{margin:0;} .btn-ticket .flag .bi svg{width:16px; height:16px;}
+.price.soon .bi, .sfeat-txt .bi{margin-right:5px;} .price.soon .bi svg, .sfeat-txt .bi svg{width:13px; height:13px;}

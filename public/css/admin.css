@@ -700,3 +700,10 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .ct-table .ct-yes{color:#1a7f4b; font-weight:600;}
 .ct-table .ct-no{color:var(--muted, #68655f);}
 .ct-table tr.ct-new td{background:rgba(193,31,214,.06);}
+
+/* Button icons (added by admin.js) */
+.bi{display:inline-flex; flex:none; vertical-align:-3px;}
+.bi svg{width:16px; height:16px; display:block; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round;}
+.btn-sm .bi svg{width:14px; height:14px;}
+.link-btn .bi{margin-right:6px;} .link-btn .bi svg{width:14px; height:14px;}
+.nav-pill [role="tab"] .bi{margin-right:6px;} .nav-pill [role="tab"] .bi svg{width:15px; height:15px;}
