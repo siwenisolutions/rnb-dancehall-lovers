@@ -741,6 +741,113 @@
     });
   }
 
+
+  // ---------- button icons ----------
+  // A line icon in front of buttons and action links across the site, picked
+  // from where the link goes or what it says (the wording can be changed in
+  // the admin panel, so this runs on whatever is on the page, including
+  // buttons added later). Fixed markup from BI below, never from the admin panel.
+  var BI = {
+    ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+    table: '<path d="M3 9h18M5 9l-1 11M19 9l1 11M8 9v6h8V9"/><path d="M12 9V5"/><circle cx="12" cy="4" r="1"/>',
+    link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+    bag: '<path d="M6 7h12l1 14H5z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/>',
+    bagplus: '<path d="M6 7h12l1 14H5z"/><path d="M9 7V6a3 3 0 0 1 6 0v1M12 11v6M9 14h6"/>',
+    lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10M10 20v-6h4v6"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    phone: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A18 18 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8 15.8 6.2M8.2 13.2l7.6 4.6"/>',
+    download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+    filter: '<path d="M4 5h16l-6 8v6l-4-2v-4z"/>',
+    app: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
+    ig: '<rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r=".6"/>',
+    wa: '<path d="M4.2 19.8l1.1-3.9a8.2 8.2 0 1 1 3 2.9z"/><path d="M9.5 8.5c0 3 2.5 6 6 6"/>'
+  };
+  var BI_RULES = [
+    [function (h) { return /^tel:/.test(h); }, 'phone'],
+    [function (h) { return /^mailto:|mail\.google\.com/.test(h); }, 'mail'],
+    [function (h, x) { return /copied/.test(x); }, 'check'],
+    [function (h, x) { return /copy the code|^copy$/.test(x); }, 'copy'],
+    [function (h, x) { return /copy/.test(x); }, 'link'],
+    [function (h, x) { return /table/.test(x); }, 'table'],
+    [function (h, x) { return /ticket/.test(x); }, 'ticket'],
+    [function (h, x) { return /whatsapp|updates/.test(x) || /wa\.me|whatsapp\.com/.test(h); }, 'wa'],
+    [function (h, x) { return /^@|instagram/.test(x) || /instagram\.com/.test(h); }, 'ig'],
+    [function (h, x) { return /innbucks|open.*app/.test(x) || /^com\.innbucks/.test(h); }, 'app'],
+    [function (h, x) { return /add to bag/.test(x); }, 'bagplus'],
+    [function (h, x) { return /checkout|^pay\b/.test(x); }, 'lock'],
+    [function (h, x) { return /keep shopping|back to the shop|^back|go back/.test(x); }, 'back'],
+    [function (h, x) { return /home/.test(x) || h === '/'; }, 'home'],
+    [function (h, x) { return /clear/.test(x); }, 'x'],
+    [function (h, x) { return /try again/.test(x); }, 'refresh'],
+    [function (h, x) { return /load more|more photos/.test(x); }, 'plus'],
+    [function (h, x) { return /change/.test(x); }, 'edit'],
+    [function (h, x) { return /enquire|ask|message|contact/.test(x); }, 'chat'],
+    [function (h, x) { return /history|past/.test(x) || /#past/.test(h); }, 'history'],
+    [function (h, x) { return /photo|gallery|experience/.test(x) || /\/gallery/.test(h); }, 'image'],
+    [function (h, x) { return /shop|merch|bag/.test(x) || /\/shop/.test(h); }, 'bag'],
+    [function (h, x) { return /event|upcoming/.test(x) || /#upcoming|\/events/.test(h); }, 'calendar'],
+    [function (h, x) { return /share/.test(x); }, 'share'],
+    [function (h, x) { return /download/.test(x); }, 'download'],
+    [function (h, x) { return /filter/.test(x); }, 'filter'],
+    [function (h, x) { return /details|view|see/.test(x); }, 'eye']
+  ];
+  var BI_SEL = '.btn, .mcard-btn, .view-all, .back-link, .mail-opt, .updates-link, .shop-filter-btn, .footer-col a[href^="tel:"]';
+  function biPick(node) {
+    var x = (node.textContent || '').trim().toLowerCase();
+    var h = node.getAttribute('href') || '';
+    for (var i = 0; i < BI_RULES.length; i++) if (BI_RULES[i][0](h, x)) return BI_RULES[i][1];
+    return '';
+  }
+  function biApply(node) {
+    if (node.closest('.admin, .tk-pick, [data-no-ic]')) return;
+    var cur = node.querySelector(':scope > .bi');
+    // Buttons that bring their own icon or flag keep it.
+    if (!cur && node.querySelector('svg, .flag, .ic, img')) return;
+    var name = biPick(node);
+    if (cur && cur.getAttribute('data-n') === name) return;
+    if (cur) cur.remove();
+    if (!name) return;
+    var span = document.createElement('span');
+    span.className = 'bi'; span.setAttribute('aria-hidden', 'true'); span.setAttribute('data-n', name);
+    span.innerHTML = '<svg viewBox="0 0 24 24">' + BI[name] + '</svg>';
+    node.insertBefore(span, node.firstChild);
+  }
+  function biScan(root) {
+    if (root.matches && root.matches(BI_SEL)) biApply(root);
+    if (root.querySelectorAll) root.querySelectorAll(BI_SEL).forEach(biApply);
+  }
+  if (!EDIT && !/^\/admin/.test(location.pathname) && window.MutationObserver) {
+    var biBusy = false;
+    var biObs = new MutationObserver(function (list) {
+      if (biBusy) return;
+      biBusy = true;
+      list.forEach(function (m) {
+        var tgt = m.target.nodeType === 1 ? m.target : m.target.parentNode;
+        if (tgt && tgt.closest) { var b = tgt.closest(BI_SEL); if (b) biApply(b); }
+        m.addedNodes.forEach(function (n) { if (n.nodeType === 1) biScan(n); });
+      });
+      biBusy = false;
+    });
+    biObs.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+    document.addEventListener('DOMContentLoaded', function () { biScan(document.body); });
+    if (document.body) biScan(document.body);
+  }
+
   window.RNB = {
     t: t, el: el, api: api, mediaUrl: mediaUrl, fmtLong: fmtLong, fmtDay: fmtDay, fmtMonth: fmtMonth,
     safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates

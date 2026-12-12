@@ -1011,3 +1011,10 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
   .gallery-grid{gap:6px; margin:0; padding-left:0; padding-right:0;}
   .gallery-grid > *{border-radius:10px; overflow:hidden;}
 }
+
+/* Button icons (added by common.js) */
+.bi{display:inline-flex; flex:none; vertical-align:-3px; margin-right:8px;}
+.bi svg{width:16px; height:16px; display:block; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round;}
+.btn .bi{margin-right:0;}
+.view-all .bi, .back-link .bi{margin-right:6px;}
+.view-all .bi svg, .back-link .bi svg{width:15px; height:15px;}
