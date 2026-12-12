@@ -501,6 +501,7 @@
     size: '<path d="M4 7h16v10H4z"/><path d="M8 7v3M12 7v4M16 7v3"/>',
     truck: '<path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3.5V16h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
     cal: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
     pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'
   };
@@ -802,7 +803,8 @@
     [function (h, x) { return /change/.test(x); }, 'edit'],
     [function (h, x) { return /enquire|ask|message|contact/.test(x); }, 'chat'],
     [function (h, x) { return /history|past/.test(x) || /#past/.test(h); }, 'history'],
-    [function (h, x) { return /photo|gallery|experience/.test(x) || /\/gallery/.test(h); }, 'image'],
+    [function (h, x) { return /experience/.test(x) || /#experience|category=experience/.test(h); }, 'star'],
+    [function (h, x) { return /photo|gallery/.test(x) || /\/gallery/.test(h); }, 'image'],
     [function (h, x) { return /shop|merch|bag/.test(x) || /\/shop/.test(h); }, 'bag'],
     [function (h, x) { return /event|upcoming/.test(x) || /#upcoming|\/events/.test(h); }, 'calendar'],
     [function (h, x) { return /share/.test(x); }, 'share'],
