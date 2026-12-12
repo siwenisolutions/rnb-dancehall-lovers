@@ -775,12 +775,16 @@
     filter: '<path d="M4 5h16l-6 8v6l-4-2v-4z"/>',
     app: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
     ig: '<rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r=".6"/>',
-    wa: '<path d="M4.2 19.8l1.1-3.9a8.2 8.2 0 1 1 3 2.9z"/><path d="M9.5 8.5c0 3 2.5 6 6 6"/>'
+    wa: '<path d="M4.2 19.8l1.1-3.9a8.2 8.2 0 1 1 3 2.9z"/><path d="M9.5 8.5c0 3 2.5 6 6 6"/>',
+    pin: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>'
   };
   var BI_RULES = [
     [function (h) { return /^tel:/.test(h); }, 'phone'],
     [function (h) { return /^mailto:|mail\.google\.com/.test(h); }, 'mail'],
     [function (h, x) { return /copied/.test(x); }, 'check'],
+    [function (h, x) { return /^[^\s@]+@[^\s@]+\.[a-z]+$/.test(x); }, 'mail'],
+    [function (h, x) { return /maps\.|goo\.gl/.test(h) || /zimbabwe$|harare|bulawayo/.test(x); }, 'pin'],
+    [function (h, x) { return /keep me posted|notify/.test(x); }, 'bell'],
     [function (h, x) { return /copy the code|^copy$/.test(x); }, 'copy'],
     [function (h, x) { return /copy/.test(x); }, 'link'],
     [function (h, x) { return /table/.test(x); }, 'table'],
@@ -806,7 +810,7 @@
     [function (h, x) { return /filter/.test(x); }, 'filter'],
     [function (h, x) { return /details|view|see/.test(x); }, 'eye']
   ];
-  var BI_SEL = '.btn, .mcard-btn, .view-all, .back-link, .mail-opt, .updates-link, .shop-filter-btn, .footer-col a[href^="tel:"]';
+  var BI_SEL = '.btn, .mcard-btn, .mcard-chip, .view-all, .back-link, .mail-opt, .updates-link, .upd-send, .shop-filter-btn, .footer-col a';
   function biPick(node) {
     var x = (node.textContent || '').trim().toLowerCase();
     var h = node.getAttribute('href') || '';

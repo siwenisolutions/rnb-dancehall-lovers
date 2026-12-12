@@ -1018,3 +1018,5 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 .btn .bi{margin-right:0;}
 .view-all .bi, .back-link .bi{margin-right:6px;}
 .view-all .bi svg, .back-link .bi svg{width:15px; height:15px;}
+.mcard-chip .bi{margin-right:5px;} .mcard-chip .bi svg{width:13px; height:13px;}
+.footer-col a .bi{margin-right:7px;} .footer-col a .bi svg{width:14px; height:14px;}
