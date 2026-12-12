@@ -103,13 +103,25 @@
     } catch (e) { return ''; }
   }
 
+  // Line icons shown to the left of each menu item.
+  var NAV_ICONS = {
+    ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+    bag: '<path d="M6 7h12l1 14H5z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'
+  };
+
   // ---------- header ----------
   function renderHeader() {
     var header = document.querySelector('header[data-site]');
     if (!header) return;
-    var links = [['/#tickets', t('nav_tickets')], ['/#upcoming', t('nav_upcoming')], ['/events', t('nav_events')], ['/gallery', t('nav_gallery')], ['/shop', t('nav_shop')], ['/#experience', t('nav_experiences')]];
+    var links = [['/#tickets', t('nav_tickets'), 'ticket'], ['/#upcoming', t('nav_upcoming'), 'clock'], ['/events', t('nav_events'), 'calendar'], ['/gallery', t('nav_gallery'), 'image'], ['/shop', t('nav_shop'), 'bag'], ['/#experience', t('nav_experiences'), 'star']];
     var nav = el('nav', { class: 'nav-links', id: 'navLinks' }, links.map(function (l) {
-      return el('a', { href: l[0], text: l[1] });
+      var ic = el('span', { class: 'nav-ic', 'aria-hidden': 'true' });
+      ic.innerHTML = '<svg viewBox="0 0 24 24">' + NAV_ICONS[l[2]] + '</svg>';
+      return el('a', { href: l[0] }, [ic, el('span', { text: l[1] })]);
     }));
     var burger = el('button', { class: 'burger', id: 'burgerBtn', 'aria-label': 'Toggle menu', 'aria-expanded': 'false' },
       [el('span'), el('span'), el('span')]);
