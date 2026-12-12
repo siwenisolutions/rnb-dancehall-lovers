@@ -116,6 +116,7 @@ function withDownload(res, id, dl, jpg) {
 }
 
 let schemaChecked = false;
+let merchSeeded = false;
 
 // Hourly-ish jobs, each on its own so one failure doesn't stop the rest.
 async function tidyUp() {
@@ -136,10 +137,15 @@ export default {
   async fetch(request, workerEnv, ctx) {
     const url = new URL(request.url);
     // After a deploy, bring the database up to date straight away (not only on the timer).
+    // Run the schema migration and the one-time merch import on SEPARATE requests so they
+    // never share a single Worker invocation: together they exceed the free plan's
+    // 50-subrequest limit, which was leaving the merch import half-finished and rolled back.
     if (!schemaChecked) {
       schemaChecked = true;
-      ctx.waitUntil(migrate().catch((err) => console.warn('[schema]', err.message))
-        .then(() => seedMerch(env)).then(clearPublicCache).catch((err) => console.warn('[merch]', err.message)));
+      ctx.waitUntil(migrate().catch((err) => console.warn('[schema]', err.message)));
+    } else if (!merchSeeded) {
+      merchSeeded = true;
+      ctx.waitUntil(seedMerch(env).then(clearPublicCache).catch((err) => console.warn('[merch]', err.message)));
     }
     try {
       if (url.pathname.startsWith('/media/')) return await serveMedia(request, url, ctx);
