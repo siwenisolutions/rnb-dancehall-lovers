@@ -7,38 +7,6 @@
   // ---------- slideshows ----------
   // Puts up to 5 photos inside a box and fades between them. If a video is
   // given (header only), it plays muted on a loop instead.
-  // A portrait header video (filmed on a phone) gets blown up and cropped on a
-  // wide screen, which makes it blurry. When the box is much wider than the
-  // video, show the video at its own shape in the middle (as sharp as on a
-  // phone) and fill the sides with a soft, blurred copy of the same footage.
-  function fitHeaderVideo(wrap, v) {
-    var cv = null, ctx = null, running = false;
-    function draw() {
-      if (!running) return;
-      if (v.readyState >= 2) { try { ctx.drawImage(v, 0, 0, cv.width, cv.height); } catch (e) {} }
-      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(draw);
-      else setTimeout(function () { requestAnimationFrame(draw); }, 66);
-    }
-    function check() {
-      if (!v.videoWidth || !v.videoHeight) return;
-      var r = wrap.getBoundingClientRect();
-      var wide = r.width / r.height > (v.videoWidth / v.videoHeight) * 1.25;
-      wrap.classList.toggle('fit', wide);
-      if (wide && !cv) {
-        cv = document.createElement('canvas');
-        cv.className = 'slide-bg';
-        cv.width = 48; cv.height = Math.max(1, Math.round(48 * v.videoHeight / v.videoWidth));
-        ctx = cv.getContext('2d');
-        wrap.insertBefore(cv, wrap.firstChild);
-      }
-      if (wide && !running) { running = true; draw(); }
-      if (!wide) running = false;
-    }
-    if (v.readyState >= 1) check(); else v.addEventListener('loadedmetadata', check);
-    var t;
-    window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(check, 150); });
-  }
-
   function slideshow(box, items, opts) {
     opts = opts || {};
     if (!box || !items || !items.length) return;
@@ -48,7 +16,6 @@
     if (ssr && opts.video && items.some(function (i) { return String(i.id) === ssr.getAttribute('data-ssr-video'); })) {
       var sv = ssr.querySelector('video');
       if (sv && sv.paused) { sv.muted = true; var pp = sv.play(); if (pp && pp.catch) pp.catch(function () {}); }
-      if (sv) fitHeaderVideo(ssr, sv);
       return;
     }
     var old = box.querySelector(':scope > .slides');
@@ -61,7 +28,6 @@
       wrap.appendChild(v);
       box.insertBefore(wrap, box.firstChild);
       box.classList.add('has-slides');
-      fitHeaderVideo(wrap, v);
       var p = v.play();
       if (p && p.catch) p.catch(function () { /* autoplay blocked: first frame still shows */ });
       return;
