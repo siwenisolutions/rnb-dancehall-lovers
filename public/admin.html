@@ -613,31 +613,43 @@
 
     </section>
 
-    <!-- ===== CONTACTS ===== -->
-    <section data-panel="contacts" hidden>
-      <div class="page-head">
-        <h1>Contacts</h1>
-        <p class="hint">People who asked for event updates on the website, ticket buyers (they give their name and WhatsApp number before going to the ticket site), and everyone who ordered from the shop. Only send offers and event news to people marked <b>Agreed</b> — they ticked the box saying yes. Ticket buyers marked <b>No</b> can be contacted about the event they bought for (changes, entry details), not marketing. Remove anyone who asks you to stop.</p>
-      </div>
-      <div class="card">
-        <div class="card-row wrap">
-          <input type="search" id="ctSearch" placeholder="Search name, number or email" style="flex:1; min-width:200px">
-          <div class="seg seg-sm" role="radiogroup" id="ctSeg">
-            <button type="button" role="radio" aria-checked="true" data-val="">Everyone</button>
-            <button type="button" role="radio" aria-checked="false" data-val="signup">Website signups</button>
-            <button type="button" role="radio" aria-checked="false" data-val="tickets">Ticket buyers</button>
-            <button type="button" role="radio" aria-checked="false" data-val="order">Shop customers</button>
-          </div>
-          <a class="btn btn-dark" id="ctCsv" href="/api/admin/contacts.csv" download>Download CSV</a>
+    <!-- ===== CONTACTS (CRM) ===== -->
+    <section data-panel="contacts" class="crm" hidden>
+      <div class="crm-head">
+        <div>
+          <h1>Contacts</h1>
+          <p>Everyone who has asked for event updates, bought or reserved tickets, or ordered merch. Only send offers and event news to people marked <b>Agreed</b>.</p>
         </div>
-        <p class="hint" id="ctCount"></p>
+        <a class="btn btn-dark" id="ctCsv" href="/api/admin/contacts.csv" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Download CSV</a>
+      </div>
+
+      <div class="crm-stats" id="ctStats">
+        <div class="crm-stat"><span>Total contacts</span><b id="stAll">0</b><small id="stAllNote"></small></div>
+        <div class="crm-stat"><span>Ticket buyers</span><b id="stTix">0</b><small>Gave details before buying</small></div>
+        <div class="crm-stat"><span>Agreed to updates</span><b id="stAgree">0</b><small id="stAgreeNote"></small></div>
+        <div class="crm-stat"><span>New in 7 days</span><b id="stNew">0</b><small>Added or updated</small></div>
+      </div>
+
+      <div class="crm-card">
+        <div class="crm-card-head">
+          <div><h3>People</h3><p id="ctCount"></p></div>
+          <div class="crm-tools">
+            <label class="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="ctSearch" placeholder="Search name, number or email" aria-label="Search contacts"></label>
+            <div class="crm-seg" role="radiogroup" id="ctSeg">
+              <button type="button" role="radio" aria-checked="true" data-val="">Everyone</button>
+              <button type="button" role="radio" aria-checked="false" data-val="signup">Signups</button>
+              <button type="button" role="radio" aria-checked="false" data-val="tickets">Ticket buyers</button>
+              <button type="button" role="radio" aria-checked="false" data-val="order">Shop</button>
+            </div>
+          </div>
+        </div>
         <div class="ct-table-wrap">
           <table class="ct-table">
-            <thead><tr><th>Name</th><th>WhatsApp</th><th>Email</th><th>From</th><th>Interested in</th><th>Agreed</th><th>Added</th><th></th></tr></thead>
+            <thead><tr><th>Contact</th><th>WhatsApp</th><th>Source</th><th>Interested in</th><th>Updates</th><th>Added</th><th></th></tr></thead>
             <tbody id="ctBody"></tbody>
           </table>
         </div>
-        <p class="hint" id="ctEmpty" hidden>No contacts yet. A small “Get event updates” box appears on the website after a visitor has been reading for a little while; signups show up here.</p>
+        <div class="crm-empty" id="ctEmpty" hidden><b>No contacts yet</b><p>A small “Get event updates” box appears on the website after a visitor has been reading for a little while, and ticket buyers are saved here too.</p></div>
       </div>
     </section>
 

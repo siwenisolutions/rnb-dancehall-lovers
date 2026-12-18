@@ -49,6 +49,19 @@ module.exports = function contacts(app, admin, d) {
     return e;
   }
 
+  // A returning ticket buyer is recognised for good (400 days is the longest a
+  // browser keeps a cookie): the cookie is set by this server, so Safari and the
+  // in-app browsers keep it when they clear page storage. It only says "this
+  // browser already gave its details"; the details stay in the database.
+  const BUYER_COOKIE = 'rnb_buyer';
+  function rememberBuyer(res) {
+    res.append('Set-Cookie', `${BUYER_COOKIE}=1; Path=/; Max-Age=34560000; SameSite=Lax; HttpOnly${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+  }
+  app.get('/api/buyer', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ known: /(?:^|;\s*)rnb_buyer=1(?:;|$)/.test(req.headers.cookie || '') });
+  });
+
   app.post('/api/contacts', express.json({ limit: '4kb' }), wrap(async (req, res) => {
     const b = req.body || {};
     const ip = d.clientIp(req);
@@ -69,7 +82,7 @@ module.exports = function contacts(app, admin, d) {
     const phone = cleanPhone(b.phone);
     const email = cleanEmail(b.email);
     const page = String(b.page || '').slice(0, 200);
-    if (b.source === 'tickets') return ticketBuyer(res, { name, phone, email, page, consent: b.consent === true });
+    if (b.source === 'tickets') { rememberBuyer(res); return ticketBuyer(res, { name, phone, email, page, consent: b.consent === true }); }
     if (!phone && !email) throw httpError(400, 'Add a WhatsApp number or an email so we can reach you.');
     if (b.consent !== true) throw httpError(400, 'Please tick the box to agree to receive updates.');
     const interests = (Array.isArray(b.interests) ? b.interests : []).filter((i) => INTERESTS.includes(i));

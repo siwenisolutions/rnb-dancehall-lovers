@@ -42,3 +42,8 @@ The website runs on a Cloudflare Worker with a Neon Postgres database. Unlike th
 ## Reporting a problem
 
 Email the address in `/.well-known/security.txt`. Please don't test against the live payment flow.
+
+## Notes added 2026-12-18
+- `GET /api/app` is public on purpose (CORS `*`): events, gallery and shop data that is already on the website. It never returns contacts, orders or admin data.
+- `GET /api/buyer` only tells the browser whether it has the `rnb_buyer` cookie (HttpOnly, 400 days). The cookie holds no personal data. It is set after a ticket details form is saved.
+- The ticket window frames only the https ticket providers (`frame-src https:`) via `/api/ticket-frame`.

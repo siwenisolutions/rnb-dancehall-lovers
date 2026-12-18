@@ -471,13 +471,18 @@ const AUTO_SLOTS = {
 };
 const AUTO_PER_SLOT = 3;
 async function fillFromLatestEvent(out) {
+  // Real photos of the night, not posters or an event's cover picture (often a poster):
+  // from the latest event that has a proper set of photos (6 or more), else the latest with any.
   const { rows } = await pool.query(
     `SELECT m.id, m.mime, m.width, m.height FROM media m
       WHERE m.event_id = (
         SELECT e.id FROM events e
-         WHERE e.starts_at <= now() AND EXISTS (SELECT 1 FROM media x WHERE x.event_id = e.id AND x.mime LIKE 'image/%' AND x.category <> 'flyer')
-         ORDER BY e.starts_at DESC LIMIT 1)
+         WHERE e.starts_at <= now()
+           AND EXISTS (SELECT 1 FROM media x WHERE x.event_id = e.id AND x.mime LIKE 'image/%' AND x.category <> 'flyer')
+         ORDER BY (SELECT count(*) FROM media x WHERE x.event_id = e.id AND x.mime LIKE 'image/%' AND x.category <> 'flyer' AND x.id IS DISTINCT FROM e.cover_media_id) >= 6 DESC,
+                  e.starts_at DESC LIMIT 1)
         AND m.mime LIKE 'image/%' AND m.category <> 'flyer'
+        AND m.id IS DISTINCT FROM (SELECT e2.cover_media_id FROM events e2 WHERE e2.id = m.event_id)
       ORDER BY m.id`);
   if (!rows.length) return;
   const pools = { portrait: [], landscape: [] };

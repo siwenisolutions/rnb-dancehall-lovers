@@ -56,6 +56,7 @@
 
   // ---------- sheet ----------
   function open(nodes, title) {
+    sheet.classList.remove('wide');
     body.textContent = '';
     if (title) body.appendChild(el('h2', { class: 'shop-h', id: 'sheetTitle', text: title }));
     nodes.forEach(function (n) { if (n) body.appendChild(n); });
@@ -259,35 +260,84 @@
   });
   document.getElementById('bagPill').addEventListener('click', showBag);
 
+  // One item as a proper product page: thumbnails and a large photo on the left,
+  // name, price, size, quantity and the buy buttons on the right, then details
+  // tabs and other items you may like.
+  function gallery(p) {
+    var ids = p.photo_ids.length ? p.photo_ids : [null];
+    var main = el('div', { class: 'pdp-main', role: 'img', 'aria-label': p.name });
+    var thumbs = el('div', { class: 'pdp-thumbs' });
+    function pick(i) {
+      var id = ids[i];
+      main.style.backgroundImage = id ? "url('" + photo(id) + "')" : '';
+      main.classList.toggle('empty', !id);
+      [].forEach.call(thumbs.children, function (t, j) { t.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
+    }
+    ids.forEach(function (id, i) {
+      if (ids.length < 2) return;
+      var t = el('button', { type: 'button', class: 'pdp-thumb', 'aria-label': 'Photo ' + (i + 1), style: id ? "background-image:url('" + photo(id, true) + "')" : '' });
+      t.addEventListener('click', function () { pick(i); });
+      thumbs.appendChild(t);
+    });
+    var n = 0;
+    if (ids.length > 1) {
+      var go = function (d) { n = (n + d + ids.length) % ids.length; pick(n); };
+      main.appendChild(el('button', { type: 'button', class: 'pdp-arrow l', 'aria-label': 'Previous photo', text: '‹', onclick: function (e) { e.stopPropagation(); go(-1); } }));
+      main.appendChild(el('button', { type: 'button', class: 'pdp-arrow r', 'aria-label': 'Next photo', text: '›', onclick: function (e) { e.stopPropagation(); go(1); } }));
+      thumbs.addEventListener('click', function (e) { var i = [].indexOf.call(thumbs.children, e.target.closest('.pdp-thumb')); if (i >= 0) n = i; });
+    }
+    pick(0);
+    if (!ids[0]) main.appendChild(el('span', { text: p.name }));
+    return el('div', { class: 'pdp-gallery' + (ids.length > 1 ? '' : ' single') }, ids.length > 1 ? [thumbs, main] : [main]);
+  }
+
+  function tabs(p) {
+    var methods = (shop.methods || []).map(function (m) { return m.name || m.label || m; }).join(', ');
+    var panels = {
+      'Details': [
+        el('ul', { class: 'pdp-list' }, [
+          p.category && CAT_NAMES[p.category] ? el('li', { text: CAT_NAMES[p.category] }) : null,
+          p.sizes.length ? el('li', { text: 'Sizes: ' + p.sizes.join(', ') }) : el('li', { text: 'One size' }),
+          el('li', { text: 'Official RnB Dancehall Lovers merch' })])],
+      'Delivery': [el('p', { text: tx('shop_delivery', 'Delivery within 14 days') + '. We confirm the details with you on WhatsApp after you order.' })],
+      'Payment': [el('p', { text: methods ? 'Pay with ' + methods + '. Your order is only marked paid once the payment is confirmed.' : 'Pay securely when you check out.' })]
+    };
+    var bar = el('div', { class: 'pdp-tabbar', role: 'tablist' }), pane = el('div', { class: 'pdp-pane', role: 'tabpanel' });
+    function show(k) {
+      [].forEach.call(bar.children, function (b) { b.setAttribute('aria-selected', b.textContent === k ? 'true' : 'false'); });
+      pane.textContent = ''; panels[k].forEach(function (n) { if (n) pane.appendChild(n); });
+    }
+    Object.keys(panels).forEach(function (k) { bar.appendChild(el('button', { type: 'button', role: 'tab', text: k, onclick: function () { show(k); } })); });
+    show('Details');
+    return el('div', { class: 'pdp-tabs' }, [bar, pane]);
+  }
+
+  function related(p) {
+    var list = shop.products.filter(function (x) { return x.id !== p.id && x.in_stock !== false; }).slice(0, 4);
+    if (!list.length) return null;
+    return el('div', { class: 'pdp-related' }, [
+      el('h3', { class: 'pdp-h3', text: 'You may also like' }),
+      el('div', { class: 'pdp-rel-grid' }, list.map(function (x) {
+        var c = el('button', { type: 'button', class: 'pdp-rel', onclick: function () { showItem(x); } }, [
+          el('span', { class: 'pdp-rel-img', style: x.photo_ids[0] ? "background-image:url('" + photo(x.photo_ids[0], true) + "')" : '' }),
+          el('span', { class: 'pdp-rel-name', text: x.name }),
+          el('span', { class: 'pdp-rel-price', text: priceText(x) })]);
+        return c;
+      }))
+    ]);
+  }
+
   function showItem(p) {
-    if (p.in_stock === false) {
-      open([
-        photoStrip(p),
-        el('div', { class: 'shop-item-head' }, [el('h2', { class: 'shop-h', id: 'sheetTitle', text: p.name }), el('span', { class: 'price soon', text: 'Sold out' })]),
-        p.description ? el('p', { class: 'shop-desc', text: p.description }) : null,
-        el('p', { class: 'shop-desc', text: 'This one has sold out. Message us on WhatsApp and we’ll tell you when it’s back.' }),
-        el('a', { class: 'btn btn-primary btn-block', href: enquireUrl(p).replace(/text=.*/, 'text=' + encodeURIComponent('Hi! Please let me know when the ' + p.name + ' is back in stock.')), target: '_blank', rel: 'noopener', text: 'Tell me when it’s back' })
-      ]);
-      return;
-    }
-    if (!priced(p)) {
-      open([
-        photoStrip(p),
-        el('div', { class: 'shop-item-head' }, [el('h2', { class: 'shop-h', id: 'sheetTitle', text: p.name }), el('span', { class: 'price soon' }, [R.icon2('clock'), priceText(p)])]),
-        p.description ? el('p', { class: 'shop-desc', text: p.description }) : null,
-        el('p', { class: 'shop-desc', text: tx('shop_soon_text', "This item isn't on sale online yet. Message us on WhatsApp to reserve one or to hear first when it's available.") }),
-        el('a', { class: 'btn btn-primary btn-block', href: enquireUrl(p), target: '_blank', rel: 'noopener', text: tx('shop_enquire', 'Enquire on WhatsApp') })
-      ]);
-      return;
-    }
+    var soldOut = p.in_stock === false, unpriced = !priced(p);
     var size = p.sizes.length === 1 ? p.sizes[0] : '', qty = 1;
     var msg = el('p', { class: 'shop-msg', hidden: true });
+    var sizeLabel = el('span', { class: 'pdp-sel', text: size });
     var sizeBox = null;
-    if (p.sizes.length) {
-      sizeBox = el('div', { class: 'shop-sizes', role: 'radiogroup', 'aria-label': 'Size' }, p.sizes.map(function (s) {
-        var b = el('button', { type: 'button', role: 'radio', 'aria-checked': s === size ? 'true' : 'false', text: s });
+    if (!soldOut && !unpriced && p.sizes.length) {
+      sizeBox = el('div', { class: 'shop-sizes', role: 'radiogroup', 'aria-label': 'Size' }, p.sizes.map(function (z) {
+        var b = el('button', { type: 'button', role: 'radio', 'aria-checked': z === size ? 'true' : 'false', text: z });
         b.addEventListener('click', function () {
-          size = s;
+          size = z; sizeLabel.textContent = z;
           sizeBox.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
           msg.hidden = true;
         });
@@ -304,30 +354,39 @@
       saveBag();
       return true;
     }
-    // Buy now: straight to checkout and payment. Add to bag: keep shopping.
-    var buy = el('button', { class: 'btn btn-primary btn-block', type: 'button', text: tx('shop_buy_now', 'Buy now') + ' · ' + money(p.price_cents) });
-    buy.addEventListener('click', function () { if (putInBag()) showCheckout(); });
-    var add = el('button', { class: 'btn btn-outline btn-block', type: 'button', text: tx('shop_add', 'Add to bag') });
-    add.addEventListener('click', function () {
-      if (putInBag()) showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.');
-    });
-    open([
-      photoStrip(p),
-      el('div', { class: 'shop-item-head' }, [el('h2', { class: 'shop-h', id: 'sheetTitle', text: p.name }), el('span', { class: 'price', text: money(p.price_cents) })]),
-      p.description ? el('p', { class: 'shop-desc', text: p.description }) : null,
-      sizeBox ? el('p', { class: 'shop-label', text: 'Size' }) : null,
-      sizeBox,
-      el('p', { class: 'shop-label', text: 'Quantity' }),
-      el('div', { class: 'shop-qty' }, [
-        el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { setQty(qty - 1); } }),
-        qtyText,
-        el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { setQty(qty + 1); } })
-      ]),
-      msg,
-      buy,
-      add,
-      deliveryNote()
-    ]);
+    var actions = [];
+    if (soldOut) {
+      actions = [el('p', { class: 'shop-desc', text: 'This one has sold out. Message us on WhatsApp and we’ll tell you when it’s back.' }),
+        el('a', { class: 'btn btn-primary btn-block', href: enquireUrl(p).replace(/text=.*/, 'text=' + encodeURIComponent('Hi! Please let me know when the ' + p.name + ' is back in stock.')), target: '_blank', rel: 'noopener', text: 'Tell me when it’s back' })];
+    } else if (unpriced) {
+      actions = [el('p', { class: 'shop-desc', text: tx('shop_soon_text', "This item isn't on sale online yet. Message us on WhatsApp to reserve one or to hear first when it's available.") }),
+        el('a', { class: 'btn btn-primary btn-block', href: enquireUrl(p), target: '_blank', rel: 'noopener', text: tx('shop_enquire', 'Enquire on WhatsApp') })];
+    } else {
+      var add = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_add', 'Add to bag') })]);
+      add.addEventListener('click', function () { if (putInBag()) showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.'); });
+      var buy = el('button', { class: 'btn btn-outline pdp-buy', type: 'button', text: tx('shop_buy_now', 'Buy now') + ' · ' + money(p.price_cents) });
+      buy.addEventListener('click', function () { if (putInBag()) showCheckout(); });
+      actions = [
+        sizeBox ? el('div', { class: 'pdp-row' }, [el('b', { text: 'Size: ' }), sizeLabel]) : null, sizeBox,
+        el('div', { class: 'pdp-row' }, [el('b', { text: 'Quantity' })]),
+        el('div', { class: 'shop-qty' }, [
+          el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { setQty(qty - 1); } }), qtyText,
+          el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { setQty(qty + 1); } })]),
+        msg, add, buy,
+        el('div', { class: 'pdp-perks' }, [
+          el('span', {}, [icon('truck'), el('small', {}, [el('b', { text: 'Delivery' }), tx('shop_delivery_short', '14 days')])]),
+          el('span', {}, [icon('check'), el('small', {}, [el('b', { text: 'Secure payment' }), 'Confirmed before we pack'])])])
+      ];
+    }
+    var info = el('div', { class: 'pdp-info' }, [
+      p.id === newestId && !soldOut ? el('span', { class: 'pdp-badge', text: 'New arrival' }) : null,
+      el('h2', { class: 'pdp-title', id: 'sheetTitle', text: p.name }),
+      el('div', { class: 'pdp-price' + (soldOut || unpriced ? ' soon' : '') , text: soldOut ? 'Sold out' : priceText(p) }),
+      p.description ? el('p', { class: 'pdp-desc', text: p.description.split(/\n/)[0].slice(0, 220) }) : null,
+      el('hr', { class: 'pdp-hr' })
+    ].concat(actions));
+    open([el('div', { class: 'pdp' }, [gallery(p), info]), tabs(p), related(p)]);
+    sheet.classList.add('wide');
   }
 
   // ---------- bag ----------

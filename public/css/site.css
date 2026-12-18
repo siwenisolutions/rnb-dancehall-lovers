@@ -1061,3 +1061,67 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 /* Cloudflare Turnstile bot check: no space unless it needs a tap */
 .ts-box:empty{display:none}
 .ts-box{margin:10px 0 4px; min-height:0}
+
+/* Events calendar */
+.cal-section{padding-top:40px}
+.cal{max-width:560px; background:var(--bg-soft); border:1px solid var(--line); border-radius:22px; padding:20px}
+.cal-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px}
+.cal-title{font-family:'Anton',sans-serif; font-size:24px; letter-spacing:.02em; text-transform:uppercase}
+.cal-nav{width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:#fff; font-size:22px; line-height:1; cursor:pointer}
+.cal-nav:disabled{opacity:.35; cursor:default}
+.cal-grid{display:grid; grid-template-columns:repeat(7,1fr); gap:6px}
+.cal-dow{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); text-align:center; padding-bottom:4px}
+.cal-day{position:relative; aspect-ratio:1; display:flex; align-items:center; justify-content:center; border-radius:12px; font-size:14px; font-weight:600; color:var(--text); text-decoration:none}
+.cal-day.today{box-shadow:inset 0 0 0 2px var(--text)}
+.cal-day.has{background:var(--purple); color:#fff; font-weight:800}
+.cal-day.has i{position:absolute; bottom:5px; width:5px; height:5px; border-radius:50%; background:var(--yellow)}
+.cal-list{list-style:none; margin:16px 0 0; padding:0; display:grid; gap:8px}
+.cal-list a{display:block; padding:12px 14px; background:#fff; border:1px solid var(--line); border-radius:14px; color:var(--text); text-decoration:none; font-size:14px}
+.cal-list b{color:var(--purple); margin-right:4px}
+
+/* Product page in the shop sheet */
+.shop-sheet.wide .shop-sheet-box{width:min(1040px,100%); background:#fff; padding:26px 22px calc(28px + env(safe-area-inset-bottom))}
+.shop-sheet.wide .shop-x{background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.pdp{display:grid; gap:22px}
+@media(min-width:820px){ .pdp{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:36px} }
+.pdp-gallery{display:grid; gap:10px; align-content:start}
+@media(min-width:820px){ .pdp-gallery{grid-template-columns:76px 1fr} .pdp-thumbs{flex-direction:column; order:0} }
+.pdp-thumbs{display:flex; gap:10px; order:1; overflow:auto; scrollbar-width:none}
+@media(min-width:820px){ .pdp-thumbs{max-height:560px} }
+.pdp-thumb{flex:none; width:64px; height:64px; border-radius:12px; border:2px solid transparent; background:#eee center/cover; cursor:pointer; padding:0}
+@media(min-width:820px){ .pdp-thumb{width:76px; height:92px} }
+.pdp-thumb[aria-pressed="true"]{border-color:#141210}
+.pdp-main{position:relative; aspect-ratio:4/5; border-radius:20px; background:#eeeeec center/cover no-repeat; display:flex; align-items:center; justify-content:center; font-weight:800; color:var(--muted); overflow:hidden}
+.pdp-arrow{position:absolute; top:50%; transform:translateY(-50%); width:42px; height:42px; border-radius:50%; border:0; background:rgba(255,255,255,.9); font-size:24px; line-height:1; cursor:pointer; box-shadow:0 1px 6px rgba(0,0,0,.2)}
+.pdp-arrow.l{left:12px} .pdp-arrow.r{right:12px}
+.pdp-info{display:flex; flex-direction:column; align-items:stretch; gap:0; padding-top:4px}
+.pdp-badge{align-self:flex-start; background:var(--bg-soft); border-radius:8px; padding:5px 10px; font-size:12px; font-weight:700; margin-bottom:12px}
+.pdp-title{font-family:'Archivo',sans-serif; font-weight:800; font-size:clamp(28px,4vw,40px); line-height:1.08; letter-spacing:-.02em; margin:0 0 14px; padding-right:40px}
+.pdp-price{font-size:30px; font-weight:800; margin-bottom:12px} .pdp-price.soon{font-size:18px; color:var(--muted)}
+.pdp-desc{color:#3a3834; line-height:1.55; margin:0}
+.pdp-hr{border:0; border-top:1px solid var(--line); margin:18px 0}
+.pdp-row{display:flex; justify-content:space-between; font-size:14px; margin:4px 0 10px}
+.pdp-sel{font-weight:600}
+.pdp-info .shop-sizes{margin-bottom:16px}
+.pdp-info .shop-sizes button{min-width:56px; border-radius:10px; padding:12px 16px}
+.pdp-info .shop-qty{align-self:flex-start; margin-bottom:18px}
+.pdp-add{display:flex; align-items:center; justify-content:center; gap:10px; width:100%; background:#141210; color:#fff; border:0; padding:17px 20px; font-size:17px; font-weight:700; border-radius:14px; cursor:pointer}
+.pdp-add .ic svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8}
+.pdp-buy{width:100%; margin-top:10px; border-radius:14px; padding:15px 20px; justify-content:center}
+.pdp-perks{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px; font-size:12px}
+.pdp-perks span{display:flex; gap:10px; align-items:center}
+.pdp-perks .ic svg{width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.6}
+.pdp-perks small{display:flex; flex-direction:column; color:var(--muted); line-height:1.3} .pdp-perks b{color:var(--text)}
+.pdp-tabs{margin-top:34px; border-top:1px solid var(--line); padding-top:6px}
+.pdp-tabbar{display:flex; gap:26px; border-bottom:1px solid var(--line)}
+.pdp-tabbar button{background:none; border:0; padding:14px 0; font:inherit; font-weight:600; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; margin-bottom:-1px}
+.pdp-tabbar button[aria-selected="true"]{color:var(--text); border-bottom-color:var(--text)}
+.pdp-pane{padding:18px 0 4px; line-height:1.6; max-width:640px} .pdp-pane p{margin:0 0 12px}
+.pdp-list{margin:0; padding-left:20px}
+.pdp-related{margin-top:30px} .pdp-h3{font-family:'Archivo',sans-serif; font-size:22px; font-weight:800; margin:0 0 14px}
+.pdp-rel-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:14px}
+@media(min-width:820px){ .pdp-rel-grid{grid-template-columns:repeat(4,1fr)} }
+.pdp-rel{display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; background:#fff; border:1px solid var(--line); border-radius:16px; padding:0 0 12px; overflow:hidden; cursor:pointer; font:inherit}
+.pdp-rel-img{width:100%; aspect-ratio:4/5; background:#eeeeec center/cover} .pdp-rel-name{padding:6px 12px 0; font-weight:600; font-size:14px} .pdp-rel-price{padding:0 12px; font-weight:800; font-size:14px}
+@media(min-width:820px){ .pdp-gallery.single{grid-template-columns:1fr} }
+.pdp-main{min-height:240px}

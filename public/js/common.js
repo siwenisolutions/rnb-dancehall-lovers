@@ -107,6 +107,7 @@
 
   // Line icons shown to the left of each menu item.
   var NAV_ICONS = {
+    home: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',
     ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
@@ -119,7 +120,7 @@
   function renderHeader() {
     var header = document.querySelector('header[data-site]');
     if (!header) return;
-    var links = [['/#tickets', t('nav_tickets'), 'ticket'], ['/#upcoming', t('nav_upcoming'), 'clock'], ['/events', t('nav_events'), 'calendar'], ['/gallery', t('nav_gallery'), 'image'], ['/shop', t('nav_shop'), 'bag'], ['/#experience', t('nav_experiences'), 'star']];
+    var links = [['/', t('nav_home') || 'Home', 'home'], ['/events', t('nav_events'), 'calendar'], ['/gallery', t('nav_gallery'), 'image'], ['/shop', t('nav_shop'), 'bag']];
     var nav = el('nav', { class: 'nav-links', id: 'navLinks' }, links.map(function (l) {
       var ic = el('span', { class: 'nav-ic', 'aria-hidden': 'true' });
       ic.innerHTML = '<svg viewBox="0 0 24 24">' + NAV_ICONS[l[2]] + '</svg>';
@@ -583,6 +584,14 @@
   var TK_KEY = 'rnb-ticket-buyer';
   var TICKET_HOSTS = /megaticket|quicket|computicket|webtickets|tixafrica|eventbrite|howler|sahwigate|ticketpro|ticketbox/i;
   function tkSaved() { try { return JSON.parse(localStorage.getItem(TK_KEY) || 'null'); } catch (e) { return null; } }
+  // Remembered for good: the server sets a long-lived cookie the first time details
+  // are given, so a returning buyer is never asked again, even after this browser
+  // clears its page storage.
+  if (!EDIT && !/^\/admin/.test(location.pathname) && !tkSaved()) {
+    fetch('/api/buyer', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (j && j.known) { try { localStorage.setItem(TK_KEY, JSON.stringify({ name: '', at: Date.now(), via: 'cookie' })); } catch (e) { /* private mode */ } }
+    }).catch(function () {});
+  }
   function isTicketLink(a) {
     if (!a || !a.href || a.hasAttribute('data-no-gate')) return false;
     if (a.hasAttribute('data-ticket')) return true;
@@ -646,7 +655,7 @@
       var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: news.checked, source: 'tickets', page: location.pathname, turnstile: check ? check.now() : '' };
       // Saved in the background; the buyer never waits for it and is never stopped by it.
       try { fetch('/api/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (err) { /* old browser */ }
-      try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
+      try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
       if (news.checked) setUpd({ done: Date.now() });
       close();
       if (isTicketSite(href)) setTimeout(function () { openTicketWindow(href); }, 240);
@@ -657,7 +666,7 @@
       el('div', { class: 'tk-eq', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i'), el('i')]),
       el('p', { class: 'upd-kicker', text: 'One quick step' }),
       el('h3', { id: 'tkTitle', class: 'display', text: 'Before your tickets' }),
-      el('p', { class: 'upd-sub', text: 'Tell us who’s coming, so we can send entry details and any changes to the event to your WhatsApp. You’ll only be asked once on this phone.' }),
+      el('p', { class: 'upd-sub', text: 'Tell us who’s coming, so we can send entry details and any changes to the event to your WhatsApp. You’ll only be asked once.' }),
       form
     ]);
     var wrapEl = el('div', { class: 'tk-wrap' }, [bg, box]);

@@ -16,6 +16,7 @@ const { stripHidden } = require('./security');
 const FIELDS = [
   // ---------- every page ----------
   { key: 'site_name', page: 'Every page', section: 'Footer', label: 'Website name', type: 'line', def: 'RnB Dancehall Lovers', client: true, hint: 'Used in the footer, the browser tab and when links are shared.' },
+  { key: 'nav_home', page: 'Every page', section: 'Menu', label: 'Menu: home', type: 'line', def: 'Home', client: true },
   { key: 'nav_tickets', page: 'Every page', section: 'Menu', label: 'Menu: tickets', type: 'line', def: 'Tickets', client: true },
   { key: 'nav_upcoming', page: 'Every page', section: 'Menu', label: 'Menu: upcoming', type: 'line', def: 'Upcoming', client: true },
   { key: 'nav_events', page: 'Every page', section: 'Menu', label: 'Menu: events', type: 'line', def: 'Events', client: true },

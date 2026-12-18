@@ -25,8 +25,57 @@
     events.forEach(function (ev) { list.appendChild(R.eventCard(ev)); });
   }
 
+  // ---------- calendar: every day an upcoming event is on ----------
+  var TZ = 'Africa/Harare';
+  function dayKey(iso) {
+    var p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+    return p; // 2026-12-31
+  }
+  function renderCalendar(events) {
+    var box = document.getElementById('cal'), section = document.getElementById('calendar');
+    if (!box || !events.length) return;
+    section.hidden = false;
+    var byDay = {};
+    events.forEach(function (ev) { (byDay[dayKey(ev.starts_at)] = byDay[dayKey(ev.starts_at)] || []).push(ev); });
+    var first = dayKey(events[0].starts_at).split('-'), last = dayKey(events[events.length - 1].starts_at).split('-');
+    var startIdx = +first[0] * 12 + (+first[1] - 1), endIdx = Math.max(+last[0] * 12 + (+last[1] - 1), startIdx);
+    var cur = startIdx;
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var todayKey = dayKey(new Date().toISOString());
+    function draw() {
+      var y = Math.floor(cur / 12), m = cur % 12;
+      box.textContent = '';
+      var prev = el('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Previous month', text: '‹', disabled: cur <= startIdx });
+      var next = el('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Next month', text: '›', disabled: cur >= endIdx });
+      prev.addEventListener('click', function () { cur--; draw(); });
+      next.addEventListener('click', function () { cur++; draw(); });
+      box.appendChild(el('div', { class: 'cal-head' }, [prev, el('b', { class: 'cal-title', text: names[m] + ' ' + y }), next]));
+      var grid = el('div', { class: 'cal-grid', role: 'grid' });
+      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) { grid.appendChild(el('span', { class: 'cal-dow', text: d })); });
+      var lead = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      for (var i = 0; i < lead; i++) grid.appendChild(el('span', { class: 'cal-day empty' }));
+      for (var d = 1; d <= days; d++) {
+        var key = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'), list = byDay[key];
+        var cls = 'cal-day' + (list ? ' has' : '') + (key === todayKey ? ' today' : '');
+        if (list) {
+          var a = el('a', { class: cls, href: '/events/' + list[0].id, title: list.map(function (e) { return e.title; }).join(', ') }, [el('span', { text: String(d) }), el('i', { 'aria-hidden': 'true' })]);
+          a.setAttribute('aria-label', d + ' ' + names[m] + ': ' + list.map(function (e) { return e.title; }).join(', '));
+          grid.appendChild(a);
+        } else grid.appendChild(el('span', { class: cls }, [el('span', { text: String(d) })]));
+      }
+      box.appendChild(grid);
+      var inMonth = events.filter(function (ev) { var k = dayKey(ev.starts_at).split('-'); return +k[0] === y && +k[1] - 1 === m; });
+      var legend = el('ul', { class: 'cal-list' }, inMonth.map(function (ev) {
+        return el('li', {}, [el('a', { href: '/events/' + ev.id }, [el('b', { text: R.fmtDay(ev.starts_at) + ' ' + R.fmtMonth(ev.starts_at) }), ' ' + ev.title + (ev.venue ? ' · ' + ev.venue : '')])]);
+      }));
+      if (inMonth.length) box.appendChild(legend);
+    }
+    draw();
+  }
+
   R.api('/api/events').then(function (data) {
     fill(document.getElementById('upcomingList'), data.upcoming, R.t('events_empty_upcoming'));
+    renderCalendar(data.upcoming);
   }).catch(function () {
     // Keep the list the server put in the page; only say so if there's none.
     ['upcomingList'].forEach(function (id) {

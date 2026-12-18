@@ -2003,28 +2003,34 @@
     });
     var body = $('ctBody');
     body.textContent = '';
+    var SRC = { order: 'Shop order', tickets: 'Ticket buyer', signup: 'Website signup' };
     rows.forEach(function (c) {
       var tr = document.createElement('tr');
       if (c.source !== 'order' && !c.seen) tr.className = 'ct-new';
-      function td(text, cls) { var d = document.createElement('td'); d.textContent = text || ''; if (cls) d.className = cls; tr.appendChild(d); return d; }
-      td(c.name, 'ct-name');
-      var wa = td('');
+      function cell() { var d = document.createElement('td'); tr.appendChild(d); return d; }
+      function badge(text, tone) { var b = document.createElement('span'); b.className = 'crm-badge ' + (tone || ''); b.textContent = text; return b; }
+      var who = cell(), box = document.createElement('div'), av = document.createElement('span'), nm = document.createElement('span');
+      box.className = 'crm-who'; av.className = 'crm-av'; av.textContent = (c.name || '?').trim().charAt(0).toUpperCase();
+      nm.className = 'crm-nm'; var b1 = document.createElement('b'); b1.textContent = c.name || '';
+      nm.appendChild(b1);
+      if (c.email) { var m = document.createElement('a'); m.href = 'mailto:' + c.email; m.textContent = c.email; nm.appendChild(m); }
+      box.appendChild(av); box.appendChild(nm); who.appendChild(box);
+      var wa = cell();
       if (c.phone) {
         var a = document.createElement('a');
         a.href = 'https://wa.me/' + (c.phone.charAt(0) === '+' ? c.phone.slice(1) : '263' + c.phone.replace(/^0/, ''));
         a.target = '_blank'; a.rel = 'noopener'; a.textContent = c.phone;
         wa.appendChild(a);
       }
-      var em = td('');
-      if (c.email) { var m = document.createElement('a'); m.href = 'mailto:' + c.email; m.textContent = c.email; em.appendChild(m); }
-      td({ order: 'Shop order', tickets: 'Ticket buyer' }[c.source] || 'Website');
-      td((c.interests || []).join(', '));
-      td(c.consent ? 'Agreed' : 'No', c.consent ? 'ct-yes' : 'ct-no');
-      td(fmtDate(c.created_at));
-      var act = td('');
+      cell().appendChild(badge(SRC[c.source] || 'Website', c.source === 'tickets' ? 'dark' : ''));
+      var it = cell(); it.className = 'crm-int';
+      (c.interests || []).forEach(function (i) { it.appendChild(badge(i)); });
+      cell().appendChild(badge(c.consent ? 'Agreed' : 'Not agreed', c.consent ? 'ok' : 'off'));
+      var added = cell(); added.textContent = fmtDate(c.created_at); added.className = 'crm-date';
+      var act = cell(); act.className = 'crm-act';
       if (c.id) {
         var del = document.createElement('button');
-        del.type = 'button'; del.className = 'btn btn-ghost btn-sm'; del.textContent = 'Remove';
+        del.type = 'button'; del.className = 'crm-del'; del.textContent = 'Remove';
         del.addEventListener('click', function () {
           if (!confirm('Remove ' + c.name + ' from your contacts? Do this when someone asks you to stop messaging them.')) return;
           call('DELETE', '/api/admin/contacts/' + c.id).then(function () { toast(c.name + ' removed'); loadContacts(); }).catch(function (err) { toast(err.message); });
@@ -2033,9 +2039,17 @@
       }
       body.appendChild(tr);
     });
-    function count(src) { return ctState.list.filter(function (c) { return c.source === src; }).length; }
-    $('ctCount').textContent = rows.length + ' shown · ' + count('signup') + ' website signups · ' + count('tickets') + ' ticket buyers · ' + count('order') + ' shop customers';
-    $('ctEmpty').hidden = ctState.list.length > 0;
+    var all = ctState.list, week = Date.now() - 7 * 864e5;
+    function count(src) { return all.filter(function (c) { return c.source === src; }).length; }
+    var agreed = all.filter(function (c) { return c.consent; }).length;
+    $('stAll').textContent = String(all.length);
+    $('stAllNote').textContent = count('signup') + ' signups · ' + count('order') + ' shop';
+    $('stTix').textContent = String(count('tickets'));
+    $('stAgree').textContent = String(agreed);
+    $('stAgreeNote').textContent = all.length ? Math.round(agreed / all.length * 100) + '% of everyone' : '';
+    $('stNew').textContent = String(all.filter(function (c) { return new Date(c.updated_at || c.created_at).getTime() > week; }).length);
+    $('ctCount').textContent = rows.length + ' shown';
+    $('ctEmpty').hidden = all.length > 0;
   }
   $('ctSearch').addEventListener('input', renderContacts);
   $$('#ctSeg button').forEach(function (b) {
