@@ -524,6 +524,107 @@ async function fillFromLatestEvent(out) {
   }
 }
 
+// ---------- the RnB Dancehall Lovers app ----------
+// Everything the app shows about the real events, in one answer: upcoming
+// events with their tickets (ticket types and prices read from Megaticket),
+// past events with their flyers and photos, the gallery, merch and contact
+// details. Public data only; the app (a separate site) reads it, so any site
+// may (no cookies are involved). Kept 2 minutes like the other public answers.
+const APP_PHOTOS = 40; // photos per event (the app links to the website for the rest)
+function appCors(req, res, next) {
+  res.set({ 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' });
+  next();
+}
+app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
+  const [settings, events, gallery, products] = await Promise.all([
+    getSettings(),
+    pool.query(`SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.description, e.ticket_url, e.tables_url,
+        (${UPCOMING}) AS upcoming,
+        ARRAY(SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.mime LIKE 'image/%' ORDER BY m.id) AS flyer_ids,
+        ARRAY(SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.mime LIKE 'image/%' AND m.in_bucket
+              ORDER BY (m.id = e.cover_media_id) DESC, m.created_at, m.id LIMIT ${APP_PHOTOS}) AS photo_ids,
+        (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.mime LIKE 'image/%') AS photo_count,
+        (SELECT min(m.created_at) FROM media m WHERE m.event_id = e.id AND m.category = 'flyer') AS flyers_at,
+        (SELECT min(m.created_at) FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer') AS photos_at
+       FROM events e ORDER BY e.starts_at`),
+    pool.query(`SELECT id, created_at FROM media WHERE event_id IS NULL AND category = 'gallery' AND mime LIKE 'image/%' AND in_bucket ORDER BY created_at, id LIMIT 60`),
+    pool.query(`SELECT p.id, p.name, p.description, p.price_cents, p.sizes, p.category, p.in_stock,
+        ARRAY(SELECT m.id FROM media m WHERE m.product_id = p.id ORDER BY m.created_at, m.id) AS photo_ids
+       FROM products p WHERE p.active ORDER BY p.sort, p.id`),
+  ]);
+  const out = events.rows.map((e) => ({
+    id: e.id, title: e.title, venue: e.venue, starts_at: e.starts_at, ends_at: e.ends_at, upcoming: e.upcoming,
+    description: String(e.description || '').slice(0, 1500), ticket_url: e.upcoming ? e.ticket_url : '', tables_url: e.upcoming ? e.tables_url : '',
+    flyer_ids: e.flyer_ids, photo_ids: e.photo_ids, photo_count: e.photo_count, flyers_at: e.flyers_at, photos_at: e.photos_at,
+    ...placeOf(e.venue, e.title, e.description),
+  }));
+  // Ticket types for the events on sale (at most 4 Megaticket pages are read).
+  await Promise.all(out.filter((e) => e.upcoming && /megaticket\.africa/i.test(e.ticket_url)).slice(0, 4).map(async (e) => {
+    e.tiers = await megaticket.ticketTiers(e.ticket_url);
+  }));
+  res.json({
+    site: {
+      name: 'RnB Dancehall Lovers', url: SITE_URL, hero_text: settings.hero_text, about_text: settings.about_text,
+      phone: settings.phone, email: settings.contact_email, address: settings.address,
+      instagram_url: settings.instagram_url, whatsapp_url: settings.whatsapp_url, facebook_url: settings.facebook_url, tiktok_url: settings.tiktok_url,
+    },
+    events: out,
+    gallery: gallery.rows.map((r) => ({ id: r.id, at: r.created_at })),
+    products: products.rows.map((p) => ({
+      id: p.id, name: p.name, description: p.description, price_cents: p.price_cents, category: p.category, in_stock: p.in_stock !== false,
+      sizes: String(p.sizes || '').split(/\n|,/).map((x) => x.trim()).filter(Boolean), photo_ids: p.photo_ids,
+    })),
+    generated_at: new Date().toISOString(),
+  });
+}));
+app.options('/api/app', appCors, (req, res) => {
+  res.set({ 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' }).status(204).end();
+});
+
+// ---------- ticket window ----------
+// Ticket buttons open the ticket site inside a window on this site, so people
+// pick tickets and pay without leaving. Only for these ticket sites, and only
+// when the ticket site allows being shown on other sites: some forbid it
+// (X-Frame-Options, or frame-ancestors in their Content-Security-Policy),
+// and then the button opens it in a new tab as before. Checked once per site
+// every 6 hours.
+const TICKET_SITES = /(^|\.)(megaticket\.africa|sahwigate\.com|quicket\.co\.za|computicket\.com|webtickets\.co\.za|tixafrica\.com|howler\.co\.za|ticketpro\.co\.za|eventbrite\.(com|co\.za|co\.uk))$/i;
+const frameChecks = new Map(); // host -> { frame, until }
+function frameAllowed(h) {
+  const fa = /(?:^|;)\s*frame-ancestors\s+([^;]*)/i.exec(h.get('content-security-policy') || '');
+  if (fa) return fa[1].trim().split(/\s+/).some((s) => s === '*' || s.toLowerCase() === 'https:');
+  return !/^\s*(deny|sameorigin|allow-from)/i.test(h.get('x-frame-options') || '');
+}
+async function ticketFrame(url) {
+  const host = url.hostname.toLowerCase();
+  const known = frameChecks.get(host);
+  if (known && known.until > Date.now()) return known.frame;
+  let frame = false;
+  let keepMs = 5 * 60 * 1000; // the site didn't answer: try again in 5 minutes
+  try {
+    const r = await fetch(url.href, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; RnBDancehallLoversWebsite/1.0)', Accept: 'text/html' },
+      redirect: 'follow', signal: AbortSignal.timeout(6000),
+    });
+    const end = new URL(r.url || url.href);
+    frame = r.ok && end.protocol === 'https:' && TICKET_SITES.test(end.hostname) && frameAllowed(r.headers);
+    keepMs = r.ok ? 6 * 3600 * 1000 : keepMs;
+    if (r.body) r.body.cancel().catch(() => {});
+  } catch (err) {
+    console.warn('[tickets] frame check failed for', host, err.message);
+  }
+  if (frameChecks.size > 200) frameChecks.clear();
+  frameChecks.set(host, { frame, until: Date.now() + keepMs });
+  return frame;
+}
+app.get('/api/ticket-frame', wrap(async (req, res) => {
+  let url;
+  try { url = new URL(String(req.query.url || '')); } catch (e) { return res.json({ frame: false }); }
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || !TICKET_SITES.test(url.hostname)) return res.json({ frame: false });
+  if (await security.limited('lookup', `frame:${clientIp(req)}`)) return res.json({ frame: false });
+  res.json({ frame: await ticketFrame(url) });
+}));
+
 app.get('/api/settings', wrap(async (req, res) => {
   res.json(await getSettings());
 }));

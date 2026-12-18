@@ -649,7 +649,8 @@
       try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
       if (news.checked) setUpd({ done: Date.now() });
       close();
-      goTo(href);
+      if (isTicketSite(href)) setTimeout(function () { openTicketWindow(href); }, 240);
+      else goTo(href);
     });
     var box = el('div', { class: 'tk-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tkTitle' }, [
       el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }),
@@ -668,27 +669,86 @@
     setTimeout(function () { name.focus({ preventScroll: true }); }, 60);
   }
 
-  // Someone opened a shared ticket link (…?tickets=1) and has already given
-  // their details: a single button, since browsers only open new tabs on a tap.
+  // Details already given on this phone: straight to the tickets.
   function openReady(href) {
-    if (tkOpen) return;
-    tkOpen = true;
-    var bg = el('div', { class: 'tk-bg' });
-    function close() { wrapEl.classList.remove('show'); document.body.style.overflow = ''; setTimeout(function () { wrapEl.remove(); tkOpen = false; }, 220); }
-    var go = el('a', { class: 'btn btn-primary btn-block tk-go', href: href, target: '_blank', rel: 'noopener', 'data-no-gate': '', text: 'Continue to tickets →', onclick: function () { setTimeout(close, 100); } });
-    var box = el('div', { class: 'tk-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tkTitle' }, [
-      el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }),
-      el('div', { class: 'tk-eq', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i'), el('i')]),
-      el('p', { class: 'upd-kicker', text: 'Your tickets' }),
-      el('h3', { id: 'tkTitle', class: 'display', text: 'Ready when you are' }),
-      el('p', { class: 'upd-sub', text: 'Tap below to choose your tickets.' }),
-      go
+    if (isTicketSite(href)) openTicketWindow(href);
+    else goTo(href);
+  }
+
+  // ---------- Ticket window ----------
+  // The ticket site (Megaticket and the other known ticket sites) opens in a
+  // window on this site: people pick their tickets and pay there (EcoCash,
+  // InnBucks, card…) without leaving. The server first checks that the ticket
+  // site allows being shown inside another site; when it doesn't, the window
+  // offers a button that opens it in a new tab instead.
+  function isTicketSite(href) {
+    try { var u = new URL(href, location.href); return u.protocol === 'https:' && u.host !== location.host && TICKET_HOSTS.test(u.host); } catch (e) { return false; }
+  }
+  var LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/></svg>';
+  var twOpen = false;
+  function openTicketWindow(href) {
+    if (twOpen) return;
+    twOpen = true;
+    var u = new URL(href, location.href);
+    var host = u.host.replace(/^www\./, '');
+    var label = /megaticket/i.test(host) ? 'Megaticket' : /sahwigate/i.test(host) ? 'Sahwigate' : host;
+    var loads = 0;
+    var lock = el('span', { class: 'tw-lock', 'aria-hidden': 'true' });
+    lock.innerHTML = LOCK;
+    var newTab = el('a', { class: 'tw-open', href: u.href, target: '_blank', rel: 'noopener', 'data-no-gate': '', text: 'New tab ↗', title: 'Open ' + label + ' in a new tab' });
+    var body = el('div', { class: 'tw-body' }, [
+      el('div', { class: 'tw-load', role: 'status' }, [el('span', { class: 'tw-spin', 'aria-hidden': 'true' }), 'Opening ' + label + '…'])
     ]);
-    var wrapEl = el('div', { class: 'tk-wrap' }, [bg, box]);
-    bg.addEventListener('click', close);
+    var box = el('div', { class: 'tw-box', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Tickets on ' + label }, [
+      el('div', { class: 'tw-bar' }, [
+        lock,
+        el('div', { class: 'tw-title' }, [el('b', { text: 'Tickets · ' + label }), el('small', { text: 'Secure checkout on ' + host })]),
+        newTab,
+        el('button', { type: 'button', class: 'tw-x', 'aria-label': 'Close tickets', text: '×', onclick: function () { close(true); } })
+      ]),
+      body,
+      el('p', { class: 'tw-foot' }, ['You’re buying on ' + label + ', the official ticket seller. Payment page not showing? ',
+        el('a', { href: u.href, target: '_blank', rel: 'noopener', 'data-no-gate': '', text: 'Open it in a new tab' }), '.'])
+    ]);
+    var bg = el('div', { class: 'tw-bg' });
+    var wrapEl = el('div', { class: 'tw-wrap' }, [bg, box]);
+    function onKey(e) { if (e.key === 'Escape') close(true); }
+    function onPop() { close(false); }
+    function close(fromButton) {
+      if (!twOpen) return;
+      twOpen = false;
+      window.removeEventListener('popstate', onPop);
+      document.removeEventListener('keydown', onKey);
+      // Take back the history step added on opening, unless the ticket site
+      // has moved on to other pages (then "back" would move inside it).
+      if (fromButton && loads <= 1 && history.state && history.state.rnbTickets) history.back();
+      wrapEl.classList.remove('show');
+      document.body.style.overflow = '';
+      setTimeout(function () { wrapEl.remove(); }, 220);
+    }
+    bg.addEventListener('click', function () { close(true); });
+    document.addEventListener('keydown', onKey);
+    // The phone's back button closes the window instead of leaving the site.
+    try { history.pushState({ rnbTickets: true }, ''); window.addEventListener('popstate', onPop); } catch (e) { /* old browser */ }
     document.body.appendChild(wrapEl);
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(function () { wrapEl.classList.add('show'); });
+
+    function fallback() {
+      body.textContent = '';
+      body.appendChild(el('div', { class: 'tw-fall' }, [
+        el('b', { text: label + ' opens in a new tab' }),
+        el('p', { text: 'This ticket site can’t be shown inside our website. Tap below to choose your tickets and pay there.' }),
+        el('a', { class: 'btn btn-primary', href: u.href, target: '_blank', rel: 'noopener', 'data-no-gate': '', text: 'Continue to ' + label + ' →', onclick: function () { setTimeout(function () { close(true); }, 150); } })
+      ]));
+    }
+    api('/api/ticket-frame?url=' + encodeURIComponent(u.href)).then(function (r) {
+      if (!twOpen) return;
+      if (!r || !r.frame) return fallback();
+      var frame = el('iframe', { class: 'tw-frame', src: u.href, title: 'Tickets on ' + label, allow: 'clipboard-write', referrerpolicy: 'strict-origin-when-cross-origin' });
+      frame.addEventListener('load', function () { loads += 1; body.classList.add('ready'); });
+      body.appendChild(frame);
+    }).catch(fallback);
   }
 
   // ---------- Ticket buttons: tickets, tables, copy link ----------
@@ -747,7 +807,8 @@
     document.addEventListener('click', function (e) {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target.closest && e.target.closest('a[href]');
-      if (!isTicketLink(a) || tkSaved()) return;
+      if (!isTicketLink(a)) return;
+      if (tkSaved() && !isTicketSite(a.href)) return; // another site: opens in a new tab as usual
       e.preventDefault();
       openTicketStep(a.href);
     });

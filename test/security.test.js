@@ -126,7 +126,8 @@ test('the Content Security Policy allows no inline scripts and only Cloudflare (
   const part = (name) => security.CSP.split(';').map((s) => s.trim()).find((s) => s.startsWith(name));
   assert.strictEqual(part('script-src'), "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com");
   assert.strictEqual(part('connect-src'), "connect-src 'self' https://cloudflareinsights.com");
-  assert.strictEqual(part('frame-src'), "frame-src 'self' https://challenges.cloudflare.com");
+  // https: for the ticket window (the ticket site and its payment pages); never http: or data:.
+  assert.strictEqual(part('frame-src'), "frame-src 'self' https://challenges.cloudflare.com https:");
   assert.ok(!security.CSP.includes('unsafe-eval'));
   assert.ok(!/script-src[^;]*unsafe-inline/.test(security.CSP));
   assert.ok(security.CSP.includes("object-src 'none'"));
@@ -206,3 +207,14 @@ test('Turnstile: when Cloudflare is unreachable, only failOpen forms go through'
   assert.strictEqual(await security.turnstile(tsReq('tok'), 'checkout', { failOpen: true }), true);
   assert.strictEqual(await security.turnstile(tsReq('tok'), 'admin_login'), false);
 }));
+
+test('ticket types are read from a Megaticket event page', () => {
+  const megaticket = require('../megaticket');
+  const html = '<dt>How much are tickets for R’n’B Shutdown NYE?</dt><dd>General P1 $15 (sold out), Lovers Package P1 $25 (2 tickets, sold out), VIP P1 $40 (sold out).</dd>';
+  assert.deepStrictEqual(megaticket.parseTiers(html), [
+    { name: 'General P1', price: 15, currency: 'USD', sold_out: true, note: '' },
+    { name: 'Lovers Package P1', price: 25, currency: 'USD', sold_out: true, note: '2 tickets' },
+    { name: 'VIP P1', price: 40, currency: 'USD', sold_out: true, note: '' },
+  ]);
+  assert.deepStrictEqual(megaticket.parseTiers('<p>About this event</p><p>Details soon.</p>'), []);
+});

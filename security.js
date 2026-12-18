@@ -35,7 +35,10 @@ const CSP = [
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   `connect-src 'self' ${ANALYTICS_CONNECT}`,
-  `frame-src 'self' ${TURNSTILE_ORIGIN}`,
+  // The ticket window shows the ticket site (Megaticket and others) inside the
+  // page, and that site then moves on to its payment pages (EcoCash, card
+  // checks by the buyer's bank…), which can't be listed in advance.
+  `frame-src 'self' ${TURNSTILE_ORIGIN} https:`,
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",

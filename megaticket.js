@@ -129,6 +129,47 @@ function parseEvent(html, slug) {
   };
 }
 
+// The ticket types on an event page, from its "How much are tickets for …?"
+// answer, e.g. "General P1 $15 (sold out), Lovers Package P1 $25 (2 tickets,
+// sold out), VIP P1 $40 (sold out)." → [{ name, price, currency, note, sold_out }].
+const CURRENCY = { $: 'USD', 'US$': 'USD', R: 'ZAR', '£': 'GBP', ZAR: 'ZAR', USD: 'USD' };
+function parseTiers(html) {
+  const lines = textLines(html);
+  const q = lines.findIndex((l) => /^How much are tickets\b/i.test(l));
+  if (q < 0 || !lines[q + 1]) return [];
+  const answer = lines[q + 1].replace(/\.\s*$/, '');
+  const out = [];
+  for (const part of answer.split(/,\s*(?![^()]*\))/)) {
+    const m = /^(.+?)\s+(US\$|\$|R|£|ZAR|USD)\s?(\d+(?:[.,]\d{1,2})?)(?:\s*\(([^)]*)\))?$/i.exec(part.trim());
+    const free = /^(.+?)\s+free(?:\s*\(([^)]*)\))?$/i.exec(part.trim());
+    if (m) {
+      const notes = (m[4] || '').split(/,\s*/).filter(Boolean);
+      out.push({
+        name: m[1].trim().slice(0, 80), price: Number(m[3].replace(',', '.')), currency: CURRENCY[m[2].toUpperCase()] || CURRENCY[m[2]] || 'USD',
+        sold_out: notes.some((n) => /sold\s*out/i.test(n)), note: notes.filter((n) => !/sold\s*out/i.test(n)).join(', ').slice(0, 80),
+      });
+    } else if (free) {
+      const notes = (free[2] || '').split(/,\s*/).filter(Boolean);
+      out.push({ name: free[1].trim().slice(0, 80), price: 0, currency: 'USD', sold_out: notes.some((n) => /sold\s*out/i.test(n)), note: '' });
+    }
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+// Ticket types for a Megaticket event link, read live (kept 20 minutes).
+const tierCache = new Map(); // slug -> { tiers, until }
+async function ticketTiers(url) {
+  const slug = slugOf(url);
+  if (!slug) return null;
+  const hit = tierCache.get(slug);
+  if (hit && hit.until > Date.now()) return hit.tiers;
+  let tiers = null;
+  try { tiers = parseTiers(await get(`${BASE}/events/${slug}`)); } catch (err) { console.warn('[megaticket] tiers:', err.message); }
+  if (tierCache.size > 100) tierCache.clear();
+  tierCache.set(slug, { tiers, until: Date.now() + (tiers ? 20 : 5) * 60 * 1000 });
+  return tiers;
+}
+
 function slugOf(url) {
   const m = /megaticket\.africa\/events\/([a-z0-9][a-z0-9-]*)/i.exec(String(url || ''));
   return m ? m[1].toLowerCase() : null;
@@ -293,4 +334,4 @@ async function due(now = new Date()) {
 }
 
 module.exports = {
-  movedToDay, check, lastResult, slots, due, configure, parseEvent, findSlugs };
+  movedToDay, check, lastResult, slots, due, configure, parseEvent, findSlugs, parseTiers, ticketTiers };

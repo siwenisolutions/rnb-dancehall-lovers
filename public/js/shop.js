@@ -227,15 +227,6 @@
     box.hidden = false;
   }
 
-  function quickAdd(p) {
-    if (!priced(p) || p.sizes.length > 1) { showItem(p); return; }
-    var size = p.sizes[0] || '';
-    var same = bag.filter(function (l) { return l.product_id === p.id && l.size === size; })[0];
-    if (same) same.qty = Math.min(20, same.qty + 1); else bag.push({ product_id: p.id, size: size, qty: 1 });
-    saveBag();
-    showBag(p.name + ' added.');
-  }
-
   function render() {
     grid.textContent = '';
     if (!shop.open || !shop.products.length) {
@@ -255,9 +246,9 @@
     }
     var delivery = tx('shop_delivery_short', '14 days');
     list.forEach(function (p) {
-      grid.appendChild(R.merchCard(p, { newest: newestId, delivery: delivery, onOpen: showItem, onAction: function (x) {
+      grid.appendChild(R.merchCard(p, { newest: newestId, delivery: delivery, actionText: tx('shop_buy', 'Buy'), onOpen: showItem, onAction: function (x) {
         if (!priced(x)) { window.open(enquireUrl(x), '_blank', 'noopener'); return; }
-        quickAdd(x);
+        showItem(x);
       } }));
     });
   }
@@ -305,14 +296,20 @@
     }
     var qtyText = el('span', { class: 'qty-n', text: '1' });
     function setQty(n) { qty = Math.max(1, Math.min(20, n)); qtyText.textContent = String(qty); }
-    var add = el('button', { class: 'btn btn-primary btn-block', type: 'button', text: tx('shop_add', 'Add to bag') + ' · ' + money(p.price_cents) });
-    add.addEventListener('click', function () {
-      if (p.sizes.length && !size) { msg.textContent = 'Choose your size first.'; msg.hidden = false; return; }
+    function putInBag() {
+      if (p.sizes.length && !size) { msg.textContent = 'Choose your size first.'; msg.hidden = false; return false; }
       var same = bag.filter(function (l) { return l.product_id === p.id && l.size === size; })[0];
       if (same) same.qty = Math.min(20, same.qty + qty);
       else bag.push({ product_id: p.id, size: size, qty: qty });
       saveBag();
-      showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.');
+      return true;
+    }
+    // Buy now: straight to checkout and payment. Add to bag: keep shopping.
+    var buy = el('button', { class: 'btn btn-primary btn-block', type: 'button', text: tx('shop_buy_now', 'Buy now') + ' · ' + money(p.price_cents) });
+    buy.addEventListener('click', function () { if (putInBag()) showCheckout(); });
+    var add = el('button', { class: 'btn btn-outline btn-block', type: 'button', text: tx('shop_add', 'Add to bag') });
+    add.addEventListener('click', function () {
+      if (putInBag()) showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.');
     });
     open([
       photoStrip(p),
@@ -327,6 +324,7 @@
         el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { setQty(qty + 1); } })
       ]),
       msg,
+      buy,
       add,
       deliveryNote()
     ]);

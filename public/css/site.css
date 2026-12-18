@@ -784,6 +784,39 @@ video.slide{width:100%; height:100%; object-fit:cover;}
 .tk-small{font-size:12px; color:var(--muted); text-align:center; line-height:1.45;}
 .tk-small a{text-decoration:underline; text-underline-offset:2px;}
 
+/* ---------- Ticket window (the ticket site inside this site) ---------- */
+.tw-wrap{position:fixed; inset:0; z-index:130; display:grid; place-items:center; padding:20px; opacity:0; transition:opacity .2s ease;}
+.tw-wrap.show{opacity:1;}
+.tw-bg{position:absolute; inset:0; background:rgba(20,18,16,.62); backdrop-filter:blur(4px);}
+.tw-box{position:relative; display:flex; flex-direction:column; width:min(980px, 100%); height:min(92vh, 900px); background:var(--bg); border-radius:22px; overflow:hidden; box-shadow:0 30px 80px rgba(20,18,16,.4); transform:translateY(18px) scale(.985); transition:transform .22s ease;}
+.tw-wrap.show .tw-box{transform:none;}
+.tw-bar{display:flex; align-items:center; gap:10px; padding:10px 10px 10px 16px; border-bottom:1px solid var(--line); background:var(--bg);}
+.tw-lock{flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:var(--lime, #aaff5f); color:#0a0a0f;}
+.tw-lock svg{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round;}
+.tw-title{flex:1; min-width:0; display:grid; line-height:1.2;}
+.tw-title b{font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.tw-title small{font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.tw-open{flex:none; font-size:13px; font-weight:700; padding:8px 12px; border-radius:999px; border:1px solid var(--line); color:var(--text); text-decoration:none;}
+.tw-open:hover{background:var(--bg-soft);}
+.tw-x{flex:none; width:38px; height:38px; border-radius:50%; border:0; background:var(--bg-soft); color:var(--text); font-size:24px; line-height:1; cursor:pointer;}
+.tw-body{position:relative; flex:1; min-height:0; background:#fff;}
+.tw-frame{position:absolute; inset:0; width:100%; height:100%; border:0; opacity:0; transition:opacity .25s ease;}
+.tw-body.ready .tw-frame{opacity:1;}
+.tw-load{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:var(--muted); font-weight:600; font-size:14px;}
+.tw-body.ready .tw-load{display:none;}
+.tw-spin{width:30px; height:30px; border-radius:50%; border:3px solid var(--line); border-top-color:var(--purple, #c11fd6); animation:spin .8s linear infinite;}
+.tw-fall{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:24px; text-align:center;}
+.tw-fall b{font-size:20px;}
+.tw-fall p{color:var(--muted); max-width:360px; font-size:14px; line-height:1.5; margin-bottom:6px;}
+.tw-foot{padding:8px 16px; font-size:12px; color:var(--muted); border-top:1px solid var(--line); background:var(--bg); line-height:1.4;}
+.tw-foot a{color:var(--text); text-decoration:underline; text-underline-offset:2px;}
+@media (max-width:640px){
+  .tw-wrap{padding:0;}
+  .tw-box{width:100%; height:100%; border-radius:0;}
+  .tw-open{padding:7px 10px;}
+}
+@media (prefers-reduced-motion:reduce){ .tw-spin{animation-duration:2s;} .tw-box{transition:none;} }
+
 /* ---------- Footer policy links ---------- */
 .footer-legal{display:flex; flex-wrap:wrap; gap:6px 18px;}
 .footer-legal a{color:inherit; text-decoration:underline; text-decoration-color:transparent; text-underline-offset:3px; transition:text-decoration-color .15s, color .15s;}

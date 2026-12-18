@@ -184,7 +184,7 @@
       var list = items.slice().sort(function (a, b) { return (a.in_stock === false) - (b.in_stock === false) || b.id - a.id; }).slice(0, 3);
       var newest = list[0] && list[0].in_stock !== false ? list[0].id : null;
       list.forEach(function (p) {
-        box.appendChild(R.merchCard(p, { newest: newest, actionText: 'Shop now' }));
+        box.appendChild(R.merchCard(p, { newest: newest, actionText: R.t('shop_buy') || 'Buy' }));
       });
       box.hidden = false;
     }).catch(function () { /* the pills still show */ });
