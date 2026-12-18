@@ -660,7 +660,8 @@ app.get('/api/photos', wrap(async (req, res) => {
   const params = [limit + 1, offset];
   // Gallery: every photo on the site (videos are not shown in the gallery).
   const filters = {
-    '': "m.mime LIKE 'image/%' AND m.category NOT IN ('flyer', 'product')",
+    '': "m.mime LIKE 'image/%' AND m.category <> 'product'",
+    banner: "m.mime LIKE 'image/%' AND m.category = 'flyer'",
     event: "m.category = 'event'",
     experience: "m.category = 'site' AND m.slot IN ('exp1', 'exp2', 'exp3')",
     gallery: "m.mime LIKE 'image/%' AND m.category NOT IN ('event', 'flyer', 'product') AND (m.slot IS NULL OR m.slot NOT IN ('exp1', 'exp2', 'exp3'))",

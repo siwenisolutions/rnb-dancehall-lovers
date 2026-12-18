@@ -37,19 +37,24 @@
     section.hidden = false;
     var byDay = {};
     events.forEach(function (ev) { (byDay[dayKey(ev.starts_at)] = byDay[dayKey(ev.starts_at)] || []).push(ev); });
-    var first = dayKey(events[0].starts_at).split('-'), last = dayKey(events[events.length - 1].starts_at).split('-');
-    var startIdx = +first[0] * 12 + (+first[1] - 1), endIdx = Math.max(+last[0] * 12 + (+last[1] - 1), startIdx);
-    var cur = startIdx;
     var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     var todayKey = dayKey(new Date().toISOString());
-    function draw() {
-      var y = Math.floor(cur / 12), m = cur % 12;
-      box.textContent = '';
-      var prev = el('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Previous month', text: '‹', disabled: cur <= startIdx });
-      var next = el('button', { type: 'button', class: 'cal-nav', 'aria-label': 'Next month', text: '›', disabled: cur >= endIdx });
-      prev.addEventListener('click', function () { cur--; draw(); });
-      next.addEventListener('click', function () { cur++; draw(); });
-      box.appendChild(el('div', { class: 'cal-head' }, [prev, el('b', { class: 'cal-title', text: names[m] + ' ' + y }), next]));
+    // Every month of the year on one page, December at the top and January at the bottom.
+    // A year that has events (or the current year) is shown in full; newer years sit above older ones.
+    var years = {}; years[+todayKey.slice(0, 4)] = 1;
+    events.forEach(function (ev) { years[+dayKey(ev.starts_at).slice(0, 4)] = 1; });
+    var yearList = Object.keys(years).map(Number).sort(function (a, b) { return b - a; });
+    box.textContent = '';
+    box.className = 'cal cal-year';
+    yearList.forEach(function (y) {
+      box.appendChild(el('h3', { class: 'cal-year-title', text: String(y) }));
+      var wrap = el('div', { class: 'cal-months' });
+      for (var m = 11; m >= 0; m--) wrap.appendChild(month(y, m));
+      box.appendChild(wrap);
+    });
+    function month(y, m) {
+      var card = el('div', { class: 'cal-month' });
+      card.appendChild(el('div', { class: 'cal-head' }, [el('b', { class: 'cal-title', text: names[m] })]));
       var grid = el('div', { class: 'cal-grid', role: 'grid' });
       ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) { grid.appendChild(el('span', { class: 'cal-dow', text: d })); });
       var lead = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
@@ -63,14 +68,13 @@
           grid.appendChild(a);
         } else grid.appendChild(el('span', { class: cls }, [el('span', { text: String(d) })]));
       }
-      box.appendChild(grid);
+      card.appendChild(grid);
       var inMonth = events.filter(function (ev) { var k = dayKey(ev.starts_at).split('-'); return +k[0] === y && +k[1] - 1 === m; });
-      var legend = el('ul', { class: 'cal-list' }, inMonth.map(function (ev) {
+      if (inMonth.length) card.appendChild(el('ul', { class: 'cal-list' }, inMonth.map(function (ev) {
         return el('li', {}, [el('a', { href: '/events/' + ev.id }, [el('b', { text: R.fmtDay(ev.starts_at) + ' ' + R.fmtMonth(ev.starts_at) }), ' ' + ev.title + (ev.venue ? ' · ' + ev.venue : '')])]);
-      }));
-      if (inMonth.length) box.appendChild(legend);
+      })));
+      return card;
     }
-    draw();
   }
 
   R.api('/api/events').then(function (data) {

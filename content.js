@@ -118,6 +118,7 @@ const FIELDS = [
   { key: 'gallery_tab_experience', page: 'Gallery page', section: 'Top of the page', label: 'Tab: the experience', type: 'line', def: 'The Experience' },
   { key: 'gallery_tab_event', page: 'Gallery page', section: 'Top of the page', label: 'Tab: event photos', type: 'line', def: 'Event photos' },
   { key: 'gallery_tab_highlights', page: 'Gallery page', section: 'Top of the page', label: 'Tab: highlights', type: 'line', def: 'Highlights' },
+  { key: 'gallery_tab_banners', page: 'Gallery page', section: 'Top of the page', label: 'Tab: event banners', type: 'line', def: 'Event banners' },
   { key: 'gallery_this_month', page: 'Gallery page', section: 'Photos', label: 'Heading for this month', type: 'line', def: 'This month', client: true },
   { key: 'gallery_last_month', page: 'Gallery page', section: 'Photos', label: 'Heading for last month', type: 'line', def: 'Last month', client: true },
   { key: 'photo_download', page: 'Gallery page', section: 'Photos', label: 'Photo viewer: download button', type: 'line', def: 'Download', client: true },
