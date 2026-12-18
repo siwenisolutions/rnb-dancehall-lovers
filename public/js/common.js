@@ -121,10 +121,20 @@
     var header = document.querySelector('header[data-site]');
     if (!header) return;
     var links = [['/', t('nav_home') || 'Home', 'home'], ['/events', t('nav_events'), 'calendar'], ['/gallery', t('nav_gallery'), 'image'], ['/shop', t('nav_shop'), 'bag']];
+    // The page you are on is marked in the menu (an event's own page counts
+    // as Events, a product page as Shop).
+    var path = location.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, '').replace(/\/+$/, '') || '/';
+    function isHere(href) {
+      if (href === '/') return path === '/';
+      if (href === '/events') return path === '/events' || path === '/event' || path.indexOf('/events/') === 0;
+      return path === href || path.indexOf(href + '/') === 0;
+    }
     var nav = el('nav', { class: 'nav-links', id: 'navLinks' }, links.map(function (l) {
       var ic = el('span', { class: 'nav-ic', 'aria-hidden': 'true' });
       ic.innerHTML = '<svg viewBox="0 0 24 24">' + NAV_ICONS[l[2]] + '</svg>';
-      return el('a', { href: l[0] }, [ic, el('span', { text: l[1] })]);
+      var a = el('a', { href: l[0] }, [ic, el('span', { text: l[1] })]);
+      if (isHere(l[0])) { a.classList.add('is-active'); a.setAttribute('aria-current', 'page'); }
+      return a;
     }));
     var burger = el('button', { class: 'burger', id: 'burgerBtn', 'aria-label': 'Toggle menu', 'aria-expanded': 'false' },
       [el('span'), el('span'), el('span')]);
@@ -141,7 +151,12 @@
       burger.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
     nav.querySelectorAll('a').forEach(function (a) {
-      a.addEventListener('click', function () {
+      a.addEventListener('click', function (e) {
+        // Move the marker to the tapped item straight away, so it shows where
+        // you are going while the next page loads.
+        if (!(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) {
+          nav.querySelectorAll('a').forEach(function (b) { b.classList.toggle('is-active', b === a); });
+        }
         nav.classList.remove('is-open');
         burger.classList.remove('is-open');
         burger.setAttribute('aria-expanded', 'false');

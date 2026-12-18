@@ -285,7 +285,7 @@ async function run(reason) {
           const buf = await get(new URL(ev.image, BASE).toString(), true);
           await hooks.assertRoom(buf.length, pool);
           const img = await processImage(buf);
-          const mediaId = await insertMedia({ category: 'event', caption: '', eventId, img, source: `megaticket:${slug}` }, pool);
+          const mediaId = await insertMedia({ category: 'event', caption: '', eventId, img, slot: 'poster', source: `megaticket:${slug}` }, pool);
           await pool.query('UPDATE events SET cover_media_id = $1 WHERE id = $2', [mediaId, eventId]);
         } catch (err) {
           console.warn(`[megaticket] flyer for ${slug}: ${err.message}`);

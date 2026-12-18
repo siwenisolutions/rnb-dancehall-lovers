@@ -259,13 +259,16 @@ function requireAdmin(req, res, next) {
 
 // photo_ids: up to 5 of the event's photos (cover first) for its slideshow card.
 // Flyers (category 'flyer', slot 'tickets' or 'tables') belong to an event
-// but are not among its photos.
+// but are not among its photos. Posters are event media with slot 'poster'
+// (the Poster box in the admin panel, or Megaticket's flyer): the current one
+// (the cover) leads the card, older ones that were replaced are left out.
 const eventColumns = `e.id, e.title, e.venue, e.starts_at, e.description, e.ticket_url, e.tables_url, e.cover_media_id,
   e.megaticket_slug, e.ends_at,
   (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.slot = 'tickets' ORDER BY m.id DESC LIMIT 1) AS tickets_flyer_id,
   (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.slot = 'tables' ORDER BY m.id DESC LIMIT 1) AS tables_flyer_id,
-  (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer') AS photo_count,
+  (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster') AS photo_count,
   ARRAY(SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer'
+          AND (m.slot IS DISTINCT FROM 'poster' OR m.id = e.cover_media_id)
         ORDER BY (m.id = e.cover_media_id) DESC, m.created_at, m.id LIMIT ${SLOT_MAX}) AS photo_ids`;
 // An event is shown until it ends: its end time, or 6 hours after it starts
 // when no end time is set. Once over it is taken off the website (home page,
@@ -478,10 +481,10 @@ async function fillFromLatestEvent(out) {
       WHERE m.event_id = (
         SELECT e.id FROM events e
          WHERE e.starts_at <= now()
-           AND EXISTS (SELECT 1 FROM media x WHERE x.event_id = e.id AND x.mime LIKE 'image/%' AND x.category <> 'flyer')
-         ORDER BY (SELECT count(*) FROM media x WHERE x.event_id = e.id AND x.mime LIKE 'image/%' AND x.category <> 'flyer' AND x.id IS DISTINCT FROM e.cover_media_id) >= 6 DESC,
+           AND EXISTS (SELECT 1 FROM media x WHERE x.event_id = e.id AND x.mime LIKE 'image/%' AND x.category <> 'flyer' AND x.slot IS DISTINCT FROM 'poster')
+         ORDER BY (SELECT count(*) FROM media x WHERE x.event_id = e.id AND x.mime LIKE 'image/%' AND x.category <> 'flyer' AND x.slot IS DISTINCT FROM 'poster' AND x.id IS DISTINCT FROM e.cover_media_id) >= 6 DESC,
                   e.starts_at DESC LIMIT 1)
-        AND m.mime LIKE 'image/%' AND m.category <> 'flyer'
+        AND m.mime LIKE 'image/%' AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster'
         AND m.id IS DISTINCT FROM (SELECT e2.cover_media_id FROM events e2 WHERE e2.id = m.event_id)
       ORDER BY m.id`);
   if (!rows.length) return;
@@ -647,7 +650,7 @@ app.get('/api/events/:id', wrap(async (req, res) => {
   const ev = await pool.query(`SELECT ${eventColumns}, (${UPCOMING}) AS is_upcoming FROM events e WHERE e.id = $1`, [id]);
   if (ev.rowCount === 0 || !ev.rows[0].is_upcoming) throw httpError(404, 'This event has finished.');
   const photos = await pool.query(
-    "SELECT id, caption, width, height FROM media WHERE event_id = $1 AND category <> 'flyer' ORDER BY created_at DESC, id DESC",
+    "SELECT id, caption, width, height FROM media WHERE event_id = $1 AND category <> 'flyer' AND slot IS DISTINCT FROM 'poster' ORDER BY created_at DESC, id DESC",
     [id]
   );
   res.json({ event: ev.rows[0], photos: photos.rows });
@@ -659,9 +662,12 @@ app.get('/api/photos', wrap(async (req, res) => {
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
   const params = [limit + 1, offset];
   // Gallery: every photo on the site (videos are not shown in the gallery).
+  // Never posters or flyers, and an event's photos only once the night has
+  // happened (before that, anything on it is promotion, not photos of the night).
+  const NOT_PROMO = "m.slot IS DISTINCT FROM 'poster' AND (m.event_id IS NULL OR e.starts_at <= now())";
   const filters = {
-    '': "m.mime LIKE 'image/%' AND m.category NOT IN ('flyer', 'product')",
-    event: "m.category = 'event'",
+    '': `m.mime LIKE 'image/%' AND m.category NOT IN ('flyer', 'product') AND ${NOT_PROMO}`,
+    event: `m.category = 'event' AND m.mime LIKE 'image/%' AND ${NOT_PROMO}`,
     experience: "m.category = 'site' AND m.slot IN ('exp1', 'exp2', 'exp3')",
     gallery: "m.mime LIKE 'image/%' AND m.category NOT IN ('event', 'flyer', 'product') AND (m.slot IS NULL OR m.slot NOT IN ('exp1', 'exp2', 'exp3'))",
   };
@@ -1166,7 +1172,9 @@ require('./shop')(app, admin, {
 require('./contacts')(app, admin, { pool, httpError, wrap, cleanText, parseId, clientIp });
 
 // Upload one or more photos. category=event requires event_id.
-// cover=1 (event only) makes the first uploaded photo the event's poster/cover.
+// cover=1 (event only, the Poster box) makes the first uploaded photo the
+// event's poster/cover and marks it slot 'poster', so it is never shown in the
+// gallery or among the event's photos.
 admin.post('/photos', upload.array('photos', 20), wrap(async (req, res) => {
   const files = req.files || [];
   if (files.length === 0) throw httpError(400, 'Choose at least one photo.');
@@ -1180,12 +1188,13 @@ admin.post('/photos', upload.array('photos', 20), wrap(async (req, res) => {
   }
   const caption = cleanText(req.body.caption, 200, 'Caption');
   await assertRoomFor(files.reduce((n, f) => n + f.size, 0));
+  const poster = !!eventId && req.body.cover === '1';
   const ids = [];
   for (const file of files) {
     const img = await processImage(file.buffer, file.thumb && file.thumb.buffer);
-    ids.push(await insertMedia({ category, caption, eventId, img }));
+    ids.push(await insertMedia({ category, caption, eventId, img, slot: poster && ids.length === 0 ? 'poster' : null }));
   }
-  if (eventId && req.body.cover === '1') {
+  if (poster) {
     await pool.query('UPDATE events SET cover_media_id = $1 WHERE id = $2', [ids[0], eventId]);
   } else if (eventId) {
     // First photo of an event without a cover becomes its cover automatically.
