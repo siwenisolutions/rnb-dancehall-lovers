@@ -122,9 +122,10 @@ test('scanner paths are recognised, real pages are not', () => {
   }
 });
 
-test('the Content Security Policy allows no inline scripts and only Turnstile from outside', () => {
+test('the Content Security Policy allows no inline scripts and only Cloudflare (Turnstile, Web Analytics) from outside', () => {
   const part = (name) => security.CSP.split(';').map((s) => s.trim()).find((s) => s.startsWith(name));
-  assert.strictEqual(part('script-src'), "script-src 'self' https://challenges.cloudflare.com");
+  assert.strictEqual(part('script-src'), "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com");
+  assert.strictEqual(part('connect-src'), "connect-src 'self' https://cloudflareinsights.com");
   assert.strictEqual(part('frame-src'), "frame-src 'self' https://challenges.cloudflare.com");
   assert.ok(!security.CSP.includes('unsafe-eval'));
   assert.ok(!/script-src[^;]*unsafe-inline/.test(security.CSP));

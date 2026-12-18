@@ -13,22 +13,28 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 
 // ---------- headers ----------
 
-// Scripts only from this website and Cloudflare Turnstile: no inline scripts.
+// Scripts only from this website, Cloudflare Turnstile and Cloudflare Web
+// Analytics: no inline scripts.
 // Styles allow inline style attributes (used across the pages) and Google
 // Fonts. Photos and videos come from this site; the admin panel previews
 // chosen files as blob: addresses and imported posters as data: addresses.
 // The admin panel shows the website inside a same-site frame (Website text),
 // so framing is allowed for this site only.
 const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+// Cloudflare Web Analytics (turned on for the zone) adds its beacon script to
+// every page and sends visit timings to cloudflareinsights.com.
+const ANALYTICS_SCRIPT = 'https://static.cloudflareinsights.com';
+const ANALYTICS_CONNECT = 'https://cloudflareinsights.com';
 const CSP = [
   "default-src 'self'",
-  // Cloudflare Turnstile (the bot check on forms) is the only outside script.
-  `script-src 'self' ${TURNSTILE_ORIGIN}`,
+  // Outside scripts: only Cloudflare Turnstile (the bot check on forms) and
+  // Cloudflare Web Analytics.
+  `script-src 'self' ${TURNSTILE_ORIGIN} ${ANALYTICS_SCRIPT}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
-  "connect-src 'self'",
+  `connect-src 'self' ${ANALYTICS_CONNECT}`,
   `frame-src 'self' ${TURNSTILE_ORIGIN}`,
   "worker-src 'self' blob:",
   "manifest-src 'self'",
