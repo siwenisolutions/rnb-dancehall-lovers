@@ -71,7 +71,7 @@
   }
 
   function select(cat) {
-    category = ['experience', 'event', 'gallery', 'banner'].indexOf(cat) >= 0 ? cat : '';
+    category = ['experience', 'event', 'gallery'].indexOf(cat) >= 0 ? cat : '';
     buttons.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.cat === category ? 'true' : 'false'); });
     var url = new URL(location.href);
     if (category) url.searchParams.set('category', category); else url.searchParams.delete('category');
