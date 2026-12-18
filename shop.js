@@ -13,6 +13,7 @@
 
 const crypto = require('crypto');
 const express = require('express');
+const security = require('./security');
 
 const PAYNOW_INIT = process.env.PAYNOW_INIT_URL || 'https://www.paynow.co.zw/interface/remotetransaction';
 const METHODS = { ecocash: 'EcoCash', innbucks: 'InnBucks' };
@@ -30,9 +31,11 @@ module.exports = function shop(app, admin, d) {
     const s = {};
     for (const r of rows) s[r.key.slice(1)] = r.value;
     const methods = (s.shop_methods || 'ecocash,innbucks').split(',').filter((m) => METHODS[m]);
+    // The key saved from the admin panel is stored encrypted (security.js).
+    const savedKey = s.shop_paynow_key ? await security.decryptSecret(s.shop_paynow_key) : '';
     return {
       paynowId: s.shop_paynow_id || process.env.PAYNOW_INTEGRATION_ID || '',
-      paynowKey: s.shop_paynow_key || process.env.PAYNOW_INTEGRATION_KEY || '',
+      paynowKey: savedKey || process.env.PAYNOW_INTEGRATION_KEY || '',
       paynowEmail: s.shop_paynow_email || process.env.PAYNOW_AUTH_EMAIL || '',
       manual: s.shop_manual_pay || '',
       methods: methods.length ? methods : ['ecocash'],
@@ -59,7 +62,26 @@ module.exports = function shop(app, admin, d) {
   }
   function verify(values, key) {
     // Paynow's hash covers its fields in the order it sent them.
-    return values.hash && values.hash.toUpperCase() === hash(values, key);
+    if (!values.hash || !key) return false;
+    const got = Buffer.from(String(values.hash).toUpperCase());
+    const want = Buffer.from(hash(values, key));
+    return got.length === want.length && crypto.timingSafeEqual(got, want);
+  }
+  // Paynow's poll address comes in Paynow's (hash-checked) answer; still,
+  // the server only ever calls Paynow itself with it.
+  function paynowAddress(url) {
+    try {
+      const u = new URL(url);
+      const init = new URL(PAYNOW_INIT);
+      return (u.protocol === 'https:' && /(^|\.)paynow\.co\.zw$/i.test(u.hostname)) || u.host === init.host;
+    } catch {
+      return false;
+    }
+  }
+  // The amount Paynow says was paid must cover the order.
+  function paidEnough(reply, order) {
+    const paid = Math.round(parseFloat(reply.amount) * 100);
+    return Number.isFinite(paid) && paid >= order.total_cents;
   }
   async function paynowPost(url, fields) {
     const res = await fetch(url, {
@@ -103,23 +125,34 @@ module.exports = function shop(app, admin, d) {
       await pool.query("UPDATE orders SET status = 'failed', error = $2, updated_at = now() WHERE id = $1", [order.id, msg.slice(0, 300)]);
       throw httpError(400, `Payment could not start: ${msg}`);
     }
-    if (!verify(reply, s.paynowKey)) throw httpError(502, 'The payment service sent an answer we couldn’t check. Please try again.');
+    if (!verify(reply, s.paynowKey)) {
+      security.log('paynow_bad_hash', { where: 'start', order: order.ref });
+      throw httpError(502, 'The payment service sent an answer we couldn’t check. Please try again.');
+    }
+    if (reply.pollurl && !paynowAddress(reply.pollurl)) {
+      security.log('paynow_bad_pollurl', { order: order.ref });
+      throw httpError(502, 'The payment service sent an answer we couldn’t check. Please try again.');
+    }
+    security.log('payment_started', { order: order.ref, method: order.pay_method, cents: order.total_cents });
     await pool.query(
       `UPDATE orders SET paynow_poll_url = $2, paynow_ref = $3, auth_code = $4, auth_expires = $5, updated_at = now() WHERE id = $1`,
       [order.id, reply.pollurl || null, reply.paynowreference || null, reply.authorizationcode || null, reply.authorizationexpires || null]);
   }
 
+  // Returns true when the order changed. A paid order never goes back to
+  // pending or cancelled, and a repeated "paid" message changes nothing.
   async function setPaid(id, status, paynowRef) {
-    await pool.query(
+    const r = await pool.query(
       `UPDATE orders SET status = $2, paynow_ref = COALESCE($3, paynow_ref), updated_at = now(),
               paid_at = CASE WHEN $2 = 'paid' AND paid_at IS NULL THEN now() ELSE paid_at END, seen = CASE WHEN $2 = 'paid' THEN false ELSE seen END
         WHERE id = $1 AND (status = 'pending' OR (status = 'failed' AND $2 = 'paid'))`, [id, status, paynowRef || null]);
+    return r.rowCount > 0;
   }
 
   // Ask Paynow how a pending order is doing (at most every 4 seconds per order).
   const lastPoll = new Map();
   async function poll(order) {
-    if (order.status !== 'pending' || !order.paynow_poll_url) return order;
+    if (order.status !== 'pending' || !order.paynow_poll_url || !paynowAddress(order.paynow_poll_url)) return order;
     const now = Date.now();
     if (now - (lastPoll.get(order.id) || 0) < 4000) return order;
     lastPoll.set(order.id, now);
@@ -127,10 +160,17 @@ module.exports = function shop(app, admin, d) {
     if (!paynowOn(s)) return order;
     try {
       const reply = parseReply(await paynowPost(order.paynow_poll_url, {}));
-      if (!verify(reply, s.paynowKey) || reply.reference !== order.ref) return order;
+      if (!verify(reply, s.paynowKey) || reply.reference !== order.ref) {
+        security.log('paynow_bad_hash', { where: 'poll', order: order.ref });
+        return order;
+      }
       const status = mapStatus(reply.status);
+      if (status === 'paid' && !paidEnough(reply, order)) {
+        security.log('paynow_short_payment', { order: order.ref, paid: reply.amount, cents: order.total_cents });
+        return order;
+      }
       if (status !== 'pending') {
-        await setPaid(order.id, status, reply.paynowreference);
+        if (await setPaid(order.id, status, reply.paynowreference)) security.log('payment_status', { order: order.ref, status, via: 'poll' });
         return (await pool.query('SELECT * FROM orders WHERE id = $1', [order.id])).rows[0];
       }
     } catch (err) {
@@ -182,7 +222,12 @@ module.exports = function shop(app, admin, d) {
   }
 
   app.post('/api/orders', ordersBody, wrap(async (req, res) => {
-    if (limitOrders(d.clientIp(req))) throw httpError(429, 'Too many orders from this phone. Please try again later.');
+    const ip = d.clientIp(req);
+    if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
+    if (limitOrders(ip) || await security.limited('orders', ip)) {
+      security.log('orders_rate_limited', { ip });
+      throw httpError(429, 'Too many orders from this phone. Please try again later.');
+    }
     const b = req.body || {};
     const s = await shopSettings();
     if (!s.open) throw httpError(400, 'The shop is closed at the moment.');
@@ -227,9 +272,15 @@ module.exports = function shop(app, admin, d) {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
       [ref, name, phone, email, city, address, note, JSON.stringify(items), total, online ? method : 'manual', payPhone]);
     const order = ins.rows[0];
+    security.log('order_created', { order: ref, cents: total, lines: items.length, ip });
     if (online) await startPayment(order, s);
     res.status(201).json(await orderView(ref));
   }));
+
+  function maskPhone(p) {
+    const v = String(p || '');
+    return v.length > 6 ? `${v.slice(0, 4)}•••${v.slice(-3)}` : v;
+  }
 
   async function orderView(ref) {
     const { rows } = await pool.query('SELECT * FROM orders WHERE ref = $1', [ref]);
@@ -238,7 +289,8 @@ module.exports = function shop(app, admin, d) {
     const s = await shopSettings();
     return {
       ref: o.ref, status: o.status, total_cents: o.total_cents, items: o.items, name: o.name,
-      pay_method: o.pay_method, method_name: METHODS[o.pay_method] || '', pay_phone: o.pay_phone,
+      // Anyone with the order link sees this page: only part of the number is shown.
+      pay_method: o.pay_method, method_name: METHODS[o.pay_method] || '', pay_phone: maskPhone(o.pay_phone),
       auth_code: o.status === 'pending' ? o.auth_code : null, auth_expires: o.status === 'pending' ? o.auth_expires : null,
       manual: o.pay_method === 'manual' ? s.manual : '', error: o.status === 'failed' ? o.error : null,
       created_at: o.created_at,
@@ -248,24 +300,41 @@ module.exports = function shop(app, admin, d) {
   // The order reference has 8 random characters, so it can't be guessed.
   app.get('/api/orders/:ref', wrap(async (req, res) => {
     const ref = String(req.params.ref || '');
+    // The order page checks every 5 seconds; guessing order numbers needs far more.
+    if (await security.limited('lookup', d.clientIp(req))) {
+      security.log('order_lookup_rate_limited', { ip: d.clientIp(req) });
+      throw httpError(429, 'Too many requests. Please wait a minute and refresh.');
+    }
     if (!/^RDL[0-9A-F]{8}$/.test(ref)) throw httpError(404, 'Order not found.');
     res.set('Cache-Control', 'no-store');
     res.json(await orderView(ref));
   }));
 
-  // Paynow's status update for an order.
+  // Paynow's status update for an order. The update is saved before Paynow
+  // gets its answer: on Workers, work left running after the answer has gone
+  // out can be stopped, which used to drop these updates.
   app.post('/api/paynow/result', express.text({ type: '*/*', limit: '10kb' }), wrap(async (req, res) => {
+    const done = () => res.type('text').send('ok'); // Paynow only needs to know the message arrived
     const s = await shopSettings();
     const reply = parseReply(req.body);
-    res.type('text').send('ok');
-    if (!paynowOn(s) || !verify(reply, s.paynowKey)) return console.warn('[shop] Paynow update with a wrong hash ignored');
-    const { rows } = await pool.query('SELECT id, total_cents FROM orders WHERE ref = $1', [reply.reference]);
-    if (!rows.length) return;
-    const status = mapStatus(reply.status);
-    if (status === 'paid' && Math.round(parseFloat(reply.amount) * 100) < rows[0].total_cents) {
-      return console.warn(`[shop] ${reply.reference}: paid amount ${reply.amount} is less than the order total`);
+    if (!paynowOn(s) || !verify(reply, s.paynowKey)) {
+      security.log('paynow_bad_hash', { where: 'result', ip: d.clientIp(req), reference: String(reply.reference || '').slice(0, 20) });
+      return done();
     }
-    if (status !== 'pending') await setPaid(rows[0].id, status, reply.paynowreference);
+    const { rows } = await pool.query('SELECT id, total_cents FROM orders WHERE ref = $1', [reply.reference]);
+    if (!rows.length) {
+      security.log('paynow_unknown_order', { reference: String(reply.reference || '').slice(0, 20) });
+      return done();
+    }
+    const status = mapStatus(reply.status);
+    if (status === 'paid' && !paidEnough(reply, rows[0])) {
+      security.log('paynow_short_payment', { order: reply.reference, paid: reply.amount, cents: rows[0].total_cents });
+      return done();
+    }
+    if (status !== 'pending' && await setPaid(rows[0].id, status, reply.paynowreference)) {
+      security.log('payment_status', { order: reply.reference, status, via: 'result' });
+    }
+    done();
   }));
 
   // ---------- admin: products ----------
@@ -280,7 +349,7 @@ module.exports = function shop(app, admin, d) {
       if (!(price > 0)) throw httpError(400, 'Type a price, e.g. 25 or 12.50 — or leave it empty for "Price coming soon".');
       if (price >= 100000000) throw httpError(400, 'That price is too high.');
     }
-    const sizes = String(b.sizes || '').split(/\n|,/).map((x) => x.trim().slice(0, 20)).filter(Boolean).slice(0, 15).join('\n');
+    const sizes = security.stripHidden(String(b.sizes || '')).split(/\n|,/).map((x) => x.trim().slice(0, 20)).filter(Boolean).slice(0, 15).join('\n');
     const category = CATEGORIES[b.category] ? b.category : '';
     const inStock = b.in_stock !== false && b.in_stock !== 'false';
     return { name, description: cleanText(b.description, 2000, 'Description'), price, sizes, active: b.active !== false && b.active !== 'false', category, inStock };
@@ -357,7 +426,9 @@ module.exports = function shop(app, admin, d) {
     if (b.paynow_key) {
       const v = cleanText(b.paynow_key, 100, 'Integration key');
       if (!/^[0-9a-f-]{20,60}$/i.test(v)) throw httpError(400, 'That doesn’t look like a Paynow integration key. Copy it again from Paynow.');
-      await set('shop_paynow_key', v);
+      // Stored encrypted: a copy of the database alone doesn't reveal it.
+      await set('shop_paynow_key', await security.encryptSecret(v));
+      security.log('paynow_key_changed', { admin: req.admin && req.admin.id });
     }
     if (b.clear_paynow === true) { await set('shop_paynow_id', ''); await set('shop_paynow_key', ''); }
     if ('paynow_email' in b) {

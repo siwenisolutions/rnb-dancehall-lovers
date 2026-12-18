@@ -28,7 +28,12 @@ const PORT = 3000;
 app.listen(PORT);
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
-const SECURITY = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin' };
+// Photos and videos: never run as a page, even if opened on their own.
+const SECURITY = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Content-Security-Policy': "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+};
 
 function jsonError(status, error) {
   return new Response(JSON.stringify({ error }), { status, headers: { 'Content-Type': 'application/json', ...SECURITY } });
@@ -108,6 +113,15 @@ async function serveMedia(request, url, ctx) {
   return withDownload(res, id, dl, wantJpg);
 }
 
+// Browsers remember to use HTTPS only for this host for a year (not for
+// other addresses on the domain: mail and cPanel still run on the old host).
+function withHsts(res, url) {
+  if (url.protocol !== 'https:' || res.headers.has('Strict-Transport-Security')) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('Strict-Transport-Security', 'max-age=31536000');
+  return out;
+}
+
 function withDownload(res, id, dl, jpg) {
   if (!dl) return res;
   const out = new Response(res.body, res);
@@ -148,8 +162,8 @@ export default {
       ctx.waitUntil(seedMerch(env).then(clearPublicCache).catch((err) => console.warn('[merch]', err.message)));
     }
     try {
-      if (url.pathname.startsWith('/media/')) return await serveMedia(request, url, ctx);
-      return await handleAsNodeRequest(PORT, request);
+      if (url.pathname.startsWith('/media/')) return withHsts(await serveMedia(request, url, ctx), url);
+      return withHsts(await handleAsNodeRequest(PORT, request), url);
     } catch (err) {
       console.error(`[${new Date().toISOString()}] ${request.method} ${url.pathname}`, err);
       return jsonError(500, 'Something went wrong on our side. Please try again.');

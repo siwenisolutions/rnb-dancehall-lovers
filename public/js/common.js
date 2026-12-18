@@ -15,7 +15,9 @@
   };
 
   // The admin panel's Website text preview (see edit-mode.js).
-  var EDIT = window.RNB_EDIT === true;
+  // The server marks the preview with <meta name="rnb-edit"> (no inline scripts: see the Content Security Policy).
+  var EDIT = !!document.querySelector('meta[name="rnb-edit"]');
+  window.RNB_EDIT = EDIT;
 
   // Count this page view (no cookies; see visits.js on the server).
   if (!EDIT) try {

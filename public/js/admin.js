@@ -250,7 +250,7 @@
     var btn = this.querySelector('button');
     busy(btn, true, 'Logging in…');
     var pw = $('password').value;
-    call('POST', '/api/admin/login', { email: $('loginEmail').value, password: pw, remember: $('loginRemember').checked }).then(function (r) {
+    call('POST', '/api/admin/login', { email: $('loginEmail').value, password: pw, remember: $('loginRemember').checked, website: $('loginWebsite').value }).then(function (r) {
       $('password').value = '';
       $('loginMsg').hidden = true;
       setMe(r);

@@ -40,11 +40,17 @@ The site runs as one Cloudflare Worker (`wrangler.jsonc`). It moved off Render i
   can sleep when nothing is happening.
 - Free plan limits that shaped the code: 100,000 Worker requests a day, ~10 ms CPU and 50 outside requests
   per request, 100 MB uploads, 128 MB memory.
-- Admin login is email + password (`admins` table, scrypt hashes, `auth.js`). On first start the account is created with the site's contact email (or `ADMIN_EMAIL`) and `ADMIN_PASSWORD` as a temporary password; the admin must choose their own password at first login. Changing the password, or "Log out everywhere", ends all other sessions. 5 wrong passwords lock the login for 15 minutes.
+- Admin login is email + password (`admins` table, scrypt hashes, `auth.js`). On first start the account is created with the site's contact email (or `ADMIN_EMAIL`) and `ADMIN_PASSWORD` as a temporary password; the admin must choose their own password at first login. Changing the password, or "Log out everywhere", ends all other sessions. 5 wrong passwords lock the login for 15 minutes, then 30 and 60 minutes if wrong passwords continue.
 - Forgotten password: add the secret `ADMIN_RESET_PASSWORD` in Cloudflare (10+ characters). At the next 6-hourly job it becomes a one-time temporary password for that account (or the one in `ADMIN_RESET_EMAIL`); the admin logs in with it and must choose a new one. Remove the secret afterwards; the same value is never applied twice.
 - Every fixed word on the public pages is editable in the admin panel (Text tab). Fields are defined in `content.js`; pages use `{{key}}` placeholders that the server fills before sending a page. Saved words live in `settings` as `c:<key>`.
 
 Public pages: `/` (home), `/events` (all events, upcoming and past), `/events/:id`, `/gallery`, `/shop`.
+
+## Security
+
+See [SECURITY.md](SECURITY.md): headers and Content Security Policy, rate limits, login protection, upload checks,
+Paynow checks and security logs (`security.js`), and what is still open. Pages must not contain inline scripts
+(`<script>` without `src`) or `on…=` attributes: the Content Security Policy blocks them, and a test checks for them.
 
 ## Deploying
 
@@ -65,7 +71,7 @@ Plain values in `wrangler.jsonc`: `NODE_ENV`, `AWS_REGION`, `AWS_ENDPOINT_URL_S3
 | `ADMIN_PASSWORD` | Secret | Only for a brand new database: temporary password for the very first login |
 | `ADMIN_RESET_PASSWORD` / `ADMIN_RESET_EMAIL` | Secret | Optional: one-time password reset, see above. Remove after use |
 | `GOOGLE_API_KEY` | Secret | Optional: Drive API key (better for very large folders) |
-| `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` / `PAYNOW_AUTH_EMAIL` | Secret | Optional: shop payments (can also be set in the admin panel) |
+| `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` / `PAYNOW_AUTH_EMAIL` | Secret | Optional: shop payments (can also be set in the admin panel, where the key is stored encrypted with `SESSION_SECRET`: changing `SESSION_SECRET` means entering the key again) |
 | `MEDIA_LIMIT_MB` | Text | Storage cap shown in the admin panel. Default `5120` (5 GB) |
 
 ## Run locally

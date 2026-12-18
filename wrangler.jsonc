@@ -24,6 +24,16 @@
   "kv_namespaces": [
     { "binding": "FLAGS" }
   ],
+  // Rate limits (security.js), counted by Cloudflare per visitor address in
+  // each Cloudflare location. namespace_id only
+  // has to be unique within this Cloudflare account.
+  "ratelimits": [
+    { "name": "RL_LOGIN", "namespace_id": "2401", "simple": { "limit": 10, "period": 60 } },
+    { "name": "RL_ORDERS", "namespace_id": "2402", "simple": { "limit": 5, "period": 60 } },
+    { "name": "RL_LOOKUP", "namespace_id": "2403", "simple": { "limit": 60, "period": 60 } },
+    { "name": "RL_FORMS", "namespace_id": "2404", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RL_BEACON", "namespace_id": "2405", "simple": { "limit": 120, "period": 60 } }
+  ],
   // Every 5 minutes: Drive import steps (only when there is work, see jobs.js),
   // Megaticket every 3 hours, tidy-up every 6 hours (worker.js).
   "triggers": { "crons": ["*/5 * * * *"] },

@@ -17,11 +17,16 @@ const { importPost } = require('./social');
 const megaticket = require('./megaticket');
 const auth = require('./auth');
 const content = require('./content');
+const security = require('./security');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const SESSION_HOURS = 12;
-const COOKIE = 'rnb_admin';
+// "__Host-" cookies can only be set by this exact address over HTTPS, so no
+// other address on the domain (app., api., the old mail host) can plant or
+// overwrite an admin login. Local testing runs on http, so it uses the plain name.
+const OLD_COOKIE = 'rnb_admin';
+const COOKIE = IS_PROD ? '__Host-rnb_admin' : OLD_COOKIE;
 // *_image settings are media ids, changed only through the thumbnail upload endpoint.
 const EDITABLE_SETTINGS = Object.keys(SETTING_DEFAULTS).filter((k) => !k.endsWith('_image'));
 // Uploads through /photos are event photos; website sections use /slots.
@@ -46,13 +51,14 @@ const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
 
+// Security headers on every page and API answer (security.js).
+app.use(security.headers);
+
+// Paths only scanners ask for (WordPress, PHP, .env, .git …): a plain 404 and a log line.
 app.use((req, res, next) => {
-  res.set({
-    'X-Content-Type-Options': 'nosniff',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'X-Frame-Options': 'SAMEORIGIN',
-  });
-  next();
+  if (!security.PROBE.test(req.path)) return next();
+  security.log('probe', { ip: clientIp(req), method: req.method, path: req.path.slice(0, 120), ua: (req.get('user-agent') || '').slice(0, 120) });
+  res.status(404).type('text').set('Cache-Control', 'no-store').send('Not found');
 });
 
 // Visitors' real addresses come from Cloudflare's CF-Connecting-IP header.
@@ -95,7 +101,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 function cleanText(value, max, field) {
   if (value === undefined || value === null) return '';
   if (typeof value !== 'string') throw httpError(400, `${field} must be text.`);
-  const v = value.trim();
+  const v = security.stripHidden(value).trim();
   if (v.length > max) throw httpError(400, `${field} is too long. Please shorten it to ${max} letters or fewer.`);
   return v;
 }
@@ -196,7 +202,10 @@ function setSessionCookie(res, value, maxAgeSeconds) {
     `Max-Age=${maxAgeSeconds}`,
   ];
   if (IS_PROD) parts.push('Secure');
-  res.set('Set-Cookie', parts.join('; '));
+  const cookies = [parts.join('; ')];
+  // Clear the login cookie under its old name (before "__Host-").
+  if (COOKIE !== OLD_COOKIE) cookies.push(`${OLD_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${IS_PROD ? '; Secure' : ''}`);
+  res.set('Set-Cookie', cookies);
 }
 
 // Brute-force guards: 10 failed logins per IP per 15 minutes, and an account
@@ -214,8 +223,12 @@ function recordFailure(ip) {
   if (!entry || entry.reset < now) failedLogins.set(ip, { count: 1, reset: now + 15 * 60 * 1000 });
   else entry.count += 1;
 }
+// Each further 5 wrong passwords locks for longer: 15, 30, then 60 minutes.
 const ACCOUNT_MAX_FAILS = 5;
-const LOCK_MINUTES = 15;
+function lockMinutes(fails) {
+  const round = Math.floor(fails / ACCOUNT_MAX_FAILS);
+  return Math.min(60, 15 * 2 ** Math.max(0, round - 1));
+}
 
 // Paths an admin may use before choosing their own password.
 const BEFORE_PASSWORD_CHANGE = new Set(['/account', '/account/password']);
@@ -223,13 +236,18 @@ const BEFORE_PASSWORD_CHANGE = new Set(['/account', '/account/password']);
 function requireAdmin(req, res, next) {
   // Writes must come from our own admin page (custom header can't be sent cross-site
   // without a CORS preflight, which we never allow). SameSite=Strict covers the rest.
-  if (req.method !== 'GET' && req.get('X-RNB-Admin') !== '1') {
+  if (req.method !== 'GET' && (req.get('X-RNB-Admin') !== '1' || security.crossSite(req))) {
+    security.log('admin_blocked', { ip: clientIp(req), method: req.method, path: req.path });
     return next(httpError(403, 'Request blocked.'));
   }
   currentAdmin(req).then((a) => {
     if (!a) return next(httpError(401, 'Please log in again.'));
     req.admin = a;
-    if (req.method !== 'GET') res.on('finish', clearPublicCache);
+    if (req.method !== 'GET') {
+      res.on('finish', clearPublicCache);
+      // Who changed what, and when (Cloudflare Workers Logs).
+      res.on('finish', () => security.log('admin_change', { admin: a.id, method: req.method, path: req.path, status: res.statusCode, ip: clientIp(req) }));
+    }
     if (a.must_change && !BEFORE_PASSWORD_CHANGE.has(req.path)) {
       return next(Object.assign(httpError(403, 'Please choose your own password first.'), { code: 'must_change' }));
     }
@@ -374,13 +392,36 @@ function cachedApi(req, res, next) {
 app.use(['/api/home', '/api/settings', '/api/events', '/api/photos', '/api/shop'], cachedApi);
 
 // A page view, sent by the visitor's browser (see common.js). Admins are not counted.
-app.post('/api/hit', express.text({ type: '*/*', limit: '2kb' }), (req, res) => {
+// (Checks run before answering: on Workers, work after the answer can be stopped.)
+app.post('/api/hit', express.text({ type: '*/*', limit: '2kb' }), wrap(async (req, res) => {
+  const skip = readCookie(req, COOKIE) || security.crossSite(req) || await security.limited('beacon', clientIp(req));
   res.status(204).end();
-  if (readCookie(req, COOKIE)) return;
+  if (skip) return;
   let body = {};
   try { body = JSON.parse(req.body || '{}'); } catch { return; }
   visits.record({ ip: clientIp(req), ua: req.get('user-agent') || '', path: body.p, ref: body.r, host: req.hostname });
-});
+}));
+
+// Content Security Policy violation reports from browsers: logged, so a
+// blocked script (an attack, or a page we broke) shows up in Workers Logs.
+app.post('/api/csp-report', express.json({ type: ['application/csp-report', 'application/reports+json', 'application/json'], limit: '8kb' }), wrap(async (req, res) => {
+  const skip = await security.limited('beacon', `csp:${clientIp(req)}`);
+  res.status(204).end();
+  if (skip) return;
+  const r = (req.body && (req.body['csp-report'] || (Array.isArray(req.body) && req.body[0] && req.body[0].body))) || {};
+  const pick = (v) => String(v || '').slice(0, 200);
+  security.log('csp_violation', {
+    page: pick(r['document-uri'] || r.documentURL), blocked: pick(r['blocked-uri'] || r.blockedURL),
+    directive: pick(r['effective-directive'] || r['violated-directive'] || r.effectiveDirective), ip: clientIp(req),
+  });
+}));
+
+// How to report a security problem (https://securitytxt.org).
+app.get('/.well-known/security.txt', wrap(async (req, res) => {
+  const settings = await getSettings().catch(() => SETTING_DEFAULTS);
+  res.type('text/plain').set('Cache-Control', 'public, max-age=86400')
+    .send(security.securityTxt(SITE_URL, settings.contact_email || SETTING_DEFAULTS.contact_email));
+}));
 
 app.get('/api/home', wrap(async (req, res) => {
   const [settings, upcoming, past, slots] = await Promise.all([
@@ -530,37 +571,52 @@ app.get('/api/photos', wrap(async (req, res) => {
 // ---------- admin API ----------
 
 app.post('/api/admin/login', express.json({ limit: '10kb' }), wrap(async (req, res) => {
-  if (tooManyAttempts(clientIp(req))) throw httpError(429, 'Too many attempts. Try again in 15 minutes.');
+  const ip = clientIp(req);
+  if (req.get('X-RNB-Admin') !== '1' || security.crossSite(req)) throw httpError(403, 'Request blocked.');
+  if (tooManyAttempts(ip) || await security.limited('login', ip)) {
+    security.log('login_rate_limited', { ip });
+    throw httpError(429, 'Too many attempts. Try again in 15 minutes.');
+  }
   const body = req.body || {};
   const email = auth.normaliseEmail(body.email);
-  const password = typeof body.password === 'string' ? body.password : '';
-  const { rows } = await pool.query('SELECT * FROM admins WHERE email = $1', [email]);
+  const password = typeof body.password === 'string' ? body.password.slice(0, 1000) : '';
+  // Hidden "website" box on the login form: people never see it, bots fill it in.
+  const bot = typeof body.website === 'string' && body.website !== '';
+  const { rows } = bot ? { rows: [] } : await pool.query('SELECT * FROM admins WHERE email = $1', [email]);
   const a = rows[0];
   if (a && a.locked_until && new Date(a.locked_until) > new Date()) {
-    throw httpError(429, `Too many wrong passwords. This login is locked for ${Math.ceil((new Date(a.locked_until) - Date.now()) / 60000)} more minutes.`);
+    security.log('login_locked', { ip, admin: a.id });
+    throw httpError(429, 'Too many wrong passwords. For your safety this login is paused for a few minutes. Please try again later.');
   }
   const ok = await auth.verifyPassword(password, a && a.password_hash);
   if (a && ok && a.expires_at && new Date(a.expires_at) < new Date()) {
+    security.log('login_expired', { ip, admin: a.id });
     throw httpError(401, 'This temporary login has expired. Ask Siweni Innovative Solutions for a new one.');
   }
   if (!a || !ok) {
-    recordFailure(clientIp(req));
+    recordFailure(ip);
     if (a) {
+      const fails = (a.failed_logins || 0) + 1;
+      const lock = fails % ACCOUNT_MAX_FAILS === 0 ? lockMinutes(fails) : 0;
       await pool.query(
         `UPDATE admins SET failed_logins = failed_logins + 1,
-           locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + make_interval(mins => $3) ELSE locked_until END
-         WHERE id = $1`, [a.id, ACCOUNT_MAX_FAILS, LOCK_MINUTES]);
+           locked_until = CASE WHEN $2 > 0 THEN now() + make_interval(mins => $2) ELSE locked_until END
+         WHERE id = $1`, [a.id, lock]);
+      if (lock) security.log('login_lockout', { ip, admin: a.id, minutes: lock, fails });
     }
+    security.log('login_failed', { ip, known: !!a, bot });
     throw httpError(401, 'Wrong email or password.');
   }
-  failedLogins.delete(clientIp(req));
+  failedLogins.delete(ip);
   await pool.query('UPDATE admins SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [a.id]);
+  security.log('login_ok', { ip, admin: a.id, previous_failures: a.failed_logins || 0 });
   const sess = makeSession(a, body.remember === true);
   setSessionCookie(res, sess.value, sess.maxAge);
   res.json({ ok: true, mustChange: a.must_change, email: a.email, name: a.name, temporary: !!a.expires_at, expiresAt: a.expires_at });
 }));
 
 app.post('/api/admin/logout', (req, res) => {
+  if (security.crossSite(req)) return res.status(403).json({ error: 'Request blocked.' });
   setSessionCookie(res, '', 0);
   res.json({ ok: true });
 });
@@ -1217,7 +1273,7 @@ function sendPage(res, file, status = 200) {
     const json = JSON.stringify(content.clientText(saved)).replace(/</g, '\\u003c');
     let out = content.fillPage(html, saved, { edit })
       .replace('<section class="hero"><!--HERO_MEDIA-->', hero ? `<section class="hero has-slides">${hero}` : '<section class="hero">')
-      .replace('<script src="/js/common.js', `<script id="rnb-text" type="application/json">${json}</script>\n${edit ? '<script>window.RNB_EDIT = true;</script>\n' : ''}<script src="/js/common.js`);
+      .replace('<script src="/js/common.js', `<script id="rnb-text" type="application/json">${json}</script>\n<script src="/js/common.js`);
     if (head) {
       const e = seo.esc;
       let extra = head.tags.join('\n');
@@ -1238,7 +1294,7 @@ function sendPage(res, file, status = 200) {
     }
     if (edit) {
       out = out.replace('</body>', `<script src="/js/edit-mode.js?v=${assetVersion('/js/edit-mode.js')}"></script>\n</body>`)
-        .replace('<head>', '<head>\n<meta name="robots" content="noindex">');
+        .replace('<head>', '<head>\n<meta name="robots" content="noindex">\n<meta name="rnb-edit" content="1">');
     }
     res.status(status).set('Cache-Control', 'no-cache').type('html').send(out);
   });

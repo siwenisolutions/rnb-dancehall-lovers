@@ -707,3 +707,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .btn-sm .bi svg{width:14px; height:14px;}
 .link-btn .bi{margin-right:6px;} .link-btn .bi svg{width:14px; height:14px;}
 .nav-pill [role="tab"] .bi{margin-right:6px;} .nav-pill [role="tab"] .bi svg{width:15px; height:15px;}
+
+/* Hidden box on the login form that only bots fill in (see server.js login). */
+.hp-trap { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; opacity: 0; pointer-events: none; }

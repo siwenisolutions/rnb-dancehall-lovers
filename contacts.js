@@ -13,6 +13,7 @@
 // contact when someone asks to be removed.
 
 const express = require('express');
+const security = require('./security');
 
 const CONSENT_TEXT = 'I agree to receive event news and offers from RnB Dancehall Lovers by WhatsApp or email. I can ask to stop at any time.';
 const INTERESTS = ['events', 'tickets', 'merch', 'photos'];
@@ -50,8 +51,16 @@ module.exports = function contacts(app, admin, d) {
 
   app.post('/api/contacts', express.json({ limit: '4kb' }), wrap(async (req, res) => {
     const b = req.body || {};
-    if (b.website) return res.json({ ok: true }); // honeypot field: bots fill it, people never see it
-    if (limited(d.clientIp(req), b.source === 'tickets' ? 60 : 8)) throw httpError(429, 'Thanks! You have already signed up from this device.');
+    const ip = d.clientIp(req);
+    if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
+    if (b.website) { // honeypot field: bots fill it, people never see it
+      security.log('bot_trap', { form: 'contacts', ip });
+      return res.json({ ok: true });
+    }
+    if (limited(ip, b.source === 'tickets' ? 60 : 8) || await security.limited('forms', ip)) {
+      security.log('forms_rate_limited', { ip });
+      throw httpError(429, 'Thanks! You have already signed up from this device.');
+    }
     const name = cleanText(b.name, 80, 'Name');
     if (!name) throw httpError(400, 'Please add your name.');
     const phone = cleanPhone(b.phone);

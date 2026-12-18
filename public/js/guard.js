@@ -8,6 +8,12 @@
   'use strict';
   if (typeof document === 'undefined' || window.__rnbGuard) return;
   window.__rnbGuard = true;
+
+  // Scammers ask people to paste code here to take over their accounts ("self-XSS").
+  try {
+    console.log('%cStop!', 'color:#e5246b;font-size:40px;font-weight:800;');
+    console.log('%cThis is a browser feature for developers. If someone told you to copy and paste something here, it is a scam: it can give them your login or your money. Close this window.', 'font-size:15px;');
+  } catch (e) { /* no console */ }
   var ua = navigator.userAgent || '', platform = navigator.platform || '';
   // iPhone, iPod, iPad (an iPad asks for the desktop site and says "Macintosh", but has a touch screen)
   var appleMobile = /iPhone|iPad|iPod/i.test(ua) || /iPhone|iPad|iPod/i.test(platform) ||

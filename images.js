@@ -7,6 +7,8 @@
 // Cloudflare Images when the IMAGES binding is there (free plan: 5,000 a
 // month), else kept as they are.
 
+const { stripMetadata } = require('./security');
+
 const FULL_PX = 1600, FULL_Q = 74, THUMB_PX = 640, THUMB_Q = 66;
 const MAX_INPUT = 20 * 1024 * 1024;
 
@@ -108,7 +110,7 @@ async function processImage(buffer, thumbBuffer) {
   if (thumbBuffer && thumbBuffer.length && formatOf(thumbBuffer) && (fmt === 'webp' || fmt === 'jpeg')) {
     const size = sizeOf(buffer);
     if (!size) throw bad();
-    return { mime: MIME[fmt], width: size.width, height: size.height, data: buffer, thumb: thumbBuffer };
+    return { mime: MIME[fmt], width: size.width, height: size.height, data: stripMetadata(buffer), thumb: stripMetadata(thumbBuffer) };
   }
   const full = await shrink(buffer, FULL_PX, FULL_Q);
   if (full) {
@@ -120,7 +122,9 @@ async function processImage(buffer, thumbBuffer) {
   if (!['jpeg', 'png', 'webp', 'gif'].includes(fmt)) throw bad();
   const size = sizeOf(buffer);
   if (!size) throw bad();
-  return { mime: MIME[fmt], width: size.width, height: size.height, data: buffer, thumb: buffer };
+  // Kept as uploaded: take out hidden details such as the GPS location first.
+  const clean = stripMetadata(buffer);
+  return { mime: MIME[fmt], width: size.width, height: size.height, data: clean, thumb: clean };
 }
 
 // Returns the video type if the file really is an MP4/MOV or WebM video, else null.

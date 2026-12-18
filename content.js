@@ -1,4 +1,5 @@
 'use strict';
+const { stripHidden } = require('./security');
 // Every piece of fixed text on the public website, editable from the admin
 // panel (Website text). Pages refer to a field as {{key}}; the server fills
 // in the client's wording (or the default below) before sending the page.
@@ -259,7 +260,7 @@ function clientText(saved) {
 // or throws with a message for the person.
 function clean(field, value) {
   if (typeof value !== 'string') throw Object.assign(new Error(`${field.label}: please type some text.`), { status: 400 });
-  let v = value.replace(/\r\n?/g, '\n');
+  let v = stripHidden(value).replace(/\r\n?/g, '\n');
   if (field.type === 'line') v = v.replace(/\s*\n\s*/g, ' ');
   v = v.split('\n').map((l) => l.replace(/[ \t]+$/g, '')).join('\n').trim();
   if (v.length > MAX[field.type]) {
