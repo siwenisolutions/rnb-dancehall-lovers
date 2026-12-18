@@ -1157,3 +1157,8 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 .cal-month .cal-list li{border-bottom:1px solid var(--line)}
 .cal-month .cal-list a{background:none; border:0; border-radius:0; padding:11px 0 11px 12px; border-left:3px solid var(--purple); margin:8px 0; font-size:15px}
 .cal-month .cal-list b{display:block; color:var(--muted); font-weight:600; font-size:12px; margin:0 0 2px}
+/* keep the site header (menu bar) visible above the full-screen product page */
+.shop-sheet.wide{z-index:45}
+.shop-sheet.wide .shop-sheet-box{padding-top:calc(96px + 14px)}
+.shop-sheet.wide .shop-x{top:104px}
+body:has(.shop-sheet.wide) header{background:#fff}
