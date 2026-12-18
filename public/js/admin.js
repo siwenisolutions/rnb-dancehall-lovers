@@ -178,11 +178,15 @@
 
   var me = { email: '', name: '' };
   var lastPassword = ''; // kept in memory only, for the "choose your password" step right after logging in
+  // Bot check on the login form (public/js/turnstile.js), started when the
+  // login is first shown.
+  var loginCheck = null;
   function showLogin() {
     loadLoginBg();
     $('appView').hidden = true;
     $('setPwView').hidden = true;
     $('loginView').hidden = false;
+    if (!loginCheck && window.RnbCheck) loginCheck = window.RnbCheck.attach($('loginCheck'), 'admin_login');
     setTimeout(function () { ($('loginEmail').value ? $('password') : $('loginEmail')).focus(); }, 50);
   }
   function showSetPassword(knowCurrent) {
@@ -250,14 +254,16 @@
     var btn = this.querySelector('button');
     busy(btn, true, 'Logging in…');
     var pw = $('password').value;
-    call('POST', '/api/admin/login', { email: $('loginEmail').value, password: pw, remember: $('loginRemember').checked, website: $('loginWebsite').value }).then(function (r) {
+    (loginCheck ? loginCheck.token(8000) : Promise.resolve('')).then(function (t) {
+      return call('POST', '/api/admin/login', { email: $('loginEmail').value, password: pw, remember: $('loginRemember').checked, website: $('loginWebsite').value, turnstile: t });
+    }).then(function (r) {
       $('password').value = '';
       $('loginMsg').hidden = true;
       setMe(r);
       try { localStorage.setItem('rnbLoginEmail', me.email); } catch (e2) { /* ignore */ }
       if (r.mustChange) { lastPassword = pw; showSetPassword(true); } else showApp();
     }).catch(function (err) { say($('loginMsg'), err.message, false); })
-      .then(function () { busy(btn, false); });
+      .then(function () { busy(btn, false); if (loginCheck) loginCheck.reset(); });
   });
 
   $('logoutBtn').addEventListener('click', function (e) {

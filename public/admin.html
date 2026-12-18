@@ -31,6 +31,7 @@
       </div>
       <input type="text" id="loginWebsite" name="website" class="hp-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="check login-remember"><input type="checkbox" id="loginRemember"> Keep me logged in on this device for 30 days</label>
+      <div class="ts-box" id="loginCheck"></div>
       <button class="btn btn-dark btn-block" type="submit">Log in</button>
       <div class="msg err" id="loginMsg" hidden></div>
       <button type="button" class="link-btn" id="forgotBtn">Forgot your password?</button>
@@ -769,6 +770,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
+<script src="/js/turnstile.js"></script>
 <script src="/js/admin.js"></script>
 </body>
 </html>

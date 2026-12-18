@@ -61,6 +61,9 @@ module.exports = function contacts(app, admin, d) {
       security.log('forms_rate_limited', { ip });
       throw httpError(429, 'Thanks! You have already signed up from this device.');
     }
+    if (!await security.turnstile(req, b.source === 'tickets' ? 'tickets' : 'signup', { ip, failOpen: true })) {
+      throw httpError(403, security.TURNSTILE_MESSAGE);
+    }
     const name = cleanText(b.name, 80, 'Name');
     if (!name) throw httpError(400, 'Please add your name.');
     const phone = cleanPhone(b.phone);

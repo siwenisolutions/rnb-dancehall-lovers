@@ -417,6 +417,13 @@ app.post('/api/csp-report', express.json({ type: ['application/csp-report', 'app
 }));
 
 // How to report a security problem (https://securitytxt.org).
+// The public Turnstile site key for the bot check on forms ('' when not set).
+// Pages run the check once the site key is set; the server starts refusing
+// forms without a good token once TURNSTILE_SECRET_KEY is set too.
+app.get('/api/turnstile', (req, res) => {
+  res.json({ siteKey: process.env.TURNSTILE_SITE_KEY || '' });
+});
+
 app.get('/.well-known/security.txt', wrap(async (req, res) => {
   const settings = await getSettings().catch(() => SETTING_DEFAULTS);
   res.type('text/plain').set('Cache-Control', 'public, max-age=86400')
@@ -577,6 +584,7 @@ app.post('/api/admin/login', express.json({ limit: '10kb' }), wrap(async (req, r
     security.log('login_rate_limited', { ip });
     throw httpError(429, 'Too many attempts. Try again in 15 minutes.');
   }
+  if (!await security.turnstile(req, 'admin_login', { ip })) throw httpError(403, security.TURNSTILE_MESSAGE);
   const body = req.body || {};
   const email = auth.normaliseEmail(body.email);
   const password = typeof body.password === 'string' ? body.password.slice(0, 1000) : '';

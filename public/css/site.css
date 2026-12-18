@@ -1024,3 +1024,7 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 .mcard-price .bi{margin-right:5px;} .mcard-price .bi svg{width:13px; height:13px;}
 .btn-ticket .flag .bi{margin:0;} .btn-ticket .flag .bi svg{width:16px; height:16px;}
 .price.soon .bi, .sfeat-txt .bi{margin-right:5px;} .price.soon .bi svg, .sfeat-txt .bi svg{width:13px; height:13px;}
+
+/* Cloudflare Turnstile bot check: no space unless it needs a tap */
+.ts-box:empty{display:none}
+.ts-box{margin:10px 0 4px; min-height:0}

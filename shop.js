@@ -228,6 +228,7 @@ module.exports = function shop(app, admin, d) {
       security.log('orders_rate_limited', { ip });
       throw httpError(429, 'Too many orders from this phone. Please try again later.');
     }
+    if (!await security.turnstile(req, 'checkout', { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
     const b = req.body || {};
     const s = await shopSettings();
     if (!s.open) throw httpError(400, 'The shop is closed at the moment.');

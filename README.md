@@ -51,6 +51,8 @@ Public pages: `/` (home), `/events` (all events, upcoming and past), `/events/:i
 See [SECURITY.md](SECURITY.md): headers and Content Security Policy, rate limits, login protection, upload checks,
 Paynow checks and security logs (`security.js`), and what is still open. Pages must not contain inline scripts
 (`<script>` without `src`) or `on…=` attributes: the Content Security Policy blocks them, and a test checks for them.
+Cloudflare-side protection (WAF rules, rate limiting, AI crawler blocking) is listed in SECURITY.md; Paynow's callback
+address `/api/paynow/result` must stay exempt from any new Cloudflare rule.
 
 ## Deploying
 
@@ -71,6 +73,7 @@ Plain values in `wrangler.jsonc`: `NODE_ENV`, `AWS_REGION`, `AWS_ENDPOINT_URL_S3
 | `ADMIN_PASSWORD` | Secret | Only for a brand new database: temporary password for the very first login |
 | `ADMIN_RESET_PASSWORD` / `ADMIN_RESET_EMAIL` | Secret | Optional: one-time password reset, see above. Remove after use |
 | `GOOGLE_API_KEY` | Secret | Optional: Drive API key (better for very large folders) |
+| `TURNSTILE_SECRET_KEY` | Secret | Cloudflare Turnstile secret key (widget "RnB Dancehall Lovers website forms"). With `TURNSTILE_SITE_KEY` (a variable in `wrangler.jsonc`) it switches on the bot check on the admin login, checkout and signup forms |
 | `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` / `PAYNOW_AUTH_EMAIL` | Secret | Optional: shop payments (can also be set in the admin panel, where the key is stored encrypted with `SESSION_SECRET`: changing `SESSION_SECRET` means entering the key again) |
 | `MEDIA_LIMIT_MB` | Text | Storage cap shown in the admin panel. Default `5120` (5 GB) |
 

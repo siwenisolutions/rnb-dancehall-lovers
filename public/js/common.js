@@ -450,12 +450,14 @@
       box.classList.remove('show');
       setTimeout(function () { box.remove(); updOpen = false; }, 250);
     }
+    var tsBox = el('div', { class: 'ts-box' });
     var form = el('form', { class: 'upd-form', novalidate: true }, [
       name, phone, email, trap,
       el('div', { class: 'upd-chips' }, picks),
       el('label', { class: 'upd-consent' }, [consent, el('span', { text: 'I agree to receive event news and offers from RnB Dancehall Lovers by WhatsApp or email. I can ask to stop at any time.' })]),
-      msg, send
+      tsBox, msg, send
     ]);
+    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'signup') : null;
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       msg.textContent = ''; msg.className = 'upd-msg';
@@ -463,17 +465,19 @@
       if (!phone.value.trim() && !email.value.trim()) { msg.textContent = 'Add a WhatsApp number or an email so we can reach you.'; phone.focus(); return; }
       if (!consent.checked) { msg.textContent = 'Please tick the box to agree to receive updates.'; return; }
       send.disabled = true; send.textContent = 'Saving…';
-      fetch('/api/contacts', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: true, page: location.pathname,
-          interests: picks.map(function (p) { var i = p.querySelector('input'); return i.checked ? i.value : null; }).filter(Boolean) })
+      (check ? check.token(6000) : Promise.resolve('')).then(function (t) {
+        return fetch('/api/contacts', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: true, page: location.pathname, turnstile: t,
+            interests: picks.map(function (p) { var i = p.querySelector('input'); return i.checked ? i.value : null; }).filter(Boolean) })
+        });
       }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
         .then(function () {
           setUpd({ done: Date.now() });
           form.replaceWith(el('div', { class: 'upd-thanks' }, [el('b', { text: 'You’re on the list.' }), el('p', { text: 'We’ll let you know about the next event first.' })]));
           setTimeout(function () { close(false); }, 3500);
         })
-        .catch(function (err) { msg.textContent = err.message; msg.className = 'upd-msg err'; send.disabled = false; send.textContent = 'Keep me posted'; });
+        .catch(function (err) { msg.textContent = err.message; msg.className = 'upd-msg err'; send.disabled = false; send.textContent = 'Keep me posted'; if (check) check.reset(); });
     });
     var box = el('aside', { class: 'upd', role: 'dialog', 'aria-label': 'Get event updates' }, [
       el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Not now', text: '×', onclick: function () { close(true); } }),
@@ -620,11 +624,13 @@
       setTimeout(function () { wrapEl.remove(); tkOpen = false; }, 220);
     }
     function onKey(e) { if (e.key === 'Escape') close(); }
+    var tsBox = el('div', { class: 'ts-box' });
+    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
     var form = el('form', { class: 'upd-form tk-form', novalidate: true }, [
       field('Your name', name),
       field('WhatsApp number', phone),
       field('Email', email, 'optional'),
-      trap,
+      trap, tsBox,
       el('label', { class: 'upd-consent tk-news' }, [news, el('span', { text: 'Also send me news about future events, ticket drops and merch. I can ask you to stop at any time.' })]),
       msg, send,
       el('p', { class: 'tk-small' }, ['You’ll finish buying on ' + siteLabel + '. We use your details as our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), ' explains.'])
@@ -635,7 +641,9 @@
       if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
       if (!phoneOk(phone.value)) { msg.textContent = 'Please type a valid WhatsApp number, e.g. 0771 234 567.'; phone.focus(); return; }
       if (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { msg.textContent = 'Please check your email address, or leave it empty.'; email.focus(); return; }
-      var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: news.checked, source: 'tickets', page: location.pathname };
+      // The bot check's token if it has finished: the ticket tab has to open
+      // straight from the tap, so this form never waits for it.
+      var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: news.checked, source: 'tickets', page: location.pathname, turnstile: check ? check.now() : '' };
       // Saved in the background; the buyer never waits for it and is never stopped by it.
       try { fetch('/api/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (err) { /* old browser */ }
       try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }

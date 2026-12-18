@@ -410,6 +410,9 @@
     }
     var msg = el('p', { class: 'shop-msg', hidden: true });
     var btn = el('button', { class: 'btn btn-primary btn-block', type: 'submit', text: (shop.online ? tx('shop_pay', 'Pay') + ' ' : 'Place order · ') + money(bagTotal()) });
+    var tsBox = el('div', { class: 'ts-box' });
+    form.appendChild(tsBox);
+    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'checkout') : null;
     form.appendChild(msg);
     form.appendChild(el('p', { class: 'co-terms' }, ['By placing your order you agree to our ', el('a', { href: '/terms#shop', target: '_blank', text: 'Terms' }), ' and ', el('a', { href: '/returns#merch', target: '_blank', text: 'Returns policy' }), '. See how we use your details in our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']));
     form.appendChild(btn);
@@ -424,7 +427,10 @@
       btn.disabled = true;
       btn.textContent = shop.online ? 'Starting payment…' : 'Sending…';
       msg.hidden = true;
-      fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) })
+      (check ? check.token(8000) : Promise.resolve('')).then(function (t) {
+        data.turnstile = t;
+        return fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
+      })
         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
         .then(function (o) {
           try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* ignore */ }
@@ -432,6 +438,7 @@
         })
         .catch(function (err) {
           msg.textContent = err.message; msg.hidden = false;
+          if (check) check.reset();
           btn.disabled = false;
           btn.textContent = (shop.online ? tx('shop_pay', 'Pay') + ' ' : 'Place order · ') + money(bagTotal());
         });

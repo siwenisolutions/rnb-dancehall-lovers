@@ -2,8 +2,8 @@
   // RnB Dancehall Lovers website on Cloudflare Workers (free plan).
   // Secrets are set in the Cloudflare dashboard (Worker → Settings →
   // Variables and Secrets), never here: DATABASE_URL, SESSION_SECRET,
-  // AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and optionally ADMIN_PASSWORD,
-  // ADMIN_RESET_PASSWORD, GOOGLE_API_KEY, PAYNOW_* . See README.md.
+  // AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, TURNSTILE_SECRET_KEY, and optionally
+  // ADMIN_PASSWORD, ADMIN_RESET_PASSWORD, GOOGLE_API_KEY, PAYNOW_* . See README.md.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rnb-dancehall-lovers",
   "main": "worker.js",
@@ -41,7 +41,10 @@
     "NODE_ENV": "production",
     "AWS_REGION": "eu-central-1",
     "AWS_ENDPOINT_URL_S3": "https://br-raspy-mode-b95p644d.storage.c-7.eu-central-1.aws.neon.tech",
-    "MEDIA_BUCKET": "rnb-media"
+    "MEDIA_BUCKET": "rnb-media",
+    // Cloudflare Turnstile site key (public; widget "RnB Dancehall Lovers
+    // website forms"). Its secret key is the Worker secret TURNSTILE_SECRET_KEY.
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAG2MazxageXTkCok"
   },
   // Keep variables added in the dashboard (such as CANONICAL_HOST) on each deploy.
   "keep_vars": true,

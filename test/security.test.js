@@ -122,9 +122,12 @@ test('scanner paths are recognised, real pages are not', () => {
   }
 });
 
-test('the Content Security Policy allows no inline or outside scripts', () => {
-  const scriptSrc = security.CSP.split(';').map((s) => s.trim()).find((s) => s.startsWith('script-src'));
-  assert.strictEqual(scriptSrc, "script-src 'self'");
+test('the Content Security Policy allows no inline scripts and only Turnstile from outside', () => {
+  const part = (name) => security.CSP.split(';').map((s) => s.trim()).find((s) => s.startsWith(name));
+  assert.strictEqual(part('script-src'), "script-src 'self' https://challenges.cloudflare.com");
+  assert.strictEqual(part('frame-src'), "frame-src 'self' https://challenges.cloudflare.com");
+  assert.ok(!security.CSP.includes('unsafe-eval'));
+  assert.ok(!/script-src[^;]*unsafe-inline/.test(security.CSP));
   assert.ok(security.CSP.includes("object-src 'none'"));
   assert.ok(security.CSP.includes("frame-ancestors 'self'"));
 });
@@ -147,3 +150,58 @@ test('Paynow hashes are checked in constant time and must match exactly', () => 
   assert.match(hash, /^[0-9A-F]{128}$/);
   assert.notStrictEqual(shop.hashForTest({ ...values, amount: '1.00' }, key), hash);
 });
+
+// ---------- Turnstile ----------
+function withTurnstile(keys, answer, fn) {
+  const saved = { site: process.env.TURNSTILE_SITE_KEY, secret: process.env.TURNSTILE_SECRET_KEY, fetch: global.fetch, log: console.log };
+  if (keys) { process.env.TURNSTILE_SITE_KEY = 'site-key'; process.env.TURNSTILE_SECRET_KEY = 'secret-key'; } else { delete process.env.TURNSTILE_SITE_KEY; delete process.env.TURNSTILE_SECRET_KEY; }
+  const calls = [];
+  global.fetch = async (url, opts) => {
+    calls.push({ url, body: JSON.parse(opts.body) });
+    if (answer instanceof Error) throw answer;
+    return { json: async () => answer };
+  };
+  console.log = () => {};
+  return Promise.resolve().then(() => fn(calls)).finally(() => {
+    if (saved.site === undefined) delete process.env.TURNSTILE_SITE_KEY; else process.env.TURNSTILE_SITE_KEY = saved.site;
+    if (saved.secret === undefined) delete process.env.TURNSTILE_SECRET_KEY; else process.env.TURNSTILE_SECRET_KEY = saved.secret;
+    global.fetch = saved.fetch; console.log = saved.log;
+  });
+}
+const tsReq = (token) => ({ body: { turnstile: token }, hostname: 'rnbdancehalllovers.co.zw' });
+
+test('Turnstile is off (forms work) until both keys are set', () => withTurnstile(false, null, async (calls) => {
+  assert.strictEqual(security.turnstileOn(), false);
+  assert.strictEqual(await security.turnstile(tsReq(''), 'checkout'), true);
+  assert.strictEqual(calls.length, 0);
+}));
+
+test('Turnstile: a missing token is refused without asking Cloudflare', () => withTurnstile(true, { success: true }, async (calls) => {
+  assert.strictEqual(await security.turnstile(tsReq(''), 'admin_login'), false);
+  assert.strictEqual(await security.turnstile({ body: {} }, 'checkout', { failOpen: true }), false);
+  assert.strictEqual(calls.length, 0);
+}));
+
+test('Turnstile: a good token passes and the secret goes only to Cloudflare', () => withTurnstile(true,
+  { success: true, action: 'checkout', hostname: 'rnbdancehalllovers.co.zw' }, async (calls) => {
+    assert.strictEqual(await security.turnstile(tsReq('tok'), 'checkout', { ip: '203.0.113.9' }), true);
+    assert.strictEqual(calls[0].url, 'https://challenges.cloudflare.com/turnstile/v0/siteverify');
+    assert.deepStrictEqual(calls[0].body, { secret: 'secret-key', response: 'tok', remoteip: '203.0.113.9' });
+  }));
+
+test('Turnstile: failed, other-form and other-site tokens are refused', async () => {
+  await withTurnstile(true, { success: false, 'error-codes': ['invalid-input-response'] }, async () => {
+    assert.strictEqual(await security.turnstile(tsReq('tok'), 'checkout', { failOpen: true }), false);
+  });
+  await withTurnstile(true, { success: true, action: 'signup', hostname: 'rnbdancehalllovers.co.zw' }, async () => {
+    assert.strictEqual(await security.turnstile(tsReq('tok'), 'admin_login'), false);
+  });
+  await withTurnstile(true, { success: true, action: 'checkout', hostname: 'evil.example' }, async () => {
+    assert.strictEqual(await security.turnstile(tsReq('tok'), 'checkout'), false);
+  });
+});
+
+test('Turnstile: when Cloudflare is unreachable, only failOpen forms go through', () => withTurnstile(true, new Error('timeout'), async () => {
+  assert.strictEqual(await security.turnstile(tsReq('tok'), 'checkout', { failOpen: true }), true);
+  assert.strictEqual(await security.turnstile(tsReq('tok'), 'admin_login'), false);
+}));

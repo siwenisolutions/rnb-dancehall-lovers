@@ -710,3 +710,7 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 
 /* Hidden box on the login form that only bots fill in (see server.js login). */
 .hp-trap { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Cloudflare Turnstile bot check on the login: no space unless it needs a tap */
+.ts-box:empty { display: none; }
+.ts-box { margin: 10px 0 4px; }

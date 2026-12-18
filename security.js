@@ -13,21 +13,23 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 
 // ---------- headers ----------
 
-// Scripts only from this website: no inline scripts, no outside scripts.
+// Scripts only from this website and Cloudflare Turnstile: no inline scripts.
 // Styles allow inline style attributes (used across the pages) and Google
 // Fonts. Photos and videos come from this site; the admin panel previews
 // chosen files as blob: addresses and imported posters as data: addresses.
 // The admin panel shows the website inside a same-site frame (Website text),
 // so framing is allowed for this site only.
+const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
+  // Cloudflare Turnstile (the bot check on forms) is the only outside script.
+  `script-src 'self' ${TURNSTILE_ORIGIN}`,
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "connect-src 'self'",
-  "frame-src 'self'",
+  `frame-src 'self' ${TURNSTILE_ORIGIN}`,
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   "object-src 'none'",
@@ -135,6 +137,55 @@ function crossSite(req) {
 function log(event, details = {}) {
   console.log(JSON.stringify({ security: event, at: new Date().toISOString(), ...details }));
 }
+
+// ---------- Cloudflare Turnstile (bot check on forms) ----------
+// The page gets a token from Turnstile (public/js/turnstile.js) and sends it
+// with the form as "turnstile"; the server confirms it with Cloudflare.
+// Checking starts once both TURNSTILE_SITE_KEY (a variable) and
+// TURNSTILE_SECRET_KEY (a Worker secret) are set; until then forms work as
+// before. When Cloudflare can't be reached, `failOpen` forms (orders and
+// sign-ups) go through and are logged; the admin login is refused.
+const TURNSTILE_VERIFY = `${TURNSTILE_ORIGIN}/turnstile/v0/siteverify`;
+
+function turnstileOn() {
+  return !!(process.env.TURNSTILE_SITE_KEY && process.env.TURNSTILE_SECRET_KEY);
+}
+
+async function turnstile(req, action, { ip = '', failOpen = false } = {}) {
+  if (!turnstileOn()) return true;
+  const body = req.body || {};
+  const token = typeof body.turnstile === 'string' ? body.turnstile.slice(0, 2048) : '';
+  if (!token) {
+    log('turnstile_missing', { action, ip });
+    return false;
+  }
+  let out;
+  try {
+    const r = await fetch(TURNSTILE_VERIFY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret: process.env.TURNSTILE_SECRET_KEY, response: token, remoteip: ip || undefined }),
+      signal: AbortSignal.timeout(5000),
+    });
+    out = await r.json();
+  } catch (err) {
+    log('turnstile_unreachable', { action, ip, allowed: failOpen, error: String(err && err.message || err).slice(0, 120) });
+    return failOpen;
+  }
+  if (!out || out.success !== true) {
+    log('turnstile_failed', { action, ip, codes: (out && out['error-codes']) || [] });
+    return false;
+  }
+  // A token made for another form, or on another website, doesn't count.
+  const host = String(req.hostname || '').toLowerCase();
+  if ((out.action && out.action !== action) || (out.hostname && host && out.hostname.toLowerCase() !== host)) {
+    log('turnstile_mismatch', { action, ip, got: out.action || '', host: out.hostname || '' });
+    return false;
+  }
+  return true;
+}
+
+const TURNSTILE_MESSAGE = 'The security check didn’t finish. Please wait a moment and try again, or refresh the page.';
 
 // ---------- secrets kept in the database ----------
 // AES-256-GCM with a key derived from SESSION_SECRET, so a copy of the
@@ -276,6 +327,7 @@ const PROBE = /^\/(?:\.env|\.git|\.svn|\.hg|\.DS_Store|\.aws|\.ssh|wp-(?:admin|l
 
 module.exports = {
   CSP, HSTS, BASE_HEADERS, PERMISSIONS, headers, limited, RULES, stripHidden, crossSite, log,
+  turnstile, turnstileOn, TURNSTILE_MESSAGE,
   encryptSecret, decryptSecret, stripJpegMetadata, stripPngMetadata, stripMetadata, securityTxt, PROBE,
   _memory: memory,
 };
