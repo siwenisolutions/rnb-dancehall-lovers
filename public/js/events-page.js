@@ -54,10 +54,10 @@
     });
     function month(y, m) {
       var card = el('div', { class: 'cal-month' });
-      card.appendChild(el('div', { class: 'cal-head' }, [el('b', { class: 'cal-title', text: names[m] })]));
+      card.appendChild(el('div', { class: 'cal-head' }, [el('b', { class: 'cal-title' + (todayKey.slice(0, 7) === y + '-' + String(m + 1).padStart(2, '0') ? ' now' : ''), text: names[m] })]));
       var grid = el('div', { class: 'cal-grid', role: 'grid' });
-      ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach(function (d) { grid.appendChild(el('span', { class: 'cal-dow', text: d })); });
-      var lead = (new Date(Date.UTC(y, m, 1)).getUTCDay() + 6) % 7, days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(function (d) { grid.appendChild(el('span', { class: 'cal-dow', text: d })); });
+      var lead = new Date(Date.UTC(y, m, 1)).getUTCDay(), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
       for (var i = 0; i < lead; i++) grid.appendChild(el('span', { class: 'cal-day empty' }));
       for (var d = 1; d <= days; d++) {
         var key = y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'), list = byDay[key];
