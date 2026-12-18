@@ -1125,3 +1125,8 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 .pdp-rel-img{width:100%; aspect-ratio:4/5; background:#eeeeec center/cover} .pdp-rel-name{padding:6px 12px 0; font-weight:600; font-size:14px} .pdp-rel-price{padding:0 12px; font-weight:800; font-size:14px}
 @media(min-width:820px){ .pdp-gallery.single{grid-template-columns:1fr} }
 .pdp-main{min-height:240px}
+/* product page fills the screen */
+.shop-sheet.wide{align-items:stretch}
+.shop-sheet.wide .shop-sheet-box{width:100%; max-width:none; height:100%; max-height:none; border-radius:0; padding:28px clamp(16px,4vw,56px) calc(32px + env(safe-area-inset-bottom)); animation:none}
+.shop-sheet.wide .pdp{max-width:1280px; margin:0 auto}
+@media(min-width:760px){ .shop-sheet.wide .shop-sheet-box{border-radius:0} }
