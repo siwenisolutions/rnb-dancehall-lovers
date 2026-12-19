@@ -1,5 +1,8 @@
 # RnB Dancehall Lovers — Website, Admin CRM & API
 
+[![CI](https://github.com/siwenisolutions/rnb-dancehall-lovers/actions/workflows/ci.yml/badge.svg)](https://github.com/siwenisolutions/rnb-dancehall-lovers/actions/workflows/ci.yml)
+[![License: Proprietary](https://img.shields.io/badge/license-proprietary-red.svg)](LICENSE)
+
 The full web platform for **RnB Dancehall Lovers**, an R&B / dancehall events brand in Harare, Zimbabwe:
 the public marketing site, events and merchandise commerce, the client admin panel (CRM) and the API
 that powers them.
