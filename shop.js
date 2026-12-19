@@ -22,7 +22,7 @@ const MAX_LINES = 10;
 const MAX_QTY = 20;
 
 module.exports = function shop(app, admin, d) {
-  const { pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor, httpError, wrap, cleanText, parseId, upload, siteUrl, clearPublicCache } = d;
+  const { pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor, httpError, wrap, cleanText, parseId, upload, siteUrl, clearPublicCache, currentBuyer } = d;
 
   // ---------- settings ----------
   const SETTINGS = ['shop_paynow_id', 'shop_paynow_key', 'shop_paynow_email', 'shop_manual_pay', 'shop_methods', 'shop_open'];
@@ -230,6 +230,10 @@ module.exports = function shop(app, admin, d) {
     }
     if (!await security.turnstile(req, 'checkout', { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
     const b = req.body || {};
+    // A reservation: the buyer wants items that have no price yet (POA). It is
+    // saved like an order, but nothing is charged now — we confirm the amount
+    // with them on WhatsApp first.
+    const reserve = b.reserve === true;
     const s = await shopSettings();
     if (!s.open) throw httpError(400, 'The shop is closed at the moment.');
     const lines = Array.isArray(b.items) ? b.items.slice(0, MAX_LINES + 1) : [];
@@ -242,14 +246,14 @@ module.exports = function shop(app, admin, d) {
     for (const l of lines) {
       const p = byId.get(parseInt(l.product_id, 10));
       if (!p) throw httpError(400, 'One of the items is no longer available. Please remove it from your bag.');
-      if (!(p.price_cents > 0)) throw httpError(400, `${p.name} isn't on sale yet (price coming soon). Please remove it from your bag.`);
+      if (!(p.price_cents > 0) && !reserve) throw httpError(400, `${p.name} isn't on sale yet (price coming soon). Please remove it from your bag.`);
       if (p.in_stock === false) throw httpError(400, `${p.name} has just sold out. Please remove it from your bag.`);
       const sizes = sizesOf(p);
       const size = String(l.size || '').trim();
       if (sizes.length && !sizes.includes(size)) throw httpError(400, `Choose a size for ${p.name}.`);
       const qty = parseInt(l.qty, 10);
       if (!(qty >= 1 && qty <= MAX_QTY)) throw httpError(400, `Quantity for ${p.name} must be between 1 and ${MAX_QTY}.`);
-      items.push({ product_id: p.id, name: p.name, size: sizes.length ? size : '', qty, price_cents: p.price_cents });
+      items.push({ product_id: p.id, name: p.name, size: sizes.length ? size : '', qty, price_cents: p.price_cents > 0 ? p.price_cents : 0 });
     }
     const total = items.reduce((n, i) => n + i.price_cents * i.qty, 0);
     const name = cleanText(b.name, 120, 'Name');
@@ -259,19 +263,27 @@ module.exports = function shop(app, admin, d) {
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'That email address looks wrong.');
     const city = cleanText(b.city, 100, 'City');
     const address = cleanText(b.address, 500, 'Delivery address');
-    if (!city || !address) throw httpError(400, 'Please type your city and delivery address.');
+    if (!reserve && (!city || !address)) throw httpError(400, 'Please type your city and delivery address.');
     const note = cleanText(b.note, 500, 'Note');
-    const online = paynowOn(s);
+    const online = paynowOn(s) && !reserve;
     const method = String(b.method || '');
     if (online && !s.methods.includes(method)) throw httpError(400, 'Choose how you want to pay.');
     const payPhone = online && method !== 'innbucks' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
     if (online && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
+    const buyer = currentBuyer ? await currentBuyer(req) : null;
     const ref = `RDL${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const ins = await pool.query(
-      `INSERT INTO orders (ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
-      [ref, name, phone, email, city, address, note, JSON.stringify(items), total, online ? method : 'manual', payPhone]);
+      `INSERT INTO orders (ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
+      [ref, name, phone, email, city, address, note, JSON.stringify(items), total, reserve ? 'reserve' : (online ? method : 'manual'), payPhone, buyer ? buyer.id : null]);
+    // A logged-in buyer's account keeps the latest delivery details, so the
+    // next order (any device) is already filled in.
+    if (buyer) {
+      await pool.query(
+        `UPDATE buyers SET name = $2, phone = $3, email = $4, city = $5, address = $6 WHERE id = $1`,
+        [buyer.id, name, phone, email || buyer.email, city, address]);
+    }
     const order = ins.rows[0];
     security.log('order_created', { order: ref, cents: total, lines: items.length, ip });
     if (online) await startPayment(order, s);
@@ -293,7 +305,8 @@ module.exports = function shop(app, admin, d) {
       // Anyone with the order link sees this page: only part of the number is shown.
       pay_method: o.pay_method, method_name: METHODS[o.pay_method] || '', pay_phone: maskPhone(o.pay_phone),
       auth_code: o.status === 'pending' ? o.auth_code : null, auth_expires: o.status === 'pending' ? o.auth_expires : null,
-      manual: o.pay_method === 'manual' ? s.manual : '', error: o.status === 'failed' ? o.error : null,
+      manual: o.pay_method === 'manual' ? s.manual : '', reserve: o.pay_method === 'reserve',
+      error: o.status === 'failed' ? o.error : null,
       created_at: o.created_at,
     };
   }
@@ -476,7 +489,7 @@ module.exports = function shop(app, admin, d) {
 
 // Pending orders older than a day were never paid (run by the scheduled job).
 module.exports.cancelStaleOrders = (pool) => pool.query(
-  "UPDATE orders SET status = 'cancelled', error = 'Not paid within a day', updated_at = now() WHERE status = 'pending' AND created_at < now() - interval '1 day' AND pay_method <> 'manual'");
+  "UPDATE orders SET status = 'cancelled', error = 'Not paid within a day', updated_at = now() WHERE status = 'pending' AND created_at < now() - interval '1 day' AND pay_method NOT IN ('manual', 'reserve')");
 
 module.exports.hashForTest = (values, key) => {
   let str = '';

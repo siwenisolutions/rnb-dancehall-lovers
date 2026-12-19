@@ -265,6 +265,25 @@ CREATE TABLE IF NOT EXISTS orders (
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
+-- Website logins for ticket buyers and shop customers (buyers.js): they save
+-- their details once, then their info is ready at checkout and on every device.
+CREATE TABLE IF NOT EXISTS buyers (
+  id              serial PRIMARY KEY,
+  email           text NOT NULL UNIQUE CHECK (email = lower(email) AND length(email) BETWEEN 3 AND 200),
+  name            text NOT NULL DEFAULT '' CHECK (length(name) <= 120),
+  phone           text NOT NULL DEFAULT '' CHECK (length(phone) <= 30),
+  city            text NOT NULL DEFAULT '' CHECK (length(city) <= 100),
+  address         text NOT NULL DEFAULT '' CHECK (length(address) <= 500),
+  password_hash   text NOT NULL,
+  session_version integer NOT NULL DEFAULT 1,
+  failed_logins   integer NOT NULL DEFAULT 0,
+  locked_until    timestamptz,
+  last_login_at   timestamptz,
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
+-- An order can belong to a buyer account, so the account page can list them.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_id integer REFERENCES buyers(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS orders_buyer_idx ON orders (buyer_id, created_at DESC) WHERE buyer_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS megaticket_seen (
   slug       text PRIMARY KEY,
   event_id   integer,
@@ -344,7 +363,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-5';
+const SCHEMA_VERSION = 'cf-6';
 
 // Creates or updates tables, default settings and the first admin login.
 // Runs from the scheduled job (and is cheap to repeat).

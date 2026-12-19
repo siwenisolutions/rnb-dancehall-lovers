@@ -1162,10 +1162,13 @@ function makeUpload(limits) {
 }
 const upload = makeUpload({ fileSize: 15 * 1024 * 1024, files: 20 });
 
+// Website accounts for ticket buyers and shop customers (buyers.js).
+const buyers = require('./buyers')(app, { pool, httpError, wrap, cleanText, clientIp });
+
 // Merchandise shop and its payments (shop.js).
 require('./shop')(app, admin, {
   pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor: (n) => assertRoomFor(n), httpError, wrap, cleanText, parseId,
-  upload, clientIp, clearPublicCache, siteUrl: () => SITE_URL,
+  upload, clientIp, clearPublicCache, siteUrl: () => SITE_URL, currentBuyer: buyers.currentBuyer,
 });
 
 // Visitor contacts: "Get event updates" signups and shop customers (contacts.js).
@@ -1425,7 +1428,7 @@ function sendPage(res, file, status = 200) {
 
 const PAGES = {
   '/': 'index.html', '/index.html': 'index.html',
-  '/admin': 'admin.html', '/events': 'events.html', '/gallery': 'gallery.html', '/shop': 'shop.html',
+  '/admin': 'admin.html', '/events': 'events.html', '/gallery': 'gallery.html', '/shop': 'shop.html', '/account': 'account.html',
   '/terms': 'terms.html', '/privacy': 'privacy.html', '/returns': 'returns.html',
   '/events.html': 'events.html', '/gallery.html': 'gallery.html', '/admin.html': 'admin.html', '/event.html': 'event.html',
 };

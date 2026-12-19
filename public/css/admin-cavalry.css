@@ -9,7 +9,9 @@
   /* navy greyscale (the Cavalry palette) */
   --n50:#f7f7f7; --n100:#efefef; --n200:#e4e4e4; --n300:#d0d0d0; --n400:#9e9e9e;
   --n500:#717171; --n600:#525252; --n700:#3a3a3a; --n800:#262626; --n900:#171717; --n950:#0b0b0b;
-  --canvas:#ebebeb; --card:#fff; --brand:#111111; --brand-fg:#fff; --line:#e5e5e5;
+  --canvas:#ebebeb; --card:#fff; --line:#e5e5e5;
+  /* RNB Dancehall Lovers brand colours — purple leads, pink + lime accent */
+  --brand:#c11fd6; --brand-fg:#fff; --accent2:#ff5c7e; --accent3:#aaff5f; --brand-ink:#0a0a0f;
   --side:16.5rem; --radius:1.375rem;
   --shadow-card:0 0 0 1px rgba(15,15,15,.05),0 1px 2px rgba(15,15,15,.06),0 6px 16px -6px rgba(15,15,15,.10),0 18px 40px -20px rgba(15,15,15,.16);
   --shadow-pop:0 18px 44px rgba(15,15,15,.18);
@@ -18,8 +20,8 @@
   /* keep the base sheet's variable names pointing at the Cavalry palette */
   --page:var(--canvas); --shell:#fff; --soft:var(--n50);
   --text:var(--n950); --muted:var(--n500);
-  --green:var(--brand); --green-ink:var(--brand-fg); --pink:var(--n500); --purple:var(--brand);
-  --violet:var(--brand); --yellow:var(--n200); --red:#b42318;
+  --green:var(--accent3); --green-ink:#123000; --pink:var(--accent2); --purple:var(--brand);
+  --violet:#5b266c; --yellow:#ffe95f; --red:#d93a3a;
 }
 body{background:var(--canvas); color:var(--text); font-family:var(--font); font-size:14px; -webkit-font-smoothing:antialiased; font-feature-settings:'cv11','ss01'}
 input,textarea,select,button{font-family:var(--font)}
@@ -46,7 +48,7 @@ input,textarea,select,button{font-family:var(--font)}
 .brand-pill img{width:36px; height:36px; flex:none; border-radius:8px; background:#fff; padding:3px; border:1px solid var(--n200)}
 .brand-name{display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0}
 .brand-name b{font-size:15px; font-weight:700; letter-spacing:-.01em; color:var(--n950)}
-.brand-name i{display:block; width:100%; max-width:150px; height:1px; background:rgba(208,208,208,.7)}
+.brand-name i{display:block; width:100%; max-width:150px; height:2px; border-radius:2px; background:linear-gradient(90deg,var(--brand),var(--accent2))}
 .brand-name small{font-size:11px; font-weight:500; letter-spacing:.02em; color:var(--n500); white-space:nowrap}
 
 /* ---------- sidebar navigation ---------- */
@@ -76,7 +78,7 @@ input,textarea,select,button{font-family:var(--font)}
 .help-pill svg{width:16px; height:16px}
 .icon-pill{display:flex; align-items:center; gap:8px; background:none; border:0; border-radius:0; box-shadow:none; padding:0}
 .icon-btn{display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border:0; border-radius:999px; background:var(--n100); color:var(--n700); cursor:pointer; transition:background .12s ease,color .12s ease}
-.icon-btn:hover{background:var(--n950); color:#fff}
+.icon-btn:hover{background:var(--brand); color:#fff}
 .icon-btn svg{width:16px; height:16px}
 .profile-pill{position:relative; display:flex; align-items:center; gap:8px; height:36px; padding:2px 12px 2px 2px; border-radius:999px; background:var(--n100); box-shadow:none; color:var(--n700); cursor:pointer}
 .profile-pill:hover{background:var(--n200)}
@@ -103,10 +105,10 @@ input,textarea,select,button{font-family:var(--font)}
 .btn{padding:9px 16px; border-radius:12px; font-size:14px; font-weight:500; gap:8px; box-shadow:0 1px 2px rgba(15,15,15,.08)}
 .btn:hover{transform:none}
 .btn svg{width:16px; height:16px}
-.btn-dark{background:var(--brand); color:#fff} .btn-dark:hover{background:var(--n800)}
+.btn-dark{background:var(--brand); color:#fff} .btn-dark:hover{background:#a417b6}
 .btn-light{background:#fff; color:var(--n950); border-color:var(--line)} .btn-light:hover{background:var(--soft)}
 .btn-ghost{background:#fff; border-color:var(--line)} .btn-ghost:hover{background:var(--soft)}
-.btn-green{background:var(--brand); color:#fff}
+.btn-green{background:var(--accent3); color:var(--brand-ink)}
 .btn-danger{background:#fff; color:var(--red); border-color:var(--line)} .btn-danger:hover{border-color:var(--red)}
 .btn-sm{padding:6px 12px; font-size:13px}
 .slot-btn{box-shadow:none}
@@ -127,7 +129,7 @@ input:focus,textarea:focus,select:focus{outline:0; border-color:var(--n950); box
 .chip{border-radius:999px; font-size:12px; background:#fff}
 .sub-card{background:var(--soft); border:1px solid var(--line); border-radius:12px}
 .mini-stats div{border:1px solid var(--line); border-radius:10px}
-.dot-purple{background:var(--brand)} .dot-pink{background:var(--n500)} .dot-green{background:var(--n300)}
+.dot-purple{background:var(--brand)} .dot-pink{background:var(--accent2)} .dot-green{background:var(--accent3)}
 .next-title{font-size:22px; font-weight:600; line-height:1.2}
 
 /* stat tiles, in the same style as the CRM stat cards */
@@ -143,9 +145,9 @@ input:focus,textarea:focus,select:focus{outline:0; border-color:var(--n950); box
 .progress{background:var(--n200); border-radius:99px} .progress span{background:var(--brand)}
 
 /* charts, status and dots: black and grey only */
-.lg-up{background:var(--brand) !important} .lg-past{background:var(--n300) !important}
+.lg-up{background:var(--brand) !important} .lg-past{background:var(--accent2) !important}
 .chart *[class*="up"],.chart .bar-up{background:var(--brand) !important}
-.chart *[class*="past"],.chart .bar-past{background:var(--n300) !important}
+.chart *[class*="past"],.chart .bar-past{background:var(--accent2) !important}
 .status.up{color:var(--n950)} .status.past{color:var(--muted)}
 .live-dot{background:var(--brand); box-shadow:none}
 .crm-card,.crm-stat,.crm-seg,.crm-search{box-shadow:none}
@@ -165,6 +167,9 @@ input:focus,textarea:focus,select:focus{outline:0; border-color:var(--n950); box
 .crm{--c-ink:#0b0b0b; --c-mute:#717171; --c-line:#e5e5e5; --c-soft:#f7f7f7}
 .crm-head{margin:24px 0 20px}
 .crm-stat,.crm-card{border-radius:var(--radius)}
+/* Source ("Ticket buyer", "Website signup") and Updates ("Not agreed") stay on one line */
+.crm-badge{white-space:nowrap}
+.ct-table td{white-space:nowrap}
 
 /* ---------- leftovers: no pink, purple, green or gradients ---------- */
 .quick-add{background:var(--soft); border:1px solid var(--line); border-radius:12px}
@@ -180,10 +185,71 @@ input:focus,textarea:focus,select:focus{outline:0; border-color:var(--n950); box
 .tx-row .tag.changed{background:var(--brand); color:#fff}
 .live-chip{color:var(--n950); background:#fff}
 .visit-stats > div{border:1px solid var(--line); border-radius:12px; background:#fff}
-.visit-chart .bar{background:var(--brand)} .visit-chart .bar.today{background:var(--n500)}
+.visit-chart .bar{background:var(--brand)} .visit-chart .bar.today{background:var(--accent2)}
 input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .ev-card,.ev-body,.slot-tile,.ph-card{border-radius:12px}
 .slot-btn.danger:hover{background:#fff; color:var(--red)}
+
+/* ---------- Events: flat Cavalry cards ---------- */
+.event-grid{gap:16px; margin-top:18px}
+.ev-card{background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:none; overflow:hidden}
+.ev-card.editing{border-color:var(--brand); box-shadow:0 0 0 3px rgba(193,31,214,.14)}
+.ev-poster{background-color:var(--n100); background-image:none; border-bottom:1px solid var(--line)}
+.ev-status{background:#fff; color:var(--n950); border:1px solid var(--line); font-weight:600; font-size:11px; letter-spacing:0; text-transform:none; padding:4px 10px}
+.ev-status.up{background:var(--brand); color:#fff; border-color:var(--brand)}
+.ev-status.past{background:var(--n100); color:var(--n600); border-color:var(--line)}
+.ev-body{padding:14px 16px 16px; gap:6px}
+.ev-body b{font-size:14.5px; font-weight:600}
+.ev-actions{margin-top:12px; padding-top:0; gap:8px}
+.ev-actions .btn{border-radius:10px}
+.mt-box{background:var(--soft); border:1px solid var(--line); border-radius:12px}
+.mt-ic{background:#fff; border:1px solid var(--line)}
+.quick-add{background:var(--soft); border:1px solid var(--line); border-radius:var(--radius); padding:16px}
+.quick-add .qa-ic{background:#fff; border:1px solid var(--line); color:var(--brand)}
+.flyer-picks{gap:12px}
+.flyer-pick{border:1.5px dashed var(--n300); border-radius:12px; background:#fff}
+.flyer-pick:hover{border-color:var(--brand)}
+.flyer-pick .poster-preview{background-color:var(--n100)}
+.ev-thumb{background-color:var(--n100); background-image:none}
+
+/* ---------- Photos: flat Cavalry cards ---------- */
+.slot-list{gap:12px}
+.slot-card{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:16px}
+.slot-list-compact .slot-card{padding:0; background:none; border:0}
+.slot-head b{font-size:14.5px; font-weight:600}
+.slot-tile{background:var(--n100); border:1px solid var(--line)}
+.slot-btn{border:1px solid var(--line)}
+.ph-card{border:1px solid var(--line); background:#fff; box-shadow:none}
+.drop{border:1.5px dashed var(--n300); background:var(--soft); border-radius:var(--radius)}
+.drop:hover{border-color:var(--brand)}
+.drop svg{color:var(--n500)}
+.storage-card{border:1px solid var(--line); border-radius:var(--radius); background:#fff}
+
+/* ---------- Shop: drop-shipping dashboard ---------- */
+.shop-stats{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:18px}
+.shop-stat{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
+.shop-stat small{display:block; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)}
+.shop-stat b{display:block; font-size:28px; font-weight:600; letter-spacing:-.02em; margin:8px 0 2px}
+.shop-stat span{font-size:12px; color:var(--muted)}
+.shop-tabs{display:flex; gap:4px; padding:4px; background:var(--soft); border:1px solid var(--line); border-radius:14px; margin-bottom:18px; width:max-content; max-width:100%; overflow-x:auto}
+.shop-tabs button{border:0; background:none; padding:8px 18px; border-radius:10px; font-size:13.5px; font-weight:500; color:var(--muted); cursor:pointer; white-space:nowrap}
+.shop-tabs button[aria-selected="true"]{background:#fff; color:var(--n950); box-shadow:0 1px 2px rgba(15,15,15,.08)}
+.order-row{border-radius:12px} .order-row > button:hover{background:var(--soft)}
+.o-total{font-weight:600 !important}
+.o-status{border:1px solid var(--line); background:#fff; color:var(--n700); font-weight:600; letter-spacing:0; text-transform:none}
+.o-status.paid{background:var(--brand); color:#fff; border-color:var(--brand)}
+.o-status.pending{background:#fff; color:var(--n950); border-color:var(--n300)}
+.o-status.sent{background:var(--accent3); color:var(--green-ink); border-color:var(--accent3)}
+.o-status.delivered{background:var(--n100); color:var(--n600)}
+.o-status.failed,.o-status.cancelled{background:#fff; color:var(--red); border-color:var(--red)}
+.o-new{background:var(--brand)}
+.o-detail .o-items{background:var(--soft); border:1px solid var(--line); border-radius:12px}
+.p-row{border-radius:12px} .p-row .p-img{background-color:var(--n100)}
+.pf-photo{background-color:var(--n100)}
+.shop-label-admin{margin:16px 0 6px}
+.pay-methods .check{background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px}
+@media (max-width:900px){ .shop-stats{grid-template-columns:1fr 1fr} }
+@media (max-width:520px){ .shop-stats{grid-template-columns:1fr} }
 
 /* ---------- phones / small tablets: sidebar becomes a top bar ---------- */
 @media (max-width:1024px){

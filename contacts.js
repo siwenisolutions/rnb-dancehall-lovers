@@ -53,14 +53,12 @@ module.exports = function contacts(app, admin, d) {
   // browser keeps a cookie): the cookie is set by this server, so Safari and the
   // in-app browsers keep it when they clear page storage. It only says "this
   // browser already gave its details"; the details stay in the database.
+  // (The website's own question — is this browser known or logged in? — is
+  // answered by buyers.js at GET /api/buyer.)
   const BUYER_COOKIE = 'rnb_buyer';
   function rememberBuyer(res) {
     res.append('Set-Cookie', `${BUYER_COOKIE}=1; Path=/; Max-Age=34560000; SameSite=Lax; HttpOnly${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
   }
-  app.get('/api/buyer', (req, res) => {
-    res.set('Cache-Control', 'no-store');
-    res.json({ known: /(?:^|;\s*)rnb_buyer=1(?:;|$)/.test(req.headers.cookie || '') });
-  });
 
   app.post('/api/contacts', express.json({ limit: '4kb' }), wrap(async (req, res) => {
     const b = req.body || {};

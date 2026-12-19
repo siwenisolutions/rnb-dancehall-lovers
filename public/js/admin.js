@@ -303,14 +303,15 @@
 
   // ---------- tabs ----------
   var loadedPhotos = false;
-  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', text: 'Website text', shop: 'Shop', contacts: 'Contacts', account: 'Account' };
+  var loadedText = false;
+  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', shop: 'Shop', contacts: 'Contacts', account: 'Account' };
   function goTo(name) {
     closeMenu();
     var title = PAGE_TITLES[name] || name;
     var pt = $('pageTitle'), pc = $('pageCrumb');
     if (pt) pt.textContent = title;
     if (pc) pc.textContent = title;
-    if (name === 'text') loadText();
+    if (name === 'details' && !loadedText) { loadedText = true; loadText(); }
     if (name === 'events') loadMegaticket();
     if (name === 'shop') loadShop();
     if (name === 'contacts') loadContacts();
@@ -2107,9 +2108,32 @@
       shopState.products = r[0].products;
       shopState.settings = r[0].settings;
       shopState.orders = r[1].orders;
-      renderOrders(); renderProducts(); renderPaySettings(); shopBadge();
+      renderOrders(); renderProducts(); renderPaySettings(); renderShopStats(); shopBadge();
     }).catch(function (err) { toast(err.message); });
   }
+  function renderShopStats() {
+    var orders = shopState.orders || [];
+    var products = shopState.products || [];
+    var revenue = orders.filter(function (o) { return ['paid', 'sent', 'delivered'].indexOf(o.status) >= 0; })
+      .reduce(function (s, o) { return s + (o.total_cents || 0); }, 0);
+    var toSend = orders.filter(function (o) { return o.status === 'paid'; }).length;
+    var pending = orders.filter(function (o) { return o.status === 'pending'; }).length;
+    var live = products.filter(function (p) { return p.active && p.in_stock !== false; }).length;
+    function box(id, v) { var e = $(id); if (e) e.textContent = v; }
+    box('shopRevenue', dollars(revenue));
+    box('shopOrders', String(orders.length));
+    box('shopOrdersNote', pending ? pending + ' awaiting payment' : 'All time');
+    box('shopToSend', String(toSend));
+    box('shopItems', String(live));
+    box('shopItemsNote', products.length ? products.length + ' item' + (products.length === 1 ? '' : 's') + ' total' : 'None yet');
+    box('itemsCount', String(products.length));
+  }
+  $$('#shopTabs [data-shop]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      $$('#shopTabs [data-shop]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+      $$('[data-shop-panel]').forEach(function (p) { p.hidden = p.dataset.shopPanel !== b.dataset.shop; });
+    });
+  });
   function shopBadge() {
     var n = shopState.orders.filter(function (o) { return o.status === 'paid'; }).length;
     $('shopBadge').hidden = !n;
@@ -2163,14 +2187,14 @@
         if (o.status !== 'cancelled' && o.status !== 'delivered') act('Cancel order', 'cancelled', 'btn-ghost', 'Cancel order ' + o.ref + '? If it was paid, refund the customer yourself.');
         row.appendChild(el('div', { class: 'o-detail' }, [
           el('div', { class: 'o-items' }, o.items.map(function (i) {
-            return el('div', { text: i.qty + ' × ' + i.name + (i.size ? ' (size ' + i.size + ')' : '') + ' — ' + dollars(i.price_cents * i.qty) });
-          }).concat([el('b', { text: 'Total ' + dollars(o.total_cents) })])),
+            return el('div', { text: i.qty + ' × ' + i.name + (i.size ? ' (size ' + i.size + ')' : '') + ' — ' + (i.price_cents > 0 ? dollars(i.price_cents * i.qty) : 'POA') });
+          }).concat([el('b', { text: o.pay_method === 'reserve' && !(o.total_cents > 0) ? 'Reservation — price to confirm' : 'Total ' + dollars(o.total_cents) })])),
           el('div', null, [el('b', { text: 'Deliver to: ' }), o.address + ', ' + o.city]),
           el('div', null, [el('b', { text: 'Phone: ' }), el('a', { href: 'tel:' + o.phone, text: o.phone, style: 'text-decoration:underline' }), ' · ',
             el('a', { href: 'https://wa.me/' + tel, target: '_blank', rel: 'noopener', text: 'WhatsApp', style: 'text-decoration:underline' })]),
           o.email ? el('div', null, [el('b', { text: 'Email: ' }), o.email]) : null,
           o.note ? el('div', null, [el('b', { text: 'Note: ' }), o.note]) : null,
-          el('div', { class: 'muted' }, ['Paid with ' + (o.pay_method === 'manual' ? 'own instructions' : (o.pay_method || '')) + (o.pay_phone ? ' from ' + o.pay_phone : '') + (o.paynow_ref ? ' · Paynow ref ' + o.paynow_ref : '') + (o.error ? ' · ' + o.error : '')]),
+          el('div', { class: 'muted' }, [(o.pay_method === 'reserve' ? 'Reservation' : o.pay_method === 'manual' ? 'Own instructions' : (o.pay_method || '')) + (o.pay_phone ? ' from ' + o.pay_phone : '') + (o.paynow_ref ? ' · Paynow ref ' + o.paynow_ref : '') + (o.error ? ' · ' + o.error : '')]),
           el('div', { class: 'btn-row', style: 'margin-top:4px' }, actions)
         ]));
       }
@@ -2293,7 +2317,7 @@
       setMe(s);
       if (s.mustChange) return showSetPassword(false);
       showApp();
-      if (['events', 'photos', 'details', 'text', 'shop', 'account'].indexOf(startTab) >= 0) goTo(startTab);
+      if (['events', 'photos', 'details', 'shop', 'account'].indexOf(startTab) >= 0) goTo(startTab);
     }, showLogin);
 })();
 

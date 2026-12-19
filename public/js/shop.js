@@ -57,6 +57,7 @@
   // ---------- sheet ----------
   function open(nodes, title) {
     sheet.classList.remove('wide');
+    sheet.classList.remove('checkout-sheet');
     body.textContent = '';
     if (title) body.appendChild(el('h2', { class: 'shop-h', id: 'sheetTitle', text: title }));
     nodes.forEach(function (n) { if (n) body.appendChild(n); });
@@ -333,7 +334,7 @@
     var msg = el('p', { class: 'shop-msg', hidden: true });
     var sizeLabel = el('span', { class: 'pdp-sel', text: size });
     var sizeBox = null;
-    if (!soldOut && !unpriced && p.sizes.length) {
+    if (!soldOut && p.sizes.length) {
       sizeBox = el('div', { class: 'shop-sizes', role: 'radiogroup', 'aria-label': 'Size' }, p.sizes.map(function (z) {
         var b = el('button', { type: 'button', role: 'radio', 'aria-checked': z === size ? 'true' : 'false', text: z });
         b.addEventListener('click', function () {
@@ -358,25 +359,41 @@
     if (soldOut) {
       actions = [el('p', { class: 'shop-desc', text: 'This one has sold out. Message us on WhatsApp and we’ll tell you when it’s back.' }),
         el('a', { class: 'btn btn-primary btn-block', href: enquireUrl(p).replace(/text=.*/, 'text=' + encodeURIComponent('Hi! Please let me know when the ' + p.name + ' is back in stock.')), target: '_blank', rel: 'noopener', text: 'Tell me when it’s back' })];
-    } else if (unpriced) {
-      actions = [el('p', { class: 'shop-desc', text: tx('shop_soon_text', "This item isn't on sale online yet. Message us on WhatsApp to reserve one or to hear first when it's available.") }),
-        el('a', { class: 'btn btn-primary btn-block', href: enquireUrl(p), target: '_blank', rel: 'noopener', text: tx('shop_enquire', 'Enquire on WhatsApp') })];
     } else {
-      var add = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_add', 'Add to bag') })]);
-      add.addEventListener('click', function () { if (putInBag()) showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.'); });
-      var buy = el('button', { class: 'btn btn-outline pdp-buy', type: 'button', text: tx('shop_buy_now', 'Buy now') + ' · ' + money(p.price_cents) });
-      buy.addEventListener('click', function () { if (putInBag()) showCheckout(); });
-      actions = [
+      var pick = [
         sizeBox ? el('div', { class: 'pdp-row' }, [el('b', { text: 'Size: ' }), sizeLabel]) : null, sizeBox,
         el('div', { class: 'pdp-row' }, [el('b', { text: 'Quantity' })]),
         el('div', { class: 'shop-qty' }, [
           el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { setQty(qty - 1); } }), qtyText,
           el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { setQty(qty + 1); } })]),
-        msg, add, buy,
-        el('div', { class: 'pdp-perks' }, [
-          el('span', {}, [icon('truck'), el('small', {}, [el('b', { text: 'Delivery' }), tx('shop_delivery_short', '14 days')])]),
-          el('span', {}, [icon('check'), el('small', {}, [el('b', { text: 'Secure payment' }), 'Confirmed before we pack'])])])
+        msg
       ];
+      if (unpriced) {
+        // No price yet (POA): the buyer can reserve and pay once we confirm the
+        // amount with them on WhatsApp, or just ask us about the item.
+        var reserve = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_reserve', 'Reserve & pay') })]);
+        reserve.addEventListener('click', function () {
+          if (p.sizes.length && !size) { msg.textContent = 'Choose your size first.'; msg.hidden = false; return; }
+          showReserve(p, size, qty);
+        });
+        var enquire = el('a', { class: 'btn btn-outline pdp-buy', href: enquireUrl(p), target: '_blank', rel: 'noopener', text: tx('shop_enquire', 'Enquire on WhatsApp') });
+        actions = [el('p', { class: 'shop-desc', text: tx('shop_poa_note', 'Price to be confirmed. Reserve it now and we’ll confirm the price with you on WhatsApp before you pay.') })]
+          .concat(pick, [reserve, enquire, el('div', { class: 'pdp-perks' }, [
+            el('span', {}, [icon('truck'), el('small', {}, [el('b', { text: 'Delivery' }), tx('shop_delivery_short', '14 days')])]),
+            el('span', {}, [icon('check'), el('small', {}, [el('b', { text: 'No charge now' }), 'You pay once we confirm'])]),
+          ])]);
+      } else {
+        var add = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_add', 'Add to bag') })]);
+        add.addEventListener('click', function () { if (putInBag()) showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.'); });
+        var buy = el('button', { class: 'btn btn-outline pdp-buy', type: 'button', text: tx('shop_buy_now', 'Buy now') + ' · ' + money(p.price_cents) });
+        buy.addEventListener('click', function () { if (putInBag()) showCheckout(); });
+        actions = pick.concat([
+          add, buy,
+          el('div', { class: 'pdp-perks' }, [
+            el('span', {}, [icon('truck'), el('small', {}, [el('b', { text: 'Delivery' }), tx('shop_delivery_short', '14 days')])]),
+            el('span', {}, [icon('check'), el('small', {}, [el('b', { text: 'Secure payment' }), 'Confirmed before we pack'])])])
+        ]);
+      }
     }
     var info = el('div', { class: 'pdp-info' }, [
       p.id === newestId && !soldOut ? el('span', { class: 'pdp-badge', text: 'New arrival' }) : null,
@@ -432,23 +449,44 @@
   // ---------- checkout ----------
   var saved = {};
   try { saved = JSON.parse(localStorage.getItem('rnbBuyer') || '{}') || {}; } catch (e) { saved = {}; }
+  // A signed-in buyer's details are kept on their account, so the checkout is
+  // already filled in for them (the account wins over this phone's memory).
+  R.api('/api/buyer').then(function (d) {
+    if (d && d.account) ['name', 'email', 'phone', 'city', 'address'].forEach(function (k) {
+      if (d.account[k]) saved[k] = d.account[k];
+    });
+  }).catch(function () { /* not signed in */ });
   function field(label, name, attrs) {
     var input = el(attrs && attrs.rows ? 'textarea' : 'input', Object.assign({ name: name, id: 'co_' + name }, attrs || {}));
     if (saved[name]) input.value = saved[name];
     return el('div', { class: 'co-field' }, [el('label', { for: 'co_' + name, text: label }), input]);
   }
+  function summaryLines() {
+    return el('div', { class: 'co-lines' }, bagLines().map(function (l) {
+      var p = product(l.product_id);
+      return el('div', { class: 'co-line' }, [
+        el('span', { class: 'co-line-name', text: p.name + (l.size ? ' · ' + l.size : '') + (l.qty > 1 ? ' × ' + l.qty : '') }),
+        el('b', { text: money(p.price_cents * l.qty) })
+      ]);
+    }));
+  }
+  function checkoutSide() {
+    var count = bagCount();
+    return el('aside', { class: 'checkout-side' }, [
+      el('h3', { class: 'co-summ-h', text: 'Order summary' }),
+      el('p', { class: 'co-summ-sub', text: count + (count === 1 ? ' item' : ' items') + ' · delivered in ' + tx('shop_delivery_short', '14 days') }),
+      summaryLines(),
+      el('div', { class: 'co-summ-row' }, [el('span', { text: 'Delivery' }), el('b', { text: 'Included' })]),
+      el('div', { class: 'co-total' }, [el('span', { text: 'Total' }), el('b', { text: money(bagTotal()) })])
+    ]);
+  }
   function showCheckout() {
-    var form = el('form', { class: 'co-form', novalidate: true });
-    form.appendChild(field('Full name', 'name', { autocomplete: 'name', required: true, maxlength: '120' }));
-    form.appendChild(field('Phone number', 'phone', { type: 'tel', autocomplete: 'tel', required: true, placeholder: '0771 234 567' }));
-    form.appendChild(field(shop.online ? 'Email (for your receipt)' : 'Email (optional)', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }));
-    form.appendChild(field('City / town', 'city', { autocomplete: 'address-level2', required: true, maxlength: '100' }));
-    form.appendChild(field('Delivery address', 'address', { autocomplete: 'street-address', required: true, rows: '2', maxlength: '500' }));
-    form.appendChild(field('Note (optional)', 'note', { maxlength: '500', placeholder: 'e.g. call before delivering' }));
+    var form = el('form', { class: 'co-form checkout-main', novalidate: true });
+    form.appendChild(el('p', { class: 'shop-secure' }, [icon('check'), el('span', { text: 'Your details are safe with us. We never share them with anyone else.' })]));
     var method = shop.methods[0] ? shop.methods[0].id : '';
     var payPhone = null;
     if (shop.online) {
-      form.appendChild(el('p', { class: 'shop-label', text: 'Pay with' }));
+      form.appendChild(el('p', { class: 'shop-label', text: 'Payment method' }));
       var opts = el('div', { class: 'pay-opts', role: 'radiogroup' });
       shop.methods.forEach(function (m) {
         var b = el('button', { type: 'button', role: 'radio', class: 'pay-opt pay-' + m.id, 'aria-checked': m.id === method ? 'true' : 'false', text: m.name });
@@ -465,6 +503,13 @@
       payPhone.hidden = method === 'innbucks';
       form.appendChild(payPhone);
     }
+    form.appendChild(el('p', { class: 'shop-label', text: 'Your details' }));
+    form.appendChild(field('Full name', 'name', { autocomplete: 'name', required: true, maxlength: '120' }));
+    form.appendChild(field('Phone number', 'phone', { type: 'tel', autocomplete: 'tel', required: true, placeholder: '0771 234 567' }));
+    form.appendChild(field(shop.online ? 'Email (for your receipt)' : 'Email (optional)', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }));
+    form.appendChild(field('City / town', 'city', { autocomplete: 'address-level2', required: true, maxlength: '100' }));
+    form.appendChild(field('Delivery address', 'address', { autocomplete: 'street-address', required: true, rows: '2', maxlength: '500' }));
+    form.appendChild(field('Note (optional)', 'note', { maxlength: '500', placeholder: 'e.g. call before delivering' }));
     var msg = el('p', { class: 'shop-msg', hidden: true });
     var btn = el('button', { class: 'btn btn-primary btn-block', type: 'submit', text: (shop.online ? tx('shop_pay', 'Pay') + ' ' : 'Place order · ') + money(bagTotal()) });
     var tsBox = el('div', { class: 'ts-box' });
@@ -473,7 +518,6 @@
     form.appendChild(msg);
     form.appendChild(el('p', { class: 'co-terms' }, ['By placing your order you agree to our ', el('a', { href: '/terms#shop', target: '_blank', text: 'Terms' }), ' and ', el('a', { href: '/returns#merch', target: '_blank', text: 'Returns policy' }), '. See how we use your details in our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']));
     form.appendChild(btn);
-    form.appendChild(deliveryNote());
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var data = {};
@@ -500,7 +544,70 @@
           btn.textContent = (shop.online ? tx('shop_pay', 'Pay') + ' ' : 'Place order · ') + money(bagTotal());
         });
     });
-    open([form], tx('shop_checkout', 'Checkout'));
+    open([el('div', { class: 'checkout' }, [form, checkoutSide()])], tx('shop_checkout', 'Checkout'));
+    sheet.classList.add('checkout-sheet');
+  }
+
+  // ---------- reserve an item that has no price yet (POA) ----------
+  function showReserve(p, size, qty) {
+    var form = el('form', { class: 'co-form checkout-main', novalidate: true });
+    form.appendChild(el('p', { class: 'shop-secure' }, [icon('check'), el('span', { text: 'No payment now. We confirm the price before you pay anything.' })]));
+    form.appendChild(el('p', { class: 'shop-label', text: 'Your details' }));
+    form.appendChild(field('Full name', 'name', { autocomplete: 'name', required: true, maxlength: '120' }));
+    form.appendChild(field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', required: true, placeholder: '0771 234 567' }));
+    form.appendChild(field('Email (optional)', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }));
+    form.appendChild(field('Note (optional)', 'note', { maxlength: '500', placeholder: 'e.g. a colour or size you want' }));
+    var msg = el('p', { class: 'shop-msg', hidden: true });
+    var tsBox = el('div', { class: 'ts-box' });
+    form.appendChild(tsBox);
+    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'checkout') : null;
+    form.appendChild(msg);
+    form.appendChild(el('p', { class: 'co-terms' }, ['By reserving you agree to our ', el('a', { href: '/terms#shop', target: '_blank', text: 'Terms' }), '. See how we use your details in our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']));
+    var btn = el('button', { class: 'btn btn-primary btn-block', type: 'submit', text: tx('shop_reserve', 'Reserve & pay') });
+    form.appendChild(btn);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var data = {};
+      ['name', 'phone', 'email', 'note'].forEach(function (k) { if (form.elements[k]) data[k] = form.elements[k].value.trim(); });
+      if (!data.name) { msg.textContent = 'Please type your name.'; msg.hidden = false; return; }
+      try { localStorage.setItem('rnbBuyer', JSON.stringify({ name: data.name, phone: data.phone, email: data.email })); } catch (err) { /* ignore */ }
+      data.reserve = true;
+      data.items = [{ product_id: p.id, size: size, qty: qty }];
+      btn.disabled = true; btn.textContent = 'Sending…'; msg.hidden = true;
+      (check ? check.token(8000) : Promise.resolve('')).then(function (t) {
+        data.turnstile = t;
+        return fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
+      })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
+        .then(function (o) { try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* ignore */ } showReserveDone(o, p, size, qty); })
+        .catch(function (err) {
+          msg.textContent = err.message; msg.hidden = false;
+          if (check) check.reset(); btn.disabled = false; btn.textContent = tx('shop_reserve', 'Reserve & pay');
+        });
+    });
+    var side = el('aside', { class: 'checkout-side' }, [
+      el('h3', { class: 'co-summ-h', text: 'Your reservation' }),
+      el('p', { class: 'co-summ-sub', text: 'Price to be confirmed' }),
+      el('div', { class: 'co-lines' }, [el('div', { class: 'co-line' }, [
+        el('span', { class: 'co-line-name', text: p.name + (size ? ' · ' + size : '') + (qty > 1 ? ' × ' + qty : '') }),
+        el('b', { text: 'POA' })
+      ])]),
+      el('div', { class: 'co-total' }, [el('span', { text: 'Total' }), el('b', { text: 'POA' })])
+    ]);
+    open([el('div', { class: 'checkout' }, [form, side])], tx('shop_reserve', 'Reserve & pay'));
+    sheet.classList.add('checkout-sheet');
+  }
+  function showReserveDone(o, p, size, qty) {
+    var digits = String(contactPhone).replace(/\D/g, '').replace(/^0/, '263');
+    var when = p.name + (size ? ' (size ' + size + ')' : '') + ' × ' + qty;
+    var wa = 'https://wa.me/' + digits + '?text=' + encodeURIComponent('Hi! I’ve reserved the ' + when + '. My reservation is ' + o.ref + '. How much is it, and how do I pay?');
+    open([
+      el('div', { class: 'order-big ok' }, [icon('check')]),
+      el('p', { class: 'shop-desc', text: 'Reservation received. We’ll confirm the price of the ' + p.name + ' with you on WhatsApp, then send you a payment link.' }),
+      el('p', { class: 'order-ref', text: 'Reservation ' + o.ref }),
+      el('a', { class: 'btn btn-primary btn-block', href: wa, target: '_blank', rel: 'noopener', text: 'Confirm on WhatsApp' }),
+      el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: function () { close(); history.replaceState(null, '', '/shop'); } })
+    ], 'Reservation received');
   }
 
   // ---------- order status ----------

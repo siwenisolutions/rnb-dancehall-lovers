@@ -8,7 +8,7 @@
 <title>Website Admin — RnB Dancehall Lovers</title>
 <link rel="icon" href="/img/logo.png">
 <link rel="stylesheet" href="/css/admin.css">
-<link rel="stylesheet" href="/css/admin-cavalry.css?v=3">
+<link rel="stylesheet" href="/css/admin-cavalry.css?v=4">
 </head>
 <body>
 
@@ -92,8 +92,7 @@
         <div class="nav-group">Website</div>
         <button role="tab" data-tab="events" aria-selected="false">Events</button>
         <button role="tab" data-tab="photos" aria-selected="false">Photos</button>
-        <button role="tab" data-tab="details" aria-selected="false" title="Website details: pictures, contact, tickets">Details</button>
-        <button role="tab" data-tab="text" aria-selected="false" title="Website text: every word on your website">Text</button>
+        <button role="tab" data-tab="details" aria-selected="false" title="Website details: words, pictures, contact, tickets">Details</button>
 
         <div class="nav-group">Shop</div>
         <button role="tab" data-tab="shop" aria-selected="false" title="Merch shop: orders, items and payments">Shop <span class="tab-n" id="shopBadge" hidden></span></button>
@@ -207,25 +206,6 @@
         </div>
       </div>
 
-      <!-- Visitors -->
-      <div class="card visits-card">
-        <div class="card-row">
-          <div><h2>Visitors</h2><p class="muted" id="visitsNote">People who opened your website. Counted without cookies; you, logged in here, aren't counted.</p></div>
-          <span class="chip live-chip" id="vNow" title="Visitors in the last 5 minutes">● 0 on the site now</span>
-        </div>
-        <div class="visit-stats">
-          <div><small>Today</small><b id="vToday">0</b><span id="vTodayViews">0 page views</span></div>
-          <div><small>Yesterday</small><b id="vYesterday">0</b><span id="vYesterdayViews">0 page views</span></div>
-          <div><small>Last 7 days</small><b id="v7">0</b><span id="v7Views">0 page views</span></div>
-          <div><small>Last 30 days</small><b id="v30">0</b><span id="v30Views">0 page views</span></div>
-        </div>
-        <div class="visit-chart" id="visitChart" aria-label="Visitors per day, last 30 days"></div>
-        <div class="visit-lists">
-          <div><h3>Most viewed pages</h3><ol id="visitPages" class="visit-list"></ol></div>
-          <div><h3>Where visitors came from</h3><ol id="visitSources" class="visit-list"></ol></div>
-        </div>
-      </div>
-
       <div class="grid-bottom">
         <div class="col-left">
           <div class="card">
@@ -248,6 +228,25 @@
             </div>
           </div>
           <div class="table-wrap"><table class="table" data-table="overview"></table></div>
+        </div>
+      </div>
+
+      <!-- Visitors -->
+      <div class="card visits-card">
+        <div class="card-row">
+          <div><h2>Visitors</h2><p class="muted" id="visitsNote">People who opened your website. Counted without cookies; you, logged in here, aren't counted.</p></div>
+          <span class="chip live-chip" id="vNow" title="Visitors in the last 5 minutes">● 0 on the site now</span>
+        </div>
+        <div class="visit-stats">
+          <div><small>Today</small><b id="vToday">0</b><span id="vTodayViews">0 page views</span></div>
+          <div><small>Yesterday</small><b id="vYesterday">0</b><span id="vYesterdayViews">0 page views</span></div>
+          <div><small>Last 7 days</small><b id="v7">0</b><span id="v7Views">0 page views</span></div>
+          <div><small>Last 30 days</small><b id="v30">0</b><span id="v30Views">0 page views</span></div>
+        </div>
+        <div class="visit-chart" id="visitChart" aria-label="Visitors per day, last 30 days"></div>
+        <div class="visit-lists">
+          <div><h3>Most viewed pages</h3><ol id="visitPages" class="visit-list"></ol></div>
+          <div><h3>Where visitors came from</h3><ol id="visitSources" class="visit-list"></ol></div>
         </div>
       </div>
     </section>
@@ -492,13 +491,13 @@
           </div>
         </div>
       </form>
-    </section>
 
-    <!-- ===== WEBSITE TEXT ===== -->
-    <section data-panel="text" hidden>
-      <div class="page-head">
-        <h1>Website text</h1>
-        <p class="muted">Your website, section by section. <b>Tap any words with a dotted purple line</b> to change them. Swipe sideways for the next section.</p>
+      <!-- Website text (merged with Website details) -->
+      <div class="section-head-admin">
+        <div>
+          <h2>Website text</h2>
+          <p class="muted">Your website, section by section. <b>Tap any words with a dotted purple line</b> to change them. Swipe sideways for the next section.</p>
+        </div>
       </div>
       <div class="msg" id="textMsg" hidden style="margin:0 0 16px;"></div>
       <div class="tx-pages" id="txPages" role="tablist" aria-label="Choose a page"></div>
@@ -542,92 +541,109 @@
       <div class="page-head row">
         <div>
           <h1>Merch shop</h1>
-          <p class="muted">Orders come in here. People pay with EcoCash or InnBucks and you deliver within 14 days. <a href="/shop" target="_blank" rel="noopener" style="text-decoration:underline">Open the shop ↗</a></p>
+          <p class="muted">Track orders, manage your items and set how customers pay. <a href="/shop" target="_blank" rel="noopener" style="text-decoration:underline">Open the shop ↗</a></p>
         </div>
       </div>
 
-      <!-- Orders and payment settings side by side (stacked on narrow screens) -->
-      <div class="shop-top">
-      <div class="card shop-card-admin">
-        <div class="card-row wrap">
-          <h3>Orders</h3>
-          <div class="seg seg-sm" role="radiogroup" id="orderSeg">
-            <button type="button" role="radio" aria-checked="true" data-val="todo">To send</button>
-            <button type="button" role="radio" aria-checked="false" data-val="pending">Waiting for payment</button>
-            <button type="button" role="radio" aria-checked="false" data-val="done">Done</button>
-            <button type="button" role="radio" aria-checked="false" data-val="">All</button>
+      <div class="shop-stats">
+        <div class="shop-stat"><small>Revenue</small><b id="shopRevenue">$0</b><span id="shopRevenueNote">From paid orders</span></div>
+        <div class="shop-stat"><small>Orders</small><b id="shopOrders">0</b><span id="shopOrdersNote">All time</span></div>
+        <div class="shop-stat"><small>To send</small><b id="shopToSend">0</b><span id="shopToSendNote">Paid, not sent yet</span></div>
+        <div class="shop-stat"><small>Items live</small><b id="shopItems">0</b><span id="shopItemsNote">In the shop</span></div>
+      </div>
+
+      <div class="shop-tabs" role="tablist" id="shopTabs" aria-label="Shop sections">
+        <button type="button" role="tab" data-shop="orders" aria-selected="true">Orders</button>
+        <button type="button" role="tab" data-shop="items" aria-selected="false">Items</button>
+        <button type="button" role="tab" data-shop="payments" aria-selected="false">Payments</button>
+      </div>
+
+      <div data-shop-panel="orders">
+        <div class="card shop-card-admin">
+          <div class="card-row wrap">
+            <h3>Orders</h3>
+            <div class="seg seg-sm" role="radiogroup" id="orderSeg">
+              <button type="button" role="radio" aria-checked="true" data-val="todo">To send</button>
+              <button type="button" role="radio" aria-checked="false" data-val="pending">Waiting for payment</button>
+              <button type="button" role="radio" aria-checked="false" data-val="done">Done</button>
+              <button type="button" role="radio" aria-checked="false" data-val="">All</button>
+            </div>
+          </div>
+          <p class="hint" style="margin:-2px 0 12px">Orders land here the moment someone buys. Open one to see the items, the address, and the buttons to mark it paid or sent.</p>
+          <div id="orderList" class="order-list"></div>
+        </div>
+      </div>
+
+      <div data-shop-panel="items" hidden>
+        <div class="photos-layout">
+          <form class="card upload-card" id="productForm">
+            <div class="card-row">
+              <h3 id="productFormTitle">Add an item</h3>
+              <button class="btn btn-ghost btn-sm" type="button" id="pfCancel" hidden>Cancel</button>
+            </div>
+            <input type="hidden" id="pfId">
+            <label for="pfName">Item name</label>
+            <input type="text" id="pfName" maxlength="120" required placeholder="e.g. RnB Lovers Cap">
+            <label for="pfPrice">Price (US$)</label>
+            <input type="text" id="pfPrice" inputmode="decimal" placeholder="e.g. 25 — leave empty for “Price coming soon”">
+            <label for="pfCategory">Category <small>(for the shop filters)</small></label>
+            <select id="pfCategory">
+              <option value="">No category</option>
+              <option value="clothing">Clothing</option>
+              <option value="headwear">Caps &amp; hats</option>
+              <option value="accessories">Accessories</option>
+              <option value="drinkware">Cups &amp; bottles</option>
+            </select>
+            <label for="pfSizes">Sizes <small>(optional)</small></label>
+            <input type="text" id="pfSizes" placeholder="e.g. S, M, L, XL">
+            <p class="hint">Separate sizes with commas. Leave empty for one-size items like cups and caps.</p>
+            <label for="pfDesc">About the item <small>(optional)</small></label>
+            <textarea id="pfDesc" rows="3" maxlength="2000" placeholder="Material, colours, fit…"></textarea>
+            <label>Photos</label>
+            <div class="pf-photos" id="pfPhotos"></div>
+            <label class="drop" for="pfFiles"><b id="pfFilesName">Choose photos</b><small>Up to 10. The first one shows in the shop.</small><input type="file" id="pfFiles" accept="image/*" multiple></label>
+            <label class="check"><input type="checkbox" id="pfActive" checked> Show in the shop</label>
+            <label class="check"><input type="checkbox" id="pfStock" checked> In stock <small>(untick when it sells out; it stays in the shop marked “Sold out”)</small></label>
+            <button class="btn btn-dark btn-block" type="submit" id="pfSubmit">Add item</button>
+            <div class="msg" id="pfMsg" hidden></div>
+          </form>
+
+          <div class="card">
+            <div class="card-row"><h3>Items</h3><span class="chip" id="itemsCount">0</span></div>
+            <p class="hint" style="margin:-2px 0 12px">Tap Edit to change a price, photo or stock. Untick “Show in the shop” to hide an item without deleting it.</p>
+            <div id="productList" class="product-list"></div>
           </div>
         </div>
-        <div id="orderList" class="order-list"></div>
       </div>
 
-      <form class="card" id="payForm">
-        <div class="card-head"><h3>Payments</h3></div>
-        <p class="hint" id="payState"></p>
-        <label class="check"><input type="checkbox" id="payOpen"> The shop is open</label>
-        <p class="shop-label-admin">Online payments with Paynow (EcoCash, InnBucks)</p>
-        <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Copy the Integration ID and Integration Key here. Ask Paynow to switch on EcoCash and InnBucks for it.</p>
-        <label for="payId">Integration ID</label>
-        <input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345">
-        <label for="payKey">Integration key</label>
-        <input type="password" id="payKey" autocomplete="off" placeholder="Paste the key">
-        <label for="payEmail">Email of your Paynow account</label>
-        <input type="email" id="payEmail" autocomplete="off" placeholder="e.g. payments@rnbdancehalllovers.co.zw">
-        <p class="shop-label-admin">Ways to pay</p>
-        <div class="pay-methods">
-          <label class="check"><input type="checkbox" value="ecocash" name="payMethod"> EcoCash</label>
-          <label class="check"><input type="checkbox" value="innbucks" name="payMethod"> InnBucks</label>
-        </div>
-        <p class="shop-label-admin">Until Paynow is set up</p>
-        <label for="payManual">How to pay (shown after someone orders)</label>
-        <textarea id="payManual" rows="3" maxlength="1000" placeholder="e.g. Send the total to EcoCash 0771 674 200 (RnB Dancehall Lovers) and WhatsApp us the order number."></textarea>
-        <div class="btn-row" style="margin-top:14px">
-          <button class="btn btn-dark" type="submit" id="paySave">Save payments</button>
-          <button class="btn btn-ghost" type="button" id="payClear" hidden>Remove Paynow</button>
-        </div>
-        <div class="msg" id="payMsg" hidden></div>
-      </form>
-      </div>
-
-      <div class="photos-layout">
-        <form class="card upload-card" id="productForm">
-          <div class="card-row">
-            <h3 id="productFormTitle">Add an item</h3>
-            <button class="btn btn-ghost btn-sm" type="button" id="pfCancel" hidden>Cancel</button>
+      <div data-shop-panel="payments" hidden>
+        <form class="card" id="payForm">
+          <div class="card-head"><h3>Payments</h3></div>
+          <p class="hint" id="payState"></p>
+          <label class="check"><input type="checkbox" id="payOpen"> The shop is open</label>
+          <p class="shop-label-admin">Online payments with Paynow (EcoCash, InnBucks)</p>
+          <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Copy the Integration ID and Integration Key here. Ask Paynow to switch on EcoCash and InnBucks for it.</p>
+          <label for="payId">Integration ID</label>
+          <input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345">
+          <label for="payKey">Integration key</label>
+          <input type="password" id="payKey" autocomplete="off" placeholder="Paste the key">
+          <label for="payEmail">Email of your Paynow account</label>
+          <input type="email" id="payEmail" autocomplete="off" placeholder="e.g. payments@rnbdancehalllovers.co.zw">
+          <p class="shop-label-admin">Ways to pay</p>
+          <div class="pay-methods">
+            <label class="check"><input type="checkbox" value="ecocash" name="payMethod"> EcoCash</label>
+            <label class="check"><input type="checkbox" value="innbucks" name="payMethod"> InnBucks</label>
           </div>
-          <input type="hidden" id="pfId">
-          <label for="pfName">Item name</label>
-          <input type="text" id="pfName" maxlength="120" required placeholder="e.g. RnB Lovers Cap">
-          <label for="pfPrice">Price (US$)</label>
-          <input type="text" id="pfPrice" inputmode="decimal" placeholder="e.g. 25 — leave empty for “Price coming soon”">
-          <label for="pfCategory">Category <small>(for the shop filters)</small></label>
-          <select id="pfCategory">
-            <option value="">No category</option>
-            <option value="clothing">Clothing</option>
-            <option value="headwear">Caps &amp; hats</option>
-            <option value="accessories">Accessories</option>
-            <option value="drinkware">Cups &amp; bottles</option>
-          </select>
-          <label for="pfSizes">Sizes <small>(optional)</small></label>
-          <input type="text" id="pfSizes" placeholder="e.g. S, M, L, XL">
-          <p class="hint">Separate sizes with commas. Leave empty for one-size items like cups and caps.</p>
-          <label for="pfDesc">About the item <small>(optional)</small></label>
-          <textarea id="pfDesc" rows="3" maxlength="2000" placeholder="Material, colours, fit…"></textarea>
-          <label>Photos</label>
-          <div class="pf-photos" id="pfPhotos"></div>
-          <label class="drop" for="pfFiles"><b id="pfFilesName">Choose photos</b><small>Up to 10. The first one shows in the shop.</small><input type="file" id="pfFiles" accept="image/*" multiple></label>
-          <label class="check"><input type="checkbox" id="pfActive" checked> Show in the shop</label>
-          <label class="check"><input type="checkbox" id="pfStock" checked> In stock <small>(untick when it sells out; it stays in the shop marked “Sold out”)</small></label>
-          <button class="btn btn-dark btn-block" type="submit" id="pfSubmit">Add item</button>
-          <div class="msg" id="pfMsg" hidden></div>
+          <p class="shop-label-admin">Until Paynow is set up</p>
+          <label for="payManual">How to pay (shown after someone orders)</label>
+          <textarea id="payManual" rows="3" maxlength="1000" placeholder="e.g. Send the total to EcoCash 0771 674 200 (RnB Dancehall Lovers) and WhatsApp us the order number."></textarea>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn btn-dark" type="submit" id="paySave">Save payments</button>
+            <button class="btn btn-ghost" type="button" id="payClear" hidden>Remove Paynow</button>
+          </div>
+          <div class="msg" id="payMsg" hidden></div>
         </form>
-
-        <div class="card">
-          <div class="card-row"><h3>Items</h3></div>
-          <div id="productList" class="product-list"></div>
-        </div>
       </div>
-
     </section>
 
     <!-- ===== CONTACTS (CRM) ===== -->
@@ -803,6 +819,6 @@
 </div>
 
 <script src="/js/turnstile.js"></script>
-<script src="/js/admin.js?v=3"></script>
+<script src="/js/admin.js?v=4"></script>
 </body>
 </html>

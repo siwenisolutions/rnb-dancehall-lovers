@@ -113,6 +113,7 @@
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
     bag: '<path d="M6 7h12l1 14H5z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/>',
+    user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
     star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'
   };
 
@@ -120,7 +121,7 @@
   function renderHeader() {
     var header = document.querySelector('header[data-site]');
     if (!header) return;
-    var links = [['/', t('nav_home') || 'Home', 'home'], ['/events', t('nav_events'), 'calendar'], ['/gallery', t('nav_gallery'), 'image'], ['/shop', t('nav_shop'), 'bag']];
+    var links = [['/', t('nav_home') || 'Home', 'home'], ['/events', t('nav_events'), 'calendar'], ['/gallery', t('nav_gallery'), 'image'], ['/shop', t('nav_shop'), 'bag'], ['/account', 'Account', 'user']];
     // The page you are on is marked in the menu (an event's own page counts
     // as Events, a product page as Shop).
     var path = location.pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, '').replace(/\/+$/, '') || '/';
@@ -571,7 +572,7 @@
     var primary = acts[0] && acts[0].hasAttribute('data-ticket') && /btn-primary/.test(acts[0].className) ? acts.shift() : null;
     if (primary) { primary.className = 'mcard-btn'; }
     else if (o.link) primary = el('a', { class: 'mcard-btn', href: o.link, text: o.fallbackText || 'See details' });
-    acts.forEach(function (b) { b.className = 'mcard-chip' + (/btn-copy/.test(b.className) ? ' btn-copy' : ''); });
+    acts.forEach(function (b) { b.className = 'mcard-chip' + (/btn-pay/.test(b.className) ? ' btn-pay' : '') + (/btn-copy/.test(b.className) ? ' btn-copy' : ''); });
     var bg = o.bg || el('div', { class: 'mcard-img empty', 'aria-hidden': 'true' }, [el('span', { text: o.title })]);
     if (o.photo) bg = el('div', { class: 'mcard-img', style: "background-image:url('" + mediaUrl(o.photo, true) + "')" });
     var meta = (o.meta || []).filter(function (m) { return m && m[1]; }).map(function (m) { return el('span', null, [mcIcon(m[0]), m[1]]); });
@@ -601,10 +602,14 @@
   function tkSaved() { try { return JSON.parse(localStorage.getItem(TK_KEY) || 'null'); } catch (e) { return null; } }
   // Remembered for good: the server sets a long-lived cookie the first time details
   // are given, so a returning buyer is never asked again, even after this browser
-  // clears its page storage.
+  // clears its page storage. A signed-in account counts the same way: their details
+  // are kept on the account, so there is nothing to ask for.
+  var buyerAccount = null;
   if (!EDIT && !/^\/admin/.test(location.pathname) && !tkSaved()) {
     fetch('/api/buyer', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (j && j.known) { try { localStorage.setItem(TK_KEY, JSON.stringify({ name: '', at: Date.now(), via: 'cookie' })); } catch (e) { /* private mode */ } }
+      if (!j) return;
+      buyerAccount = j.account || null;
+      if (j.known || j.loggedIn) { try { localStorage.setItem(TK_KEY, JSON.stringify({ name: (j.account && j.account.name) || '', at: Date.now(), via: 'account' })); } catch (e) { /* private mode */ } }
     }).catch(function () {});
   }
   function isTicketLink(a) {
@@ -625,7 +630,7 @@
   var sitePhone = '077 167 4200';
   function openTicketStep(href) {
     if (tkOpen) return;
-    if (tkSaved()) return openReady(href);
+    if (tkSaved() || buyerAccount) return openReady(href);
     tkOpen = true;
     var host = '';
     try { host = new URL(href).host.replace(/^www\./, ''); } catch (e) { /* keep empty */ }
@@ -800,6 +805,9 @@
     var out = [];
     var ticket = safeLink(o.url);
     if (ticket) out.push(el('a', { class: 'btn btn-primary ' + (cls || ''), href: ticket, target: '_blank', rel: 'noopener', 'data-ticket': '', text: o.ticketText || t('ticket_btn') || 'Get Tickets' }));
+    // A clear "Pay now" action sits next to the tickets button: this is the
+    // payment step, so buyers know they can pay straight away (not just look).
+    if (ticket) out.push(el('a', { class: 'btn btn-dark btn-pay ' + (cls || ''), href: ticket, target: '_blank', rel: 'noopener', 'data-ticket': '', text: 'Pay now' }));
     if (ticket || safeLink(o.tablesUrl)) {
       var tb = tableLink(o);
       var a = el('a', { class: 'btn btn-dark ' + (cls || ''), href: tb.href, target: '_blank', rel: 'noopener', text: t('tables_btn') || 'Book a Table' });
