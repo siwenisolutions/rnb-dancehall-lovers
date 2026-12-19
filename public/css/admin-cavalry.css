@@ -1,0 +1,151 @@
+/* Admin dashboard, laid out like Cavalry and the Contacts (CRM) tab:
+   left sidebar, page header, flat white cards with thin borders, black and white only,
+   system sans, line icons. No shadows except on buttons and pop-ups. */
+:root{
+  --page:#f6f6f6; --shell:#f6f6f6; --card:#fff; --soft:#f6f6f6; --line:#e5e5e5;
+  --text:#0a0a0a; --muted:#6b6b6b;
+  --green:#0a0a0a; --green-ink:#fff; --pink:#6b6b6b; --purple:#0a0a0a; --violet:#0a0a0a; --yellow:#e5e5e5; --red:#b42318;
+  --radius:12px; --side:244px;
+  --font:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+}
+body{background:var(--page); font-family:var(--font); font-size:14px; color:var(--text)}
+.display,.page-head h1,.next-title,.tile-num,.avatar{font-family:var(--font); text-transform:none; letter-spacing:-.01em}
+input,textarea,select,button{font-family:var(--font)}
+
+/* ---------- login ---------- */
+.login-bg{background:#0a0a0a !important}
+.login-bg *{display:none}
+.login-card{border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.login-card h1{font-size:24px; font-weight:700}
+.login-logo{width:84px}
+
+/* ---------- shell: sidebar + content ---------- */
+.shell{max-width:none; margin:0; background:var(--page); border-radius:0; padding:0 36px 48px calc(var(--side) + 36px); min-height:100vh}
+.topbar{position:fixed; left:0; top:0; bottom:0; width:var(--side); display:flex; flex-direction:column; flex-wrap:nowrap; align-items:stretch; justify-content:flex-start; gap:0; background:#0a0a0a; color:#fff; padding:20px 14px 16px; z-index:30; overflow-y:auto}
+.brand-pill{background:none; border-radius:0; box-shadow:none; padding:4px 8px 22px; gap:12px; color:#fff}
+.brand-pill img{width:36px; height:36px; border-radius:8px; background:#fff; padding:3px}
+.brand-pill span{font-size:15px; font-weight:700; letter-spacing:-.01em}
+.nav-pill{background:none; border-radius:0; box-shadow:none; flex-direction:column; gap:2px; padding:0; overflow:visible; flex:1 1 auto}
+.nav-pill button{display:flex; align-items:center; text-align:left; width:100%; padding:10px 12px; border-radius:8px; font-size:14px; font-weight:500; color:#bdbdbd}
+.nav-pill button:hover{background:#1a1a1a; color:#fff}
+.nav-pill button[aria-selected="true"]{background:#fff; color:#0a0a0a; font-weight:600}
+.nav-pill [role="tab"] .bi{margin-right:10px}
+.tab-n{margin-left:auto !important; background:#fff; color:#0a0a0a; font-size:11px}
+.nav-pill button[aria-selected="true"] .tab-n{background:#0a0a0a; color:#fff}
+.top-actions{flex-direction:column; align-items:stretch; gap:8px; margin-top:16px; border-top:1px solid #262626; padding-top:14px}
+.help-pill{display:flex; align-items:center; gap:10px; padding:9px 12px; border:0; border-radius:8px; background:none; color:#bdbdbd; font-size:14px; cursor:pointer}
+.help-pill:hover{background:#1a1a1a; color:#fff}
+.icon-pill{background:none; box-shadow:none; padding:0; gap:6px}
+.icon-btn{flex:1; width:auto; height:36px; border-radius:8px; color:#bdbdbd; background:#141414}
+.icon-btn:hover{background:#262626; color:#fff}
+.profile-pill{background:#141414; border-radius:10px; box-shadow:none; padding:8px 10px; color:#fff}
+.avatar{background:#fff; color:#0a0a0a; font-size:15px; font-weight:700; width:34px; height:34px}
+.who b{font-size:13px} .who small{color:#9a9a9a; max-width:110px}
+.chev{color:#9a9a9a; margin-left:auto}
+.menu{right:auto; left:0; top:auto; bottom:calc(100% + 8px); border-radius:10px; color:#0a0a0a; box-shadow:0 12px 32px rgba(0,0,0,.25); min-width:210px}
+.menu a:hover,.menu button:hover{background:var(--soft)}
+
+/* ---------- page headers ---------- */
+.page-head{margin:30px 0 22px}
+.page-head h1{font-size:22px; font-weight:700; line-height:1.2}
+.page-head p{margin-top:6px; font-size:14px; max-width:680px; color:var(--muted)}
+
+/* ---------- buttons ---------- */
+.btn{padding:9px 16px; border-radius:9px; font-size:14px; font-weight:600; gap:8px; box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.btn:hover{transform:none}
+.btn svg{width:16px; height:16px}
+.btn-dark{background:#0a0a0a; color:#fff} .btn-dark:hover{background:#262626}
+.btn-light{background:#fff; color:#0a0a0a; border-color:var(--line)} .btn-light:hover{background:var(--soft)}
+.btn-ghost{background:#fff; border-color:var(--line)} .btn-ghost:hover{background:var(--soft)}
+.btn-green{background:#0a0a0a; color:#fff}
+.btn-danger{background:#fff; color:#b42318; border-color:#e5e5e5} .btn-danger:hover{border-color:#b42318}
+.btn-sm{padding:6px 12px; font-size:13px}
+.slot-btn{box-shadow:none}
+
+/* ---------- forms ---------- */
+label{font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:14px 0 6px}
+label small{text-transform:none; letter-spacing:0; font-weight:400}
+label.check{text-transform:none; letter-spacing:0; font-size:14px; font-weight:500; color:var(--text)}
+input[type=text],input[type=url],input[type=email],input[type=tel],input[type=password],input[type=search],input[type=datetime-local],input[type=date],input[type=number],textarea,select{border-radius:9px; padding:10px 12px; font-size:14px; border-color:var(--line)}
+input:focus,textarea:focus,select:focus{outline:0; border-color:#0a0a0a; box-shadow:none}
+.btn:focus-visible,[tabindex]:focus-visible{outline:2px solid #0a0a0a; outline-offset:2px}
+.msg{border-radius:9px; font-size:13px; border:1px solid var(--line)}
+.msg.ok{background:#f6f6f6; color:#0a0a0a} .msg.err{background:#fff; color:#b42318; border-color:#b42318}
+
+/* ---------- cards ---------- */
+.card{border:1px solid var(--line); border-radius:12px; box-shadow:none; padding:18px}
+.card h2{font-size:15px; font-weight:700} .card h3{font-size:15px; font-weight:700}
+.chip{border-radius:999px; font-size:12px; background:#fff}
+.sub-card{background:var(--soft); border:1px solid var(--line); border-radius:10px}
+.mini-stats div{border:1px solid var(--line); border-radius:8px}
+.dot-purple{background:#0a0a0a} .dot-pink{background:#6b6b6b} .dot-green{background:#bdbdbd}
+.next-title{font-size:22px; font-weight:700; line-height:1.2}
+
+/* stat tiles in the same style as the CRM stat cards */
+.tiles{padding:0; gap:14px; border:0; background:none}
+.tile{background:#fff; border:1px solid var(--line); border-radius:12px; min-height:0; padding:16px 18px}
+.tile-hot{background:#0a0a0a; color:#fff; border-color:#0a0a0a} .tile-hot .tile-foot{color:#bdbdbd} .tile-hot .tile-ic{background:#262626; color:#fff}
+.tile-head{font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+.tile-hot .tile-head{color:#bdbdbd}
+.tile-ic{background:var(--soft); border:1px solid var(--line)} .tile-hot .tile-ic{border-color:#262626}
+.tile-num{font-size:30px; font-weight:700; padding-top:10px}
+.trend,.trend-soft{background:var(--soft); color:#0a0a0a; border:1px solid var(--line); font-weight:600}
+.tile-hot .trend{background:#262626; color:#fff; border-color:#262626}
+.progress{background:#e5e5e5; border-radius:99px} .progress span{background:#0a0a0a}
+
+/* charts, status, dots: black and grey only */
+.lg-up{background:#0a0a0a !important} .lg-past{background:#bdbdbd !important}
+.chart *[class*="up"],.chart .bar-up{background:#0a0a0a !important}
+.chart *[class*="past"],.chart .bar-past{background:#bdbdbd !important}
+.status.up{color:#0a0a0a} .status.past{color:var(--muted)}
+.live-dot{background:#0a0a0a; box-shadow:none}
+.crm-card,.crm-stat,.crm-seg,.crm-search{box-shadow:none}
+
+/* tables */
+.table th{background:var(--soft); color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:.06em}
+.table td,.table th{border-color:var(--line)}
+
+/* pop-ups and drawers keep a soft shadow, everything else is flat */
+.drawer{background:#fff; box-shadow:-12px 0 40px rgba(0,0,0,.18)}
+.toast{border-radius:9px; background:#0a0a0a}
+.video-box,.dup-dialog,.tx-sheet-box{border-radius:12px}
+.save-bar{border-radius:12px; border:1px solid var(--line); box-shadow:0 8px 24px rgba(0,0,0,.1)}
+.flyer-x,.pf-photo button{box-shadow:none; border:1px solid var(--line)}
+
+/* ---------- phones: sidebar becomes a top bar ---------- */
+@media (max-width:900px){
+  .shell{padding:76px 14px 40px}
+  .topbar{right:0; bottom:auto; width:auto; height:60px; flex-direction:row; align-items:center; padding:0 12px; gap:10px; overflow:visible}
+  .brand-pill{padding:0; flex:none} .brand-pill img{width:34px; height:34px; flex:none} .brand-pill span{display:none}
+  .nav-pill{min-width:0} .top-actions{flex:none} .profile-pill{flex:none}
+  .menu{position:fixed; right:12px; top:64px}
+  .nav-pill{flex-direction:row; overflow-x:auto; flex:1 1 auto; gap:2px; scrollbar-width:none}
+  .nav-pill button{width:auto; white-space:nowrap; padding:8px 12px}
+  .nav-pill [role="tab"] .bi{margin-right:6px}
+  .tab-n{margin-left:6px !important}
+  .top-actions{flex-direction:row; margin:0; border:0; padding:0; align-items:center}
+  .help-pill span,.who,.chev,.icon-pill{display:none}
+  .help-pill{padding:8px}
+  .profile-pill{padding:4px; background:none}
+  .menu{left:auto; right:0; top:calc(100% + 8px); bottom:auto}
+}
+
+/* ---------- leftovers: no pink, purple, green or gradients ---------- */
+.quick-add{background:var(--soft); border:1px solid var(--line); border-radius:10px}
+.ev-thumb,.ev-poster,.tx-share .img{background-color:#262626; background-image:none}
+.search,.filter,.seg,.seg button,.tx-view,.tx-view button,.ev-status,.badge,.slot-count,.slot-n,.pw-toggle,.ticket-num,.tx-row .tag{border-radius:8px}
+.search{border-radius:9px} .seg{border-radius:9px; background:#fff; border:1px solid var(--line); padding:3px}
+.seg button{color:var(--muted)} .seg button[aria-selected="true"],.seg button.on,.seg button[aria-checked="true"]{background:#0a0a0a; color:#fff}
+.tx-view{border:1px solid var(--line)}
+.badge{background:#0a0a0a; color:#fff}
+.ticket-num{background:#fff; color:#0a0a0a; border:1px solid var(--line)}
+.msg.warn{background:#fff; color:#0a0a0a; border-color:#0a0a0a}
+.progress{background:#e5e5e5} .progress span{background:#0a0a0a}
+.tx-row .tag.changed{background:#0a0a0a; color:#fff}
+.live-chip{color:#0a0a0a; background:#fff}
+.visit-stats > div{border:1px solid var(--line); border-radius:10px; background:#fff}
+.visit-chart .bar{background:#0a0a0a} .visit-chart .bar.today{background:#6b6b6b}
+input[type=checkbox],input[type=radio]{accent-color:#0a0a0a}
+.ev-card,.ev-body,.slot-tile,.ph-card{border-radius:10px}
+.slot-btn.danger:hover{background:#fff; color:#b42318}
+.toast{border-radius:9px}
