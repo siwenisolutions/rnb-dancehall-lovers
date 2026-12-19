@@ -1,0 +1,11 @@
+# Default owners for everything in this repository.
+# Reviews are requested from the owning team automatically on pull requests.
+
+*       @siwenisolutions
+
+# Security-sensitive code
+/security.js            @siwenisolutions
+/auth.js                @siwenisolutions
+/shop.js                @siwenisolutions
+/server.js              @siwenisolutions
+/.github/               @siwenisolutions

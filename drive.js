@@ -205,4 +205,23 @@ function dateFromName(name) {
   return '';
 }
 
-module.exports = { parseFolderLink, listFolder, downloadPhoto, dateFromName, parseEmbedPage, DriveError };
+// ---------- writing to Google Drive (the "Send to Google Drive" button) ----------
+// Bringing photos *in* from Drive works with no setup (a folder shared "Anyone
+// with the link"). Sending photos *to* Drive is different: it needs a Google
+// account or service account with upload access, which the website does not
+// have yet. This is the single integration point — when those credentials are
+// configured, sendToDrive() is where the upload would go. Until then
+// writeEnabled() is false and the panel says plainly what is missing.
+const DRIVE_WRITE_READY = !!(process.env.GOOGLE_DRIVE_CLIENT_EMAIL && process.env.GOOGLE_DRIVE_PRIVATE_KEY);
+
+function writeEnabled() {
+  return DRIVE_WRITE_READY;
+}
+
+async function sendToDrive() {
+  // Would upload the given photo ids to a Drive folder using the configured
+  // credentials (Drive API files.create / resumable upload).
+  throw new DriveError('Sending to Google Drive is not set up yet. Ask Siweni to connect a Google account with upload access.');
+}
+
+module.exports = { parseFolderLink, listFolder, downloadPhoto, dateFromName, parseEmbedPage, writeEnabled, sendToDrive, DriveError };

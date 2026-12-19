@@ -1,0 +1,27 @@
+# Local development variables for `wrangler dev`.
+# Copy to `.dev.vars` (git-ignored) and start the local stand-in services first:
+#   node tools/dev/local-services.js
+# Then run:
+#   npx wrangler dev --test-scheduled
+
+# Postgres over HTTP, served by tools/dev/local-services.js on port 4444.
+DATABASE_URL=postgresql://postgres:pg@localhost:5432/rnb
+NEON_FETCH_ENDPOINT=http://127.0.0.1:4444/sql
+
+# S3-compatible stand-in on port 4445.
+AWS_ENDPOINT_URL_S3=http://127.0.0.1:4445
+AWS_ACCESS_KEY_ID=local
+AWS_SECRET_ACCESS_KEY=local
+AWS_REGION=auto
+MEDIA_BUCKET=rnb-media
+
+# Signing key — use any random string of 32+ characters.
+SESSION_SECRET=dev-only-change-me-0123456789abcdef
+
+# Google Drive stand-in on port 4446.
+DRIVE_WEB_BASE=http://127.0.0.1:4446
+
+NODE_ENV=development
+
+# Temporary first-login password for a brand-new local database.
+ADMIN_PASSWORD=change-me-please-123

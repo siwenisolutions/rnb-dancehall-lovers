@@ -901,6 +901,83 @@ admin.get('/stats', wrap(async (req, res) => {
   });
 }));
 
+// ---------- Legal & compliance ----------
+// The owner's own record of registrations, licences, permits and policies
+// (admin panel → Governance → Legal & Compliance). Kept as one JSON list under
+// a single settings key so it survives restarts and deploys with no schema
+// change. This is a filing cabinet, not a regulator: saving a document here is
+// not regulatory approval and is not checked with anyone.
+const LEGAL_KEY = 'legal_documents';
+const LEGAL_CATEGORIES = ['Registration', 'Licence', 'Permit', 'Compliance', 'Insurance', 'Policy', 'Other'];
+
+async function readLegal() {
+  const { rows } = await pool.query('SELECT value FROM settings WHERE key = $1', [LEGAL_KEY]);
+  if (!rows.length) return [];
+  try {
+    const list = JSON.parse(rows[0].value);
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+async function writeLegal(list) {
+  await pool.query(
+    'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value',
+    [LEGAL_KEY, JSON.stringify(list)]
+  );
+}
+function cleanLegalDate(value, label) {
+  const v = String(value || '').trim();
+  if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw httpError(400, `${label}: please pick a date.`);
+  return v;
+}
+function cleanLegalDoc(b) {
+  const name = cleanText(b.name, 160, 'Document name');
+  if (!name) throw httpError(400, 'Please give the document a name.');
+  return {
+    name,
+    category: LEGAL_CATEGORIES.includes(b.category) ? b.category : 'Other',
+    reference: cleanText(b.reference, 120, 'Reference'),
+    authority: cleanText(b.authority, 160, 'Issuing authority'),
+    issue_date: cleanLegalDate(b.issue_date, 'Issue date'),
+    expiry_date: cleanLegalDate(b.expiry_date, 'Expiry date'),
+    owner: cleanText(b.owner, 120, 'Responsible person'),
+    link: b.link ? cleanUrl(b.link, 'Link') : '',
+  };
+}
+
+admin.get('/legal', wrap(async (req, res) => {
+  res.json({ documents: await readLegal(), categories: LEGAL_CATEGORIES });
+}));
+
+admin.post('/legal', wrap(async (req, res) => {
+  const doc = cleanLegalDoc(req.body || {});
+  const list = await readLegal();
+  doc.id = crypto.randomUUID();
+  doc.saved_at = new Date().toISOString();
+  list.push(doc);
+  await writeLegal(list);
+  res.status(201).json({ documents: list });
+}));
+
+admin.put('/legal/:id', wrap(async (req, res) => {
+  const id = String(req.params.id || '');
+  const list = await readLegal();
+  const i = list.findIndex((x) => x.id === id);
+  if (i < 0) throw httpError(404, 'That document is no longer in your list.');
+  const doc = cleanLegalDoc(req.body || {});
+  doc.id = id;
+  doc.saved_at = new Date().toISOString();
+  list[i] = doc;
+  await writeLegal(list);
+  res.json({ documents: list });
+}));
+
+admin.delete('/legal/:id', wrap(async (req, res) => {
+  const id = String(req.params.id || '');
+  const list = (await readLegal()).filter((x) => x.id !== id);
+  await writeLegal(list);
+  res.json({ documents: list });
+}));
+
 // Names used in error messages, matching the labels in the admin panel.
 const SETTING_LABELS = {
   hero_text: 'Home page tagline', about_text: 'About us', contact_email: 'Email', phone: 'Phone', address: 'Address',
@@ -1351,6 +1428,213 @@ admin.delete('/photos/:id', wrap(async (req, res) => {
   const r = await pool.query('DELETE FROM media WHERE id = $1', [id]);
   if (r.rowCount === 0) throw httpError(404, 'Photo not found.');
   forgetMediaFiles(id);
+  res.json({ ok: true });
+}));
+
+// ---------- photo albums (an event's collection of photos) ----------
+// An album is an event that has photos. Unlike the public event list, finished
+// events are included too: their photos are still here to manage. Photos in an
+// album live in the database but the pictures themselves sit in storage; the
+// album list only needs the cover, the count and the date.
+const ALBUM_COLS = `e.id, e.title, e.starts_at,
+  COALESCE(e.cover_media_id, (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster' ORDER BY m.created_at DESC, m.id DESC LIMIT 1)) AS cover_media_id,
+  (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster') AS photo_count`;
+const HAS_PHOTOS = "EXISTS (SELECT 1 FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster')";
+
+admin.get('/albums', wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT ${ALBUM_COLS} FROM events e WHERE ${HAS_PHOTOS} ORDER BY e.starts_at DESC NULLS LAST, e.id DESC`
+  );
+  res.json({ albums: rows });
+}));
+
+admin.get('/albums/:id', wrap(async (req, res) => {
+  const id = parseId(req.params.id);
+  const ev = await pool.query(`SELECT ${ALBUM_COLS} FROM events e WHERE e.id = $1`, [id]);
+  if (ev.rowCount === 0) throw httpError(404, 'That album no longer exists.');
+  const { rows } = await pool.query(
+    "SELECT id, caption, width, height FROM media WHERE event_id = $1 AND category <> 'flyer' AND slot IS DISTINCT FROM 'poster' ORDER BY (id = $2) DESC, created_at DESC, id DESC",
+    [id, ev.rows[0].cover_media_id]
+  );
+  res.json({ album: ev.rows[0], photos: rows });
+}));
+
+// Move photos into another album (the bulk "Move to…" action).
+admin.post('/photos/move', wrap(async (req, res) => {
+  const body = req.body || {};
+  const eventId = parseId(body.event_id);
+  const ids = (Array.isArray(body.ids) ? body.ids : []).map((n) => parseInt(n, 10)).filter((n) => Number.isFinite(n) && n > 0);
+  if (!ids.length) throw httpError(400, 'Choose at least one photo first.');
+  const ev = await pool.query('SELECT id FROM events WHERE id = $1', [eventId]);
+  if (ev.rowCount === 0) throw httpError(400, 'That album no longer exists.');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const moved = await client.query(
+      "UPDATE media SET event_id = $1 WHERE id = ANY($2::int[]) AND category <> 'flyer' AND slot IS DISTINCT FROM 'poster'",
+      [eventId, ids]
+    );
+    // An album that just lost (or never had) a cover gets a fresh one.
+    await client.query('UPDATE events SET cover_media_id = NULL WHERE cover_media_id = ANY($1::int[])', [ids]);
+    await client.query(
+      `UPDATE events SET cover_media_id = (
+          SELECT id FROM media WHERE event_id = $1 AND category <> 'flyer' AND slot IS DISTINCT FROM 'poster' ORDER BY created_at, id LIMIT 1
+        ) WHERE id = $1 AND cover_media_id IS NULL`, [eventId]);
+    await client.query('COMMIT');
+    res.json({ ok: true, moved: moved.rowCount });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}));
+
+// ---------- exporting photos as a downloadable ZIP ----------
+// A plain "stored" ZIP, written by hand: the free plan has no compression
+// library and photos are already JPEG/WebP, so re-compressing them would only
+// slow things down. Each photo is streamed as it is fetched, so a big export
+// never has to sit in memory all at once.
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+function zipTime(d) {
+  return {
+    time: ((d.getUTCHours() << 11) | (d.getUTCMinutes() << 5) | (d.getUTCSeconds() >> 1)) & 0xffff,
+    date: (((Math.max(1980, d.getUTCFullYear()) - 1980) << 9) | ((d.getUTCMonth() + 1) << 5) | d.getUTCDate()) & 0xffff,
+  };
+}
+const ZIP_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov' };
+function zipSlug(s) {
+  return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'photos';
+}
+// Writes one entry (its header, its name and its bytes) and returns the new
+// running offset, so the central directory knows where each file begins.
+function writeZipEntry(res, name, data, dt, offset, entries) {
+  const nameBuf = Buffer.from(name, 'utf8');
+  const crc = crc32(data);
+  const h = Buffer.alloc(30);
+  h.writeUInt32LE(0x04034b50, 0);
+  h.writeUInt16LE(20, 4);     // version needed to extract
+  h.writeUInt16LE(0x0800, 6); // names are UTF-8
+  h.writeUInt16LE(0, 8);      // stored (no compression)
+  h.writeUInt16LE(dt.time, 10);
+  h.writeUInt16LE(dt.date, 12);
+  h.writeUInt32LE(crc, 14);
+  h.writeUInt32LE(data.length, 18);
+  h.writeUInt32LE(data.length, 22);
+  h.writeUInt16LE(nameBuf.length, 26);
+  h.writeUInt16LE(0, 28);
+  res.write(h); res.write(nameBuf); res.write(data);
+  entries.push({ nameBuf, crc, size: data.length, time: dt.time, date: dt.date, offset });
+  return offset + 30 + nameBuf.length + data.length;
+}
+function finishZip(res, entries) {
+  const parts = [];
+  let size = 0;
+  for (const e of entries) {
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0);
+    c.writeUInt16LE(20, 4);
+    c.writeUInt16LE(20, 6);
+    c.writeUInt16LE(0x0800, 8);
+    c.writeUInt16LE(0, 10);
+    c.writeUInt16LE(e.time, 12);
+    c.writeUInt16LE(e.date, 14);
+    c.writeUInt32LE(e.crc, 16);
+    c.writeUInt32LE(e.size, 20);
+    c.writeUInt32LE(e.size, 24);
+    c.writeUInt16LE(e.nameBuf.length, 28);
+    c.writeUInt16LE(0, 30);
+    c.writeUInt16LE(0, 32);
+    c.writeUInt16LE(0, 34);
+    c.writeUInt16LE(0, 36);
+    c.writeUInt32LE(0, 38);
+    c.writeUInt32LE(e.offset, 42);
+    parts.push(c, e.nameBuf);
+    size += 46 + e.nameBuf.length;
+  }
+  const centralOffset = entries.reduce((n, e) => n + 30 + e.nameBuf.length + e.size, 0);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0, 4);
+  end.writeUInt16LE(0, 6);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(size, 12);
+  end.writeUInt32LE(centralOffset, 16);
+  end.writeUInt16LE(0, 20);
+  for (const p of parts) res.write(p);
+  res.write(end);
+  res.end();
+}
+
+// scope=all | event&event_id=… | selection&ids=1,2,3
+admin.get('/export', wrap(async (req, res) => {
+  const scope = String(req.query.scope || 'all');
+  const params = [];
+  let where = "m.in_bucket AND m.mime LIKE 'image/%' AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster'";
+  let label = 'all-photos';
+  if (scope === 'event' || scope === 'album') {
+    params.push(parseId(req.query.event_id));
+    where += ` AND m.event_id = $${params.length}`;
+    label = 'album';
+  } else if (scope === 'selection') {
+    const ids = String(req.query.ids || '').split(',').map((s) => parseInt(s, 10)).filter((n) => Number.isFinite(n) && n > 0);
+    if (!ids.length) throw httpError(400, 'Choose at least one photo to export.');
+    params.push(ids);
+    where += ` AND m.id = ANY($${params.length}::int[])`;
+    label = 'selected-photos';
+  }
+  const { rows } = await pool.query(
+    `SELECT m.id, m.mime, m.caption, e.title AS event_title
+       FROM media m LEFT JOIN events e ON e.id = m.event_id
+      WHERE ${where}
+      ORDER BY m.event_id NULLS LAST, m.created_at, m.id`,
+    params
+  );
+  if (!rows.length) throw httpError(404, 'There are no photos to export.');
+  const stamp = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="RnB-${label}-${stamp}.zip"`);
+  res.setHeader('Cache-Control', 'no-store');
+  const dt = zipTime(new Date());
+  const entries = [];
+  const used = new Set();
+  let offset = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    let data;
+    try { data = await storage.getMediaBuffer(r.id); }
+    catch (err) { if (err.notFound) continue; throw err; } // a missing file is skipped, not fatal
+    const ext = ZIP_EXT[r.mime] || 'bin';
+    let name = zipSlug(r.event_title || r.caption) + '-' + String(i + 1).padStart(3, '0') + '.' + ext;
+    if (used.has(name)) name = zipSlug(r.event_title || r.caption) + '-' + r.id + '.' + ext;
+    used.add(name);
+    offset = writeZipEntry(res, name, data, dt, offset, entries);
+  }
+  finishZip(res, entries);
+}));
+
+// Send photos to Google Drive. Writing to Drive needs a Google account with
+// upload access, which the website does not have yet, so this is the single
+// integration point: it says plainly what is missing rather than pretending.
+admin.post('/drive/send', wrap(async (req, res) => {
+  if (!drive.writeEnabled()) {
+    throw httpError(501, 'Sending to Google Drive is not set up yet. Ask Siweni to connect a Google account with upload access. Exporting a ZIP works today without any setup.');
+  }
+  await drive.sendToDrive((req.body && req.body.ids) || []);
   res.json({ ok: true });
 }));
 

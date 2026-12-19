@@ -1,0 +1,82 @@
+# Deployment
+
+The site runs as a Cloudflare Worker deployed by **Workers Builds** from this repository. The production
+branch is **`cloudflare`**.
+
+## Environments
+
+| Environment | Where | Data |
+| --- | --- | --- |
+| Local | `wrangler dev` + `tools/dev/local-services.js` stand-ins | local Postgres, local S3, local Drive |
+| Production | Cloudflare Worker `rnb-dancehall-lovers` | Neon Postgres (main branch), Neon object storage |
+
+There is currently no separate staging environment. **Test payment changes against Paynow's test
+credentials before touching production** (see [runbooks/payments.md](runbooks/payments.md)).
+
+## Configuration
+
+Plain values live in `wrangler.jsonc`; secrets are set in the Cloudflare dashboard
+(**Worker → Settings → Variables and Secrets**). Never commit real values — see [.env.example](../.env.example).
+
+| Name | Type | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | Secret | Postgres connection string (Neon project, main branch) |
+| `SESSION_SECRET` | Secret | Signs login cookies **and** derives the key that encrypts the Paynow integration key. Changing it logs everyone out and requires re-entering the Paynow key |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Secret | Object-storage credential (`storage:read`, `storage:write`) |
+| `AWS_REGION` / `AWS_ENDPOINT_URL_S3` / `MEDIA_BUCKET` | Var | Object-storage endpoint and bucket (in `wrangler.jsonc`) |
+| `CANONICAL_HOST` | Var | Canonical domain; other hosts redirect here |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Secret | Only for a brand-new database: first login email and temporary password |
+| `ADMIN_RESET_PASSWORD` / `ADMIN_RESET_EMAIL` | Secret | Optional one-time password reset; remove after use |
+| `TURNSTILE_SITE_KEY` | Var | Turnstile site key (public; in `wrangler.jsonc`) |
+| `TURNSTILE_SECRET_KEY` | Secret | Turnstile secret — switches on server-side bot checking |
+| `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` / `PAYNOW_AUTH_EMAIL` | Secret | Paynow credentials (or set in the admin panel) |
+| `GOOGLE_API_KEY` | Secret | Optional Drive API key for very large folders |
+| `MEDIA_LIMIT_MB` | Var | Storage cap shown in the admin panel (default `5120`) |
+
+The `FLAGS` KV namespace is bound in `wrangler.jsonc` and auto-provisioned on first deploy.
+
+## Deploy
+
+Deploys are automatic:
+
+1. Push (or merge a PR) to **`cloudflare`**.
+2. Cloudflare Workers Builds runs the build command from `wrangler.jsonc`:
+   `node tools/cf-build.js` — this bundles the HTML pages into `generated/pages.js`.
+3. It then runs `npx wrangler deploy`.
+
+To deploy manually (requires Wrangler auth):
+
+```bash
+npx wrangler deploy        # runs the build first
+```
+
+### Cache busting
+
+Cloudflare caches `.css` / `.js` under `public/` as immutable. After changing any of them, **bump the
+`?v=` query string** on the affected `<link>` / `<script>` tags in the HTML so visitors pick up the new
+files.
+
+## Custom domain
+
+1. Add the domain to Cloudflare (Free plan), copy the DNS records from the current host — **especially the
+   MX and TXT records for email** — then change the nameservers at the `.co.zw` registrar.
+2. Worker → **Settings → Domains & Routes → Add → Custom domain** for `rnbdancehalllovers.co.zw` and
+   `www.rnbdancehalllovers.co.zw`.
+3. Set `CANONICAL_HOST` to the canonical domain.
+
+Photos and videos are cached on the custom domain only (not on `workers.dev`).
+
+## Roll-back
+
+1. Identify the last good commit on `cloudflare`.
+2. Either:
+   - revert the bad commit and push (Workers Builds redeploys), or
+   - in the Cloudflare dashboard, redeploy a previous **version** of the Worker.
+3. If a schema change is involved, check `SCHEMA_VERSION` and the [backup runbook](runbooks/backup-and-restore.md)
+   before rolling the database back.
+
+## Scheduled triggers
+
+Cron is configured in `wrangler.jsonc` (`*/5 * * * *`) and handled in `worker.js`. Locally, use
+`npx wrangler dev --test-scheduled` and trigger it with:
+`curl "http://localhost:8787/__scheduled?cron=*%2F5+*+*+*+"`.

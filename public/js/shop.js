@@ -248,10 +248,9 @@
     }
     var delivery = tx('shop_delivery_short', '14 days');
     list.forEach(function (p) {
-      grid.appendChild(R.merchCard(p, { newest: newestId, delivery: delivery, actionText: tx('shop_buy', 'Buy'), onOpen: showItem, onAction: function (x) {
-        if (!priced(x)) { window.open(enquireUrl(x), '_blank', 'noopener'); return; }
-        showItem(x);
-      } }));
+      // Grid cards show no pay button; tapping one opens the product's own
+      // sheet, where the buy/pay actions live.
+      grid.appendChild(R.merchCard(p, { newest: newestId, delivery: delivery, onOpen: showItem }));
     });
   }
   sortSel.addEventListener('change', function () { state.sort = sortSel.value; render(); });

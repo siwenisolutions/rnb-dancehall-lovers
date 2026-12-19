@@ -324,9 +324,13 @@
     }
     return wrap;
   }
+  // The event's own page: the full set of actions (tickets, pay, table, copy),
+  // plus the date and venue the paywall shows.
   function eventButtons(ev, cls, ticketText) {
     return ticketActions({ url: ev.ticket_url, tablesUrl: ev.tables_url, eventId: ev.id, title: ev.title,
-      when: ev.starts_at ? fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at) : '', ticketText: ticketText }, cls);
+      when: ev.starts_at ? fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at) : '',
+      dateLine: ev.starts_at ? fmtLong(ev.starts_at) : '', venue: ev.venue || '',
+      ticketText: ticketText, detail: true }, cls);
   }
 
   // ---------- event card ----------
@@ -517,8 +521,9 @@
   }
 
   // ---------- Merch card (shop page and home page) ----------
-  // A full-bleed photo card: tags on top, then name, details, a price pill
-  // and a white button over a dark fade.
+  // A full-bleed photo card: tags on top, then name, details and a price pill
+  // over a dark fade. The card itself links into the product's own sheet, where
+  // the buy/pay actions live, so list cards don't carry a pay button.
   var MC_ICONS = {
     tag: '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/>',
     size: '<path d="M4 7h16v10H4z"/><path d="M8 7v3M12 7v4M16 7v3"/>',
@@ -537,9 +542,8 @@
     var priced = p.price_cents > 0, sold = p.in_stock === false;
     var href = '/shop?item=' + p.id;
     var isNew = o.newest === p.id;
-    var action = sold ? 'Sold out' : !priced ? 'Enquire' : o.actionText ? o.actionText : p.sizes.length > 1 ? 'Choose size' : 'Add to bag';
-    var btn = el('button', { type: 'button', class: 'mcard-btn', disabled: sold, text: action, 'aria-label': action + ': ' + p.name });
-    if (!sold) btn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); (o.onAction || function () { location.href = href; })(p); });
+    // No button on the card: tapping it opens the product's own sheet (link
+    // below), which holds the buy/pay actions.
     var link = el('a', { class: 'mcard-link', href: href, 'aria-label': p.name + ', ' + (priced ? mcMoney(p.price_cents) : 'price coming soon') + (sold ? ', sold out' : '') });
     if (o.onOpen) link.addEventListener('click', function (e) { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); o.onOpen(p); });
     var meta = [];
@@ -556,8 +560,7 @@
         el('h3', { text: p.name }),
         el('div', { class: 'mcard-meta' }, meta),
         el('div', { class: 'mcard-foot' }, [
-          el('span', { class: 'mcard-price' + (priced ? '' : ' soon') }, priced ? [mcMoney(p.price_cents)] : [biEl('clock'), el('span', { class: 'mp-long', text: 'Price\u00a0' }), 'soon']),
-          btn
+          el('span', { class: 'mcard-price' + (priced ? '' : ' soon') }, priced ? [mcMoney(p.price_cents)] : [biEl('clock'), el('span', { class: 'mp-long', text: 'Price\u00a0' }), 'soon'])
         ])
       ]),
       link
@@ -805,9 +808,17 @@
     var out = [];
     var ticket = safeLink(o.url);
     if (ticket) out.push(el('a', { class: 'btn btn-primary ' + (cls || ''), href: ticket, target: '_blank', rel: 'noopener', 'data-ticket': '', text: o.ticketText || t('ticket_btn') || 'Get Tickets' }));
-    // A clear "Pay now" action sits next to the tickets button: this is the
-    // payment step, so buyers know they can pay straight away (not just look).
-    if (ticket) out.push(el('a', { class: 'btn btn-dark btn-pay ' + (cls || ''), href: ticket, target: '_blank', rel: 'noopener', 'data-ticket': '', text: 'Pay now' }));
+    // List cards keep it simple: the poster, the date and one "Get Tickets"
+    // button. The extra actions (pay, book a table, copy the link) belong on
+    // the event's own page, so they only appear when the caller asks for the
+    // full set with o.detail.
+    if (!o.detail) return out;
+    // "Pay now" opens our own payment step on this site — never the ticket site.
+    if (ticket) {
+      var pay = el('button', { type: 'button', class: 'btn btn-dark btn-pay ' + (cls || ''), text: 'Pay now', 'aria-label': 'Pay for tickets to ' + (o.title || t('site_name')) });
+      pay.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPaywall(o); });
+      out.push(pay);
+    }
     if (ticket || safeLink(o.tablesUrl)) {
       var tb = tableLink(o);
       var a = el('a', { class: 'btn btn-dark ' + (cls || ''), href: tb.href, target: '_blank', rel: 'noopener', text: t('tables_btn') || 'Book a Table' });
@@ -827,6 +838,121 @@
       out.push(share);
     }
     return out;
+  }
+
+  // ---------- "Pay now": our own ticket paywall ----------
+  // Tapping "Pay now" keeps the buyer on this website instead of sending them
+  // to the ticket site. They choose how many tickets, give their name and
+  // WhatsApp number, then see how to pay. Live card/mobile-money ticket
+  // payments aren't switched on here yet, so the last step hands over to
+  // WhatsApp to confirm — it never says a payment went through by itself.
+  var pwOpen = false, payCfg = null;
+  function loadPayCfg() {
+    if (payCfg) return Promise.resolve(payCfg);
+    function json(path) { return fetch(path, { headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+    // The shop knows which payment methods are set up; the settings carry the
+    // business WhatsApp number to confirm the payment on.
+    return Promise.all([json('/api/shop'), json('/api/settings')]).then(function (res) {
+      payCfg = {
+        methods: ((res[0] || {}).methods || []).map(function (m) { return m && m.name ? m.name : m; }).filter(Boolean),
+        phone: (res[1] || {}).phone || sitePhone
+      };
+      return payCfg;
+    });
+  }
+  function waLink(phone, text) {
+    return 'https://wa.me/' + String(phone || sitePhone).replace(/\D/g, '').replace(/^0/, '263') + '?text=' + encodeURIComponent(text);
+  }
+  function openPaywall(o) {
+    if (pwOpen || EDIT) return;
+    pwOpen = true;
+    o = o || {};
+    var when = o.dateLine || o.when || '';
+    var where = [o.title, when, o.venue].filter(Boolean).join(' · ');
+    var msg = el('p', { class: 'upd-msg', role: 'status' });
+    var qty = 1;
+    var qtyText = el('span', { class: 'qty-n', text: '1' });
+    function setQty(n) { qty = Math.max(1, Math.min(20, n)); qtyText.textContent = String(qty); }
+    function field(label, input, hint) {
+      return el('label', { class: 'tk-field' }, [el('span', { class: 'tk-label' }, [label, hint ? el('small', { text: hint }) : null]), input]);
+    }
+    var name = el('input', { type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
+    var phone = el('input', { type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
+    var email = el('input', { type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
+    var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
+    var send = el('button', { type: 'submit', class: 'btn btn-primary btn-block tk-go', text: 'Continue to payment →' });
+    var tsBox = el('div', { class: 'ts-box' });
+    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
+    var bg = el('div', { class: 'tk-bg' });
+    var box = el('div', { class: 'tk-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pwTitle' });
+    var wrapEl = el('div', { class: 'tk-wrap' }, [bg, box]);
+    function xBtn() { return el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }); }
+    function close() {
+      wrapEl.classList.remove('show');
+      document.body.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+      setTimeout(function () { wrapEl.remove(); pwOpen = false; }, 220);
+    }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    var form = el('form', { class: 'upd-form tk-form', novalidate: true }, [
+      el('div', { class: 'pw-row' }, [el('b', { text: 'How many tickets?' }),
+        el('div', { class: 'shop-qty' }, [
+          el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { setQty(qty - 1); } }), qtyText,
+          el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { setQty(qty + 1); } })
+        ])]),
+      field('Your name', name),
+      field('WhatsApp number', phone),
+      field('Email', email, 'optional'),
+      trap, tsBox, msg, send,
+      el('p', { class: 'tk-small' }, ['We use your details to arrange your tickets, as our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), ' explains.'])
+    ]);
+    function intro() {
+      box.textContent = '';
+      box.appendChild(xBtn());
+      box.appendChild(el('div', { class: 'tk-eq', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i'), el('i')]));
+      box.appendChild(el('p', { class: 'upd-kicker', text: 'Tickets · pay on this site' }));
+      box.appendChild(el('h3', { id: 'pwTitle', class: 'display', text: o.title || t('site_name') }));
+      if (where) box.appendChild(el('p', { class: 'upd-sub', text: where }));
+      box.appendChild(form);
+    }
+    // The last step: how to pay. Ticket payments aren't processed live here
+    // yet, so we hand over to WhatsApp to confirm and never claim success.
+    function payStep(cfg) {
+      var text = 'Hi! I’d like to pay for ' + qty + (qty === 1 ? ' ticket' : ' tickets') + ' to ' + (o.title || 'your event') + (when ? ' on ' + when : '') + '. My name is ' + name.value.trim() + '.';
+      box.textContent = '';
+      box.appendChild(xBtn());
+      box.appendChild(el('p', { class: 'upd-kicker', text: 'One last step' }));
+      box.appendChild(el('h3', { id: 'pwTitle', class: 'display', text: 'How to pay' }));
+      box.appendChild(el('p', { class: 'upd-sub', text: where + ' · ' + qty + (qty === 1 ? ' ticket' : ' tickets') }));
+      if (cfg.methods.length) box.appendChild(el('div', { class: 'pw-methods' }, cfg.methods.map(function (m) { return el('span', { class: 'pw-method', text: m }); })));
+      box.appendChild(el('p', { class: 'pw-note', text: 'Online card and mobile-money payment for tickets isn’t switched on here yet, so nothing has been charged. Tap below to confirm on WhatsApp — we’ll send you the payment details and your entry.' }));
+      var go = el('a', { class: 'btn btn-primary btn-block', href: waLink(cfg.phone, text), target: '_blank', rel: 'noopener', text: 'Confirm on WhatsApp' });
+      box.appendChild(go);
+      box.appendChild(el('p', { class: 'pw-ref', text: 'Your details are saved. We’ll confirm your payment before your tickets are issued.' }));
+      box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: close }));
+      setTimeout(function () { go.focus({ preventScroll: true }); }, 40);
+    }
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      msg.textContent = '';
+      if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
+      if (!phoneOk(phone.value)) { msg.textContent = 'Please type a valid WhatsApp number, e.g. 0771 234 567.'; phone.focus(); return; }
+      if (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { msg.textContent = 'Please check your email address, or leave it empty.'; email.focus(); return; }
+      send.disabled = true; send.textContent = 'Working…';
+      // Saved in the background, the same way the ticket step does; the buyer
+      // never waits for it and is never stopped by it.
+      var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: false, source: 'tickets', page: location.pathname, turnstile: check ? check.now() : '' };
+      try { fetch('/api/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (err) { /* old browser */ }
+      try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
+      loadPayCfg().then(payStep, function () { payStep({ methods: [], phone: sitePhone }); });
+    });
+    intro();
+    bg.addEventListener('click', close);
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(wrapEl);
+    document.body.style.overflow = 'hidden';
+    requestAnimationFrame(function () { wrapEl.classList.add('show'); });
+    setTimeout(function () { name.focus({ preventScroll: true }); }, 60);
   }
   // Opened from a shared link: show the ticket step for that event straight away.
   function ticketIntent(href) {

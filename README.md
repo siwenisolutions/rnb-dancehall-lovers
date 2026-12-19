@@ -1,102 +1,214 @@
-# RnB Dancehall Lovers website
+# RnB Dancehall Lovers — Website, Admin CRM & API
 
-R&B and dancehall events, Harare, Zimbabwe. Live at **rnbdancehalllovers.co.zw**.
+The full web platform for **RnB Dancehall Lovers**, an R&B / dancehall events brand in Harare, Zimbabwe:
+the public marketing site, events and merchandise commerce, the client admin panel (CRM) and the API
+that powers them.
 
-## For the client: updating the website
+**Live:** https://rnbdancehalllovers.co.zw
 
-Go to **https://rnbdancehalllovers.co.zw/admin** and log in with the admin password.
+---
 
-- **Events**: add an event (name, date and time in Zimbabwe time, venue, ticket link, description, poster).
-  Upcoming events show on the home page automatically and move to "Recent events" once the date passes.
-  Use **Photos** on an event to upload pictures from that night and pick the cover.
-- **Photos**: upload "The Experience" photos (newest 3 show on the home page) or gallery highlights.
-- **Website details**: tagline, about text, email, phone, address, social links and footer ticket buttons.
+## Contents
 
-Photos from a phone are fine; they are resized automatically.
+- [Overview](#overview)
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Repository layout](#repository-layout)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Security](#security)
+- [Documentation](#documentation)
+- [License](#license)
 
-## How it works (Cloudflare Workers, free plan)
+---
 
-The site runs as one Cloudflare Worker (`wrangler.jsonc`). It moved off Render in November 2026.
+## Overview
 
-- `worker.js`: entry point. Serves photos and videos at `/media/:id` from object storage and keeps them in
-  Cloudflare's cache; hands everything else to the Express app; runs the scheduled job every 5 minutes.
-- `server.js`: Express app (pages, JSON API, admin API), running on Workers with `nodejs_compat`.
-- CSS, JS, images and the welcome video in `public/` are served by Cloudflare directly (static assets,
-  free and unlimited). HTML pages are left out of the assets (`public/.assetsignore`) and bundled into
-  `generated/pages.js` by `tools/cf-build.js` at deploy time, so the Worker can fill in the website text.
-- `db.js`: Postgres on Neon through the Neon serverless driver over HTTPS (one request per query, no
-  connections kept). Transactions are not used on Workers; each statement runs on its own. The schema is
-  applied by the 6-hourly job (bump `SCHEMA_VERSION` when it changes).
-- Photos (a large copy up to 1600 px and a 640 px thumbnail) and videos are stored in Neon Object Storage,
-  bucket `rnb-media` on the project's main branch (5 GB on the free plan). Postgres keeps only their details.
-- **Photos are shrunk in the admin's browser** before upload (`public/js/admin.js`, WebP, or JPEG on browsers
-  that can't make WebP), because the free plan gives each request only ~10 ms of CPU. Photos the server
-  fetches itself (Megaticket flyers, social posts) are shrunk with Cloudflare Images (`IMAGES` binding,
-  5,000 a month free); Google Drive photos come already resized from Drive.
-- **Videos are stored as uploaded** (no compression on Workers), up to 40 MB each.
-- Scheduled job (`*/5 * * * *`): Megaticket every 3 hours (adds new events, follows date and venue changes); finished events leave the site when they end; every 6 hours the schema,
-  Drive folder checks, storage tidy-up, old visitor codes and unpaid orders; otherwise one step of a waiting
-  Drive import, only when the `drive-work` flag in Workers KV (`FLAGS`) says there is one, so the database
-  can sleep when nothing is happening.
-- Free plan limits that shaped the code: 100,000 Worker requests a day, ~10 ms CPU and 50 outside requests
-  per request, 100 MB uploads, 128 MB memory.
-- Admin login is email + password (`admins` table, scrypt hashes, `auth.js`). On first start the account is created with the site's contact email (or `ADMIN_EMAIL`) and `ADMIN_PASSWORD` as a temporary password; the admin must choose their own password at first login. Changing the password, or "Log out everywhere", ends all other sessions. 5 wrong passwords lock the login for 15 minutes, then 30 and 60 minutes if wrong passwords continue.
-- Forgotten password: add the secret `ADMIN_RESET_PASSWORD` in Cloudflare (10+ characters). At the next 6-hourly job it becomes a one-time temporary password for that account (or the one in `ADMIN_RESET_EMAIL`); the admin logs in with it and must choose a new one. Remove the secret afterwards; the same value is never applied twice.
-- Every fixed word on the public pages is editable in the admin panel (Text tab). Fields are defined in `content.js`; pages use `{{key}}` placeholders that the server fills before sending a page. Saved words live in `settings` as `c:<key>`.
+One Cloudflare Worker serves the whole product:
 
-Public pages: `/` (home), `/events` (all events, upcoming and past), `/events/:id`, `/gallery`, `/shop`.
+- the **public website** (`/`, `/events`, `/events/:id`, `/gallery`, `/shop`, `/account`);
+- a **JSON API** consumed by the website and the companion mobile app;
+- the **client admin panel** at `/admin` — a CRM for events, photos, merchandise, contacts, orders,
+  site text and legal/compliance records.
 
-## Security
+Data lives in **Neon Postgres**; photos and videos live in **S3-compatible object storage**. HTML pages
+are built at deploy time so the Worker can inject editable site text.
 
-See [SECURITY.md](SECURITY.md): headers and Content Security Policy, rate limits, login protection, upload checks,
-Paynow checks and security logs (`security.js`), and what is still open. Pages must not contain inline scripts
-(`<script>` without `src`) or `on…=` attributes: the Content Security Policy blocks them, and a test checks for them.
-Cloudflare-side protection (WAF rules, rate limiting, AI crawler blocking) is listed in SECURITY.md; Paynow's callback
-address `/api/paynow/result` must stay exempt from any new Cloudflare rule.
+The project targets Cloudflare's **free plan**, which is why several design choices (browser-side image
+shrinking, per-request CPU budgets, a single scheduled job) exist — see [docs/architecture.md](docs/architecture.md).
 
-## Deploying
+## Features
 
-Cloudflare dashboard → **Workers & Pages** → the `rnb-dancehall-lovers` Worker is connected to this GitHub
-repository (Workers Builds): every push to the production branch deploys. Deploy command `npx wrangler deploy`
-(it runs `node tools/cf-build.js` first, see `wrangler.jsonc`).
+**Public website**
 
-## Settings (Worker → Settings → Variables and Secrets)
+- Editorial home page, event listing (upcoming / past), event detail pages.
+- Photo gallery presented as a masonry "photo wall", grouped by day, with a full-screen viewer.
+- Merchandise store (product grid + detail sheet) and a drop-shipping style order flow.
+- Buyer accounts (`/account`) that save payment details and frequent contact information.
+- Editable copy — every fixed string is managed from the admin panel.
 
-Plain values in `wrangler.jsonc`: `NODE_ENV`, `AWS_REGION`, `AWS_ENDPOINT_URL_S3`, `MEDIA_BUCKET`.
+**Commerce**
 
-| Name | Type | Purpose |
-| --- | --- | --- |
-| `DATABASE_URL` | Secret | Postgres connection string (Neon project `rnb-dancehall-lovers`, main branch) |
-| `SESSION_SECRET` | Secret | Random string, 32+ characters, used to sign login cookies |
-| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Secret | Neon storage credential (scopes `storage:read`, `storage:write`) |
-| `CANONICAL_HOST` | Text | Set to `rnbdancehalllovers.co.zw` once the domain works: every other address (www, workers.dev) redirects there |
-| `ADMIN_PASSWORD` | Secret | Only for a brand new database: temporary password for the very first login |
-| `ADMIN_RESET_PASSWORD` / `ADMIN_RESET_EMAIL` | Secret | Optional: one-time password reset, see above. Remove after use |
-| `GOOGLE_API_KEY` | Secret | Optional: Drive API key (better for very large folders) |
-| `TURNSTILE_SECRET_KEY` | Secret | Cloudflare Turnstile secret key (widget "RnB Dancehall Lovers website forms"). With `TURNSTILE_SITE_KEY` (a variable in `wrangler.jsonc`) it switches on the bot check on the admin login, checkout and signup forms |
-| `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` / `PAYNOW_AUTH_EMAIL` | Secret | Optional: shop payments (can also be set in the admin panel, where the key is stored encrypted with `SESSION_SECRET`: changing `SESSION_SECRET` means entering the key again) |
-| `MEDIA_LIMIT_MB` | Text | Storage cap shown in the admin panel. Default `5120` (5 GB) |
+- Events ticketing with an on-site ticket paywall (details → quantity → pay) and a shareable order page.
+- Merchandise with variants, stock and Paynow (EcoCash / OneMoney / InnBucks / card) payments.
+- Server-side price, stock and hash verification — orders are only marked paid by a verified Paynow callback.
 
-## Run locally
+**Admin CRM**
+
+- Overview dashboard reconciling real ticket + shop revenue, orders, contacts and storage.
+- Events workspace, photo albums, Google Drive import, order management.
+- Contacts (CRM) with consent tracking, CSV export, WhatsApp links and consented broadcasts.
+- Editable website text, storage monitor and a **Legal & Compliance** document register
+  (renewal reminders, Zimbabwe compliance checklist).
+
+**Platform**
+
+- Email + password admin auth with scrypt hashes, lockouts and signed `__Host-` session cookies.
+- Cloudflare Turnstile bot checks, rate limiting, a strict Content Security Policy and security logging.
+- Scheduled jobs: Megaticket event sync, Drive imports, schema migration, storage tidy-up.
+
+## Tech stack
+
+| Layer | Choice |
+| --- | --- |
+| Runtime | Cloudflare Workers (`nodejs_compat`), scheduled triggers |
+| Server | Node/Express (`server.js`) adapted to the Workers runtime |
+| Database | Neon serverless Postgres (HTTP driver, no pooled connections) |
+| Object storage | S3-compatible media storage (photos + video) |
+| Front end | Hand-written HTML/CSS/vanilla JS (no framework, no build step) |
+| Auth | `scrypt` password hashes, signed HMAC-SHA256 session cookies |
+| Payments | Paynow (Zimbabwe) |
+| Bots / security | Cloudflare Turnstile, WAF, rate limiting, CSP |
+| Tests | `node --test` (`test/*.test.js`) |
+| Tooling | Wrangler, `tools/cf-build.js` (page bundling) |
+
+## Architecture
+
+```
+Browser / Mobile app
+        │  HTTPS
+        ▼
+Cloudflare edge  ── static assets (public/), cache, WAF, rate limits
+        │
+        ▼
+Worker (worker.js) ──►  /media/:id  ──► object storage (S3-compatible)
+        │
+        ├──► Express app (server.js + domain modules)
+        │            │
+        │            ▼
+        │        Neon Postgres (db.js)
+        │
+        └──► Scheduled job (jobs.js): Megaticket sync, Drive import, schema, tidy-up
+```
+
+Full detail — request flow, the module map, the free-plan constraints and the background-job model — is
+in [docs/architecture.md](docs/architecture.md).
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `worker.js` | Cloudflare Worker entry: routes, media serving, scheduled trigger |
+| `server.js` | Express app: pages, public API and admin API |
+| `db.js` | Neon Postgres access, schema and defaults |
+| `auth.js` | Admin authentication, sessions and password rules |
+| `buyers.js` | Buyer (customer) accounts |
+| `contacts.js` | CRM contacts, consent and export |
+| `content.js` | Editable website text (page copy) |
+| `shop.js` | Merchandise products, orders and Paynow integration |
+| `megaticket.js` | Megaticket event sync |
+| `drive.js` / `jobs.js` | Google Drive import and the scheduled job runner |
+| `storage.js` | Object-storage (media) access |
+| `images.js` / `duplicates.js` | Image handling and de-duplication |
+| `security.js` | CSP, headers, rate limits, Turnstile, security logging |
+| `seo.js` / `social.js` / `visits.js` | SEO endpoints, social import, anonymous visitor counting |
+| `merch-seed.js` | Seed data for merchandise |
+| `public/` | The website: pages, CSS, JS, images, `_headers` |
+| `tools/` | Build (`cf-build.js`), local dev services, welcome-video pipeline |
+| `test/` | Node test-runner suites |
+| `wrangler.jsonc` | Worker configuration (routes, bindings, rate limits) |
+| `.github/` | CI workflow, issue/PR templates, CODEOWNERS |
+| `docs/` | Architecture, data model, deployment and runbooks |
+
+## Getting started
+
+Requires **Node.js ≥ 20**.
 
 ```bash
+git clone https://github.com/siwenisolutions/rnb-dancehall-lovers.git
+cd rnb-dancehall-lovers
 npm install
-# Local stand-ins for Neon (HTTP queries on a local Postgres), object storage and Google Drive:
-node tools/dev/local-services.js &
-# .dev.vars: DATABASE_URL=postgresql://postgres:pg@localhost:5432/rnb, NEON_FETCH_ENDPOINT=http://127.0.0.1:4444/sql,
-# AWS_ENDPOINT_URL_S3=http://127.0.0.1:4445, AWS_ACCESS_KEY_ID=local, AWS_SECRET_ACCESS_KEY=local,
-# SESSION_SECRET=<32+ chars>, DRIVE_WEB_BASE=http://127.0.0.1:4446
+```
+
+Run locally with stand-ins for Neon, object storage and Google Drive:
+
+```bash
+# 1. Start the local stand-in services (Postgres-over-HTTP, S3, Drive)
+node tools/dev/local-services.js
+
+# 2. Copy the example env and fill it in (see .dev.vars.example)
+cp .dev.vars.example .dev.vars
+
+# 3. Start the Worker with the scheduled trigger available
 npx wrangler dev --test-scheduled
 ```
 
-## Custom domain (rnbdancehalllovers.co.zw)
+The admin panel is at `/admin`. On a brand-new database the first admin login is created from the site's
+contact email (or `ADMIN_EMAIL`) with `ADMIN_PASSWORD` as a temporary password that must be changed.
 
-The domain must be on Cloudflare (Cloudflare → **Add a domain** → Free plan, copy the DNS records from the
-current host, especially **MX and TXT records for email**, then change the two nameservers at the .co.zw
-registrar). Then Worker → **Settings → Domains & Routes → Add → Custom domain**: `rnbdancehalllovers.co.zw`
-and `www.rnbdancehalllovers.co.zw` (Cloudflare replaces the old Render records itself). Then set
-`CANONICAL_HOST`. Photos and videos are cached on the custom domain only (not on workers.dev).
+## Configuration
 
-## Google Drive
+All configuration is environment variables / Worker secrets. Start from the examples:
 
-Admin → Events → **Add from Google Drive**: paste the link to a folder shared as "Anyone with the link" (`drive.js`, `jobs.js`). The admin can make one event per folder inside it (dates in folder names are read), one new event, or add the photos to an existing event. Photos (including folders inside, two levels deep) are copied into the website in the background, compressed like uploads, so the site never depends on Drive. Each event stays linked to its folder: new photos are copied every 6 hours, or straight away with "Check for new photos now" in the event's photos. Photos the admin deletes are never copied again (`drive_removed`).
+- [.env.example](.env.example) — variables and their purpose.
+- [.dev.vars.example](.dev.vars.example) — a ready-to-edit set for local development.
+
+The full list, including how to set them in the Cloudflare dashboard, is in
+[docs/deployment.md](docs/deployment.md#configuration). **Never commit real secrets** — `.dev.vars*` and
+`.env*` are git-ignored (except the `.example` files).
+
+## Testing
+
+```bash
+npm test          # node --test test/*.test.js
+```
+
+CI runs the same suite on every push and pull request (see [.github/workflows/ci.yml](.github/workflows/ci.yml)).
+
+## Deployment
+
+Cloudflare **Workers Builds** is connected to this repository and deploys the production branch
+(`cloudflare`) on every push. The deploy runs `node tools/cf-build.js` (to bundle pages) and then
+`npx wrangler deploy`.
+
+Step-by-step instructions, the custom-domain setup and the settings list are in
+[docs/deployment.md](docs/deployment.md).
+
+## Security
+
+The security model — headers and CSP, rate limits, login protection, upload validation, Paynow
+verification, security logs, and the items still open before ticket sales go live — is documented in
+[SECURITY.md](SECURITY.md) and [docs/runbooks/payments.md](docs/runbooks/payments.md).
+
+Please report vulnerabilities privately (see `/.well-known/security.txt`), not in public issues.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | Request flow, module map, free-plan constraints, jobs |
+| [docs/data-model.md](docs/data-model.md) | Tables, relationships and the single-source-of-truth rules |
+| [docs/deployment.md](docs/deployment.md) | Environments, configuration, deploy and roll-back |
+| [docs/runbooks/authentication.md](docs/runbooks/authentication.md) | Admin/buyer auth, password resets, lockouts |
+| [docs/runbooks/payments.md](docs/runbooks/payments.md) | Paynow setup, verification, test plan |
+| [docs/runbooks/backup-and-restore.md](docs/runbooks/backup-and-restore.md) | Database + media backup and restore |
+| [SECURITY.md](SECURITY.md) | Security posture and open items |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Branching, commits, reviews |
+| [CHANGELOG.md](CHANGELOG.md) | Notable changes |
+
+## License
+
+Proprietary — © 2026 Siweni Solutions. All rights reserved. See [LICENSE](LICENSE).

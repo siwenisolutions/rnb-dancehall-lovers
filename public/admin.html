@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Website Admin — RnB Dancehall Lovers</title>
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/admin.css">
-<link rel="stylesheet" href="/css/admin-cavalry.css?v=4">
+<link rel="stylesheet" href="/css/admin.css?v=6">
+<link rel="stylesheet" href="/css/admin-cavalry.css?v=6">
 </head>
 <body>
 
@@ -97,6 +97,9 @@
         <div class="nav-group">Shop</div>
         <button role="tab" data-tab="shop" aria-selected="false" title="Merch shop: orders, items and payments">Shop <span class="tab-n" id="shopBadge" hidden></span></button>
         <button role="tab" data-tab="contacts" aria-selected="false" title="People who asked for event updates, and shop customers">Contacts <span class="tab-n" id="contactsBadge" hidden></span></button>
+
+        <div class="nav-group">Governance</div>
+        <button role="tab" data-tab="legal" aria-selected="false" title="Legal &amp; compliance: keep your documents and permits in one place">Legal &amp; Compliance</button>
       </nav>
     </aside>
 
@@ -193,6 +196,16 @@
             <div class="progress"><span id="storageBar" style="width:0%"></span></div>
             <div class="tile-foot" id="storageFoot">of 500 MB</div>
           </div>
+          <div class="tile">
+            <div class="tile-head"><span>Shop orders</span><span class="tile-ic"><svg viewBox="0 0 24 24"><path d="M6 7h12l1 14H5z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg></span></div>
+            <div class="tile-num" id="sOrders">—</div>
+            <div class="tile-foot" id="sOrdersFoot">Not connected yet</div>
+          </div>
+          <div class="tile">
+            <div class="tile-head"><span>Contacts</span><span class="tile-ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg></span></div>
+            <div class="tile-num" id="sContacts">—</div>
+            <div class="tile-foot" id="sContactsFoot">Not connected yet</div>
+          </div>
         </div>
 
         <!-- Chart -->
@@ -207,19 +220,17 @@
       </div>
 
       <div class="grid-bottom">
-        <div class="col-left">
-          <div class="card">
-            <div class="card-row"><h3>Latest photos</h3><button class="btn btn-ghost btn-sm" type="button" data-action="upload-photos">+ Add new</button></div>
-            <div class="latest" id="latestPhotos"></div>
-          </div>
-          <div class="card storage-card" data-storage></div>
-          <div class="card">
-            <div class="card-row"><h3>Website details</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="details">Edit</button></div>
-            <dl class="facts" id="facts"></dl>
-          </div>
+        <div class="card ov-photos">
+          <div class="card-row"><h3>Latest photos</h3><button class="btn btn-ghost btn-sm" type="button" data-action="upload-photos">+ Add new</button></div>
+          <div class="latest" id="latestPhotos"></div>
         </div>
 
-        <div class="card table-card">
+        <div class="card ov-details">
+          <div class="card-row"><h3>Website details</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="details">Edit</button></div>
+          <dl class="facts" id="facts"></dl>
+        </div>
+
+        <div class="card table-card ov-events">
           <div class="card-row wrap">
             <h3>Your events</h3>
             <div class="table-tools">
@@ -229,6 +240,8 @@
           </div>
           <div class="table-wrap"><table class="table" data-table="overview"></table></div>
         </div>
+
+        <div class="card storage-card ov-storage" data-storage></div>
       </div>
 
       <!-- Visitors -->
@@ -357,7 +370,7 @@
     <section data-panel="photos" hidden>
       <div class="page-head">
         <h1>Photos</h1>
-        <p class="muted">Every picture spot on your website holds up to 5 photos, which play as a slideshow. Add photos to a spot, or replace the ones that are there.</p>
+        <p class="muted">Add photos to one of your events, or to a picture spot on your website. Each event's photos are kept together as an album you can open, edit, download or send on. The website's picture spots are managed on the Website details page.</p>
       </div>
       <div class="photos-layout">
         <div class="col-left">
@@ -381,16 +394,15 @@
         <div class="card">
           <div class="card-row wrap">
             <div>
-              <h3>All photos</h3>
-              <p class="hint" style="margin-top:4px;">Edit or replace any photo: tap <b>Replace</b> to swap it for a new one, or <b>Delete</b> to remove it.</p>
+              <h3>Event albums</h3>
+              <p class="hint" style="margin-top:4px;">Each event with photos is an album. Open one to edit captions, choose a cover, or tick several photos to move, delete or download them. <b>Download all</b> gives you every photo in one ZIP file.</p>
+            </div>
+            <div class="btn-row" style="margin-top:0;">
+              <button class="btn btn-light btn-sm" type="button" id="exportAllBtn">Download all</button>
+              <button class="btn btn-light btn-sm" type="button" id="driveSendBtn">Send to Google Drive</button>
             </div>
           </div>
-          <div class="slot-list" data-slots="all"></div>
-          <div class="slot-card">
-            <div class="slot-head"><div><b>Event photos</b><small>Photos from your events. Manage them per event on the Events page too.</small></div></div>
-            <div class="photo-grid" id="photoGrid"></div>
-            <div class="center"><button class="btn btn-light" id="photoMore" type="button" hidden>Load more</button></div>
-          </div>
+          <div class="album-grid" id="albumGrid"></div>
         </div>
       </div>
     </section>
@@ -663,6 +675,27 @@
         <div class="crm-stat"><span>New in 7 days</span><b id="stNew">0</b><small>Added or updated</small></div>
       </div>
 
+      <div class="card ct-broadcast" id="ctBroadcast">
+        <div class="card-row wrap">
+          <div>
+            <h3>Message everyone</h3>
+            <p class="hint" style="margin-top:4px">One message for everyone marked <b>Agreed</b>. People who haven't agreed are left out — only consented contacts are included. Nothing is sent from this panel; it opens WhatsApp or your email app for you to send from your own account.</p>
+          </div>
+        </div>
+        <div class="ct-bc-grid">
+          <label for="ctMsg">Your message</label>
+          <textarea id="ctMsg" rows="4" maxlength="1000" placeholder="e.g. We're back at Bakerloo Bar this Friday! Doors 8pm. Tap for tickets."></textarea>
+          <label for="ctSubject">Email subject <small>(email only)</small></label>
+          <input type="text" id="ctSubject" maxlength="120" placeholder="e.g. RnB Dancehall Lovers — this Friday">
+          <div class="ct-bc-actions">
+            <button class="btn btn-dark" type="button" id="ctWaAll">Open WhatsApp chats</button>
+            <button class="btn btn-light" type="button" id="ctEmailAll">Email everyone (BCC)</button>
+          </div>
+          <p class="hint" id="ctBcNote"></p>
+          <div class="msg" id="ctBcMsg" hidden></div>
+        </div>
+      </div>
+
       <div class="crm-card">
         <div class="crm-card-head">
           <div><h3>People</h3><p id="ctCount"></p></div>
@@ -683,6 +716,117 @@
           </table>
         </div>
         <div class="crm-empty" id="ctEmpty" hidden><b>No contacts yet</b><p>A small “Get event updates” box appears on the website after a visitor has been reading for a little while, and ticket buyers are saved here too.</p></div>
+      </div>
+    </section>
+
+    <!-- ===== LEGAL & COMPLIANCE (GOVERNANCE) ===== -->
+    <section data-panel="legal" hidden>
+      <div class="page-head">
+        <h1>Legal &amp; Compliance</h1>
+        <p class="muted">Your own record of registrations, licences, permits and policies, with a reminder when something is close to running out.</p>
+      </div>
+
+      <div class="card lg-note">
+        <b>This is your own filing cabinet — not an approval</b>
+        <p>You list the documents your business needs, who looks after each one and when it expires, and the panel reminds you when a renewal is due. Saving a document here, or marking it as stored or verified, is <b>not regulatory approval</b> and is <b>not checked with any authority</b>. Always confirm each requirement with the responsible body and, where it matters, get legal advice.</p>
+      </div>
+
+      <div class="crm-stats lg-stats">
+        <div class="crm-stat"><span>Documents</span><b id="lgTotal">0</b><small>On your list</small></div>
+        <div class="crm-stat"><span>Expiring soon</span><b id="lgSoon">0</b><small>Within 60 days</small></div>
+        <div class="crm-stat"><span>Expired</span><b id="lgExpired">0</b><small>Renew or replace</small></div>
+      </div>
+
+      <div class="photos-layout">
+        <form class="card upload-card" id="legalForm">
+          <div class="card-row">
+            <h3 id="legalFormTitle">Add a document</h3>
+            <button class="btn btn-ghost btn-sm" type="button" id="lgCancel" hidden>Cancel</button>
+          </div>
+          <input type="hidden" id="lgId">
+          <label for="lgName">Document name</label>
+          <input type="text" id="lgName" maxlength="160" required placeholder="e.g. Cyber &amp; Data Protection registration">
+          <label for="lgCategory">Category</label>
+          <select id="lgCategory">
+            <option value="Registration">Registration</option>
+            <option value="Licence">Licence</option>
+            <option value="Permit">Permit</option>
+            <option value="Compliance">Compliance</option>
+            <option value="Insurance">Insurance</option>
+            <option value="Policy">Policy</option>
+            <option value="Other">Other</option>
+          </select>
+          <label for="lgRef">Reference or number <small>(optional)</small></label>
+          <input type="text" id="lgRef" maxlength="120" placeholder="e.g. ZW-DPA-2026-0417">
+          <label for="lgAuthority">Issuing authority <small>(who gave it to you)</small></label>
+          <input type="text" id="lgAuthority" maxlength="160" placeholder="e.g. POTRAZ, Harare City Council">
+          <label for="lgIssue">Issue date <small>(optional)</small></label>
+          <input type="date" id="lgIssue">
+          <label for="lgExpiry">Expiry or renewal date <small>(optional)</small></label>
+          <input type="date" id="lgExpiry">
+          <label for="lgOwner">Responsible person <small>(who keeps it up to date)</small></label>
+          <input type="text" id="lgOwner" maxlength="120" placeholder="e.g. Tendai Moyo">
+          <label for="lgLink">Link to the document <small>(optional)</small></label>
+          <input type="text" inputmode="url" id="lgLink" placeholder="Paste a Google Drive or cloud link">
+          <p class="hint">Paste a link to the file in Google Drive or wherever you keep it. The panel keeps the details and the link, not the file itself.</p>
+          <button class="btn btn-dark btn-block" type="submit" id="lgSubmit">Add document</button>
+          <div class="msg" id="lgMsg" hidden></div>
+        </form>
+
+        <div class="card">
+          <div class="card-row wrap">
+            <div>
+              <h3>Your documents</h3>
+              <p class="hint" style="margin-top:4px">Soonest to expire first.</p>
+            </div>
+          </div>
+          <div class="table-wrap"><table class="table lg-table" id="lgTable"></table></div>
+          <p class="empty lg-empty" id="lgEmpty">No documents yet. Add your first one on the left.</p>
+        </div>
+      </div>
+
+      <div class="section-head-admin">
+        <div>
+          <h2>Zimbabwe compliance checklist</h2>
+          <p class="muted">The main things an events and merch business in Zimbabwe usually needs to think about. This is a prompt list, not legal advice — check each one with the responsible authority.</p>
+        </div>
+      </div>
+      <div class="card lg-checklist">
+        <div class="lg-check">
+          <span class="lg-check-ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span>
+          <div>
+            <b>Cyber &amp; Data Protection Act [Chapter 12:07]</b>
+            <p>You hold people's names, WhatsApp numbers and emails. The Act expects you to collect them fairly, keep them safe, use them only for what each person agreed to, and delete them when someone asks. Only ever message people who ticked <b>Agreed</b>, and record when they agreed and what they agreed to.</p>
+          </div>
+        </div>
+        <div class="lg-check">
+          <span class="lg-check-ic"><svg viewBox="0 0 24 24"><path d="M12 4c-1 6-8 7-8 7s7 1 8 7c1-6 8-7 8-7s-7-1-8-7z"/></svg></span>
+          <div>
+            <b>Applicable POTRAZ requirements</b>
+            <p>POTRAZ is the Postal and Telecommunications Regulatory Authority of Zimbabwe. If you send bulk SMS, run a WhatsApp channel or newsletter, or operate any communications service, check with POTRAZ what registration or rules apply to you. Keep a copy of anything they issue here.</p>
+          </div>
+        </div>
+        <div class="lg-check">
+          <span class="lg-check-ic"><svg viewBox="0 0 24 24"><path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><path d="M12 10h.01"/></svg></span>
+          <div>
+            <b>Local authority event permits</b>
+            <p>Holding an event usually needs a permit from the local authority (for example Harare City Council), and sometimes extra approval for noise, alcohol, road closures or venue use. Apply in good time, keep the permit and its expiry date here, and check the rules for every venue and city.</p>
+          </div>
+        </div>
+        <div class="lg-check">
+          <span class="lg-check-ic"><svg viewBox="0 0 24 24"><path d="M6 7h12l1 14H5z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg></span>
+          <div>
+            <b>Consumer protection requirements</b>
+            <p>Selling tickets or merch brings consumer protection duties: prices and fees shown clearly, honest descriptions, delivery as promised, and a fair way to refund or fix problems. The panel's own note about "Tickets on sale" comes from the ticket link you add — keep your listings and delivery promises accurate.</p>
+          </div>
+        </div>
+        <div class="lg-check">
+          <span class="lg-check-ic"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+          <div>
+            <b>Data protection — plain note</b>
+            <p>The contacts on your Contacts page are real people. Under the Cyber &amp; Data Protection Act you should tell them why you're collecting their details, keep them secure, use them only for that purpose, let them see and correct them, and delete them on request (use <b>Remove</b> on a contact). Keep access to this panel to trusted people only.</p>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -757,6 +901,7 @@
       <button class="btn btn-dark btn-block" id="evPhotosUpload" type="button">Upload</button>
       <div class="msg" id="evPhotosMsg" hidden></div>
       <div class="drive-box" id="evDriveBox"></div>
+      <div class="album-tools" id="albumTools"></div>
       <div class="photo-grid" id="eventPhotoGrid"></div>
     </div>
   </aside>
@@ -819,6 +964,6 @@
 </div>
 
 <script src="/js/turnstile.js"></script>
-<script src="/js/admin.js?v=4"></script>
+<script src="/js/admin.js?v=6"></script>
 </body>
 </html>

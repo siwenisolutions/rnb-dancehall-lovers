@@ -215,7 +215,8 @@
     loadAll();
     checkOrders();
     checkContacts();
-    if (!welcomeHidden()) openWelcome();
+    // The welcome video never opens on its own any more: it's only shown when
+    // someone taps Help or "Watch the welcome video" in the profile menu.
   }
 
   // ---------- welcome video ----------
@@ -291,7 +292,7 @@
     if (openMenu && !openMenu.menu.contains(e.target) && !openMenu.trigger.contains(e.target)) closeMenu();
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { closeMenu(); closeDrawers(); }
+    if (e.key === 'Escape') { if (document.querySelector('.ax-viewer')) return; closeMenu(); closeDrawers(); }
   });
   $('profileBtn').addEventListener('click', function (e) {
     if ($('profileMenu').contains(e.target)) return;
@@ -302,9 +303,8 @@
   });
 
   // ---------- tabs ----------
-  var loadedPhotos = false;
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', shop: 'Shop', contacts: 'Contacts', account: 'Account' };
+  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', shop: 'Shop', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
   function goTo(name) {
     closeMenu();
     var title = PAGE_TITLES[name] || name;
@@ -315,10 +315,11 @@
     if (name === 'events') loadMegaticket();
     if (name === 'shop') loadShop();
     if (name === 'contacts') loadContacts();
+    if (name === 'legal') loadLegal();
     if (name === 'account') loadAccount();
     $$('[data-tab]').forEach(function (t) { t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false'); });
     $$('[data-panel]').forEach(function (p) { p.hidden = p.dataset.panel !== name; });
-    if (name === 'photos' && !loadedPhotos) { loadedPhotos = true; loadPhotos(true); }
+    if (name === 'photos') loadAlbums();
     if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
     window.scrollTo(0, 0);
   }
@@ -443,6 +444,29 @@
         facts.appendChild(el('dt', { text: f[0] }));
         facts.appendChild(el('dd', { text: f[1] || '—' }));
       });
+
+    updateOverviewTiles();
+  }
+
+  // Shop order and contact tiles on the overview, filled from the same data the
+  // Shop and Contacts tabs use. Nothing here is made up: a value shows only once
+  // its endpoint has answered, otherwise it stays "—".
+  function updateOverviewTiles() {
+    var oNum = $('sOrders'), oFoot = $('sOrdersFoot');
+    if (oNum && Array.isArray(shopState.orders)) {
+      var orders = shopState.orders;
+      var revenue = orders.filter(function (o) { return ['paid', 'sent', 'delivered'].indexOf(o.status) >= 0; })
+        .reduce(function (s, o) { return s + (o.total_cents || 0); }, 0);
+      var toSend = orders.filter(function (o) { return o.status === 'paid'; }).length;
+      oNum.textContent = String(orders.length);
+      if (oFoot) oFoot.textContent = dollars(revenue) + ' paid' + (toSend ? ' · ' + toSend + ' to send' : '');
+    }
+    var cNum = $('sContacts'), cFoot = $('sContactsFoot');
+    if (cNum && Array.isArray(ctState.list)) {
+      var agreed = ctState.list.filter(function (c) { return c.consent; }).length;
+      cNum.textContent = String(ctState.list.length);
+      if (cFoot) cFoot.textContent = agreed + ' agreed to updates';
+    }
   }
 
   function renderChart() {
@@ -573,12 +597,15 @@
         el('div', { class: 'ev-poster', style: ev.cover_media_id ? "background-image:url('" + media(ev.cover_media_id, true) + "')" : '' }, [
           el('span', { class: 'ev-date' }, [el('b', { text: parts(ev.starts_at).day }), el('small', { text: MONTHS[Number(parts(ev.starts_at).month) - 1] })]),
           el('span', { class: 'ev-status ' + (ev.up ? 'up' : 'past'), text: ev.up ? 'Upcoming' : 'Past' }),
+          ev.ticket_url && ev.up ? el('span', { class: 'ev-tag', text: 'Tickets on sale' }) : null,
           ev.cover_media_id ? null : el('span', { class: 'ev-noposter', text: ev.title })
         ]),
         el('div', { class: 'ev-body' }, [
-          el('div', { class: 'card-row' }, [el('b', { class: 'ev-title', text: ev.title }), eventMenu(ev)]),
-          el('small', { class: 'muted', text: fmtLong(ev.starts_at) }),
-          ev.venue ? el('small', { class: 'muted', text: ev.venue }) : null,
+          el('div', { class: 'ev-head' }, [el('h3', { class: 'ev-title', text: ev.title }), eventMenu(ev)]),
+          el('div', { class: 'ev-meta' }, [
+            el('span', { class: 'ev-meta-i' }, [svgIcon('M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5'), fmtDate(ev.starts_at)]),
+            ev.venue ? el('span', { class: 'ev-meta-i' }, [svgIcon('M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 10h.01'), ev.venue]) : null
+          ]),
           el('div', { class: 'ev-actions' }, [
             el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Edit', onclick: function () { openEventForm(ev); } }),
             el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Photos (' + ev.photo_count + ')', onclick: function () { openEventPhotos(ev); } })
@@ -794,10 +821,17 @@
     });
   }
 
-  // ---------- event photos ----------
+  // ---------- event photos / an album's workspace ----------
+  // Photos belong to an event, so an event's photos are its album. The drawer
+  // is the same one the Events page opens; from the Photos page it also carries
+  // the album tools: tick several photos and move, delete, set the cover,
+  // download them as a ZIP, or send them to Google Drive.
   var currentEvent = null;
+  var albumState = { album: null, sel: false, ids: {} };
+  var albumPhotos = [];
 
   function openEventPhotos(ev) {
+    albumState = { album: ev, sel: false, ids: {} };
     $('eventPhotosTitle').textContent = ev.title;
     $('evPhotosMsg').hidden = true;
     $('evPhotosInput').value = '';
@@ -806,6 +840,12 @@
     currentEvent = ev;
     loadEventPhotos();
     loadEventDrive(ev);
+    renderAlbumTools();
+  }
+
+  function refreshAlbum() {
+    loadEventPhotos();
+    loadAlbums();
   }
 
   // The Google Drive box in an event's photos drawer.
@@ -845,22 +885,33 @@
   function loadEventPhotos() {
     var ev = currentEvent;
     if (!ev) return;
-    get('/api/events/' + ev.id).then(function (data) {
+    get('/api/admin/albums/' + ev.id).then(function (data) {
       if (currentEvent !== ev) return;
+      albumPhotos = data.photos;
+      albumState.album = data.album;
       var grid = $('eventPhotoGrid');
       grid.textContent = '';
-      if (!data.photos.length) { grid.appendChild(el('p', { class: 'empty', text: 'No photos yet. The first one you upload becomes the cover.' })); return; }
+      if (!data.photos.length) {
+        grid.appendChild(el('p', { class: 'empty', text: 'No photos yet. The first one you upload becomes the cover.' }));
+        updateAlbumSelection();
+        return;
+      }
       data.photos.forEach(function (p) {
-        var isCover = data.event.cover_media_id === p.id;
+        var isCover = data.album.cover_media_id === p.id;
         grid.appendChild(photoTile(p, {
           badge: isCover ? el('span', { class: 'badge', text: 'Cover' }) : null,
+          selectable: true,
+          checked: !!albumState.ids[p.id],
+          onSelect: function (on) { if (on) albumState.ids[p.id] = true; else delete albumState.ids[p.id]; updateAlbumSelection(); },
+          onOpen: function () { var i = albumPhotos.indexOf(p); openPhotoViewer(albumPhotos, i < 0 ? 0 : i); },
           extra: isCover ? [] : [el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Make cover', onclick: function () {
-            call('POST', '/api/admin/events/' + ev.id + '/cover', { media_id: p.id }).then(function () { toast('Cover updated'); loadEventPhotos(); loadAll(); })
+            call('POST', '/api/admin/events/' + ev.id + '/cover', { media_id: p.id }).then(function () { toast('Cover updated'); refreshAlbum(); loadAll(); })
               .catch(function (err) { alert(err.message); });
           } })],
-          onChange: function () { loadEventPhotos(); loadAll(); }
+          onChange: function () { refreshAlbum(); loadAll(); }
         }));
       });
+      updateAlbumSelection();
     }).catch(function (err) { say($('evPhotosMsg'), err.message, false); });
   }
 
@@ -875,9 +926,9 @@
       say($('evPhotosMsg'), plural(n, 'photo') + ' added.', true);
       $('evPhotosInput').value = '';
       $('evPhotosName').textContent = 'Up to 20 at a time';
-      loadEventPhotos();
+      refreshAlbum();
       loadAll();
-    }).catch(function (err) { say($('evPhotosMsg'), err.message, false); loadEventPhotos(); });
+    }).catch(function (err) { say($('evPhotosMsg'), err.message, false); refreshAlbum(); });
   });
 
   // Uploads a few at a time so phones on slow connections don't time out.
@@ -920,6 +971,9 @@
     });
   }
 
+  // One photo in a grid: its picture (tap to view full screen), a caption you
+  // can edit, and buttons to replace or delete it. With opts.selectable it also
+  // carries a tick box for the album's bulk actions.
   function photoTile(p, opts) {
     opts = opts || {};
     var caption = el('input', { type: 'text', value: p.caption || '', maxlength: '200', placeholder: 'Add a caption', 'aria-label': 'Caption' });
@@ -931,10 +985,24 @@
     caption.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!save.hidden) save.click(); } });
     var replaceBtn = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Replace' });
     replaceBtn.addEventListener('click', function () { replacePhoto(p.id, 'image/*', replaceBtn, opts.onChange); });
-    return el('div', { class: 'ph' }, [
-      el('a', { class: 'ph-img', href: media(p.id), target: '_blank', rel: 'noopener', style: "background-image:url('" + media(p.id, true) + "')", 'aria-label': 'Open full size photo' }, [
-        opts.badge || null
-      ]),
+    var check = null;
+    if (opts.selectable) {
+      check = el('input', { type: 'checkbox', class: 'sel-check', 'aria-label': 'Select this photo' });
+      check.checked = !!opts.checked;
+      check.addEventListener('change', function () { opts.onSelect(check.checked); });
+      check.addEventListener('click', function (e) { e.stopPropagation(); });
+    }
+    var img = el('a', { class: 'ph-img', href: media(p.id), target: '_blank', rel: 'noopener', style: "background-image:url('" + media(p.id, true) + "')", 'aria-label': 'Open full size photo' }, [
+      opts.badge || null,
+      check
+    ]);
+    if (opts.onOpen) {
+      img.removeAttribute('target');
+      img.removeAttribute('rel');
+      img.addEventListener('click', function (e) { e.preventDefault(); opts.onOpen(); });
+    }
+    return el('div', { class: 'ph', 'data-id': p.id }, [
+      img,
       el('div', { class: 'ph-body' }, [
         p.event_title ? el('small', { text: p.event_title }) : null,
         caption,
@@ -1090,20 +1158,185 @@
   }
   $('upTarget').addEventListener('change', updateTargetHint);
 
-  var photoCount = 0;
-  function loadPhotos(reset) {
-    var grid = $('photoGrid');
-    if (reset) { grid.textContent = ''; photoCount = 0; }
-    get('/api/photos?limit=24&category=event&offset=' + photoCount).then(function (data) {
-      if (reset && !data.photos.length) grid.appendChild(el('p', { class: 'empty', text: 'No event photos yet.' }));
-      data.photos.forEach(function (p) {
-        grid.appendChild(photoTile(p, { onChange: function () { loadPhotos(true); loadAll(); } }));
-      });
-      photoCount += data.photos.length;
-      $('photoMore').hidden = !data.more;
-    }).catch(function (err) { toast(err.message); });
+  // ---------- photos page: albums ----------
+  // Photos belong to an event, so each event with photos shows here as an album
+  // with its cover. Opening one brings its photos up in the drawer, where
+  // several can be ticked at once to move, delete, set the cover or download.
+  function loadAlbums() {
+    var grid = $('albumGrid');
+    if (!grid) return;
+    grid.textContent = '';
+    grid.appendChild(el('p', { class: 'empty', text: 'Loading albums…' }));
+    get('/api/admin/albums').then(function (d) {
+      grid.textContent = '';
+      if (!d.albums.length) {
+        grid.appendChild(el('p', { class: 'empty', text: 'No event photos yet. Upload photos to an event and its album appears here.' }));
+        return;
+      }
+      d.albums.forEach(function (a) { grid.appendChild(albumCard(a)); });
+    }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
   }
-  $('photoMore').addEventListener('click', function () { loadPhotos(false); });
+
+  function albumCard(a) {
+    var card = el('button', { class: 'album-card', type: 'button', 'aria-label': 'Open the album ' + a.title }, [
+      el('span', { class: 'album-cover' + (a.cover_media_id ? '' : ' empty'), style: a.cover_media_id ? "background-image:url('" + media(a.cover_media_id, true) + "')" : '' }),
+      el('span', { class: 'album-info' }, [
+        el('b', { text: a.title }),
+        el('small', { text: (a.starts_at ? fmtDate(a.starts_at) + ' · ' : '') + plural(a.photo_count, 'photo') })
+      ])
+    ]);
+    card.addEventListener('click', function () { openEventPhotos(a); });
+    return card;
+  }
+
+  // Starts a ZIP download without leaving the page: a hidden frame takes the
+  // file, and a failed export (JSON) stays out of sight instead of replacing
+  // the panel.
+  function exportZip(scope, eventId) {
+    var url = '/api/admin/export?scope=' + scope;
+    if (scope === 'album') url += '&event_id=' + eventId;
+    if (scope === 'selection') {
+      var ids = Object.keys(albumState.ids);
+      if (!ids.length) { toast('Pick some photos first'); return; }
+      url += '&ids=' + ids.join(',');
+    }
+    toast('Building your download…');
+    var frame = el('iframe', { style: 'display:none', title: 'Download' });
+    frame.src = url;
+    document.body.appendChild(frame);
+    setTimeout(function () { frame.remove(); }, 120000);
+  }
+
+  // The Drawer's Send to Drive. The server says plainly when Drive writing is
+  // not set up yet, so the person learns what is missing rather than waiting.
+  function sendToDrive() {
+    var ids = Object.keys(albumState.ids);
+    call('POST', '/api/admin/drive/send', ids.length ? { ids: ids.map(Number) } : {}).then(function () {
+      toast('Sent to Google Drive');
+    }).catch(function (err) { alert(err.message); });
+  }
+
+  // The album tools at the top of the drawer: Select, Download album, Send to
+  // Drive, and — once photos are ticked — the bulk actions.
+  function renderAlbumTools() {
+    var box = $('albumTools');
+    if (!box) return;
+    box.textContent = '';
+    var a = albumState.album;
+    if (!a) return;
+    var n = Object.keys(albumState.ids).length;
+    var row = el('div', { class: 'album-actions' });
+    row.appendChild(el('button', {
+      class: 'btn ' + (albumState.sel ? 'btn-dark' : 'btn-light') + ' btn-sm', type: 'button', text: albumState.sel ? 'Done' : 'Select',
+      onclick: function () { albumState.sel = !albumState.sel; if (!albumState.sel) albumState.ids = {}; updateAlbumSelection(); }
+    }));
+    if (albumState.sel) {
+      row.appendChild(el('button', {
+        class: 'btn btn-ghost btn-sm', type: 'button', text: 'Select all',
+        onclick: function () {
+          var all = albumPhotos.length > 0 && albumPhotos.every(function (p) { return albumState.ids[p.id]; });
+          albumPhotos.forEach(function (p) { if (all) delete albumState.ids[p.id]; else albumState.ids[p.id] = true; });
+          updateAlbumSelection();
+        }
+      }));
+    }
+    row.appendChild(el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Download album', onclick: function () { exportZip('album', a.id); } }));
+    row.appendChild(el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Send to Drive', onclick: sendToDrive }));
+    box.appendChild(row);
+    if (!albumState.sel || !n) return;
+    var bar = el('div', { class: 'sel-bar' }, [el('b', { text: plural(n, 'photo') + ' selected' })]);
+    bar.appendChild(el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Set cover', onclick: function () {
+      var id = Number(Object.keys(albumState.ids)[0]);
+      call('POST', '/api/admin/events/' + a.id + '/cover', { media_id: id }).then(function () { toast('Cover updated'); refreshAlbum(); loadAll(); }).catch(function (err) { alert(err.message); });
+    } }));
+    var moveSel = el('select', { class: 'sel-move', 'aria-label': 'Move the picked photos to another album' });
+    moveSel.appendChild(el('option', { value: '', text: 'Move to…' }));
+    events.forEach(function (ev) { if (ev.id !== a.id) moveSel.appendChild(el('option', { value: String(ev.id), text: ev.title })); });
+    bar.appendChild(moveSel);
+    bar.appendChild(el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Move', onclick: function () {
+      if (!moveSel.value) { toast('Pick an album to move them to'); return; }
+      var ids = Object.keys(albumState.ids).map(Number);
+      call('POST', '/api/admin/photos/move', { event_id: Number(moveSel.value), ids: ids }).then(function (r) {
+        toast(plural(r.moved, 'photo') + ' moved'); albumState.ids = {}; refreshAlbum(); loadAll();
+      }).catch(function (err) { alert(err.message); });
+    } }));
+    bar.appendChild(el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Download', onclick: function () { exportZip('selection', null); } }));
+    bar.appendChild(el('button', { class: 'btn btn-danger btn-sm', type: 'button', text: 'Delete', onclick: function () {
+      var ids = Object.keys(albumState.ids);
+      if (!confirm('Delete ' + plural(ids.length, 'photo') + ' from the website?')) return;
+      Promise.all(ids.map(function (id) { return call('DELETE', '/api/admin/photos/' + id); })).then(function () {
+        toast('Photos deleted'); albumState.ids = {}; refreshAlbum(); loadAll();
+      }).catch(function (err) { alert(err.message); refreshAlbum(); });
+    } }));
+    box.appendChild(bar);
+  }
+
+  // Keeps the tick boxes and the tinted "picked" look in step with the picks.
+  function updateAlbumSelection() {
+    var grid = $('eventPhotoGrid');
+    if (grid) {
+      grid.classList.toggle('selecting', albumState.sel);
+      $$('#eventPhotoGrid .ph').forEach(function (t) {
+        var on = albumState.sel && !!albumState.ids[t.dataset.id];
+        t.classList.toggle('picked', on);
+        var cb = t.querySelector('.sel-check');
+        if (cb) cb.checked = on;
+      });
+    }
+    renderAlbumTools();
+  }
+
+  // Full-screen viewer for the panel: arrow keys (or the side arrows) change
+  // photo, Escape closes, and there is a download link. Swipe works on touch.
+  function openPhotoViewer(list, start) {
+    if (!list.length) return;
+    var i = start || 0;
+    var focusBack = document.activeElement;
+    var overlay = el('div', { class: 'ax-viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photo viewer' });
+    var img = el('img', { alt: '', src: media(list[i].id) });
+    var cap = el('figcaption', { class: 'ax-cap' });
+    var counter = el('span', { class: 'ax-count' });
+    var dl = el('a', { class: 'ax-act', title: 'Download', 'aria-label': 'Download' }, [svgIcon('M12 4v11M7 10l5 5 5-5M5 20h14')]);
+    var closeBtn = el('button', { class: 'ax-close', type: 'button', 'aria-label': 'Close' }, [svgIcon('M6 6l12 12M18 6 6 18')]);
+    var prev = el('button', { class: 'ax-prev', type: 'button', 'aria-label': 'Previous photo' }, [svgIcon('M15 5l-7 7 7 7')]);
+    var next = el('button', { class: 'ax-next', type: 'button', 'aria-label': 'Next photo' }, [svgIcon('M9 5l7 7-7 7')]);
+    function show(k) {
+      i = (k + list.length) % list.length;
+      var p = list[i];
+      img.src = media(p.id);
+      cap.textContent = p.caption || '';
+      cap.hidden = !p.caption;
+      counter.textContent = (i + 1) + ' / ' + list.length;
+      dl.href = '/media/' + p.id + '.jpg?dl=1';
+    }
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+      if (focusBack && focusBack.focus) focusBack.focus();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); show(i - 1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); show(i + 1); }
+    }
+    closeBtn.addEventListener('click', close);
+    prev.addEventListener('click', function () { show(i - 1); });
+    next.addEventListener('click', function () { show(i + 1); });
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', onKey);
+    overlay.appendChild(el('figure', null, [img, cap]));
+    overlay.appendChild(el('div', { class: 'ax-actions' }, [dl]));
+    overlay.appendChild(closeBtn);
+    overlay.appendChild(prev);
+    overlay.appendChild(next);
+    overlay.appendChild(counter);
+    show(i);
+    document.body.appendChild(overlay);
+    closeBtn.focus();
+  }
+
+  if ($('exportAllBtn')) $('exportAllBtn').addEventListener('click', function () { exportZip('all', null); });
+  if ($('driveSendBtn')) $('driveSendBtn').addEventListener('click', function () { sendToDrive(); });
 
   $('photoFiles').addEventListener('change', function () {
     $('photoFilesName').textContent = this.files.length ? plural(this.files.length, 'file') + ' selected' : "Phone photos are fine, they're shrunk automatically";
@@ -1120,7 +1353,7 @@
       $('photoFiles').value = '';
       $('photoFilesName').textContent = "Phone photos are fine, they're shrunk automatically";
       loadAll();
-      loadPhotos(true);
+      loadAlbums();
     };
     if (target.indexOf('event:') === 0) {
       uploadInBatches(files, { category: 'event', event_id: target.slice(6) }, btn).then(done)
@@ -1993,7 +2226,7 @@
   // ---------- Contacts ----------
   var ctState = { list: [], filter: '' };
   function ctBadge(n) { $('contactsBadge').hidden = !n; $('contactsBadge').textContent = String(n); }
-  function checkContacts() { get('/api/admin/contacts').then(function (r) { ctState.list = r.contacts; ctBadge(r.unseen); }).catch(function () {}); }
+  function checkContacts() { get('/api/admin/contacts').then(function (r) { ctState.list = r.contacts; ctBadge(r.unseen); updateOverviewTiles(); }).catch(function () {}); }
   function loadContacts() {
     get('/api/admin/contacts').then(function (r) {
       ctState.list = r.contacts;
@@ -2034,6 +2267,13 @@
       cell().appendChild(badge(c.consent ? 'Agreed' : 'Not agreed', c.consent ? 'ok' : 'off'));
       var added = cell(); added.textContent = fmtDate(c.created_at); added.className = 'crm-date';
       var act = cell(); act.className = 'crm-act';
+      if (c.phone) {
+        var chat = document.createElement('button');
+        chat.type = 'button'; chat.className = 'crm-del crm-chat'; chat.textContent = 'Chat';
+        chat.title = 'Open a WhatsApp chat with ' + (c.name || c.phone);
+        chat.addEventListener('click', function () { openChat(c); });
+        act.appendChild(chat);
+      }
       if (c.id) {
         var del = document.createElement('button');
         del.type = 'button'; del.className = 'crm-del'; del.textContent = 'Remove';
@@ -2056,6 +2296,7 @@
     $('stNew').textContent = String(all.filter(function (c) { return new Date(c.updated_at || c.created_at).getTime() > week; }).length);
     $('ctCount').textContent = rows.length + ' shown';
     $('ctEmpty').hidden = all.length > 0;
+    updateBroadcastNote();
   }
   $('ctSearch').addEventListener('input', renderContacts);
   $$('#ctSeg button').forEach(function (b) {
@@ -2063,6 +2304,193 @@
       $$('#ctSeg button').forEach(function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
       ctState.filter = b.dataset.val; renderContacts();
     });
+  });
+
+  // Only people who ticked "Agreed" may be messaged with news or offers — the
+  // Cyber and Data Protection Act asks for that agreement first.
+  function agreedContacts() {
+    return (ctState.list || []).filter(function (c) { return c.consent === true; });
+  }
+  // A WhatsApp number in the international form the link needs: a local
+  // "0771 234 567" becomes "263771234567".
+  function waNumber(phone) {
+    var p = String(phone || '').replace(/[^\d+]/g, '');
+    if (p.charAt(0) === '+') return p.slice(1);
+    if (p.charAt(0) === '0') return '263' + p.slice(1);
+    return p;
+  }
+  function waLink(phone, text) {
+    var num = waNumber(phone);
+    return num ? 'https://wa.me/' + num + (text ? '?text=' + encodeURIComponent(text) : '') : '';
+  }
+  // "Chat": open a WhatsApp chat with one contact, greeting already typed.
+  function openChat(c) {
+    var first = (c.name || '').split(' ')[0];
+    var hello = 'Hi' + (first ? ' ' + first : '') + '! This is RnB Dancehall Lovers. ';
+    var url = waLink(c.phone, hello);
+    if (url) window.open(url, '_blank', 'noopener');
+  }
+
+  // A reminder of who a broadcast will reach. Nothing is sent from this panel:
+  // it opens your own WhatsApp or email app so the message goes from you.
+  function updateBroadcastNote() {
+    var note = $('ctBcNote');
+    if (!note) return;
+    var agreed = agreedContacts();
+    var wa = agreed.filter(function (c) { return c.phone; }).length;
+    var em = agreed.filter(function (c) { return c.email; }).length;
+    note.textContent = 'Only contacts marked Agreed are included: ' + wa + ' with a WhatsApp number, ' + em + ' with an email. ' +
+      'Nothing is sent from this panel — it opens your own WhatsApp or email app so the message comes from you.';
+  }
+  function broadcastWhatsApp() {
+    var msg = $('ctBcMsg');
+    var text = $('ctMsg').value.trim();
+    var people = agreedContacts().filter(function (c) { return c.phone; });
+    if (!people.length) { say(msg, 'No contacts who agreed have a WhatsApp number yet.', false); return; }
+    if (!text) { say(msg, 'Write your message first.', false); return; }
+    say(msg, 'Opening ' + plural(people.length, 'WhatsApp chat') + '. Tap send in each chat. If only the first one opens, allow pop-ups for this site and press the button again.', true);
+    // One chat per contact, spaced out. Browsers block more than one pop-up at a
+    // time, so the person may need to allow pop-ups and try again.
+    people.forEach(function (c, i) {
+      setTimeout(function () {
+        var url = waLink(c.phone, text);
+        if (url) window.open(url, '_blank', 'noopener');
+      }, i * 700);
+    });
+  }
+  function broadcastEmail() {
+    var msg = $('ctBcMsg');
+    var text = $('ctMsg').value.trim();
+    var people = agreedContacts().filter(function (c) { return c.email; });
+    if (!people.length) { say(msg, 'No contacts who agreed have an email address yet.', false); return; }
+    var subject = $('ctSubject').value.trim() || 'RnB Dancehall Lovers';
+    var url = 'mailto:?bcc=' + encodeURIComponent(people.map(function (c) { return c.email; }).join(',')) +
+      '&subject=' + encodeURIComponent(subject) + (text ? '&body=' + encodeURIComponent(text) : '');
+    if (url.length > 1900) {
+      say(msg, 'That is too many email addresses for one mail app link (' + people.length + '). Remove some contacts, or use the CSV with a mailing tool.', false);
+      return;
+    }
+    say(msg, 'Opening your email app with ' + plural(people.length, 'address') + ' in BCC. The message goes from your own email address.', true);
+    window.location.href = url;
+  }
+  $('ctWaAll').addEventListener('click', broadcastWhatsApp);
+  $('ctEmailAll').addEventListener('click', broadcastEmail);
+
+  // ---------- Legal & compliance (Governance) ----------
+  // The owner's own filing cabinet for registrations, licences, permits and
+  // policies. The panel only records and reminds; it never checks with a
+  // regulator, and saving a document here is not regulatory approval.
+  var legalState = { docs: [] };
+  function loadLegal() {
+    get('/api/admin/legal').then(function (r) {
+      legalState.docs = r.documents || [];
+      renderLegal();
+    }).catch(function (err) { toast(err.message); });
+  }
+  // Whole days from today until a YYYY-MM-DD date (negative when it has passed).
+  function daysUntil(dateStr) {
+    if (!dateStr) return null;
+    var t = Date.parse(dateStr + 'T00:00:00Z');
+    if (isNaN(t)) return null;
+    var p = parts();
+    return Math.round((t - Date.parse(p.year + '-' + p.month + '-' + p.day + 'T00:00:00Z')) / 864e5);
+  }
+  function expiryBadge(dateStr) {
+    var d = daysUntil(dateStr);
+    if (d === null) return el('span', { class: 'lg-badge none', text: 'No expiry' });
+    if (d < 0) return el('span', { class: 'lg-badge expired', text: 'Expired ' + plural(Math.abs(d), 'day') + ' ago' });
+    if (d <= 60) return el('span', { class: 'lg-badge soon', text: 'Expires in ' + plural(d, 'day') });
+    return el('span', { class: 'lg-badge ok', text: 'Valid until ' + fmtDate(dateStr) });
+  }
+  function resetLegalForm() {
+    $('legalForm').reset();
+    $('lgId').value = '';
+    $('legalFormTitle').textContent = 'Add a document';
+    $('lgSubmit').textContent = 'Add document';
+    $('lgCancel').hidden = true;
+    $('lgMsg').hidden = true;
+  }
+  function editLegal(d) {
+    resetLegalForm();
+    $('lgId').value = d.id;
+    $('lgName').value = d.name || '';
+    $('lgCategory').value = d.category || 'Other';
+    $('lgRef').value = d.reference || '';
+    $('lgAuthority').value = d.authority || '';
+    $('lgIssue').value = d.issue_date || '';
+    $('lgExpiry').value = d.expiry_date || '';
+    $('lgOwner').value = d.owner || '';
+    $('lgLink').value = d.link || '';
+    $('legalFormTitle').textContent = 'Edit document';
+    $('lgSubmit').textContent = 'Save changes';
+    $('lgCancel').hidden = false;
+    $('legalForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function renderLegal() {
+    var docs = (legalState.docs || []).slice().sort(function (a, b) {
+      var da = daysUntil(a.expiry_date), db = daysUntil(b.expiry_date);
+      if (da === null) return db === null ? 0 : 1;
+      if (db === null) return -1;
+      return da - db;
+    });
+    var soon = 0, expired = 0;
+    docs.forEach(function (d) { var n = daysUntil(d.expiry_date); if (n !== null && n < 0) expired++; else if (n !== null && n <= 60) soon++; });
+    $('lgTotal').textContent = String(docs.length);
+    $('lgSoon').textContent = String(soon);
+    $('lgExpired').textContent = String(expired);
+    var table = $('lgTable');
+    table.textContent = '';
+    $('lgEmpty').hidden = docs.length > 0;
+    if (!docs.length) return;
+    table.appendChild(el('thead', null, [el('tr', null, ['Document', 'Category', 'Reference', 'Authority', 'Responsible', 'Issued', 'Expiry', ''].map(function (h) {
+      return el('th', { text: h, scope: 'col' });
+    }))]));
+    var tbody = el('tbody');
+    docs.forEach(function (d) {
+      tbody.appendChild(el('tr', null, [
+        el('td', null, [el('b', { text: d.name }), d.link ? el('a', { href: d.link, target: '_blank', rel: 'noopener', text: 'Open document', style: 'display:block;font-size:12px;text-decoration:underline' }) : null]),
+        el('td', null, [el('span', { class: 'crm-badge', text: d.category || 'Other' })]),
+        el('td', { text: d.reference || '—' }),
+        el('td', { text: d.authority || '—' }),
+        el('td', { text: d.owner || '—' }),
+        el('td', { class: 'crm-date', text: d.issue_date ? fmtDate(d.issue_date) : '—' }),
+        el('td', null, [expiryBadge(d.expiry_date)]),
+        el('td', { style: 'text-align:right;white-space:nowrap' }, [
+          el('button', { class: 'crm-del', type: 'button', text: 'Edit', onclick: function () { editLegal(d); } }),
+          el('button', { class: 'crm-del', type: 'button', text: 'Remove', style: 'margin-left:6px', onclick: function () {
+            if (!confirm('Remove "' + d.name + '" from your compliance list?')) return;
+            call('DELETE', '/api/admin/legal/' + d.id).then(function (r) { legalState.docs = r.documents; renderLegal(); toast('Document removed'); })
+              .catch(function (err) { toast(err.message); });
+          } })
+        ])
+      ]));
+    });
+    table.appendChild(tbody);
+  }
+  $('lgCancel').addEventListener('click', resetLegalForm);
+  $('legalForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = $('lgSubmit');
+    var id = $('lgId').value;
+    var body = {
+      name: $('lgName').value,
+      category: $('lgCategory').value,
+      reference: $('lgRef').value,
+      authority: $('lgAuthority').value,
+      issue_date: $('lgIssue').value,
+      expiry_date: $('lgExpiry').value,
+      owner: $('lgOwner').value,
+      link: $('lgLink').value
+    };
+    busy(btn, true);
+    var added = !id;
+    (id ? call('PUT', '/api/admin/legal/' + id, body) : call('POST', '/api/admin/legal', body)).then(function (r) {
+      legalState.docs = r.documents;
+      resetLegalForm();
+      renderLegal();
+      say($('lgMsg'), added ? 'Document added.' : 'Document saved.', true);
+    }).catch(function (err) { say($('lgMsg'), err.message, false); })
+      .then(function () { busy(btn, false); });
   });
 
   // ---------- Megaticket ----------
@@ -2140,7 +2568,7 @@
     $('shopBadge').textContent = String(n);
   }
   // The badge on the tab: paid orders waiting to be sent.
-  function checkOrders() { get('/api/admin/shop/orders').then(function (r) { shopState.orders = r.orders; shopBadge(); if (!document.querySelector('[data-panel="shop"]').hidden) renderOrders(); }).catch(function () {}); }
+  function checkOrders() { get('/api/admin/shop/orders').then(function (r) { shopState.orders = r.orders; shopBadge(); updateOverviewTiles(); if (!document.querySelector('[data-panel="shop"]').hidden) renderOrders(); }).catch(function () {}); }
   setInterval(function () { if (!$('appView').hidden) checkOrders(); }, 60000);
 
   segment('orderSeg', function (v) { shopState.filter = v; renderOrders(); });
@@ -2358,15 +2786,18 @@
     unlink: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l1.6-1.6M14 10a4.5 4.5 0 0 0-6.4 0L6 11.6M4 4l16 16"/>',
     eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     card: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/>',
-    drive: '<path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10h8M2 13h12l-4 7"/>'
+    drive: '<path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10h8M2 13h12l-4 7"/>',
+    shield: '<path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'
   };
-  var TAB = { overview: 'grid', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', contacts: 'users', account: 'key' };
+  var TAB = { overview: 'grid', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', contacts: 'users', legal: 'shield', account: 'key' };
   var RULES = [
     [/log ?in\b/, 'login'], [/log out/, 'logout'], [/password/, 'key'],
     [/google drive/, 'drive'], [/folder/, 'folder'],
     [/remove|delete/, 'trash'], [/cancel|^×$/, 'x'], [/stop linking/, 'unlink'],
     [/fill in the form/, 'wand'], [/see it on the website/, 'external'], [/whatsapp/, 'wa'],
-    [/payments/, 'card'], [/save|^update/, 'save'], [/edit|change/, 'edit'],
+    [/email/, 'mail'], [/payments/, 'card'], [/save|^update/, 'save'], [/edit|change/, 'edit'],
     [/make cover/, 'star'], [/replace/, 'swap'], [/check/, 'refresh'], [/load more/, 'down'],
     [/upload|add photos|bring in/, 'upload'], [/photos/, 'image'],
     [/^\+|^add|different event/, 'plus'], [/go back/, 'back'], [/got it|dashboard/, 'arrow'], [/^show$|^hide$/, 'eye']
