@@ -303,8 +303,13 @@
 
   // ---------- tabs ----------
   var loadedPhotos = false;
+  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', text: 'Website text', shop: 'Shop', contacts: 'Contacts', account: 'Account' };
   function goTo(name) {
     closeMenu();
+    var title = PAGE_TITLES[name] || name;
+    var pt = $('pageTitle'), pc = $('pageCrumb');
+    if (pt) pt.textContent = title;
+    if (pc) pc.textContent = title;
     if (name === 'text') loadText();
     if (name === 'events') loadMegaticket();
     if (name === 'shop') loadShop();
