@@ -1,8 +1,12 @@
-/* Gallery page: an Instagram-style desktop feed built entirely from the real
+/* Gallery page: a social-style desktop feed built entirely from the real
    API. Photos come from GET /api/photos (paged with limit/offset/category) and
    are grouped into posts by their event, ~15 photos per post (a swipeable
    carousel, like the mobile app). Event titles, venues and dates are real data
    from the photos and GET /api/events — nothing here is hard-coded.
+
+   The layout mirrors a social app: an account rail on the left and a feed
+   column on the right (top bar, stories, a gradient banner and a three-column
+   masonry of post cards), plus Explore and Reels views.
 
    Likes, saves and comments are kept in localStorage (keys prefixed rdl_g_)
    and the full-screen photo viewer is the shared one from common.js. */
@@ -48,6 +52,7 @@
   var filtersEl = document.getElementById('filters');
   var navEl = document.getElementById('nav');
   var searchEl = document.getElementById('search');
+  var bannerPhoto = document.getElementById('bannerPhoto');
   var statPosts = document.getElementById('statPosts');
   var statPhotos = document.getElementById('statPhotos');
   var statEvents = document.getElementById('statEvents');
@@ -220,10 +225,10 @@
     }, { passive: true });
     return el('div', { class: 'ig-media' }, [track, counter]);
   }
-  function postCard(p) {
-    return el('article', { class: 'ig-card', 'data-pid': p.id }, [
+  function postCard(p, big) {
+    return el('article', { class: 'ig-card' + (big ? ' big' : ''), 'data-pid': p.id }, [
       el('div', { class: 'ig-card-head' }, [
-        el('span', { class: 'ig-avatar' }, [el('img', { src: LOGO, alt: OFFICIAL })]),
+        el('span', { class: 'ig-avatar' }, [el('img', { src: LOGO, alt: '' })]),
         el('div', { class: 'ig-card-ident' }, [
           el('b', { class: 'ig-card-name', text: OFFICIAL }),
           p.meta ? el('span', { class: 'ig-card-meta', text: p.meta }) : null
@@ -232,13 +237,18 @@
       ]),
       mediaBlock(p),
       el('div', { class: 'ig-actions' }, [
-        el('button', { class: 'ig-act' + (likes[p.id] ? ' is-liked' : ''), type: 'button', 'aria-label': 'Like', 'aria-pressed': likes[p.id] ? 'true' : 'false', 'data-like': p.id, onclick: function () { toggleLike(p.id); } }, [icon('heart')]),
-        el('button', { class: 'ig-act', type: 'button', 'aria-label': 'Comments', onclick: function () { openComments(p); } }, [icon('chat'), el('span', { class: 'ig-act-n', 'data-cmts': p.id, text: String(cmtCount(p.id)) })]),
-        el('button', { class: 'ig-act', type: 'button', 'aria-label': 'Share', onclick: function () { sharePost(p); } }, [icon('share')]),
+        el('div', {}, [
+          el('button', { class: 'ig-act' + (likes[p.id] ? ' is-liked' : ''), type: 'button', 'aria-label': 'Like', 'aria-pressed': likes[p.id] ? 'true' : 'false', 'data-like': p.id, onclick: function () { toggleLike(p.id); } }, [icon('heart')]),
+          el('button', { class: 'ig-act', type: 'button', 'aria-label': 'Comments', onclick: function () { openComments(p); } }, [icon('chat'), el('span', { class: 'ig-act-n', 'data-cmts': p.id, text: String(cmtCount(p.id)) })]),
+          el('button', { class: 'ig-act', type: 'button', 'aria-label': 'Share', onclick: function () { sharePost(p); } }, [icon('share')])
+        ]),
         el('button', { class: 'ig-act ig-act-save' + (saves[p.id] ? ' is-saved' : ''), type: 'button', 'aria-label': saves[p.id] ? 'Remove from saved' : 'Save', 'aria-pressed': saves[p.id] ? 'true' : 'false', 'data-save': p.id, onclick: function () { toggleSave(p.id); } }, [icon('bookmark')])
       ]),
-      el('div', { class: 'ig-likes', 'data-likes': p.id, text: likesLine(p.id) }),
-      el('div', { class: 'ig-caption' }, [
+      el('div', { class: 'ig-liked' }, [
+        el('span', { class: 'ig-avatar' }, [el('img', { src: LOGO, alt: '' })]),
+        el('span', { 'data-likes': p.id, text: likesLine(p.id) })
+      ]),
+      el('p', { class: 'ig-cap' }, [
         el('b', { text: OFFICIAL + ' ' }),
         el('span', { text: p.caption })
       ])
@@ -254,7 +264,16 @@
       return;
     }
     setStatus('');
-    posts.forEach(function (p) { feedEl.appendChild(postCard(p)); });
+    // Three balanced columns of cards (a masonry feed), alternating a taller
+    // "big" card for rhythm, like the reference layout.
+    var cols = [[], [], []];
+    posts.forEach(function (p, i) { cols[i % 3].push(postCard(p, i % 2 === 1)); });
+    cols.forEach(function (list) {
+      if (!list.length) return;
+      var col = el('div', { class: 'ig-col' });
+      list.forEach(function (c) { col.appendChild(c); });
+      feedEl.appendChild(col);
+    });
   }
   function renderExplore() {
     gridEl.textContent = '';
@@ -307,6 +326,7 @@
     renderHighlights();
     renderView();
     updateStat();
+    updateBanner();
   }
   function updateStat() {
     statPosts.textContent = String(groupPosts().length);
@@ -315,19 +335,29 @@
     photos.forEach(function (p) { if (p.event_id != null) evs['e' + p.event_id] = 1; });
     statEvents.textContent = String(Object.keys(evs).length);
   }
+  // The banner's photo is one of the real gallery photos, with a soft fade.
+  function updateBanner() {
+    if (!bannerPhoto) return;
+    var pick = photos.length > 1 ? photos[1] : photos[0];
+    if (!pick) { bannerPhoto.hidden = true; bannerPhoto.removeAttribute('src'); return; }
+    bannerPhoto.src = mediaUrl(pick.id);
+    bannerPhoto.alt = pick.event_title || OFFICIAL;
+    bannerPhoto.hidden = false;
+  }
 
   // ---------- stories + highlights ----------
   function renderStories() {
     storiesEl.textContent = '';
     storiesEl.appendChild(storyItem(null));
-    storyPhotos.slice(0, 10).forEach(function (ph) { storiesEl.appendChild(storyItem(ph)); });
+    storyPhotos.slice(0, 10).forEach(function (ph, i) { storiesEl.appendChild(storyItem(ph, i === 0)); });
   }
-  function storyItem(ph) {
+  function storyItem(ph, live) {
     var ring = el('span', { class: 'ig-story-ring' }, [
       el('span', { class: 'ig-story-in' }, [el('img', { src: ph ? mediaUrl(ph.id, true) : LOGO, alt: '' })])
     ]);
     if (!ph) ring.appendChild(el('span', { class: 'ig-story-plus' }, [icon('plus')]));
-    var btn = el('button', { class: 'ig-story', type: 'button', 'aria-label': ph ? 'Story' : 'Your story' }, [
+    if (live) ring.appendChild(el('span', { class: 'ig-story-live', text: 'LIVE' }));
+    var btn = el('button', { class: 'ig-story' + (ph ? '' : ' you'), type: 'button', 'aria-label': ph ? 'Story' : 'Your story' }, [
       ring,
       el('span', { class: 'ig-story-name', text: ph ? (ph.event_title || OFFICIAL) : 'Your story' })
     ]);
@@ -336,6 +366,10 @@
   }
   function renderHighlights() {
     highlightsEl.textContent = '';
+    highlightsEl.appendChild(el('button', { class: 'ig-hl', type: 'button', 'aria-label': 'New highlight', onclick: function () { toast('Story highlights are coming soon'); } }, [
+      el('span', { class: 'ig-hl-new' }, [icon('plus')]),
+      el('span', { class: 'ig-hl-name', text: 'New' })
+    ]));
     if (!photos.length) return;
     var n = photos.length;
     var picks = [];

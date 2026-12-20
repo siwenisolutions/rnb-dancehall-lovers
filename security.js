@@ -34,7 +34,9 @@ const CSP = [
   "font-src 'self' data: https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
-  `connect-src 'self' ${ANALYTICS_CONNECT}`,
+  // OpenFreeMap (the map's vector tiles and fonts) and the OSRM routing
+  // service, both used by the event page's "show directions" map.
+  `connect-src 'self' ${ANALYTICS_CONNECT} https://tiles.openfreemap.org https://router.project-osrm.org`,
   // The ticket window shows the ticket site (Megaticket and others) inside the
   // page, and that site then moves on to its payment pages (EcoCash, card
   // checks by the buyer's bank…), which can't be listed in advance.
@@ -49,8 +51,10 @@ const CSP = [
   'report-uri /api/csp-report',
 ].join('; ');
 
-// Camera, microphone, location, payment request API etc. are not used by the site.
-const PERMISSIONS = 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), browsing-topics=(), interest-cohort=()';
+// Camera, microphone, payment request API etc. are not used by the site.
+// Location is allowed for this site itself (self): the event page's "show
+// directions" map offers to route from where the visitor is, only if they agree.
+const PERMISSIONS = 'camera=(), microphone=(), geolocation=(self), payment=(), usb=(), serial=(), hid=(), midi=(), browsing-topics=(), interest-cohort=()';
 
 // HSTS for this host only (no includeSubDomains, no preload): the mail and
 // cPanel addresses on the domain still run on the old host.

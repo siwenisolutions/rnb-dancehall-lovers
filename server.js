@@ -661,6 +661,54 @@ app.get('/api/events/:id', wrap(async (req, res) => {
   res.json({ event: ev.rows[0], photos: photos.rows, tiers: ev.rows[0].ticket_url ? await megaticket.ticketTiers(ev.rows[0].ticket_url) : null });
 }));
 
+// The events table has no coordinates, so the event page asks here with the
+// venue as free text and gets { lat, lng } back for its map. Nominatim
+// (OpenStreetMap) is called server-side with a descriptive User-Agent, as its
+// usage policy asks. Successful matches are kept in the FLAGS KV namespace
+// (a week) and in this Worker instance's memory, so a busy event page does not
+// call Nominatim every time.
+const geocodeCache = new Map();
+async function geocodePlace(term) {
+  const q = String(term || '').trim().slice(0, 200);
+  if (!q) return null;
+  const key = 'geocode:' + q.toLowerCase();
+  if (geocodeCache.has(key)) return geocodeCache.get(key);
+  const kv = (globalThis.__env || {}).FLAGS;
+  if (kv) {
+    try {
+      const hit = await kv.get(key, 'json');
+      if (hit && typeof hit.lat === 'number' && typeof hit.lng === 'number') { geocodeCache.set(key, hit); return hit; }
+    } catch (err) { console.warn('[geocode] cache read:', err.message); }
+  }
+  let out = null;
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`, {
+      headers: { 'User-Agent': 'rnbdancehalllovers.co.zw', Accept: 'application/json' },
+      signal: AbortSignal.timeout(6000),
+    });
+    const j = await r.json();
+    const b = Array.isArray(j) && j[0];
+    if (b && b.lat && b.lon) {
+      const lat = Number(b.lat), lng = Number(b.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lng)) out = { lat, lng };
+    }
+  } catch (err) { return null; }
+  if (!out) return null;
+  geocodeCache.set(key, out);
+  if (geocodeCache.size > 500) geocodeCache.delete(geocodeCache.keys().next().value);
+  if (kv) { try { await kv.put(key, JSON.stringify(out), { expirationTtl: 604800 }); } catch (err) { console.warn('[geocode] cache write:', err.message); } }
+  return out;
+}
+
+app.get('/api/geocode', wrap(async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q : '';
+  if (!q.trim()) return res.json({ error: 'Missing q.' });
+  if (await security.limited('lookup', clientIp(req))) return res.status(429).json({ error: 'Too many requests.' });
+  const hit = await geocodePlace(q);
+  if (!hit) return res.json({ error: 'No match found.' });
+  res.json(hit);
+}));
+
 app.get('/api/photos', wrap(async (req, res) => {
   const category = typeof req.query.category === 'string' ? req.query.category : '';
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 60, 1), 200);

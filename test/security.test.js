@@ -125,7 +125,7 @@ test('scanner paths are recognised, real pages are not', () => {
 test('the Content Security Policy allows no inline scripts and only Cloudflare (Turnstile, Web Analytics) from outside', () => {
   const part = (name) => security.CSP.split(';').map((s) => s.trim()).find((s) => s.startsWith(name));
   assert.strictEqual(part('script-src'), "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com");
-  assert.strictEqual(part('connect-src'), "connect-src 'self' https://cloudflareinsights.com");
+  assert.strictEqual(part('connect-src'), "connect-src 'self' https://cloudflareinsights.com https://tiles.openfreemap.org https://router.project-osrm.org");
   // https: for the ticket window (the ticket site and its payment pages); never http: or data:.
   assert.strictEqual(part('frame-src'), "frame-src 'self' https://challenges.cloudflare.com https:");
   assert.ok(!security.CSP.includes('unsafe-eval'));

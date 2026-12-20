@@ -1344,6 +1344,135 @@ body:has(.shop-sheet.wide) header{background:#fff}
   .ck-tix .ck-left{position:static}
 }
 
+/* ---------- Ticket checkout: the two-column "checkout" design, rebranded ---------- */
+/* Opened by "Pay": the brand bar with the offer countdown, ticket tiers, how you
+   pay and your details on the left; a live card preview and the order summary on
+   the right, closed with one near-black Pay button. Same validation and flow as
+   before — only the look follows the reference. */
+.ckx{display:grid; gap:24px}
+.ckx-left{display:flex; flex-direction:column; gap:20px; min-width:0}
+.ckx-right{display:flex; flex-direction:column; gap:18px; min-width:0; background:var(--bg-soft); border-radius:20px; padding:22px 20px}
+
+/* brand bar + offer countdown (room on the right for the close button) */
+.ckx-topbar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-right:38px}
+.ckx-brand{display:flex; align-items:center; gap:9px; font-size:16px; font-weight:800; letter-spacing:-.01em}
+.ckx-logo{display:grid; place-items:center; width:30px; height:30px; border-radius:9px; background:var(--text); color:var(--green)}
+.ckx-logo svg{width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.ckx-timer{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted)}
+.ckx-digits{display:flex; align-items:center; gap:4px; font-variant-numeric:tabular-nums}
+.ckx-box{background:var(--text); color:#fff; border-radius:6px; padding:4px 7px; font-size:13px; font-weight:700}
+.ckx-colon{font-weight:800; color:var(--text)}
+
+/* heading */
+.ckx-h1{margin:0; font-family:'Anton',sans-serif; font-weight:400; font-size:32px; line-height:.98; letter-spacing:.01em; text-transform:uppercase}
+.ckx-sub{margin:8px 0 0; font-size:13.5px; line-height:1.5; color:var(--muted)}
+
+/* selectable ticket tiers */
+.ckx-plans{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.ckx-plan{display:flex; flex-direction:column; gap:4px; text-align:left; cursor:pointer; font:inherit; color:var(--text); background:var(--bg); border:2px solid var(--line); border-radius:14px; padding:14px 16px; transition:border-color .15s, background .15s}
+.ckx-plan:hover{border-color:#cfccc4}
+.ckx-plan[aria-pressed="true"]{border-color:var(--purple); background:#fbf1fd}
+.ckx-plan:disabled{opacity:.55; cursor:not-allowed}
+.ckx-plan-row{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.ckx-plan-name{font-size:14px; font-weight:800}
+.ckx-tag{font-size:11px; font-weight:700; border-radius:99px; padding:3px 8px; background:var(--card); color:var(--muted)}
+.ckx-plan-price{font-size:22px; font-weight:800; letter-spacing:-.02em}
+.ckx-plan-note{font-size:12px; color:var(--muted)}
+
+/* how many tickets */
+.ckx-qty{display:flex; align-items:center; justify-content:space-between; gap:12px}
+.ckx-qty > b{font-size:14px}
+
+/* secure note */
+.ckx-secure{display:flex; align-items:flex-start; gap:10px; background:#e9ffd6; border-radius:12px; padding:12px 14px}
+.ckx-secure svg{flex:none; margin-top:1px; width:18px; height:18px; fill:none; stroke:var(--green-ink); stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.ckx-secure b{display:block; font-size:13px; font-weight:800; color:var(--green-ink)}
+.ckx-secure span{display:block; font-size:12px; line-height:1.45; color:#2f5a13; margin-top:2px}
+
+/* payment method section */
+.ckx-section{display:flex; flex-direction:column; gap:14px}
+.ckx-h2{margin:0; font-size:15px; font-weight:800}
+.ckx-methods{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+.ckx-method{display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; text-align:left; cursor:pointer; font:inherit; color:var(--text); background:var(--bg); border:2px solid var(--line); border-radius:12px; padding:10px; min-height:76px; transition:border-color .15s, background .15s}
+.ckx-method:hover{border-color:#cfccc4}
+.ckx-method[aria-checked="true"]{border-color:var(--purple); background:#fbf1fd}
+.ckx-mn{font-size:13px; font-weight:700}
+.ckx-ms{font-size:11px; color:var(--muted); line-height:1.3}
+
+/* real brand artwork */
+.ckx-badge{display:flex; align-items:center; gap:3px; min-height:22px; margin-bottom:4px}
+.ckx-badge img{width:auto; height:20px; max-width:46px; object-fit:contain}
+.ckx-badge .bx{font-size:12px; font-weight:800; color:var(--muted); letter-spacing:.02em; background:var(--bg-soft); border-radius:6px; padding:3px 6px}
+
+.ckx-methodnote{display:flex; align-items:flex-start; gap:10px; background:var(--bg-soft); border-radius:12px; padding:12px 14px; font-size:13px; line-height:1.5; color:var(--muted)}
+.ckx-methodnote svg{flex:none; margin-top:2px; width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+
+.ckx-brands{display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:12px; color:var(--muted)}
+.ckx-chipb{border:1px solid var(--line); border-radius:6px; padding:3px 8px; font-weight:700; color:var(--muted); background:#fff}
+
+/* fields */
+.ckx-fields{display:flex; flex-direction:column; gap:14px}
+.ckx-field{display:flex; flex-direction:column; gap:6px}
+.ckx-field > span{font-size:12px; font-weight:700; color:var(--muted)}
+.ckx-input{width:100%; height:46px; font:inherit; font-size:14px; color:var(--text); background:#fff; border:1.5px solid var(--line); border-radius:10px; padding:0 14px; transition:border-color .15s, box-shadow .15s}
+.ckx-input::placeholder{color:#a3a09a}
+.ckx-input:focus{outline:none; border-color:var(--text); box-shadow:0 0 0 3px rgba(20,18,16,.08)}
+.ckx-input:disabled{background:var(--bg-soft); cursor:not-allowed}
+.ckx-two{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+
+/* live card preview (dark, with our purple glow) */
+.ckx-pvwrap{display:flex; justify-content:center}
+.ckx-pv{width:100%; max-width:320px; aspect-ratio:320 / 190; border-radius:18px; padding:20px 22px; background:linear-gradient(135deg,#161616 0%,#3a2350 55%,#c11fd6 130%); color:#fff; display:flex; flex-direction:column; justify-content:space-between; box-shadow:0 18px 36px rgba(20,18,16,.22)}
+.ckx-pv-top{display:flex; align-items:center; justify-content:space-between}
+.ckx-chip{width:38px; height:28px; border-radius:6px; background:linear-gradient(135deg,#E8D9A8,#B9A15E)}
+.ckx-brandname{font-size:13px; font-weight:700; letter-spacing:.08em}
+.ckx-num{font-size:18px; font-weight:600; letter-spacing:.08em; font-variant-numeric:tabular-nums}
+.ckx-pv-bottom{display:flex; align-items:flex-end; justify-content:space-between; gap:12px}
+.ckx-cap{display:block; font-size:10px; letter-spacing:.08em; color:rgba(255,255,255,.72); margin-bottom:2px}
+.ckx-val{font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px; display:block}
+.ckx-r{min-width:0; text-align:right}
+.ckx-exp{font-variant-numeric:tabular-nums}
+
+/* wallet preview (mobile money) */
+.ckx-wallet{width:100%; max-width:320px; border-radius:18px; padding:20px 22px; background:linear-gradient(135deg,#161616 0%,#3a2350 55%,#c11fd6 130%); color:#fff; display:flex; flex-direction:column; gap:16px; box-shadow:0 18px 36px rgba(20,18,16,.22)}
+.ckx-wl{display:block; font-size:10px; letter-spacing:.1em; color:rgba(255,255,255,.72)}
+.ckx-wn{display:block; font-size:22px; font-weight:800; letter-spacing:-.01em; margin-top:2px}
+.ckx-wd{font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:.04em}
+
+/* order summary */
+.ckx-sum{background:#fff; border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:11px; box-shadow:0 1px 2px rgba(20,18,16,.06)}
+.ckx-sum-head{display:flex; align-items:center; justify-content:space-between; gap:10px}
+.ckx-sum-head h2{margin:0; font-size:15px; font-weight:800}
+.ckx-orderno{font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; text-align:right; min-width:0}
+.ckx-line{display:flex; justify-content:space-between; gap:14px; font-size:13px; color:var(--muted)}
+.ckx-line b{font-weight:600; color:var(--text); text-align:right; min-width:0; overflow-wrap:anywhere}
+.ckx-dash{border-top:1.5px dashed var(--line); margin-top:4px}
+.ckx-due{display:flex; align-items:baseline; justify-content:space-between; gap:14px}
+.ckx-due span{font-size:14px; font-weight:800}
+.ckx-due strong{font-size:26px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums}
+
+/* pay / cancel / fine print */
+.ckx-actions{display:flex; flex-direction:column; gap:10px}
+.ckx-pay{display:flex; align-items:center; justify-content:center; gap:8px; width:100%; height:54px; padding:0 16px; border:1px solid rgba(245,243,239,.18); border-radius:14px; background:#161616; color:#f5f3ef; font:inherit; font-size:16px; font-weight:800; cursor:pointer; transition:transform .18s ease, background .18s ease}
+.ckx-pay:hover{background:#000; transform:translateY(-1px)}
+.ckx-pay:disabled{opacity:.6; cursor:wait}
+.ckx-pay svg{width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.ckx-cancel{width:100%; height:48px; border:1.5px solid var(--line); border-radius:14px; background:var(--bg); color:var(--text); font:inherit; font-size:14px; font-weight:800; cursor:pointer; transition:background .15s}
+.ckx-cancel:hover{background:#fff}
+.ckx-fine{margin:2px 0 0; text-align:center; font-size:12px; line-height:1.5; color:var(--muted)}
+.ckx-fine a{text-decoration:underline; text-underline-offset:2px}
+.ckx-ic{display:inline-flex; vertical-align:-2px; margin-right:2px}
+.ckx-ic svg{width:14px; height:14px; fill:none; stroke:var(--green-ink); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round}
+
+/* two columns when there is room; tighter grids on small screens */
+@media(min-width:900px){
+  .ckx{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr); gap:30px}
+  .ckx-methods{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .ckx-plans{grid-template-columns:1fr}
+}
+
 /* ---------- Receipt (tickets and shop orders), after the reference design ---------- */
 .rc{position:relative; width:100%; max-width:400px; margin:6px auto 14px; background:#fff; border:1px solid var(--line); border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(20,18,16,.08); text-align:left;}
 .rc-top{padding:26px 22px 16px; text-align:center}
@@ -1382,3 +1511,57 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .btn-pay:hover{background:#a819bd;}
 .mcard-chip.btn-pay{background:var(--purple); border-color:var(--purple); color:#fff;}
 .mcard-chip.btn-pay:hover{background:#a819bd;}
+
+/* ---------- directions to the event (MapLibre map) ---------- */
+/* The full-screen map the "Show directions" button opens on an event page.
+   Same system as the app: OpenFreeMap vector tiles, OpenStreetMap data, a pin
+   for the venue, the route from the visitor's location, and the Google Maps
+   link as a fallback. Themed with the site's own colours. */
+body.mapview{overflow:hidden;}
+.dirview{position:fixed; inset:0; z-index:200; background:#f4f4f8;}
+.dirmap{position:absolute; inset:0;}
+.mapfb{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:0 24px; text-align:center; color:var(--muted); font-size:14px;}
+.dirtop{position:absolute; left:14px; right:14px; top:16px; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:10px; pointer-events:none;}
+.dirtop>*{pointer-events:auto;}
+.dirtop-r{display:flex; gap:8px;}
+.dirbtn{width:44px; height:44px; border-radius:22px; border:none; background:#fff; color:var(--text); font-size:20px; line-height:1; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 6px 18px rgba(20,18,16,.18); transition:transform .22s cubic-bezier(.34,1.56,.64,1), background .2s ease;}
+.dirbtn:hover{transform:translateY(-2px);}
+.dirbtn:active{transform:scale(.94);}
+.maplogo{display:flex; align-items:center; justify-content:center; height:46px; padding:0 14px; border-radius:23px; background:#fff; box-shadow:0 6px 18px rgba(20,18,16,.18);}
+.maplogo-img{height:26px; width:auto;}
+.dirpanel{position:absolute; left:14px; right:14px; bottom:14px; max-width:520px; margin:0 auto; background:#fff; border-radius:24px; padding:18px 18px 16px; box-shadow:0 18px 48px rgba(20,18,16,.24); display:flex; flex-direction:column; max-height:64%;}
+.dirpanel-head{display:flex; align-items:flex-start; justify-content:space-between; gap:14px;}
+.dirpanel-info{min-width:0;}
+.dir-kicker{font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+.dir-name{font-family:'Anton',sans-serif; text-transform:uppercase; font-size:20px; line-height:1.05; margin-top:3px;}
+.dir-place{color:var(--muted); font-size:13px; font-weight:600; margin-top:3px;}
+.dir-eta-box{flex:none; text-align:right;}
+.dir-eta{font-family:'Anton',sans-serif; font-size:34px; line-height:1;}
+.dir-meta{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; font-size:13px; font-weight:700;}
+.dir-arr{color:var(--muted);}
+.dir-actions{margin-top:14px;}
+.dir-gmaps{width:100%; justify-content:center;}
+.dsteps{overflow-y:auto; margin-top:12px; padding-top:4px; border-top:1px solid var(--line); flex:1; min-height:0; max-height:34vh;}
+.dstep{display:flex; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); align-items:flex-start;}
+.dstep:last-child{border-bottom:0;}
+.dstep .di{flex:none; width:34px; height:34px; border-radius:17px; background:var(--text); color:#fff; display:flex; align-items:center; justify-content:center; font-size:17px;}
+.dstep .dt{font-size:15px; font-weight:600; line-height:1.25;}
+.dstep .dd{font-size:12px; color:var(--muted); margin-top:2px; font-weight:600;}
+.dir-off{padding:14px 2px; font-size:14px; line-height:1.45;}
+.dir-retry{margin-top:12px;}
+/* pins and the "you are here" dot, shared with js/map.js */
+.rdl-pin{position:relative; width:34px; height:44px;}
+.rdl-pin-head{position:absolute; left:0; top:0; width:34px; height:34px; border-radius:50% 50% 50% 0; transform:rotate(-45deg); transform-origin:50% 50%; border:2.5px solid #fff; box-shadow:0 3px 10px rgba(0,0,0,.3); overflow:hidden; background:var(--text);}
+.rdl-pin-head img{position:absolute; inset:-2px; width:calc(100% + 4px); height:calc(100% + 4px); object-fit:cover; transform:rotate(45deg) scale(1.5);}
+.rdl-pin-head i{position:absolute; inset:0; border-radius:inherit; box-shadow:inset 0 0 0 1px rgba(0,0,0,.08);}
+.rdl-pin-tag{position:absolute; left:50%; top:46px; transform:translateX(-50%); background:var(--text); color:#fff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:10px; white-space:nowrap;}
+.rdl-me{position:relative; width:18px; height:18px;}
+.rdl-me-dot{position:absolute; inset:0; border-radius:50%; background:#2f7cf6; border:3px solid #fff; box-shadow:0 1px 6px rgba(0,0,0,.35);}
+.rdl-me-pulse{position:absolute; inset:-9px; border-radius:50%; background:rgba(47,124,246,.22); animation:rdl-pulse 2s ease-out infinite;}
+@keyframes rdl-pulse{0%{transform:scale(.6); opacity:.7;}100%{transform:scale(2.2); opacity:0;}}
+/* MapLibre's own controls, restyled to match the site */
+.dirview .maplibregl-ctrl-logo{display:none !important;}
+.dirview .maplibregl-ctrl-attrib{font:500 10px 'Archivo',sans-serif !important; border-radius:12px !important; background:rgba(255,255,255,.88) !important; color:#6c6c70 !important;}
+.dirview .maplibregl-ctrl-attrib a{color:#3c3c43 !important;}
+.dirview .maplibregl-ctrl-bottom-left{left:6px; bottom:6px;}
+@media (max-width:560px){.dirpanel{max-height:70%;} .dsteps{max-height:30vh;}}

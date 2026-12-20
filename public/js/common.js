@@ -778,14 +778,14 @@
     { id: 'card', name: 'Visa / Mastercard', kind: 'card', hint: 'Enter your card details' }
   ];
   function payIcon(id) {
-    var b = el('span', { class: 'ck-badge', 'aria-hidden': 'true' });
+    var b = el('span', { class: 'ckx-badge', 'aria-hidden': 'true' });
     var files = PAY_LOGOS[id] || [];
     if (files.length) files.forEach(function (f) { b.appendChild(el('img', { src: f, alt: '', loading: 'lazy', decoding: 'async' })); });
     else b.appendChild(el('span', { class: 'bx', text: id === 'onemoney' ? '1M' : id.slice(0, 2).toUpperCase() }));
     return b;
   }
   function checkIc() {
-    var s = el('span', { class: 'ic', 'aria-hidden': 'true' });
+    var s = el('span', { class: 'ckx-ic', 'aria-hidden': 'true' });
     s.innerHTML = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
     return s;
   }
@@ -809,6 +809,7 @@
     o = o || {};
     var when = o.dateLine || o.when || '';
     var qty = 1, method = 'ecocash';
+    var timerId = null;
     // A price for the tickets when one is known (the event page sends the
     // Megaticket tiers); otherwise the amount shows as a dash.
     var priceNum = 0, cur = 'USD';
@@ -826,6 +827,7 @@
     var wrapEl = el('div', { class: 'tk-wrap' }, [bg, box]);
     function xBtn() { return el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }); }
     function close() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
       wrapEl.classList.remove('show');
       document.body.style.overflow = '';
       document.removeEventListener('keydown', onKey);
@@ -843,89 +845,236 @@
       for (var i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0;
       return String(h % 100000000).padStart(8, '0') + String(Date.now() % 1000).padStart(3, '0');
     }
-    function fieldEl(label, input) { return el('label', { class: 'ck-field' }, [el('span', { text: label }), input]); }
-    // The checkout: order summary and payment method on the left, how you pay
-    // and your details on the right, one black Pay button — as in the design.
+    function fieldEl(label, input) { return el('label', { class: 'ckx-field' }, [el('span', { text: label }), input]); }
+    function iconSpan(markup, cls) { var s = el('span', { class: cls || null, 'aria-hidden': 'true' }); s.innerHTML = markup; return s; }
+    // The checkout: the reference's two-column design — the brand bar, your
+    // ticket, how you pay and your details on the left; a live card preview and
+    // the order summary on the right, one black Pay button — rebranded with our
+    // own colours. The details are collected exactly as before.
     function checkout(cfg) {
-      var name = el('input', { class: 'ck-input', type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
-      var phone = el('input', { class: 'ck-input', type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
-      var email = el('input', { class: 'ck-input', type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
-      var cardNo = el('input', { class: 'ck-input', inputmode: 'numeric', autocomplete: 'cc-number', placeholder: '1234 5678 9012 3456', maxlength: '23' });
-      var cardExp = el('input', { class: 'ck-input', inputmode: 'numeric', autocomplete: 'cc-exp', placeholder: 'MM / YY', maxlength: '7' });
-      var cardCvc = el('input', { class: 'ck-input', inputmode: 'numeric', autocomplete: 'cc-csc', placeholder: 'CVC', maxlength: '4' });
+      var LOCK_SVG = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+      var SPARK_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>';
+      var SHIELD_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
+      var INFO_SVG = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+      var DOTS = '\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022';
+
+      var name = el('input', { class: 'ckx-input', type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
+      var phone = el('input', { class: 'ckx-input', type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
+      var email = el('input', { class: 'ckx-input', type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
+      var cardNo = el('input', { class: 'ckx-input', inputmode: 'numeric', autocomplete: 'cc-number', placeholder: '1234 5678 9012 3456', maxlength: '23' });
+      var cardExp = el('input', { class: 'ckx-input', inputmode: 'numeric', autocomplete: 'cc-exp', placeholder: 'MM / YY', maxlength: '7' });
+      var cardCvc = el('input', { class: 'ckx-input', inputmode: 'numeric', autocomplete: 'cc-csc', placeholder: 'CVC', maxlength: '4' });
       var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
       var tsBox = el('div', { class: 'ts-box' });
       var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
       var methods = cfg.methods || PAY_METHODS;
       if (!methods.filter(function (m) { return m.id === method; }).length) method = methods[0] ? methods[0].id : 'ecocash';
       function methodOf(id) { return methods.filter(function (m) { return m.id === id; })[0] || {}; }
-      var payTitle = el('h3', { id: 'pwTitle', class: 'ck-h' });
-      var paySub = el('p', { class: 'ck-sub' });
-      var fields = el('div', { class: 'ck-fields' });
-      var payBtn = el('button', { type: 'submit', class: 'btn btn-dark btn-block ck-go' });
+
+      // The ticket tiers from the event page become the selectable plan cards.
+      // With no tiers the price simply shows as a dash, exactly as before.
+      var tierList = (o.tiers || []).filter(function (x) {
+        return x && x.price !== undefined && x.price !== null && String(x.price) !== '' && isFinite(Number(x.price));
+      });
+      var selTier = tierList.filter(function (x) { return !x.sold_out; })[0] || tierList[0] || null;
+      if (selTier) { priceNum = Number(selTier.price) || 0; cur = selTier.currency || cur; }
+
+      // Top bar with the offer countdown (skipped when reduced motion is on).
+      var mmEl = el('span', { class: 'ckx-box', text: '15' });
+      var ssEl = el('span', { class: 'ckx-box', text: '00' });
+      var secs = 899;
+      function pad2(n) { return (n < 10 ? '0' : '') + n; }
+      function drawTimer() { mmEl.textContent = pad2(Math.floor(secs / 60)); ssEl.textContent = pad2(secs % 60); }
+      drawTimer();
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduce) timerId = setInterval(function () { secs = secs > 0 ? secs - 1 : 899; drawTimer(); }, 1000);
+      var topbar = el('div', { class: 'ckx-topbar' }, [
+        el('div', { class: 'ckx-brand' }, [iconSpan(SPARK_SVG, 'ckx-logo'), el('b', { text: t('site_name') || 'Tickets' })]),
+        el('div', { class: 'ckx-timer' }, [
+          el('span', { text: 'Tickets held for' }),
+          el('div', { class: 'ckx-digits', role: 'timer', 'aria-label': 'Offer countdown' }, [mmEl, el('span', { class: 'ckx-colon', text: ':' }), ssEl])
+        ])
+      ]);
+      var head = el('div', {}, [
+        el('h1', { class: 'ckx-h1', text: o.title || t('site_name') || 'Get your tickets' }),
+        el('p', { class: 'ckx-sub', text: [when, o.venue].filter(Boolean).join(' · ') || 'Choose your tickets and pay securely.' })
+      ]);
+
+      var planWrap = null, planBtns = [];
+      if (tierList.length) {
+        planWrap = el('div', { class: 'ckx-plans', role: 'group', 'aria-label': 'Choose a ticket' });
+        tierList.forEach(function (t) {
+          var b = el('button', { type: 'button', class: 'ckx-plan', 'aria-pressed': t === selTier ? 'true' : 'false' }, [
+            el('span', { class: 'ckx-plan-row' }, [
+              el('span', { class: 'ckx-plan-name', text: t.name || 'Ticket' }),
+              t.sold_out ? el('span', { class: 'ckx-tag', text: 'Sold out' }) : null
+            ]),
+            el('span', { class: 'ckx-plan-price', text: money(Number(t.price) || 0) }),
+            t.note ? el('span', { class: 'ckx-plan-note', text: t.note }) : null
+          ]);
+          if (t.sold_out) b.disabled = true;
+          else b.addEventListener('click', function () {
+            selTier = t; priceNum = Number(t.price) || 0; cur = t.currency || cur;
+            planBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+            refresh();
+          });
+          planBtns.push(b);
+          planWrap.appendChild(b);
+        });
+      }
+
       var qtyN = el('span', { class: 'qty-n', text: '1' });
-      var lines = el('div', { class: 'co-lines' });
-      var totalVal = el('b');
+      var qtyRow = el('div', { class: 'ckx-qty' }, [
+        el('b', { text: 'How many tickets?' }),
+        el('div', { class: 'shop-qty' }, [
+          el('button', { type: 'button', 'aria-label': 'One less', text: '\u2212', onclick: function () { qty = Math.max(1, Math.min(20, qty - 1)); refresh(); } }),
+          qtyN,
+          el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { qty = Math.min(20, qty + 1); refresh(); } })
+        ])
+      ]);
+
+      var secure = el('div', { class: 'ckx-secure' }, [
+        iconSpan(SHIELD_SVG),
+        el('div', {}, [
+          el('b', { text: 'Your payment is secure with us' }),
+          el('span', { text: 'We never share your details, and you are charged only once our team confirms your payment.' })
+        ])
+      ]);
+
+      // Live card preview (cards) and wallet preview (mobile money).
+      var pvBrand = el('span', { class: 'ckx-brandname' });
+      var pvNum = el('span', { class: 'ckx-num', text: DOTS });
+      var pvName = el('span', { class: 'ckx-val' });
+      var pvExp = el('span', { class: 'ckx-val ckx-exp', text: 'MM/YY' });
+      var cardPv = el('div', { class: 'ckx-pvwrap' }, [
+        el('div', { class: 'ckx-pv', 'aria-hidden': 'true' }, [
+          el('div', { class: 'ckx-pv-top' }, [el('span', { class: 'ckx-chip' }), pvBrand]),
+          pvNum,
+          el('div', { class: 'ckx-pv-bottom' }, [
+            el('div', {}, [el('span', { class: 'ckx-cap', text: 'CARDHOLDER' }), pvName]),
+            el('div', { class: 'ckx-r' }, [el('span', { class: 'ckx-cap', text: 'EXPIRES' }), pvExp])
+          ])
+        ])
+      ]);
+      var wlName = el('span', { class: 'ckx-wn' });
+      var wlDetail = el('span', { class: 'ckx-wd' });
+      var walletPv = el('div', { class: 'ckx-pvwrap' }, [
+        el('div', { class: 'ckx-wallet', 'aria-hidden': 'true' }, [
+          el('div', {}, [el('span', { class: 'ckx-wl', text: 'PAYING WITH' }), wlName]),
+          wlDetail
+        ])
+      ]);
+
+      var opts = el('div', { class: 'ckx-methods', role: 'radiogroup', 'aria-label': 'Payment method' });
+      var noteText = el('span');
+      var noteBox = el('div', { class: 'ckx-methodnote' }, [iconSpan(INFO_SVG), noteText]);
+      var cardGroup = el('div', { class: 'ckx-fields' }, [
+        el('div', { class: 'ckx-brands' }, [
+          el('span', { text: 'We accept' }),
+          el('span', { class: 'ckx-chipb', text: 'Visa' }),
+          el('span', { class: 'ckx-chipb', text: 'Mastercard' }),
+          el('span', { class: 'ckx-chipb', text: 'Zimswitch' })
+        ]),
+        fieldEl('Card number', cardNo),
+        el('div', { class: 'ckx-two' }, [fieldEl('Expiry date', cardExp), fieldEl('CVC', cardCvc)])
+      ]);
+      var detailFields = el('div', { class: 'ckx-fields' }, [
+        fieldEl('Your name', name),
+        fieldEl('WhatsApp number', phone),
+        fieldEl('Email (optional)', email)
+      ]);
+
+      var sumName = el('b');
+      var sumQty = el('b');
+      var sumMethod = el('b');
+      var totalVal = el('strong');
+      var sum = el('div', { class: 'ckx-sum' }, [
+        el('div', { class: 'ckx-sum-head' }, [el('h2', { text: 'Order summary' }), el('span', { class: 'ckx-orderno', text: when || '' })]),
+        el('div', { class: 'ckx-line' }, [el('span', { text: 'Ticket' }), sumName]),
+        el('div', { class: 'ckx-line' }, [el('span', { text: 'Quantity' }), sumQty]),
+        el('div', { class: 'ckx-line' }, [el('span', { text: 'Pay with' }), sumMethod]),
+        el('div', { class: 'ckx-dash' }),
+        el('div', { class: 'ckx-due' }, [el('span', { text: 'Due today' }), totalVal])
+      ]);
+
+      var payLabel = el('span', { text: 'Pay' });
+      var payBtn = el('button', { type: 'submit', class: 'ckx-pay' }, [iconSpan(LOCK_SVG), payLabel]);
+      var cancelBtn = el('button', { type: 'button', class: 'ckx-cancel', text: 'Cancel', onclick: close });
+      var fine = el('p', { class: 'ckx-fine' }, [checkIc(), ' You are charged only once our team confirms your payment. See our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']);
+
+      function brandOf(d) { if (/^4/.test(d)) return 'VISA'; if (/^(5[1-5]|2[2-7])/.test(d)) return 'MASTERCARD'; return ''; }
+      function maskPhone(v) {
+        var d = String(v || '').replace(/\D/g, '');
+        return d.length >= 7 ? d.slice(0, 3) + ' \u2022\u2022\u2022 ' + d.slice(-4) : '\u2022\u2022\u2022 \u2022\u2022\u2022 \u2022\u2022\u2022\u2022';
+      }
       function refresh() {
         qtyN.textContent = String(qty);
-        lines.textContent = '';
-        lines.appendChild(el('div', { class: 'co-line' }, [
-          el('span', { class: 'co-line-name', text: o.title || t('site_name') }),
-          el('b', { text: qty + (qty === 1 ? ' ticket' : ' tickets') })
-        ]));
+        sumName.textContent = selTier ? (selTier.name || o.title || t('site_name')) : (o.title || t('site_name'));
+        sumQty.textContent = String(qty);
+        sumMethod.textContent = methodOf(method).name || '';
         var total = priceNum ? money(priceNum * qty) : (o.priceText || '');
-        totalVal.textContent = total || '—';
-        payBtn.textContent = total ? 'Pay ' + total : 'Pay';
+        totalVal.textContent = total || '\u2014';
+        payLabel.textContent = total ? 'Pay ' + total : 'Pay';
+        if (methodOf(method).kind !== 'card') wlDetail.textContent = maskPhone(phone.value);
       }
-      function buildFields() {
+      function applyMethod() {
         var m = methodOf(method);
-        payTitle.textContent = m.kind === 'card' ? 'Pay with card' : 'Pay with ' + (m.name || 'mobile money');
-        paySub.textContent = m.kind === 'card'
+        var isCard = m.kind === 'card';
+        noteText.textContent = isCard
           ? 'Enter your card details to complete your tickets.'
-          : 'You approve the payment on your phone when the prompt arrives.';
-        fields.textContent = '';
-        if (m.kind === 'card') {
-          fields.appendChild(fieldEl('Card number', cardNo));
-          fields.appendChild(el('div', { class: 'ck-two' }, [fieldEl('Expiry date', cardExp), fieldEl('CVC', cardCvc)]));
-        }
+          : (m.hint || 'Approve the payment on your phone when the prompt arrives.');
+        cardGroup.hidden = !isCard;
+        Array.prototype.forEach.call(cardGroup.querySelectorAll('input'), function (i) { i.disabled = !isCard; });
+        cardPv.hidden = !isCard;
+        walletPv.hidden = isCard;
+        wlName.textContent = m.name || 'Mobile money';
+        if (isCard) pvBrand.textContent = method === 'zimswitch' ? 'ZIMSWITCH' : brandOf(cardNo.value.replace(/\D/g, ''));
+        refresh();
       }
-      var opts = el('div', { class: 'ck-methods', role: 'radiogroup', 'aria-label': 'Payment method' });
       function select(id) {
         method = id;
         Array.prototype.forEach.call(opts.children, function (x) { x.setAttribute('aria-checked', x.getAttribute('data-m') === id ? 'true' : 'false'); });
-        buildFields();
+        applyMethod();
       }
       methods.forEach(function (m) {
-        var b = el('button', { type: 'button', role: 'radio', class: 'ck-method', 'data-m': m.id, 'aria-checked': m.id === method ? 'true' : 'false' }, [
+        var b = el('button', { type: 'button', role: 'radio', class: 'ckx-method', 'data-m': m.id, 'aria-checked': m.id === method ? 'true' : 'false' }, [
           payIcon(m.id),
-          el('span', { class: 'ck-mtxt' }, [el('b', { text: m.name }), el('small', { text: m.hint || 'Pay securely online' })]),
-          el('span', { class: 'ck-tick', 'aria-hidden': 'true' })
+          el('span', { class: 'ckx-mn', text: m.name }),
+          el('span', { class: 'ckx-ms', text: m.hint || 'Pay securely online' })
         ]);
         b.addEventListener('click', function () { select(m.id); });
         opts.appendChild(b);
       });
-      var left = el('div', { class: 'ck-left' }, [
-        el('h3', { class: 'ck-h', text: 'Order summary' }),
-        el('p', { class: 'ck-sub', text: [when, o.venue].filter(Boolean).join(' · ') || (o.title || t('site_name')) }),
-        el('div', { class: 'ck-qty' }, [el('b', { text: 'How many tickets?' }),
-          el('div', { class: 'shop-qty' }, [
-            el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { qty = Math.max(1, Math.min(20, qty - 1)); refresh(); } }), qtyN,
-            el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { qty = Math.min(20, qty + 1); refresh(); } })
-          ])]),
-        lines,
-        el('div', { class: 'co-total' }, [el('span', { text: 'Total' }), totalVal]),
-        el('h3', { class: 'ck-h ck-h-gap', text: 'Payment method' }),
-        opts
-      ]);
-      var form = el('form', { class: 'ck-main', novalidate: true }, [
-        payTitle, paySub, fields,
-        fieldEl('Your name', name),
-        fieldEl('WhatsApp number', phone),
-        fieldEl('Email (optional)', email),
-        trap, tsBox, msg,
-        el('p', { class: 'ck-note' }, [checkIc(), el('span', { text: 'You are charged only once our team confirms your payment.' })]),
-        payBtn,
-        el('p', { class: 'ck-secure' }, ['Your details are used only for these tickets. See our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.'])
+
+      name.addEventListener('input', function () { pvName.textContent = name.value.trim(); });
+      cardNo.addEventListener('input', function () {
+        var d = cardNo.value.replace(/\D/g, '').slice(0, 19);
+        var s = d.replace(/(.{4})/g, '$1 ').trim();
+        cardNo.value = s;
+        pvNum.textContent = s || DOTS;
+        pvBrand.textContent = method === 'zimswitch' ? 'ZIMSWITCH' : brandOf(d);
+      });
+      cardExp.addEventListener('input', function () {
+        var d = cardExp.value.replace(/\D/g, '').slice(0, 4);
+        cardExp.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
+        pvExp.textContent = cardExp.value || 'MM/YY';
+      });
+      cardCvc.addEventListener('input', function () { cardCvc.value = cardCvc.value.replace(/\D/g, '').slice(0, 4); });
+      phone.addEventListener('input', function () { if (methodOf(method).kind !== 'card') wlDetail.textContent = maskPhone(phone.value); });
+
+      var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
+        el('div', { class: 'ckx-left' }, [
+          topbar, head, planWrap, qtyRow, secure,
+          el('div', { class: 'ckx-section' }, [
+            el('h2', { class: 'ckx-h2', text: 'Pay with' }),
+            opts, noteBox, detailFields, cardGroup,
+            trap, tsBox
+          ])
+        ]),
+        el('div', { class: 'ckx-right' }, [
+          cardPv, walletPv, sum,
+          el('div', { class: 'ckx-actions' }, [msg, payBtn, cancelBtn, fine])
+        ])
       ]);
       form.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -939,19 +1088,18 @@
           if (!/^\d{2}\s?\/\s?\d{2}$/.test(cardExp.value.trim())) { msg.textContent = 'Please add the expiry date, e.g. 09 / 26.'; cardExp.focus(); return; }
           if (cardCvc.value.replace(/\D/g, '').length < 3) { msg.textContent = 'Please add the CVC.'; cardCvc.focus(); return; }
         }
-        payBtn.disabled = true; payBtn.textContent = 'Working…';
+        payBtn.disabled = true; payLabel.textContent = 'Working…';
         // Saved in the background; the buyer never waits for it and is never stopped by it.
         var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: false, source: 'tickets', page: location.pathname, turnstile: check ? check.now() : '' };
         try { fetch('/api/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (err) { /* old browser */ }
         try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
         done(m, cfg, name.value.trim(), phone.value.trim(), cardNo.value.replace(/\D/g, '').slice(-4));
       });
-      refresh();
-      buildFields();
+      applyMethod();
       box.textContent = '';
       box.classList.remove('tk-box-wide');
       box.appendChild(xBtn());
-      box.appendChild(el('div', { class: 'ck ck-tix' }, [left, form]));
+      box.appendChild(form);
       setTimeout(function () { name.focus({ preventScroll: true }); }, 40);
     }
     // The Thank-you slip, in the same style as the app's ticket receipt.
