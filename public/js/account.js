@@ -30,42 +30,61 @@
   }
 
   // ---------- signed out: log in or create an account ----------
+  // Two panels: the house side (theme colours) and the form. No admin sign-in
+  // is ever shown here — that lives at its own address and is not linked.
+  var PERKS = [
+    'Your name, number and address saved once, ready for tickets and merch.',
+    'Every shop order and receipt in one place.',
+    'Works on your phone, tablet and computer.'
+  ];
   function authCard(mode) {
     var login = mode !== 'register';
+    function go(next) { return function () { authCard(next); }; }
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem('rnbBuyer') || '{}') || {}; } catch (e) { saved = {}; }
     var msg = el('p', { class: 'shop-msg', hidden: true });
-    var form = el('form', { class: 'co-form', novalidate: true });
+    var form = el('form', { class: 'co-form auth-form', novalidate: true });
     var nameField = field('Your name', 'name', { autocomplete: 'name', maxlength: '120', required: true });
     var email = field('Email', 'email', { type: 'email', autocomplete: 'email', maxlength: '200', required: true }, saved);
-    var phoneField = field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', placeholder: '0771 234 567' }, saved);
+    var phoneField = field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', inputmode: 'tel', placeholder: '0771 234 567' }, saved);
     var password = field('Password', 'password', { type: 'password', autocomplete: login ? 'current-password' : 'new-password', required: true, minlength: '10' });
     var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
     var tsBox = el('div', { class: 'ts-box' });
     var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, login ? 'buyer_login' : 'buyer_register') : null;
+    var newsBox = null;
     if (!login) {
       form.appendChild(nameField);
-      form.appendChild(el('p', { class: 'co-hint', text: 'We only use your number for delivery and event updates you ask for.' }));
+      form.appendChild(phoneField);
+      form.appendChild(el('p', { class: 'co-hint', text: 'Used for delivery and event news only — never shared.' }));
     }
     form.appendChild(email);
-    if (!login) form.appendChild(phoneField);
     form.appendChild(password);
-    if (!login) form.appendChild(el('p', { class: 'co-hint', text: 'Use at least 10 characters. A short sentence is easiest to remember.' }));
+    form.appendChild(el('p', { class: 'co-hint', text: login
+      ? 'Use the email and password you signed up with.'
+      : 'At least 10 characters. A short sentence is easiest to remember.' }));
+    if (!login) {
+      newsBox = el('input', { type: 'checkbox', name: 'news', id: 'ac_news', value: 'yes' });
+      form.appendChild(el('label', { class: 'auth-check', for: 'ac_news' }, [
+        newsBox,
+        el('span', { text: 'Send me event news and offers on WhatsApp or email. I can ask to stop at any time.' })
+      ]));
+    }
     form.appendChild(trap);
     form.appendChild(tsBox);
     form.appendChild(msg);
-    var submit = el('button', { class: 'btn btn-primary btn-block', type: 'submit', text: login ? 'Log in' : 'Create my account' });
+    var submit = el('button', { class: 'btn btn-primary btn-block auth-go', type: 'submit', text: login ? 'Log in' : 'Create my account' });
     form.appendChild(submit);
-    form.appendChild(el('p', { class: 'account-switch' }, [
-      login ? "New here? " : 'Already have an account? ',
-      el('button', { type: 'button', class: 'account-link', text: login ? 'Create one' : 'Log in', onclick: function () { authCard(login ? 'register' : 'login'); } })
-    ]));
 
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       msg.hidden = true;
       var data = { email: form.elements.email.value.trim(), password: form.elements.password.value };
-      if (!login) { data.name = form.elements.name.value.trim(); data.phone = form.elements.phone.value.trim(); data.website = trap.value; }
+      if (!login) {
+        data.name = form.elements.name.value.trim();
+        data.phone = form.elements.phone.value.trim();
+        data.website = trap.value;
+        data.news = newsBox && newsBox.checked === true;
+      }
       if (!login && !data.name) { msg.textContent = 'Please add your name.'; msg.hidden = false; return; }
       submit.disabled = true;
       submit.textContent = login ? 'Logging in…' : 'Creating…';
@@ -74,6 +93,7 @@
         return post(login ? '/api/buyer/login' : '/api/buyer/register', data);
       }).then(function (j) {
         account = j.account;
+        try { localStorage.setItem('rnbBuyer', JSON.stringify({ name: account.name, email: account.email, phone: account.phone })); } catch (err) { /* private mode */ }
         render();
       }).catch(function (err) {
         msg.textContent = err.message; msg.hidden = false;
@@ -83,14 +103,29 @@
       });
     });
 
-    main.textContent = '';
-    main.appendChild(el('div', { class: 'account-card' }, [
+    var side = el('aside', { class: 'auth-side' }, [
+      el('span', { class: 'auth-kicker', text: 'RnB Dancehall Lovers' }),
+      el('h2', { class: 'auth-side-h', text: login ? 'Welcome back to the floor.' : 'Join the RnB Dancehall Lovers.' }),
+      el('p', { class: 'auth-side-p', text: 'A customer account — for tickets and merch. Nothing here is for staff or admin.' }),
+      el('ul', { class: 'auth-perks' }, PERKS.map(function (p) {
+        return el('li', {}, [el('span', { class: 'auth-tick', 'aria-hidden': 'true' }), el('span', { text: p })]);
+      }))
+    ]);
+    var tabs = el('div', { class: 'auth-tabs', role: 'tablist' }, [
+      el('button', { type: 'button', role: 'tab', class: 'auth-tab' + (login ? ' on' : ''), 'aria-selected': login ? 'true' : 'false', text: 'Log in', onclick: login ? null : go('login') }),
+      el('button', { type: 'button', role: 'tab', class: 'auth-tab' + (login ? '' : ' on'), 'aria-selected': login ? 'false' : 'true', text: 'Create account', onclick: login ? go('register') : null })
+    ]);
+    var panel = el('div', { class: 'auth-panel' }, [
+      tabs,
       el('h2', { class: 'account-h', text: login ? 'Log in' : 'Create your account' }),
       el('p', { class: 'account-sub', text: login
         ? 'Your details and orders are waiting for you.'
         : 'One account for tickets and merch. Your details are then always ready.' }),
       form
-    ]));
+    ]);
+
+    main.textContent = '';
+    main.appendChild(el('div', { class: 'account-auth' }, [side, panel]));
   }
 
   // ---------- signed in: your details, orders, password, sign out ----------
@@ -194,8 +229,10 @@
     main.textContent = '';
     if (!account) { authCard(authMode); return; }
     var first = (account.name || '').split(/\s+/)[0] || 'there';
+    var initials = (account.name || 'You').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
     var head = el('div', { class: 'account-welcome' }, [
-      el('div', {}, [
+      el('span', { class: 'account-avatar', 'aria-hidden': 'true', text: initials }),
+      el('div', { class: 'account-who' }, [
         el('p', { class: 'account-hi', text: 'Welcome back, ' + first }),
         el('small', { text: account.email })
       ]),

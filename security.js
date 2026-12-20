@@ -81,6 +81,10 @@ function headers(req, res, next) {
 // each copy counts on its own in memory.
 const RULES = {
   login: { binding: 'RL_LOGIN', max: 10, ms: 60000 },
+  // Customer sign-up and log-in. Many phones share one address on mobile
+  // networks, so this starts higher than the admin log-in; the per-account
+  // lockout in buyers.js is what actually stops password guessing.
+  account: { binding: 'RL_ACCOUNT', max: 60, ms: 60000 },
   orders: { binding: 'RL_ORDERS', max: 5, ms: 60000 },
   lookup: { binding: 'RL_LOOKUP', max: 60, ms: 60000 },
   forms: { binding: 'RL_FORMS', max: 30, ms: 60000 },

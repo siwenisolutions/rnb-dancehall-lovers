@@ -1,158 +1,547 @@
-/* Gallery page: photos grouped by month and day, laid out as a photo wall
-   (masonry columns) with the day's date pinned while you scroll its photos.
-   Tapping a photo opens the full-screen viewer from common.js — reused as it
-   is — with pinch-zoom on touch and a link across to the event it came from. */
+/* Gallery page: an Instagram-style desktop feed built entirely from the real
+   API. Photos come from GET /api/photos (paged with limit/offset/category) and
+   are grouped into posts by their event, ~15 photos per post (a swipeable
+   carousel, like the mobile app). Event titles, venues and dates are real data
+   from the photos and GET /api/events — nothing here is hard-coded.
+
+   Likes, saves and comments are kept in localStorage (keys prefixed rdl_g_)
+   and the full-screen photo viewer is the shared one from common.js. */
 (function () {
   'use strict';
   var R = window.RNB;
-  var grid = document.getElementById('grid');
-  var status = document.getElementById('status');
-  var more = document.getElementById('more');
-  var buttons = document.querySelectorAll('[data-cat]');
-  var PAGE = 60, items = [], category = '', request = 0;
-  var el = R.el, TZ = 'Africa/Harare';
-  var lastMonth = '', days = {};
+  if (!R) return;
+  var el = R.el, T = R.t, api = R.api, mediaUrl = R.mediaUrl;
 
-  // Photos are grouped like a phone's gallery: a heading per month, then
-  // one block per day (the event's date), newest first.
-  function zw(iso, opts) { return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: TZ }, opts)).format(new Date(iso)); }
-  function dayKey(iso) { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso)); }
-  function monthLabel(key) {
-    var now = dayKey(new Date().toISOString()).slice(0, 7);
-    var d = new Date(now + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() - 1);
-    var prev = d.toISOString().slice(0, 7);
-    if (key === now) return R.t('gallery_this_month') || 'This month';
-    if (key === prev) return R.t('gallery_last_month') || 'Last month';
-    return zw(key + '-15T12:00:00Z', { month: 'long', year: 'numeric' });
+  var OFFICIAL = 'RnB Dancehall Lovers';
+  var LOGO = '/img/logo.png';
+  var TZ = 'Africa/Harare';
+  var PER_POST = 15;   // photos per post (a carousel), like the mobile app
+  var PAGE = 60;       // photos per /api/photos request, like the old page
+
+  // Persisted state (mirrors how the app persists its own state).
+  var K_LIKES = 'rdl_g_likes', K_SAVES = 'rdl_g_saves', K_COMMENTS = 'rdl_g_comments';
+  function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage is optional */ } }
+  var likes = load(K_LIKES, {});
+  var saves = load(K_SAVES, {});
+  var comments = load(K_COMMENTS, {});
+
+  // Loaded data + view state.
+  var photos = [];          // every photo loaded so far, newest first
+  var eventsById = {};      // event id -> event (for venue), from /api/events
+  var storyPhotos = [];     // the newest photos, used for stories
+  var category = '';
+  var view = 'feed';        // feed | explore | reels
+  var query = '';
+  var request = 0;
+  var hasMore = false;
+  var loaded = false;
+
+  // DOM refs.
+  var feedEl = document.getElementById('feed');
+  var gridEl = document.getElementById('grid');
+  var reelsEl = document.getElementById('reels');
+  var statusEl = document.getElementById('status');
+  var moreBtn = document.getElementById('more');
+  var storiesEl = document.getElementById('stories');
+  var highlightsEl = document.getElementById('highlights');
+  var filtersEl = document.getElementById('filters');
+  var navEl = document.getElementById('nav');
+  var searchEl = document.getElementById('search');
+  var statPosts = document.getElementById('statPosts');
+
+  // ---------- small helpers ----------
+  function zf(iso, opts) {
+    try { return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: TZ }, opts)).format(new Date(iso)); }
+    catch (e) { return ''; }
   }
-  function dayLabel(iso) {
-    var sameYear = dayKey(iso).slice(0, 4) === dayKey(new Date().toISOString()).slice(0, 4);
-    return zw(iso, sameYear ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  function dateLong(iso) { return zf(iso, { day: 'numeric', month: 'long', year: 'numeric' }); }
+  function dateShort(iso) { return zf(iso, { day: 'numeric', month: 'short' }); }
+  function setStatus(msg) { statusEl.textContent = msg || ''; }
+
+  // Fixed line-icon markup (never from user input), so innerHTML is safe here.
+  var SVGS = {
+    feed: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
+    explore: '<circle cx="12" cy="12" r="9"/><path d="m15.4 8.6-1.7 5.1-5.1 1.7 1.7-5.1z"/>',
+    reels: '<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 8h18M8 3l3 5M15 3l3 5M11 12.4l4 2.6-4 2.6z"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3H10l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/>',
+    logout: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l-5-5 5-5M5 12h11"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.3-3.3"/>',
+    bell: '<path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/>',
+    chat: '<path d="M21 11.5a8.5 8.5 0 0 1-12.3 7.6L3 21l1.9-5.7A8.5 8.5 0 1 1 21 11.5z"/>',
+    heart: '<path d="M12 21s-7-4.6-9.3-9A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 9.3 6c-2.3 4.4-9.3 9-9.3 9z"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8 15.8 6.2M8.2 13.2l7.6 4.6"/>',
+    bookmark: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>',
+    more: '<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>',
+    right: '<path d="M9 5l7 7-7 7"/>',
+    send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>'
+  };
+  function icon(name, cls, size) {
+    var s = document.createElement('span');
+    s.className = 'ig-i' + (cls ? ' ' + cls : '');
+    if (size) { s.style.width = size + 'px'; s.style.height = size + 'px'; }
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + SVGS[name] + '</svg>';
+    return s;
   }
-  function addPhoto(i) {
-    var p = items[i];
-    var key = dayKey(p.taken_at);
-    var month = key.slice(0, 7);
-    if (month !== lastMonth) {
-      grid.appendChild(el('h2', { class: 'gallery-month', text: monthLabel(month) }));
-      lastMonth = month;
+
+  // ---------- grouping photos into posts ----------
+  // Photos arrive newest first, grouped by their event. A post holds up to 15
+  // of an event's photos; big nights become several posts (a carousel each).
+  function groupPosts() {
+    var order = [], groups = {};
+    photos.forEach(function (p) {
+      var key = p.event_id != null ? 'e' + p.event_id : 'g';
+      var g = groups[key];
+      if (!g) { g = groups[key] = { eventId: p.event_id != null ? p.event_id : null, title: p.event_title || '', date: p.taken_at, list: [] }; order.push(g); }
+      g.list.push(p);
+    });
+    var posts = [];
+    order.forEach(function (g) {
+      var parts = Math.max(1, Math.ceil(g.list.length / PER_POST));
+      for (var n = 0; n < parts; n++) {
+        var slice = g.list.slice(n * PER_POST, n * PER_POST + PER_POST);
+        if (slice.length) posts.push(makePost(g, slice, n, parts));
+      }
+    });
+    return posts;
+  }
+  function makePost(g, slice, n, parts) {
+    var ev = g.eventId != null ? eventsById[String(g.eventId)] : null;
+    var title = (ev && ev.title) || g.title || T('nav_gallery') || 'Gallery';
+    var venue = (ev && ev.venue) || '';
+    var date = (ev && ev.starts_at) || g.date;
+    var cap = title + (parts > 1 ? ' (' + (n + 1) + ' of ' + parts + ')' : '');
+    var meta = [venue, date ? dateLong(date) : ''].filter(Boolean).join(' · ');
+    return {
+      id: 'p' + (g.eventId != null ? g.eventId : 'g') + (n ? '-' + n : ''),
+      eventId: g.eventId, title: title, venue: venue, date: date, meta: meta,
+      caption: cap, photos: slice,
+      search: (title + ' ' + venue + ' ' + (g.title || '')).toLowerCase()
+    };
+  }
+  function visiblePosts() {
+    var posts = groupPosts();
+    if (!query) return posts;
+    return posts.filter(function (p) { return p.search.indexOf(query) >= 0; });
+  }
+  function photoMatches(ph) {
+    if (!query) return true;
+    var ev = ph.event_id != null ? eventsById[String(ph.event_id)] : null;
+    return ((ph.event_title || '') + ' ' + ((ev && ev.venue) || '')).toLowerCase().indexOf(query) >= 0;
+  }
+
+  // ---------- like / save / comment state ----------
+  function cmtCount(id) { return (comments[id] || []).length; }
+  function likesLine(id) {
+    if (likes[id]) return 'Liked by you';
+    return 'Be the first to like this';
+  }
+  function repaint(id) {
+    document.querySelectorAll('[data-like="' + id + '"]').forEach(function (b) {
+      var liked = !!likes[id];
+      b.classList.toggle('is-liked', liked);
+      b.setAttribute('aria-pressed', liked ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-save="' + id + '"]').forEach(function (b) {
+      var saved = !!saves[id];
+      b.classList.toggle('is-saved', saved);
+      b.setAttribute('aria-pressed', saved ? 'true' : 'false');
+      b.setAttribute('aria-label', saved ? 'Remove from saved' : 'Save');
+    });
+    document.querySelectorAll('[data-likes="' + id + '"]').forEach(function (n) { n.textContent = likesLine(id); });
+    document.querySelectorAll('[data-cmts="' + id + '"]').forEach(function (n) { n.textContent = String(cmtCount(id)); });
+  }
+  function toggleLike(id) {
+    if (likes[id]) delete likes[id]; else likes[id] = true;
+    store(K_LIKES, likes);
+    repaint(id);
+  }
+  function toggleSave(id) {
+    if (saves[id]) { delete saves[id]; toast('Removed from saved'); }
+    else { saves[id] = true; toast('Saved'); }
+    store(K_SAVES, saves);
+    repaint(id);
+  }
+  function sharePost(p) {
+    var url = location.origin + '/gallery';
+    var text = [p.title, p.meta].filter(Boolean).join(' · ') + ' — ' + OFFICIAL;
+    if (navigator.share) {
+      navigator.share({ title: OFFICIAL, text: text, url: url }).catch(function () { /* user cancelled */ });
+      return;
     }
-    var day = days[key];
-    if (!day) {
-      day = days[key] = { count: 0, titles: [], title: el('span', { class: 'day-events' }), num: el('span', { class: 'day-count' }), grid: el('div', { class: 'gallery-grid' }) };
-      grid.appendChild(el('section', { class: 'gallery-day' }, [
-        el('div', { class: 'gallery-day-head' }, [el('h3', null, [el('span', { text: dayLabel(p.taken_at) }), day.title]), day.num]),
-        day.grid
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(url).then(function () { toast('Link copied'); }, function () { toast(url); });
+      return;
+    }
+    toast(url);
+  }
+
+  // ---------- the shared full-screen viewer (from common.js) ----------
+  // galleryItem() wires a tap to the lightbox; a detached item still works, so
+  // we build one to open the viewer on the right photo without re-implementing it.
+  function openViewer(list, i) { R.galleryItem(list, i).click(); }
+
+  // ---------- post cards ----------
+  function mediaBlock(p) {
+    var list = p.photos;
+    if (list.length === 1) {
+      return el('button', { class: 'ig-media', type: 'button', 'aria-label': 'Open photo', onclick: function () { openViewer(list, 0); } }, [
+        el('img', { class: 'ig-media-img', src: mediaUrl(list[0].id), alt: p.caption, loading: 'lazy' })
+      ]);
+    }
+    var track = el('div', { class: 'ig-track' });
+    list.forEach(function (ph, i) {
+      track.appendChild(el('button', { class: 'ig-slide', type: 'button', 'aria-label': 'Open photo ' + (i + 1), onclick: function () { openViewer(list, i); } }, [
+        el('img', { src: mediaUrl(ph.id), alt: p.caption, loading: i ? 'lazy' : 'eager' })
       ]));
-    }
-    if (p.event_title && day.titles.indexOf(p.event_title) < 0) {
-      day.titles.push(p.event_title);
-      day.title.textContent = day.titles.join(' · ');
-    }
-    day.count += 1;
-    day.num.textContent = day.count + (day.count === 1 ? ' photo' : ' photos');
-    day.grid.appendChild(R.galleryItem(items, i));
+    });
+    var counter = el('span', { class: 'ig-counter', text: '1/' + list.length });
+    track.addEventListener('scroll', function () {
+      var w = track.clientWidth || 1;
+      var idx = Math.min(list.length, Math.max(1, Math.round(track.scrollLeft / w) + 1));
+      counter.textContent = idx + '/' + list.length;
+    }, { passive: true });
+    return el('div', { class: 'ig-media' }, [track, counter]);
+  }
+  function postCard(p) {
+    return el('article', { class: 'ig-card', 'data-pid': p.id }, [
+      el('div', { class: 'ig-card-head' }, [
+        el('span', { class: 'ig-avatar' }, [el('img', { src: LOGO, alt: OFFICIAL })]),
+        el('div', { class: 'ig-card-ident' }, [
+          el('b', { class: 'ig-card-name', text: OFFICIAL }),
+          p.meta ? el('span', { class: 'ig-card-meta', text: p.meta }) : null
+        ]),
+        el('button', { class: 'ig-more', type: 'button', 'aria-label': 'More options', onclick: function () { toast('Post options are coming soon'); } }, [icon('more')])
+      ]),
+      mediaBlock(p),
+      el('div', { class: 'ig-actions' }, [
+        el('button', { class: 'ig-act' + (likes[p.id] ? ' is-liked' : ''), type: 'button', 'aria-label': 'Like', 'aria-pressed': likes[p.id] ? 'true' : 'false', 'data-like': p.id, onclick: function () { toggleLike(p.id); } }, [icon('heart')]),
+        el('button', { class: 'ig-act', type: 'button', 'aria-label': 'Comments', onclick: function () { openComments(p); } }, [icon('chat'), el('span', { class: 'ig-act-n', 'data-cmts': p.id, text: String(cmtCount(p.id)) })]),
+        el('button', { class: 'ig-act', type: 'button', 'aria-label': 'Share', onclick: function () { sharePost(p); } }, [icon('share')]),
+        el('button', { class: 'ig-act ig-act-save' + (saves[p.id] ? ' is-saved' : ''), type: 'button', 'aria-label': saves[p.id] ? 'Remove from saved' : 'Save', 'aria-pressed': saves[p.id] ? 'true' : 'false', 'data-save': p.id, onclick: function () { toggleSave(p.id); } }, [icon('bookmark')])
+      ]),
+      el('div', { class: 'ig-likes', 'data-likes': p.id, text: likesLine(p.id) }),
+      el('div', { class: 'ig-caption' }, [
+        el('b', { text: OFFICIAL + ' ' }),
+        el('span', { text: p.caption })
+      ])
+    ]);
   }
 
-  function load(reset) {
-    var mine = ++request;
-    if (reset) { items = []; grid.textContent = ''; lastMonth = ''; days = {}; status.hidden = false; status.textContent = 'Loading photos…'; }
-    more.hidden = true;
-    var url = '/api/photos?limit=' + PAGE + '&offset=' + items.length + (category ? '&category=' + category : '');
-    R.api(url).then(function (data) {
-      if (mine !== request) return; // a newer filter was picked meanwhile
-      var start = items.length;
-      // Grow the same array the open photos share, so the viewer can page
-      // through everything loaded so far, not just the first batch.
-      data.photos.forEach(function (p) { items.push(p); });
-      for (var i = start; i < items.length; i++) addPhoto(i);
-      status.hidden = items.length > 0;
-      status.textContent = R.t('gallery_empty') || 'No photos here yet.';
-      more.hidden = !data.more;
-    }).catch(function () {
-      status.hidden = false;
-      status.textContent = 'Could not load photos. Please refresh the page.';
+  // ---------- views ----------
+  function renderFeed() {
+    feedEl.textContent = '';
+    var posts = visiblePosts();
+    if (!posts.length) {
+      if (loaded) setStatus(T('gallery_empty') || 'No photos here yet.');
+      return;
+    }
+    setStatus('');
+    posts.forEach(function (p) { feedEl.appendChild(postCard(p)); });
+  }
+  function renderExplore() {
+    gridEl.textContent = '';
+    var list = photos.filter(photoMatches);
+    if (!list.length) { setStatus(loaded ? (T('gallery_empty') || 'No photos here yet.') : ''); return; }
+    setStatus('');
+    list.forEach(function (ph, i) {
+      gridEl.appendChild(el('button', { class: 'ig-explore-item', type: 'button', 'aria-label': 'Open photo', onclick: function () { openViewer(list, i); } }, [
+        el('img', { src: mediaUrl(ph.id, true), alt: '', loading: 'lazy' })
+      ]));
+    });
+  }
+  function renderReels() {
+    reelsEl.textContent = '';
+    var list = photos.filter(photoMatches).slice(0, 60);
+    if (!list.length) { setStatus(loaded ? (T('gallery_empty') || 'No photos yet.') : ''); return; }
+    setStatus('');
+    list.forEach(function (ph) { reelsEl.appendChild(reelTile(ph)); });
+  }
+  function reelTile(ph) {
+    var ev = ph.event_id != null ? eventsById[String(ph.event_id)] : null;
+    var title = (ev && ev.title) || ph.event_title || 'Reel';
+    var date = (ev && ev.starts_at) || ph.taken_at;
+    var rid = 'r' + ph.id;
+    var cap = [title, date ? dateShort(date) : ''].filter(Boolean).join(' · ');
+    return el('div', { class: 'ig-reel', 'data-rid': rid }, [
+      el('img', { class: 'ig-reel-img', src: mediaUrl(ph.id), alt: cap, loading: 'lazy' }),
+      el('div', { class: 'ig-reel-shade' }),
+      el('button', { class: 'ig-reel-tap', type: 'button', 'aria-label': 'Open photo', onclick: function () { openViewer([ph], 0); } }),
+      el('div', { class: 'ig-reel-acts' }, [
+        el('button', { class: 'ig-reel-act' + (likes[rid] ? ' is-liked' : ''), type: 'button', 'aria-label': 'Like', 'data-like': rid, onclick: function () { toggleLike(rid); } }, [icon('heart')]),
+        el('button', { class: 'ig-reel-act', type: 'button', 'aria-label': 'Comments', onclick: function () { openComments({ id: rid, title: title, meta: cap }); } }, [icon('chat'), el('span', { class: 'ig-act-n', 'data-cmts': rid, text: String(cmtCount(rid)) })]),
+        el('button', { class: 'ig-reel-act', type: 'button', 'aria-label': 'Share', onclick: function () { sharePost({ id: rid, title: title, meta: cap }); } }, [icon('share')]),
+        el('button', { class: 'ig-reel-act' + (saves[rid] ? ' is-saved' : ''), type: 'button', 'aria-label': saves[rid] ? 'Remove from saved' : 'Save', 'data-save': rid, onclick: function () { toggleSave(rid); } }, [icon('bookmark')])
+      ]),
+      el('div', { class: 'ig-reel-cap' }, [el('b', { text: OFFICIAL + ' ' }), el('span', { text: cap })])
+    ]);
+  }
+  function renderView() {
+    feedEl.hidden = view !== 'feed';
+    gridEl.hidden = view !== 'explore';
+    reelsEl.hidden = view !== 'reels';
+    if (view === 'feed') renderFeed();
+    else if (view === 'explore') renderExplore();
+    else renderReels();
+  }
+  function renderAll() {
+    storyPhotos = photos.slice(0, 12);
+    renderStories();
+    renderHighlights();
+    renderView();
+    updateStat();
+  }
+  function updateStat() {
+    var n = groupPosts().length;
+    statPosts.textContent = n ? String(n) : '—';
+  }
+
+  // ---------- stories + highlights ----------
+  function renderStories() {
+    storiesEl.textContent = '';
+    storiesEl.appendChild(storyItem(null));
+    storyPhotos.slice(0, 10).forEach(function (ph) { storiesEl.appendChild(storyItem(ph)); });
+  }
+  function storyItem(ph) {
+    var btn = el('button', { class: 'ig-story', type: 'button', 'aria-label': ph ? 'Story' : 'Your story' }, [
+      el('span', { class: 'ig-story-ring' }, [
+        el('span', { class: 'ig-story-in' }, [el('img', { src: ph ? mediaUrl(ph.id, true) : LOGO, alt: '' })])
+      ]),
+      el('span', { class: 'ig-story-name', text: ph ? ((ph.event_title) || OFFICIAL) : OFFICIAL })
+    ]);
+    btn.addEventListener('click', function () { openStory(ph ? storyPhotos.indexOf(ph) : 0); });
+    return btn;
+  }
+  function renderHighlights() {
+    highlightsEl.textContent = '';
+    if (!photos.length) return;
+    var n = photos.length;
+    var picks = [];
+    [0, Math.floor(n / 4), Math.floor(n / 2), Math.floor(n * 3 / 4), n - 1].forEach(function (i) {
+      if (i >= 0 && i < n && picks.indexOf(photos[i]) < 0) picks.push(photos[i]);
+    });
+    picks.forEach(function (ph) {
+      var ev = ph.event_id != null ? eventsById[String(ph.event_id)] : null;
+      var label = (ev && ev.title) || ph.event_title || 'Highlights';
+      var btn = el('button', { class: 'ig-hl', type: 'button', 'aria-label': label }, [
+        el('span', { class: 'ig-hl-img' }, [el('img', { src: mediaUrl(ph.id, true), alt: '' })]),
+        el('span', { class: 'ig-hl-name', text: label })
+      ]);
+      btn.addEventListener('click', function () { openViewer(photos, photos.indexOf(ph)); });
+      highlightsEl.appendChild(btn);
     });
   }
 
-  // ---------- full-screen viewer ----------
-  // common.js already gives us a swipeable viewer with download and share; we
-  // add two things it doesn't have: pinch-to-zoom on touch, and a link across
-  // to the event a photo came from.
-  function viewer() { return document.querySelector('.lightbox'); }
-  function photoAt(src) {
-    var m = /\/media\/(\d+)/.exec(src || '');
-    if (!m) return null;
-    for (var i = 0; i < items.length; i++) if (String(items[i].id) === m[1]) return items[i];
-    return null;
+  // ---------- story viewer ----------
+  var sv, svImg, svBars, svCap, svTimer, svIndex = 0;
+  function ensureStory() {
+    if (sv) return;
+    svImg = el('img', { class: 'igs-img', alt: '' });
+    svBars = el('div', { class: 'igs-bars' });
+    svCap = el('div', { class: 'igs-cap' });
+    sv = el('div', { class: 'ig-storyview' }, [
+      el('div', { class: 'igs-stage' }, [
+        svBars, svImg, svCap,
+        el('button', { class: 'igs-close', type: 'button', 'aria-label': 'Close', onclick: closeStory }, [icon('close')]),
+        el('button', { class: 'igs-nav igs-prev', type: 'button', 'aria-label': 'Previous story', onclick: function () { showStory(svIndex - 1); } }, [icon('left')]),
+        el('button', { class: 'igs-nav igs-next', type: 'button', 'aria-label': 'Next story', onclick: function () { showStory(svIndex + 1); } }, [icon('right')])
+      ])
+    ]);
+    sv.addEventListener('click', function (e) { if (e.target === sv) closeStory(); });
+    document.addEventListener('keydown', function (e) {
+      if (!sv.classList.contains('open')) return;
+      if (e.key === 'Escape') closeStory();
+      if (e.key === 'ArrowLeft') showStory(svIndex - 1);
+      if (e.key === 'ArrowRight') showStory(svIndex + 1);
+    });
   }
-  function syncEventLink() {
-    var lb = viewer();
-    if (!lb) return;
-    var link = lb.querySelector('.lb-xlink');
-    if (!link) return;
-    var img = lb.querySelector('img');
-    var p = img ? photoAt(img.getAttribute('src')) : null;
-    if (p && p.event_id && p.event_title) {
-      link.href = '/events/' + p.event_id;
-      link.textContent = '';
-      link.appendChild(el('span', { text: 'View ' + p.event_title }));
-      link.hidden = false;
-    } else {
-      link.hidden = true;
+  function showStory(i) {
+    ensureStory();
+    if (!storyPhotos.length) return;
+    svIndex = ((i % storyPhotos.length) + storyPhotos.length) % storyPhotos.length;
+    var ph = storyPhotos[svIndex];
+    svImg.src = mediaUrl(ph.id);
+    var ev = ph.event_id != null ? eventsById[String(ph.event_id)] : null;
+    svCap.textContent = (ev && ev.title) || ph.event_title || OFFICIAL;
+    svBars.textContent = '';
+    for (var k = 0; k < storyPhotos.length; k++) {
+      svBars.appendChild(el('span', { class: 'igs-bar' + (k < svIndex ? ' is-done' : '') }, [el('span', { class: 'igs-bar-fill' })]));
     }
-  }
-  function enhanceViewer() {
-    var lb = viewer();
-    if (!lb || lb.dataset.rnbEnhanced) return; // build our extras once
-    lb.dataset.rnbEnhanced = '1';
-    var img = lb.querySelector('img');
-    var actions = lb.querySelector('.lb-actions');
-    if (actions) actions.appendChild(el('a', { class: 'lb-act lb-xlink', hidden: true }));
-    if (img) {
-      var scale = 1, startDist = 0, startScale = 1;
-      function gap(t) {
-        var dx = t[0].clientX - t[1].clientX, dy = t[0].clientY - t[1].clientY;
-        return Math.sqrt(dx * dx + dy * dy);
-      }
-      img.style.transformOrigin = 'center center';
-      img.addEventListener('touchstart', function (e) {
-        if (e.touches.length === 2) { startDist = gap(e.touches); startScale = scale; }
-      }, { passive: true });
-      img.addEventListener('touchmove', function (e) {
-        if (e.touches.length !== 2 || !startDist) return;
-        e.preventDefault(); // stop the page zooming instead of the photo
-        scale = Math.min(4, Math.max(1, startScale * gap(e.touches) / startDist));
-        img.style.transform = scale > 1.01 ? 'scale(' + scale.toFixed(3) + ')' : '';
-      }, { passive: false });
-      img.addEventListener('touchend', function (e) {
-        if (e.touches.length >= 2) return;
-        startDist = 0;
-        if (scale <= 1.01) { scale = 1; img.style.transform = ''; }
-      }, { passive: true });
-      // Un-zoom and refresh the event link whenever a different photo shows.
-      var obs = new MutationObserver(function () {
-        scale = 1; startDist = 0; img.style.transform = '';
-        syncEventLink();
-      });
-      obs.observe(img, { attributes: true, attributeFilter: ['src'] });
+    var active = svBars.children[svIndex];
+    if (active) {
+      var fill = active.firstChild;
+      fill.style.transition = 'none';
+      fill.style.width = '0';
+      void fill.offsetWidth; // restart the progress animation
+      fill.style.transition = 'width 5s linear';
+      fill.style.width = '100%';
     }
-    syncEventLink();
+    sv.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    clearTimeout(svTimer);
+    svTimer = setTimeout(function () { showStory(svIndex + 1); }, 5000);
   }
-  // The tap opens the lightbox (via common.js) a moment before this runs, so
-  // the viewer already exists and we can add to it straight away.
-  grid.addEventListener('click', function () { enhanceViewer(); syncEventLink(); });
+  function openStory(i) {
+    if (!storyPhotos.length) { toast('No stories yet'); return; }
+    showStory(i);
+  }
+  function closeStory() {
+    if (sv) sv.classList.remove('open');
+    clearTimeout(svTimer);
+    document.body.style.overflow = '';
+  }
 
-  function select(cat) {
+  // ---------- comments sheet ----------
+  var sheet, sheetList, sheetInput, sheetId = null;
+  function ensureSheet() {
+    if (sheet) return;
+    sheetList = el('div', { class: 'ig-sheet-list' });
+    sheetInput = el('input', { class: 'ig-sheet-input', type: 'text', maxlength: '280', placeholder: 'Add a comment', 'aria-label': 'Add a comment' });
+    sheetInput.addEventListener('keydown', function (e) { if (e.key === 'Enter') submitComment(); });
+    sheet = el('div', { class: 'ig-sheet-overlay' }, [
+      el('div', { class: 'ig-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Comments' }, [
+        el('div', { class: 'ig-sheet-head' }, [
+          el('h2', { class: 'ig-sheet-title', text: 'Comments' }),
+          el('button', { class: 'ig-sheet-x', type: 'button', 'aria-label': 'Close', onclick: closeSheet }, [icon('close')])
+        ]),
+        sheetList,
+        el('div', { class: 'ig-sheet-form' }, [
+          sheetInput,
+          el('button', { class: 'ig-sheet-send', type: 'button', 'aria-label': 'Send comment', onclick: submitComment }, [icon('send')])
+        ])
+      ])
+    ]);
+    sheet.addEventListener('click', function (e) { if (e.target === sheet) closeSheet(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet.classList.contains('open')) closeSheet(); });
+    document.body.appendChild(sheet);
+  }
+  function renderSheetList() {
+    var list = comments[sheetId] || [];
+    sheetList.textContent = '';
+    if (!list.length) { sheetList.appendChild(el('p', { class: 'ig-sheet-empty', text: 'No comments yet. Be the first.' })); return; }
+    list.forEach(function (c) {
+      sheetList.appendChild(el('div', { class: 'ig-cmt' }, [
+        el('span', { class: 'ig-avatar ig-avatar-sm' }, [el('img', { src: LOGO, alt: '' })]),
+        el('div', { class: 'ig-cmt-body' }, [el('b', { text: c[0] }), el('span', { text: c[1] })])
+      ]));
+    });
+    sheetList.scrollTop = sheetList.scrollHeight;
+  }
+  function openComments(p) {
+    ensureSheet();
+    sheetId = p.id;
+    renderSheetList();
+    sheet.classList.add('open');
+    setTimeout(function () { sheetInput.focus(); }, 30);
+  }
+  function submitComment() {
+    var v = sheetInput.value.trim();
+    if (!v || !sheetId) return;
+    (comments[sheetId] = comments[sheetId] || []).push(['You', v]);
+    store(K_COMMENTS, comments);
+    sheetInput.value = '';
+    renderSheetList();
+    repaint(sheetId);
+  }
+  function closeSheet() { if (sheet) sheet.classList.remove('open'); }
+
+  // ---------- toast ----------
+  var toastEl;
+  function toast(msg) {
+    if (!toastEl) { toastEl = el('div', { class: 'ig-toast', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(toastEl); }
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { toastEl.classList.remove('show'); }, 2400);
+  }
+
+  // ---------- data loading ----------
+  function load(reset) {
+    var mine = ++request;
+    if (reset) photos = [];
+    if (reset) setStatus('Loading photos…');
+    moreBtn.hidden = true;
+    var url = '/api/photos?limit=' + PAGE + '&offset=' + photos.length + (category ? '&category=' + encodeURIComponent(category) : '');
+    return api(url).then(function (data) {
+      if (mine !== request) return; // a newer filter was picked meanwhile
+      var got = (data && data.photos) || [];
+      got.forEach(function (p) { photos.push(p); });
+      hasMore = !!(data && data.more);
+      loaded = true;
+      renderAll();
+      if (!photos.length) setStatus(T('gallery_empty') || 'No photos here yet.');
+      moreBtn.hidden = !hasMore;
+    }).catch(function () {
+      if (mine !== request) return;
+      setStatus('Could not load photos. Please refresh the page.');
+      moreBtn.hidden = true;
+    });
+  }
+
+  // ---------- controls ----------
+  function selectCategory(cat) {
     category = ['experience', 'event', 'gallery'].indexOf(cat) >= 0 ? cat : '';
-    buttons.forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.cat === category ? 'true' : 'false'); });
+    Array.prototype.forEach.call(filtersEl.querySelectorAll('[data-cat]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-cat') === category ? 'true' : 'false');
+    });
     var url = new URL(location.href);
     if (category) url.searchParams.set('category', category); else url.searchParams.delete('category');
     history.replaceState(null, '', url);
     load(true);
   }
+  function switchView(v) {
+    view = v;
+    Array.prototype.forEach.call(navEl.querySelectorAll('[data-view]'), function (b) {
+      b.classList.toggle('is-active', b.getAttribute('data-view') === v);
+    });
+    setStatus('');
+    renderView();
+  }
 
-  buttons.forEach(function (b) { b.addEventListener('click', function () { select(b.dataset.cat); }); });
-  more.addEventListener('click', function () { load(false); });
-  select(new URLSearchParams(location.search).get('category') || '');
+  function buildNav() {
+    var items = [
+      { icon: 'feed', label: 'Feed', view: 'feed' },
+      { icon: 'explore', label: 'Explore', view: 'explore' },
+      { icon: 'reels', label: 'Reels', view: 'reels' },
+      { icon: 'settings', label: 'Settings', href: '/account' },
+      { icon: 'logout', label: 'Logout', href: '/account' }
+    ];
+    navEl.textContent = '';
+    items.forEach(function (it) {
+      var node = it.href ? el('a', { class: 'ig-nav-item', href: it.href }) : el('button', { class: 'ig-nav-item' + (it.view === view ? ' is-active' : ''), type: 'button', 'data-view': it.view });
+      node.appendChild(icon(it.icon));
+      node.appendChild(el('span', { text: it.label }));
+      if (it.view) node.addEventListener('click', function () { switchView(it.view); });
+      navEl.appendChild(node);
+    });
+  }
+
+  function init() {
+    buildNav();
+    var searchIcon = document.getElementById('searchIcon');
+    if (searchIcon) searchIcon.appendChild(icon('search'));
+    document.getElementById('bell').appendChild(icon('bell'));
+    document.getElementById('msgs').appendChild(icon('chat'));
+
+    document.getElementById('bell').addEventListener('click', function () { toast('You are all caught up'); });
+    document.getElementById('msgs').addEventListener('click', function () { toast('Messages coming soon'); });
+    document.getElementById('create').addEventListener('click', function () { toast('Posting from the website is coming soon'); });
+    moreBtn.addEventListener('click', function () { load(false); });
+    searchEl.addEventListener('input', function () { query = searchEl.value.trim().toLowerCase(); renderView(); });
+    Array.prototype.forEach.call(filtersEl.querySelectorAll('[data-cat]'), function (b) {
+      b.addEventListener('click', function () { selectCategory(b.getAttribute('data-cat')); });
+    });
+
+    // Venues for events (used in each post's meta line). Photos alone give the
+    // event title and date; /api/events adds the venue.
+    api('/api/events').then(function (d) {
+      ((d && d.upcoming) || []).forEach(function (e) { eventsById[String(e.id)] = e; });
+      if (photos.length) renderAll();
+    }).catch(function () { /* venues are optional */ });
+
+    selectCategory(new URLSearchParams(location.search).get('category') || '');
+  }
+  init();
 })();

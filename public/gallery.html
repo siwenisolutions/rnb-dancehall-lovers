@@ -11,27 +11,83 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/gallery.css">
 </head>
-<body class="subpage">
+<body class="subpage ig-body">
 <header data-site class="is-scrolled"></header>
 
-<main class="wrap">
-  <section class="page-head section-title" style="padding-top:140px;">
-    <a class="back-link" href="/">{{back_home}}</a>
-    <div class="display">{{gallery_title1}}</div>
-    <div class="display filled">{{gallery_title2}}</div>
-    <div class="tabs" role="group" aria-label="Filter photos">
+<div class="ig-app">
+  <aside class="ig-rail" aria-label="Account">
+    <a class="ig-brand" href="/">
+      <img class="ig-brand-logo" src="/img/logo.png" alt="{{site_name}}" width="34" height="34">
+      <span class="ig-brand-name">{{site_name}}</span>
+    </a>
+
+    <div class="ig-account">
+      <span class="ig-avatar ig-avatar-lg"><img src="/img/logo.png" alt="RnB Dancehall Lovers"></span>
+      <div class="ig-stats">
+        <span class="ig-stat"><b id="statPosts">—</b>Posts</span>
+        <span class="ig-stat"><b id="statFollowers">—</b>Followers</span>
+        <span class="ig-stat"><b id="statFollowing">—</b>Following</span>
+      </div>
+    </div>
+
+    <div class="ig-accname">
+      <b>RnB Dancehall Lovers</b>
+      <span class="ig-role">R&amp;B &amp; Dancehall · Harare, Zimbabwe</span>
+    </div>
+
+    <div class="ig-highlights">
+      <div class="ig-hl-head">Story Highlights</div>
+      <div class="ig-hl-row" id="highlights"></div>
+    </div>
+
+    <nav class="ig-nav" id="nav" aria-label="Feed views">
+      <button type="button" class="ig-nav-item is-active" data-view="feed"></button>
+      <button type="button" class="ig-nav-item" data-view="explore"></button>
+      <button type="button" class="ig-nav-item" data-view="reels"></button>
+      <a class="ig-nav-item" href="/account"></a>
+      <a class="ig-nav-item" href="/account"></a>
+    </nav>
+  </aside>
+
+  <main class="ig-main">
+    <div class="ig-topbar">
+      <label class="ig-search">
+        <span id="searchIcon" aria-hidden="true"></span>
+        <input class="ig-search-input" id="search" type="search" placeholder="Search posts" aria-label="Search posts">
+      </label>
+      <button type="button" class="ig-iconbtn" id="bell" aria-label="Notifications"></button>
+      <button type="button" class="ig-iconbtn" id="msgs" aria-label="Messages"></button>
+      <button type="button" class="ig-create" id="create">Create a post</button>
+    </div>
+
+    <section class="ig-stories" id="stories" aria-label="Stories"></section>
+
+    <section class="ig-discover" aria-label="Discover">
+      <span class="ig-discover-kicker">RnB Dancehall Lovers</span>
+      <h2 class="ig-discover-title">Discover the nights everyone is talking about</h2>
+      <div class="ig-discover-actions">
+        <a class="ig-pill ig-pill-white" href="/events">Discover</a>
+        <a class="ig-pill ig-pill-line" href="/events">Get tickets</a>
+      </div>
+    </section>
+
+    <div class="ig-filters" id="filters" role="group" aria-label="Filter photos">
       <button type="button" data-cat="" aria-pressed="true">{{gallery_tab_all}}</button>
       <button type="button" data-cat="experience" aria-pressed="false">{{gallery_tab_experience}}</button>
       <button type="button" data-cat="event" aria-pressed="false">{{gallery_tab_event}}</button>
       <button type="button" data-cat="gallery" aria-pressed="false">{{gallery_tab_highlights}}</button>
     </div>
-  </section>
 
-  <div class="gallery-days" id="grid" aria-live="polite"></div>
-  <p class="status-msg" id="status">Loading photos…</p>
-  <div class="load-more"><button class="btn btn-outline" id="more" hidden>Load more photos</button></div>
-</main>
+    <p class="ig-status" id="status">Loading photos…</p>
+    <div class="ig-feed" id="feed"></div>
+    <div class="ig-explore" id="grid" hidden></div>
+    <div class="ig-reels" id="reels" hidden></div>
+
+    <div class="ig-loadmore"><button class="btn btn-outline" type="button" id="more" hidden>Load more photos</button></div>
+  </main>
+</div>
 
 <footer data-site></footer>
 

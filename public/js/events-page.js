@@ -25,7 +25,7 @@
     events.forEach(function (ev) { list.appendChild(R.eventCard(ev)); });
   }
 
-  // ---------- calendar: every day an upcoming event is on ----------
+  // ---------- Event calendar: a horizontal carousel of month sheets ----------
   var TZ = 'Africa/Harare';
   function dayKey(iso) {
     var p = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
@@ -35,26 +35,42 @@
     var box = document.getElementById('cal'), section = document.getElementById('calendar');
     if (!box || !events.length) return;
     section.hidden = false;
+    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     var byDay = {};
     events.forEach(function (ev) { (byDay[dayKey(ev.starts_at)] = byDay[dayKey(ev.starts_at)] || []).push(ev); });
-    var names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     var todayKey = dayKey(new Date().toISOString());
-    // Every month of the year on one page, December at the top and January at the bottom.
-    // A year that has events (or the current year) is shown in full; newer years sit above older ones.
-    var years = {}; years[+todayKey.slice(0, 4)] = 1;
-    events.forEach(function (ev) { years[+dayKey(ev.starts_at).slice(0, 4)] = 1; });
-    var yearList = Object.keys(years).map(Number).sort(function (a, b) { return b - a; });
+    var firstIdx = +todayKey.slice(0, 4) * 12 + (+todayKey.slice(5, 7) - 1);
+    // The carousel starts on this month and runs to the last month that has an
+    // event, always showing at least six months so it never looks empty.
+    var lastIdx = firstIdx + 5;
+    events.forEach(function (ev) {
+      var k = dayKey(ev.starts_at);
+      var idx = +k.slice(0, 4) * 12 + (+k.slice(5, 7) - 1);
+      if (idx > lastIdx) lastIdx = idx;
+    });
+    var firstYear = Math.floor(firstIdx / 12);
     box.textContent = '';
     box.className = 'cal cal-year';
-    yearList.forEach(function (y) {
-      box.appendChild(el('h3', { class: 'cal-year-title', text: String(y) }));
-      var wrap = el('div', { class: 'cal-months' });
-      for (var m = 11; m >= 0; m--) wrap.appendChild(month(y, m));
-      box.appendChild(wrap);
-    });
+    var prev = el('button', { class: 'cal-nav', type: 'button', 'aria-label': 'Earlier months', text: '\u2039' });
+    var next = el('button', { class: 'cal-nav', type: 'button', 'aria-label': 'Later months', text: '\u203a' });
+    box.appendChild(el('div', { class: 'cal-bar' }, [
+      el('span', { class: 'cal-year-title', text: String(firstYear) }),
+      el('div', { class: 'cal-arrows' }, [prev, next])
+    ]));
+    var track = el('div', { class: 'cal-months' });
+    for (var idx = firstIdx; idx <= lastIdx; idx++) track.appendChild(month(Math.floor(idx / 12), idx % 12));
+    box.appendChild(track);
+    function step(n) {
+      var card = track.firstChild;
+      var w = card ? card.getBoundingClientRect().width + 16 : 336;
+      track.scrollBy({ left: n * w, behavior: 'smooth' });
+    }
+    prev.addEventListener('click', function () { step(-1); });
+    next.addEventListener('click', function () { step(1); });
     function month(y, m) {
       var card = el('div', { class: 'cal-month' });
-      card.appendChild(el('div', { class: 'cal-head' }, [el('b', { class: 'cal-title' + (todayKey.slice(0, 7) === y + '-' + String(m + 1).padStart(2, '0') ? ' now' : ''), text: names[m] })]));
+      var heading = names[m] + (y !== firstYear ? ' ' + y : '');
+      card.appendChild(el('div', { class: 'cal-head' }, [el('b', { class: 'cal-title' + (todayKey.slice(0, 7) === y + '-' + String(m + 1).padStart(2, '0') ? ' now' : ''), text: heading })]));
       var grid = el('div', { class: 'cal-grid', role: 'grid' });
       ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach(function (d) { grid.appendChild(el('span', { class: 'cal-dow', text: d })); });
       var lead = new Date(Date.UTC(y, m, 1)).getUTCDay(), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();

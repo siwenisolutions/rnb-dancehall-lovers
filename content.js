@@ -131,7 +131,6 @@ const FIELDS = [
   { key: 'shop_intro', page: 'Shop page', section: 'Top of the page', label: 'Text under the title', type: 'text', def: 'Rep the movement. Pick your item and size, pay with EcoCash or InnBucks, and we deliver to your door.' },
   { key: 'shop_delivery', page: 'Shop page', section: 'Top of the page', label: 'Delivery promise', type: 'line', def: 'Delivery within 14 days', client: true },
   { key: 'shop_buy', page: 'Shop page', section: 'Items and checkout', label: 'Buy button on each item', type: 'line', def: 'Buy', client: true },
-  { key: 'shop_buy_now', page: 'Shop page', section: 'Items and checkout', label: 'Buy now button (goes straight to checkout)', type: 'line', def: 'Buy now', client: true },
   { key: 'shop_add', page: 'Shop page', section: 'Items and checkout', label: 'Add to bag button', type: 'line', def: 'Add to bag', client: true },
   { key: 'shop_bag', page: 'Shop page', section: 'Items and checkout', label: 'Bag title', type: 'line', def: 'Your bag', client: true },
   { key: 'shop_checkout', page: 'Shop page', section: 'Items and checkout', label: 'Checkout button and title', type: 'line', def: 'Checkout', client: true },

@@ -815,7 +815,7 @@
     if (!o.detail) return out;
     // "Pay now" opens our own payment step on this site — never the ticket site.
     if (ticket) {
-      var pay = el('button', { type: 'button', class: 'btn btn-dark btn-pay ' + (cls || ''), text: 'Pay now', 'aria-label': 'Pay for tickets to ' + (o.title || t('site_name')) });
+      var pay = el('button', { type: 'button', class: 'btn btn-dark btn-pay ' + (cls || ''), text: 'Pay', 'aria-label': 'Pay for tickets to ' + (o.title || t('site_name')) });
       pay.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPaywall(o); });
       out.push(pay);
     }
@@ -915,20 +915,44 @@
       if (where) box.appendChild(el('p', { class: 'upd-sub', text: where }));
       box.appendChild(form);
     }
-    // The last step: how to pay. Ticket payments aren't processed live here
-    // yet, so we hand over to WhatsApp to confirm and never claim success.
+    // The last step: the ticket slip plus how to finish paying. Ticket money is
+    // collected by our ticket partner, so this step hands over to WhatsApp and
+    // never claims a payment went through on its own.
+    function stamp() {
+      try {
+        return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+      } catch (e) { return new Date().toISOString().slice(0, 16).replace('T', ' '); }
+    }
+    function ticketRef() {
+      var s = String(o.title || 'RNB') + '|' + qty;
+      var h = 0;
+      for (var i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      return String(h % 100000000).padStart(8, '0') + String(Date.now() % 1000).padStart(3, '0');
+    }
     function payStep(cfg) {
-      var text = 'Hi! I’d like to pay for ' + qty + (qty === 1 ? ' ticket' : ' tickets') + ' to ' + (o.title || 'your event') + (when ? ' on ' + when : '') + '. My name is ' + name.value.trim() + '.';
+      var id = ticketRef();
+      var text = 'Hi! I’d like to pay for ' + qty + (qty === 1 ? ' ticket' : ' tickets') + ' to ' + (o.title || 'your event') + (when ? ' on ' + when : '') + '. My name is ' + name.value.trim() + '. My ticket ID is ' + id + '.';
       box.textContent = '';
+      box.classList.add('tk-box-wide');
       box.appendChild(xBtn());
-      box.appendChild(el('p', { class: 'upd-kicker', text: 'One last step' }));
-      box.appendChild(el('h3', { id: 'pwTitle', class: 'display', text: 'How to pay' }));
-      box.appendChild(el('p', { class: 'upd-sub', text: where + ' · ' + qty + (qty === 1 ? ' ticket' : ' tickets') }));
+      box.appendChild(el('p', { class: 'upd-kicker', text: 'Tickets · pay on this site' }));
+      box.appendChild(el('h3', { id: 'pwTitle', class: 'display', text: o.title || t('site_name') }));
+      if (where) box.appendChild(el('p', { class: 'upd-sub', text: where }));
+      box.appendChild(R.receipt({
+        idLabel: 'TICKET ID', id: id,
+        amountText: o.priceText || '',
+        whenText: stamp(),
+        payer: name.value.trim(),
+        payLine: phone.value.trim(),
+        code: id,
+        title: 'Thank you!',
+        sub: 'Your ticket request is in — finish on WhatsApp and your entry comes to you.'
+      }));
       if (cfg.methods.length) box.appendChild(el('div', { class: 'pw-methods' }, cfg.methods.map(function (m) { return el('span', { class: 'pw-method', text: m }); })));
-      box.appendChild(el('p', { class: 'pw-note', text: 'Online card and mobile-money payment for tickets isn’t switched on here yet, so nothing has been charged. Tap below to confirm on WhatsApp — we’ll send you the payment details and your entry.' }));
+      box.appendChild(el('p', { class: 'pw-note', text: 'Nothing has been charged here. Tap below and we’ll confirm your payment and send your entry on WhatsApp.' }));
       var go = el('a', { class: 'btn btn-primary btn-block', href: waLink(cfg.phone, text), target: '_blank', rel: 'noopener', text: 'Confirm on WhatsApp' });
       box.appendChild(go);
-      box.appendChild(el('p', { class: 'pw-ref', text: 'Your details are saved. We’ll confirm your payment before your tickets are issued.' }));
+      box.appendChild(el('p', { class: 'pw-ref', text: 'Keep ticket ID ' + id + '. Quote it if you contact us about these tickets.' }));
       box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: close }));
       setTimeout(function () { go.focus({ preventScroll: true }); }, 40);
     }
@@ -1090,9 +1114,61 @@
     if (document.body) biScan(document.body);
   }
 
+  // ---------- receipt ----------
+  // The slip shown after a payment (the shop) and after a ticket request (the
+  // ticket step): confetti heading, a dashed tear line, the ID / amount / date,
+  // who paid, and a barcode. Built here so the shop, the account page and the
+  // ticket step all show the same thing. It never says anything was paid unless
+  // the caller passes that wording.
+  function seeded(text) {
+    var h = 2166136261;
+    for (var i = 0; i < text.length; i += 1) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return function () { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h; };
+  }
+  function barcode(text) {
+    var src = String(text || 'RNB');
+    var rnd = seeded(src);
+    var bars = [];
+    for (var i = 0; i < 54; i += 1) bars.push(el('i', { style: 'width:' + (1 + rnd() % 3) + 'px' }));
+    return el('div', { class: 'rc-barcode' }, [
+      el('div', { class: 'rc-bars', 'aria-hidden': 'true' }, bars),
+      el('span', { class: 'rc-digits', text: src.replace(/\D/g, '').slice(0, 14) || '0' })
+    ]);
+  }
+  function receipt(o) {
+    o = o || {};
+    function cell(label, value, cls) {
+      if (!value) return null;
+      return el('div', { class: 'rc-cell ' + (cls || '') }, [
+        el('span', { class: 'rc-label', text: label }),
+        el('b', { class: 'rc-value', text: value })
+      ]);
+    }
+    var grid = el('div', { class: 'rc-grid' }, [
+      cell(o.idLabel || 'ORDER ID', o.id),
+      cell('Amount', o.amountText, 'end'),
+      cell(o.whenLabel || 'DATE & TIME', o.whenText, 'wide')
+    ]);
+    var pay = o.payer ? el('div', { class: 'rc-pay' }, [
+      el('span', { class: 'rc-dots', 'aria-hidden': 'true' }, [el('i'), el('i')]),
+      el('div', { class: 'rc-pay-txt' }, [el('b', { text: o.payer }), o.payLine ? el('small', { text: o.payLine }) : null])
+    ]) : null;
+    return el('div', { class: 'rc' + (o.tone ? ' rc-' + o.tone : '') }, [
+      el('div', { class: 'rc-top' }, [
+        el('span', { class: 'rc-badge', 'aria-hidden': 'true' }),
+        el('h3', { class: 'rc-thanks', text: o.title || 'Thank you!' }),
+        o.sub ? el('p', { class: 'rc-sub', text: o.sub }) : null
+      ]),
+      el('div', { class: 'rc-tear', 'aria-hidden': 'true' }),
+      el('div', { class: 'rc-body' }, [grid, pay]),
+      el('div', { class: 'rc-tear', 'aria-hidden': 'true' }),
+      el('div', { class: 'rc-foot' }, [barcode(o.code || o.id || 'RNB')])
+    ]);
+  }
+
   window.RNB = {
     t: t, el: el, api: api, mediaUrl: mediaUrl, fmtLong: fmtLong, fmtDay: fmtDay, fmtMonth: fmtMonth,
-    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates
+    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt
   };
 
   renderHeader();

@@ -265,6 +265,11 @@ CREATE TABLE IF NOT EXISTS orders (
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
+-- The admin Contacts list pairs shop customers with sign-ups by phone, and the
+-- admin Orders list filters by status. Both stay fast as orders grow (1000+
+-- customers). (Lookup by reference is already covered by ref's UNIQUE index.)
+CREATE INDEX IF NOT EXISTS orders_phone_idx ON orders (phone) WHERE phone <> '';
+CREATE INDEX IF NOT EXISTS orders_status_created_idx ON orders (status, created_at DESC);
 -- Website logins for ticket buyers and shop customers (buyers.js): they save
 -- their details once, then their info is ready at checkout and on every device.
 CREATE TABLE IF NOT EXISTS buyers (
@@ -363,7 +368,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-6';
+const SCHEMA_VERSION = 'cf-7';
 
 // Creates or updates tables, default settings and the first admin login.
 // Runs from the scheduled job (and is cheap to repeat).

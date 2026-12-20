@@ -17,7 +17,7 @@ const security = require('./security');
 
 const CONSENT_TEXT = 'I agree to receive event news and offers from RnB Dancehall Lovers by WhatsApp or email. I can ask to stop at any time.';
 const INTERESTS = ['events', 'tickets', 'merch', 'photos'];
-const SOURCES = { signup: 'Website signup', tickets: 'Ticket buyer', order: 'Shop order' };
+const SOURCES = { signup: 'Website signup', tickets: 'Ticket buyer', order: 'Shop order', account: 'Account signup' };
 
 module.exports = function contacts(app, admin, d) {
   const { pool, httpError, wrap, cleanText } = d;

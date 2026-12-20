@@ -22,10 +22,20 @@
     s.innerHTML = '<svg viewBox="0 0 24 24">' + ICONS[name] + '</svg>';
     return s;
   }
+  // A quiet "good to know" bar at the top of a checkout panel.
+  function payNote(text) {
+    return el('p', { class: 'ck-note' }, [icon('check'), el('span', { text: text })]);
+  }
   function deliveryNote(extra) {
     return el('p', { class: 'shop-note' }, [icon('truck'), tx('shop_delivery', 'Delivery within 14 days') + (extra || '')]);
   }
   function money(c) { var v = c / 100; return '$' + (v % 1 ? v.toFixed(2) : String(v)); }
+  function stamp(iso) {
+    try {
+      return new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Harare', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(iso || Date.now()));
+    } catch (e) { return ''; }
+  }
+  function receipt(o) { return R.receipt ? R.receipt(o) : el('div'); }
   function priced(p) { return p.price_cents > 0; }
   function priceText(p) { return priced(p) ? money(p.price_cents) : tx('shop_soon', 'Price coming soon'); }
   // WhatsApp chat with the business number (from the site settings), for items without a price yet.
@@ -384,7 +394,7 @@
       } else {
         var add = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_add', 'Add to bag') })]);
         add.addEventListener('click', function () { if (putInBag()) showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.'); });
-        var buy = el('button', { class: 'btn btn-outline pdp-buy', type: 'button', text: tx('shop_buy_now', 'Buy now') + ' · ' + money(p.price_cents) });
+        var buy = el('button', { class: 'btn btn-outline pdp-buy', type: 'button', text: tx('shop_pay', 'Pay') + ' · ' + money(p.price_cents) });
         buy.addEventListener('click', function () { if (putInBag()) showCheckout(); });
         actions = pick.concat([
           add, buy,
@@ -460,49 +470,66 @@
     if (saved[name]) input.value = saved[name];
     return el('div', { class: 'co-field' }, [el('label', { for: 'co_' + name, text: label }), input]);
   }
-  function summaryLines() {
-    return el('div', { class: 'co-lines' }, bagLines().map(function (l) {
-      var p = product(l.product_id);
-      return el('div', { class: 'co-line' }, [
-        el('span', { class: 'co-line-name', text: p.name + (l.size ? ' · ' + l.size : '') + (l.qty > 1 ? ' × ' + l.qty : '') }),
-        el('b', { text: money(p.price_cents * l.qty) })
-      ]);
-    }));
+  // ---------- checkout: order summary on the left, payment on the right ----------
+  // The look follows the design the shop uses (summary, how you pay, your
+  // details, one pay button). The charge itself always happens on Paynow's own
+  // secure page — no card or PIN details are ever typed into this site.
+  var METHOD_HINT = { ecocash: 'Approve the prompt on your phone', innbucks: 'Get a code in the InnBucks app' };
+  function methodName(id) {
+    var m = (shop.methods || []).filter(function (x) { return x.id === id; })[0];
+    return m ? m.name : 'mobile money';
   }
-  function checkoutSide() {
+  function showCheckout() {
+    var method = shop.methods[0] ? shop.methods[0].id : '';
     var count = bagCount();
-    return el('aside', { class: 'checkout-side' }, [
-      el('h3', { class: 'co-summ-h', text: 'Order summary' }),
-      el('p', { class: 'co-summ-sub', text: count + (count === 1 ? ' item' : ' items') + ' · delivered in ' + tx('shop_delivery_short', '14 days') }),
-      summaryLines(),
+    var form = el('form', { class: 'co-form ck-main', novalidate: true });
+    var left = el('div', { class: 'ck-left' }, [
+      el('h3', { class: 'ck-h', text: 'Order summary' }),
+      el('p', { class: 'ck-sub', text: count + (count === 1 ? ' item' : ' items') + ' · delivered in ' + tx('shop_delivery_short', '14 days') }),
+      el('div', { class: 'co-lines' }, bagLines().map(function (l) {
+        var p = product(l.product_id);
+        return el('div', { class: 'co-line' }, [
+          el('span', { class: 'co-line-name', text: p.name + (l.size ? ' · ' + l.size : '') + (l.qty > 1 ? ' × ' + l.qty : '') }),
+          el('b', { text: money(p.price_cents * l.qty) })
+        ]);
+      })),
       el('div', { class: 'co-summ-row' }, [el('span', { text: 'Delivery' }), el('b', { text: 'Included' })]),
       el('div', { class: 'co-total' }, [el('span', { text: 'Total' }), el('b', { text: money(bagTotal()) })])
     ]);
-  }
-  function showCheckout() {
-    var form = el('form', { class: 'co-form checkout-main', novalidate: true });
-    form.appendChild(el('p', { class: 'shop-secure' }, [icon('check'), el('span', { text: 'Your details are safe with us. We never share them with anyone else.' })]));
-    var method = shop.methods[0] ? shop.methods[0].id : '';
+
     var payPhone = null;
+    var payTitle = el('h3', { class: 'ck-h', text: shop.online ? 'Pay with ' + methodName(method) : 'Place your order' });
     if (shop.online) {
-      form.appendChild(el('p', { class: 'shop-label', text: 'Payment method' }));
-      var opts = el('div', { class: 'pay-opts', role: 'radiogroup' });
-      shop.methods.forEach(function (m) {
-        var b = el('button', { type: 'button', role: 'radio', class: 'pay-opt pay-' + m.id, 'aria-checked': m.id === method ? 'true' : 'false', text: m.name });
+      var opts = el('div', { class: 'ck-methods', role: 'radiogroup', 'aria-label': 'Payment method' });
+      (shop.methods || []).forEach(function (m) {
+        var b = el('button', { type: 'button', role: 'radio', class: 'ck-method ck-' + m.id, 'aria-checked': m.id === method ? 'true' : 'false' }, [
+          el('span', { class: 'ck-badge', 'aria-hidden': 'true' }),
+          el('span', { class: 'ck-mtxt' }, [el('b', { text: m.name }), el('small', { text: METHOD_HINT[m.id] || 'Pay securely online' })]),
+          el('span', { class: 'ck-tick', 'aria-hidden': 'true' })
+        ]);
         b.addEventListener('click', function () {
           method = m.id;
-          opts.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
-          payPhone.hidden = method === 'innbucks';
+          Array.prototype.forEach.call(opts.children, function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
+          payTitle.textContent = 'Pay with ' + methodName(m.id);
+          if (payPhone) payPhone.hidden = m.id === 'innbucks';
         });
         opts.appendChild(b);
       });
-      form.appendChild(opts);
+      left.appendChild(el('h3', { class: 'ck-h ck-h-gap', text: 'Payment method' }));
+      left.appendChild(opts);
+    }
+
+    form.appendChild(payTitle);
+    form.appendChild(el('p', { class: 'ck-sub', text: shop.online
+      ? 'You finish the payment on Paynow, our secure payment partner. Card and wallet details never touch this site.'
+      : 'Send your order and we will get in touch with the payment details.' }));
+    if (shop.online) {
       payPhone = field('Number to pay from', 'pay_phone', { type: 'tel', placeholder: 'Same as your phone number' });
       payPhone.appendChild(el('small', { class: 'co-hint', text: 'You’ll get a prompt on this phone to enter your PIN.' }));
       payPhone.hidden = method === 'innbucks';
       form.appendChild(payPhone);
     }
-    form.appendChild(el('p', { class: 'shop-label', text: 'Your details' }));
+    form.appendChild(el('p', { class: 'ck-h3', text: 'Your details' }));
     form.appendChild(field('Full name', 'name', { autocomplete: 'name', required: true, maxlength: '120' }));
     form.appendChild(field('Phone number', 'phone', { type: 'tel', autocomplete: 'tel', required: true, placeholder: '0771 234 567' }));
     form.appendChild(field(shop.online ? 'Email (for your receipt)' : 'Email (optional)', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }));
@@ -510,13 +537,14 @@
     form.appendChild(field('Delivery address', 'address', { autocomplete: 'street-address', required: true, rows: '2', maxlength: '500' }));
     form.appendChild(field('Note (optional)', 'note', { maxlength: '500', placeholder: 'e.g. call before delivering' }));
     var msg = el('p', { class: 'shop-msg', hidden: true });
-    var btn = el('button', { class: 'btn btn-primary btn-block', type: 'submit', text: (shop.online ? tx('shop_pay', 'Pay') + ' ' : 'Place order · ') + money(bagTotal()) });
     var tsBox = el('div', { class: 'ts-box' });
     form.appendChild(tsBox);
     var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'checkout') : null;
     form.appendChild(msg);
     form.appendChild(el('p', { class: 'co-terms' }, ['By placing your order you agree to our ', el('a', { href: '/terms#shop', target: '_blank', text: 'Terms' }), ' and ', el('a', { href: '/returns#merch', target: '_blank', text: 'Returns policy' }), '. See how we use your details in our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']));
+    var btn = el('button', { class: 'btn btn-primary btn-block ck-go', type: 'submit', text: (shop.online ? tx('shop_pay', 'Pay') + ' ' : 'Place order · ') + money(bagTotal()) });
     form.appendChild(btn);
+    form.appendChild(el('p', { class: 'ck-secure' }, [icon('check'), el('span', { text: shop.online ? 'Secure payment powered by Paynow.' : 'We’ll confirm your order on WhatsApp.' })]));
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       var data = {};
@@ -543,14 +571,14 @@
           btn.textContent = (shop.online ? tx('shop_pay', 'Pay') + ' ' : 'Place order · ') + money(bagTotal());
         });
     });
-    open([el('div', { class: 'checkout' }, [form, checkoutSide()])], tx('shop_checkout', 'Checkout'));
+    open([el('div', { class: 'ck' }, [left, form])], tx('shop_checkout', 'Checkout'));
     sheet.classList.add('checkout-sheet');
   }
 
   // ---------- reserve an item that has no price yet (POA) ----------
   function showReserve(p, size, qty) {
-    var form = el('form', { class: 'co-form checkout-main', novalidate: true });
-    form.appendChild(el('p', { class: 'shop-secure' }, [icon('check'), el('span', { text: 'No payment now. We confirm the price before you pay anything.' })]));
+    var form = el('form', { class: 'co-form ck-main', novalidate: true });
+    form.appendChild(payNote('No payment now. We confirm the price before you pay anything.'));
     form.appendChild(el('p', { class: 'shop-label', text: 'Your details' }));
     form.appendChild(field('Full name', 'name', { autocomplete: 'name', required: true, maxlength: '120' }));
     form.appendChild(field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', required: true, placeholder: '0771 234 567' }));
@@ -578,32 +606,34 @@
         return fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
       })
         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
-        .then(function (o) { try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* ignore */ } showReserveDone(o, p, size, qty); })
+        .then(function (o) { try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* ignore */ } showReserveDone(o, p, size, qty, data.name); })
         .catch(function (err) {
           msg.textContent = err.message; msg.hidden = false;
           if (check) check.reset(); btn.disabled = false; btn.textContent = tx('shop_reserve', 'Reserve & pay');
         });
     });
-    var side = el('aside', { class: 'checkout-side' }, [
-      el('h3', { class: 'co-summ-h', text: 'Your reservation' }),
-      el('p', { class: 'co-summ-sub', text: 'Price to be confirmed' }),
+    var side = el('div', { class: 'ck-left' }, [
+      el('h3', { class: 'ck-h', text: 'Your reservation' }),
+      el('p', { class: 'ck-sub', text: 'Price to be confirmed' }),
       el('div', { class: 'co-lines' }, [el('div', { class: 'co-line' }, [
         el('span', { class: 'co-line-name', text: p.name + (size ? ' · ' + size : '') + (qty > 1 ? ' × ' + qty : '') }),
         el('b', { text: 'POA' })
       ])]),
       el('div', { class: 'co-total' }, [el('span', { text: 'Total' }), el('b', { text: 'POA' })])
     ]);
-    open([el('div', { class: 'checkout' }, [form, side])], tx('shop_reserve', 'Reserve & pay'));
+    open([el('div', { class: 'ck' }, [side, form])], tx('shop_reserve', 'Reserve & pay'));
     sheet.classList.add('checkout-sheet');
   }
-  function showReserveDone(o, p, size, qty) {
+  function showReserveDone(o, p, size, qty, who) {
     var digits = String(contactPhone).replace(/\D/g, '').replace(/^0/, '263');
     var when = p.name + (size ? ' (size ' + size + ')' : '') + ' × ' + qty;
     var wa = 'https://wa.me/' + digits + '?text=' + encodeURIComponent('Hi! I’ve reserved the ' + when + '. My reservation is ' + o.ref + '. How much is it, and how do I pay?');
     open([
-      el('div', { class: 'order-big ok' }, [icon('check')]),
-      el('p', { class: 'shop-desc', text: 'Reservation received. We’ll confirm the price of the ' + p.name + ' with you on WhatsApp, then send you a payment link.' }),
-      el('p', { class: 'order-ref', text: 'Reservation ' + o.ref }),
+      receipt({
+        idLabel: 'RESERVATION', id: o.ref, amountText: 'POA', whenText: stamp(o.created_at),
+        payer: who, payLine: qty + ' × ' + p.name + (size ? ' · ' + size : ''), code: o.ref,
+        title: 'Reservation received', sub: 'We’ll confirm the price of the ' + p.name + ' with you on WhatsApp, then send you a payment link.'
+      }),
       el('a', { class: 'btn btn-primary btn-block', href: wa, target: '_blank', rel: 'noopener', text: 'Confirm on WhatsApp' }),
       el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: function () { close(); history.replaceState(null, '', '/shop'); } })
     ], 'Reservation received');
@@ -622,7 +652,11 @@
     var nodes;
     if (o.status === 'paid' || o.status === 'sent' || o.status === 'delivered') {
       bag = []; saveBag();
-      nodes = [el('div', { class: 'order-big ok' }, [icon('check')]), el('p', { class: 'shop-desc', text: tx('shop_thanks', 'Thank you! Your order is paid. We’ll deliver within 14 days.') }), ref, summary(o),
+      nodes = [receipt({
+        idLabel: 'ORDER ID', id: o.ref, amountText: money(o.total_cents), whenText: stamp(o.created_at),
+        payer: o.name, payLine: o.method_name || (o.pay_method === 'manual' ? 'Paid to the shop' : ''), code: o.ref,
+        title: 'Thank you!', sub: 'Your payment went through. We’ll deliver within 14 days.'
+      }), summary(o),
         el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: function () { close(); history.replaceState(null, '', '/shop'); } })];
       open(nodes, 'Payment received');
       return;
@@ -636,8 +670,12 @@
     }
     if (o.pay_method === 'manual') {
       bag = []; saveBag();
-      nodes = [el('div', { class: 'order-big ok' }, [icon('check')]), el('p', { class: 'shop-desc', text: 'Your order is in. To finish, pay ' + money(o.total_cents) + ' as shown below and use ' + o.ref + ' as the reference.' }),
-        o.manual ? el('div', { class: 'order-manual', text: o.manual }) : null, ref, summary(o),
+      nodes = [receipt({
+        idLabel: 'ORDER ID', id: o.ref, amountText: money(o.total_cents), whenText: stamp(o.created_at),
+        payer: o.name, payLine: 'Use ' + o.ref + ' as the reference', code: o.ref,
+        title: 'Order received', sub: 'To finish, pay ' + money(o.total_cents) + ' as shown below, using ' + o.ref + ' as the reference.'
+      }),
+        o.manual ? el('div', { class: 'order-manual', text: o.manual }) : null, summary(o),
         deliveryNote(' after payment.')];
       open(nodes, 'Order received');
       return;

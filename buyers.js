@@ -12,12 +12,25 @@ const crypto = require('crypto');
 const express = require('express');
 const auth = require('./auth');
 const security = require('./security');
+const { CONSENT_TEXT } = require('./contacts');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const COOKIE = 'rnb_buyer_id';
 const DAYS = 120;
 const FIELDS = 'id, email, name, phone, city, address, session_version, password_changed_at, last_login_at, created_at';
+
+// The same wording the "Get event updates" prompt uses.
+const NEWS_TEXT = CONSENT_TEXT;
+
+// Phone numbers are stored the same way contacts.js stores them, so an account
+// shows up as one person in the admin Contacts list (never two rows).
+function normalisePhone(v) {
+  let p = String(v || '').replace(/[\s()-]/g, '');
+  if (!p) return '';
+  if (/^\+?263/.test(p)) p = '0' + p.replace(/^\+?263/, '');
+  return p.slice(0, 30);
+}
 
 function sign(payload) {
   return crypto.createHmac('sha256', SESSION_SECRET).update('buyer.' + payload).digest('base64url');
@@ -84,16 +97,49 @@ module.exports = function buyers(app, d) {
     const e = failed.get(ip);
     if (!e || e.reset < now) failed.set(ip, { count: 1, reset: now + 15 * 60 * 1000 });
     else e.count += 1;
+    if (failed.size > 5000) failed.clear(); // keep memory bounded under load
   }
   async function guard(req, action) {
     const ip = clientIp(req);
     if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
-    if (tooMany(ip) || await security.limited('login', ip)) {
+    if (tooMany(ip) || await security.limited('account', ip)) {
       security.log('buyer_login_rate_limited', { ip });
       throw httpError(429, 'Too many attempts. Please try again in a few minutes.');
     }
     if (!await security.turnstile(req, action, { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
     return ip;
+  }
+
+  // Keep the admin Contacts list in step with accounts: a sign-up (and later a
+  // saved detail change) updates the same row a ticket buyer or shop order
+  // would have made, matched on phone or email. Consent is only recorded when
+  // the person ticked the box, exactly like the other forms.
+  async function logContact({ name, phone, email, consent }) {
+    const p = normalisePhone(phone);
+    const e = String(email || '').trim().toLowerCase();
+    if (!p && !e) return;
+    try {
+      const found = await pool.query(
+        `SELECT id FROM contacts WHERE (phone <> '' AND phone = $1) OR (email <> '' AND email = $2) LIMIT 1`, [p, e]);
+      if (found.rowCount) {
+        await pool.query(
+          `UPDATE contacts SET name = CASE WHEN $2 <> '' THEN $2 ELSE name END,
+             phone = COALESCE(NULLIF($3, ''), phone), email = COALESCE(NULLIF($4, ''), email),
+             consent = consent OR $5,
+             consent_text = CASE WHEN $5 THEN $6 ELSE consent_text END,
+             consent_at = CASE WHEN $5 THEN now() ELSE consent_at END,
+             seen = CASE WHEN $5 THEN false ELSE seen END
+           WHERE id = $1`, [found.rows[0].id, name, p, e, consent === true, NEWS_TEXT]);
+      } else {
+        await pool.query(
+          `INSERT INTO contacts (name, phone, email, source, interests, consent, consent_text, consent_at)
+           VALUES ($1, $2, $3, 'account', ARRAY[]::text[], $4, CASE WHEN $4 THEN $5 ELSE '' END, CASE WHEN $4 THEN now() END)`,
+          [name, p, e, consent === true, NEWS_TEXT]);
+      }
+    } catch (err) {
+      // The account is what the buyer asked for; Contacts is a bonus.
+      security.log('account_contact_failed', { message: String(err && err.message).slice(0, 120) });
+    }
   }
 
   app.post('/api/buyer/register', body, wrap(async (req, res) => {
@@ -120,7 +166,8 @@ module.exports = function buyers(app, d) {
       throw err;
     }
     setCookie(res, makeToken(buyer), DAYS * 86400);
-    security.log('buyer_register', { ip, buyer: buyer.id });
+    await logContact({ name, phone, email, consent: b.news === true });
+    security.log('buyer_register', { ip, buyer: buyer.id, news: b.news === true });
     res.status(201).json({ ok: true, account: accountView(buyer) });
   }));
 
@@ -203,6 +250,9 @@ module.exports = function buyers(app, d) {
     const r = await pool.query(
       `UPDATE buyers SET name = $2, phone = $3, city = $4, address = $5, email = $6 WHERE id = $1
        RETURNING ${FIELDS}`, [req.buyer.id, name, phone, city, address, email]);
+    // Keep the stored contact in step (name and number, never the marketing
+    // choice — that only changes when someone ticks the box).
+    await logContact({ name, phone, email, consent: false });
     res.json({ ok: true, account: accountView(r.rows[0]) });
   }));
 
@@ -231,6 +281,133 @@ module.exports = function buyers(app, d) {
       `SELECT ref, status, total_cents, items, pay_method, created_at, paid_at
          FROM orders WHERE buyer_id = $1 ORDER BY created_at DESC LIMIT 50`, [req.buyer.id]);
     res.json({ orders: rows });
+  }));
+
+  // ---------- the app (RNB-App) ----------
+  // The mobile app is a separate site, so it can never rely on the cookie set
+  // above (a cookie from one site is not sent by another). It signs in with the
+  // SAME email and password and is handed a signed token instead, which it
+  // sends back as "Authorization: Bearer ...". Nothing is read from a cookie, so
+  // (like GET /api/app) any site may call this, controlled through CORS. This is
+  // what makes an account the same one on the website and in the app, and keeps
+  // every account in Postgres so it scales past one device's storage.
+  function appCors(req, res, next) {
+    res.set({
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Max-Age': '86400',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    });
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    next();
+  }
+  function readBearer(req) {
+    const m = /^Bearer\s+(.+)$/i.exec(String(req.get('authorization') || ''));
+    return m ? m[1].trim() : '';
+  }
+  // The app cannot show a Turnstile widget, so these routes lean on the shared
+  // account rate limit and the per-account password lockout (below) instead.
+  async function appLimited(ip) {
+    if (tooMany(ip) || await security.limited('account', ip)) {
+      security.log('app_account_rate_limited', { ip });
+      throw httpError(429, 'Too many attempts. Please try again in a few minutes.');
+    }
+  }
+  for (const p of ['/api/app/register', '/api/app/login', '/api/app/me', '/api/app/contact']) {
+    app.options(p, appCors);
+  }
+
+  app.post('/api/app/register', appCors, body, wrap(async (req, res) => {
+    const b = req.body || {};
+    if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true }); // honeypot
+    const ip = clientIp(req);
+    await appLimited(ip);
+    const email = auth.normaliseEmail(b.email);
+    if (!auth.validEmail(email)) throw httpError(400, 'Please enter a valid email address.');
+    const password = String(b.password || '').slice(0, 1000);
+    const problem = auth.passwordProblem(password, email);
+    if (problem) throw httpError(400, problem);
+    const name = cleanText(b.name, 120, 'Your name');
+    const phone = cleanText(b.phone, 30, 'Phone');
+    const taken = await pool.query('SELECT 1 FROM buyers WHERE email = $1', [email]);
+    if (taken.rowCount) throw httpError(400, 'An account already uses that email. Please log in instead.');
+    let buyer;
+    try {
+      const ins = await pool.query(
+        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at) VALUES ($1, $2, $3, $4, now())
+         RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password)]);
+      buyer = ins.rows[0];
+    } catch (err) {
+      if (/duplicate key/i.test(err.message)) throw httpError(400, 'An account already uses that email. Please log in instead.');
+      throw err;
+    }
+    await logContact({ name, phone, email, consent: b.news === true });
+    security.log('app_register', { ip, buyer: buyer.id, news: b.news === true });
+    res.status(201).json({ ok: true, token: makeToken(buyer), account: accountView(buyer) });
+  }));
+
+  app.post('/api/app/login', appCors, body, wrap(async (req, res) => {
+    const b = req.body || {};
+    if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true });
+    const ip = clientIp(req);
+    await appLimited(ip);
+    const email = auth.normaliseEmail(b.email);
+    const password = String(b.password || '').slice(0, 1000);
+    const { rows } = await pool.query('SELECT * FROM buyers WHERE email = $1', [email]);
+    const buyer = rows[0];
+    if (buyer && buyer.locked_until && new Date(buyer.locked_until) > new Date()) {
+      security.log('app_login_locked', { ip, buyer: buyer.id });
+      throw httpError(429, 'Too many wrong passwords. Please try again in a few minutes.');
+    }
+    const ok = await auth.verifyPassword(password, buyer && buyer.password_hash);
+    if (!buyer || !ok) {
+      recordFailure(ip);
+      if (buyer) {
+        const fails = (buyer.failed_logins || 0) + 1;
+        const lock = fails % 5 === 0 ? Math.min(60, 15 * 2 ** (Math.floor(fails / 5) - 1)) : 0;
+        await pool.query(
+          `UPDATE buyers SET failed_logins = failed_logins + 1,
+             locked_until = CASE WHEN $2 > 0 THEN now() + make_interval(mins => $2) ELSE locked_until END
+           WHERE id = $1`, [buyer.id, lock]);
+      }
+      security.log('app_login_failed', { ip, known: !!buyer });
+      throw httpError(401, 'Wrong email or password.');
+    }
+    failed.delete(ip);
+    await pool.query('UPDATE buyers SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [buyer.id]);
+    await logContact({ name: buyer.name, phone: buyer.phone, email: buyer.email, consent: false });
+    security.log('app_login_ok', { ip, buyer: buyer.id });
+    res.json({ ok: true, token: makeToken(buyer), account: accountView(buyer) });
+  }));
+
+  // Is this token still good? Used when the app opens, the way the website asks
+  // GET /api/buyer.
+  app.get('/api/app/me', appCors, wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const sess = readToken(readBearer(req));
+    if (!sess) return res.json({ loggedIn: false, account: null });
+    const { rows } = await pool.query(`SELECT ${FIELDS} FROM buyers WHERE id = $1`, [sess.id]);
+    const buyer = rows[0];
+    if (!buyer || buyer.session_version !== sess.version) return res.json({ loggedIn: false, account: null });
+    res.json({ loggedIn: true, account: accountView(buyer) });
+  }));
+
+  // Phone and social sign-ins have no password to check, but their details still
+  // belong in the same Contacts list the website writes to.
+  app.post('/api/app/contact', appCors, body, wrap(async (req, res) => {
+    const b = req.body || {};
+    if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true });
+    const ip = clientIp(req);
+    if (await security.limited('forms', ip)) throw httpError(429, 'Thanks! You have already signed up from this device.');
+    const name = cleanText(b.name, 120, 'Your name');
+    if (!name) throw httpError(400, 'Please add your name.');
+    const phone = cleanText(b.phone, 30, 'Phone');
+    const email = auth.normaliseEmail(b.email);
+    if (!phone && !email) return res.json({ ok: true });
+    await logContact({ name, phone, email, consent: b.news === true });
+    security.log('app_contact', { ip, news: b.news === true });
+    res.json({ ok: true });
   }));
 
   return { currentBuyer, knownBrowser };
