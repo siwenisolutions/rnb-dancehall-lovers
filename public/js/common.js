@@ -330,6 +330,7 @@
     return ticketActions({ url: ev.ticket_url, tablesUrl: ev.tables_url, eventId: ev.id, title: ev.title,
       when: ev.starts_at ? fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at) : '',
       dateLine: ev.starts_at ? fmtLong(ev.starts_at) : '', venue: ev.venue || '',
+      tiers: ev.tiers || null,
       ticketText: ticketText, detail: true }, cls);
   }
 
@@ -595,26 +596,13 @@
     try { return new Intl.DateTimeFormat('en-GB', { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Harare' }).format(new Date(iso)); } catch (e) { return ''; }
   }
 
-  // ---------- One quick step before the ticket site ----------
-  // Tickets are sold on Megaticket, which keeps the buyer's details to itself.
-  // So the first time someone taps a ticket link on this phone, we ask for
-  // their name and WhatsApp number (needed) and, as a separate unticked
-  // choice, whether they want event news. Then they go straight on.
+  // ---------- Opening the ticket site ----------
+  // Tickets are sold on Megaticket and the other ticket sites. A link to one of
+  // them opens in a window on this site so the buyer never has to leave; a link
+  // to any other site opens as usual. Paying on this site's own checkout is the
+  // "Pay" button (the paywall further down).
   var TK_KEY = 'rnb-ticket-buyer';
   var TICKET_HOSTS = /megaticket|quicket|computicket|webtickets|tixafrica|eventbrite|howler|sahwigate|ticketpro|ticketbox/i;
-  function tkSaved() { try { return JSON.parse(localStorage.getItem(TK_KEY) || 'null'); } catch (e) { return null; } }
-  // Remembered for good: the server sets a long-lived cookie the first time details
-  // are given, so a returning buyer is never asked again, even after this browser
-  // clears its page storage. A signed-in account counts the same way: their details
-  // are kept on the account, so there is nothing to ask for.
-  var buyerAccount = null;
-  if (!EDIT && !/^\/admin/.test(location.pathname) && !tkSaved()) {
-    fetch('/api/buyer', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (!j) return;
-      buyerAccount = j.account || null;
-      if (j.known || j.loggedIn) { try { localStorage.setItem(TK_KEY, JSON.stringify({ name: (j.account && j.account.name) || '', at: Date.now(), via: 'account' })); } catch (e) { /* private mode */ } }
-    }).catch(function () {});
-  }
   function isTicketLink(a) {
     if (!a || !a.href || a.hasAttribute('data-no-gate')) return false;
     if (a.hasAttribute('data-ticket')) return true;
@@ -629,79 +617,9 @@
     if (/^\+?263/.test(p)) p = '0' + p.replace(/^\+?263/, '');
     return /^07\d{8}$/.test(p) || /^\+\d{8,15}$/.test(p);
   }
-  var tkOpen = false;
   var sitePhone = '077 167 4200';
-  function openTicketStep(href) {
-    if (tkOpen) return;
-    if (tkSaved() || buyerAccount) return openReady(href);
-    tkOpen = true;
-    var host = '';
-    try { host = new URL(href).host.replace(/^www\./, ''); } catch (e) { /* keep empty */ }
-    var siteLabel = /megaticket/i.test(host) ? 'Megaticket' : host || 'the ticket site';
-    var msg = el('p', { class: 'upd-msg', role: 'status' });
-    function field(label, input, hint) {
-      return el('label', { class: 'tk-field' }, [el('span', { class: 'tk-label' }, [label, hint ? el('small', { text: hint }) : null]), input]);
-    }
-    var name = el('input', { type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
-    var phone = el('input', { type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
-    var email = el('input', { type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
-    var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
-    var news = el('input', { type: 'checkbox', name: 'news' });
-    var send = el('button', { type: 'submit', class: 'btn btn-primary btn-block tk-go', text: 'Continue to tickets →' });
-    var bg = el('div', { class: 'tk-bg' });
-    function close() {
-      wrapEl.classList.remove('show');
-      document.body.style.overflow = '';
-      document.removeEventListener('keydown', onKey);
-      setTimeout(function () { wrapEl.remove(); tkOpen = false; }, 220);
-    }
-    function onKey(e) { if (e.key === 'Escape') close(); }
-    var tsBox = el('div', { class: 'ts-box' });
-    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
-    var form = el('form', { class: 'upd-form tk-form', novalidate: true }, [
-      field('Your name', name),
-      field('WhatsApp number', phone),
-      field('Email', email, 'optional'),
-      trap, tsBox,
-      el('label', { class: 'upd-consent tk-news' }, [news, el('span', { text: 'Also send me news about future events, ticket drops and merch. I can ask you to stop at any time.' })]),
-      msg, send,
-      el('p', { class: 'tk-small' }, ['You’ll finish buying on ' + siteLabel + '. We use your details as our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), ' explains.'])
-    ]);
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      msg.textContent = '';
-      if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
-      if (!phoneOk(phone.value)) { msg.textContent = 'Please type a valid WhatsApp number, e.g. 0771 234 567.'; phone.focus(); return; }
-      if (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { msg.textContent = 'Please check your email address, or leave it empty.'; email.focus(); return; }
-      // The bot check's token if it has finished: the ticket tab has to open
-      // straight from the tap, so this form never waits for it.
-      var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: news.checked, source: 'tickets', page: location.pathname, turnstile: check ? check.now() : '' };
-      // Saved in the background; the buyer never waits for it and is never stopped by it.
-      try { fetch('/api/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (err) { /* old browser */ }
-      try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
-      if (news.checked) setUpd({ done: Date.now() });
-      close();
-      if (isTicketSite(href)) setTimeout(function () { openTicketWindow(href); }, 240);
-      else goTo(href);
-    });
-    var box = el('div', { class: 'tk-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tkTitle' }, [
-      el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }),
-      el('div', { class: 'tk-eq', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i'), el('i')]),
-      el('p', { class: 'upd-kicker', text: 'One quick step' }),
-      el('h3', { id: 'tkTitle', class: 'display', text: 'Before your tickets' }),
-      el('p', { class: 'upd-sub', text: 'Tell us who’s coming, so we can send entry details and any changes to the event to your WhatsApp. You’ll only be asked once.' }),
-      form
-    ]);
-    var wrapEl = el('div', { class: 'tk-wrap' }, [bg, box]);
-    bg.addEventListener('click', close);
-    document.addEventListener('keydown', onKey);
-    document.body.appendChild(wrapEl);
-    document.body.style.overflow = 'hidden';
-    requestAnimationFrame(function () { wrapEl.classList.add('show'); });
-    setTimeout(function () { name.focus({ preventScroll: true }); }, 60);
-  }
 
-  // Details already given on this phone: straight to the tickets.
+  // A ticket link goes straight to the ticket window (no details form first).
   function openReady(href) {
     if (isTicketSite(href)) openTicketWindow(href);
     else goTo(href);
@@ -840,23 +758,45 @@
     return out;
   }
 
-  // ---------- "Pay now": our own ticket paywall ----------
-  // Tapping "Pay now" keeps the buyer on this website instead of sending them
-  // to the ticket site. They choose how many tickets, give their name and
-  // WhatsApp number, then see how to pay. Live card/mobile-money ticket
-  // payments aren't switched on here yet, so the last step hands over to
-  // WhatsApp to confirm — it never says a payment went through by itself.
+  // ---------- "Pay": our own ticket checkout ----------
+  // Tapping "Pay" keeps the buyer on this website instead of sending them to
+  // the ticket site: an order summary, how they want to pay (EcoCash, O'mari,
+  // InnBucks, OneMoney, ZimSwitch or Visa / Mastercard) and their details, then
+  // a Thank-you slip in the same style as the app's. Ticket money is collected
+  // by our ticket partner, so the last step confirms on WhatsApp — it never
+  // says a payment went through by itself.
   var pwOpen = false, payCfg = null;
+  // Real brand artwork, the same files the app ships (public/pay/*). OneMoney
+  // has no official artwork, so it shows as letters.
+  var PAY_LOGOS = { ecocash: ['/pay/ecocash.svg'], innbucks: ['/pay/innbucks.svg'], omari: ['/pay/omari.webp'], zimswitch: ['/pay/zimswitch.svg'], card: ['/pay/visa.svg', '/pay/mastercard.webp'], onemoney: [] };
+  var PAY_METHODS = [
+    { id: 'ecocash', name: 'EcoCash', kind: 'mobile', hint: 'Approve the prompt on your phone' },
+    { id: 'onemoney', name: 'OneMoney', kind: 'mobile', hint: 'Approve the prompt on your phone' },
+    { id: 'innbucks', name: 'InnBucks', kind: 'mobile', hint: 'Get a code in the InnBucks app' },
+    { id: 'omari', name: "O'mari", kind: 'mobile', hint: 'Approve the prompt on your phone' },
+    { id: 'zimswitch', name: 'ZimSwitch', kind: 'card', hint: 'Enter your card details' },
+    { id: 'card', name: 'Visa / Mastercard', kind: 'card', hint: 'Enter your card details' }
+  ];
+  function payIcon(id) {
+    var b = el('span', { class: 'ck-badge', 'aria-hidden': 'true' });
+    var files = PAY_LOGOS[id] || [];
+    if (files.length) files.forEach(function (f) { b.appendChild(el('img', { src: f, alt: '', loading: 'lazy', decoding: 'async' })); });
+    else b.appendChild(el('span', { class: 'bx', text: id === 'onemoney' ? '1M' : id.slice(0, 2).toUpperCase() }));
+    return b;
+  }
+  function checkIc() {
+    var s = el('span', { class: 'ic', 'aria-hidden': 'true' });
+    s.innerHTML = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+    return s;
+  }
   function loadPayCfg() {
     if (payCfg) return Promise.resolve(payCfg);
     function json(path) { return fetch(path, { headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
-    // The shop knows which payment methods are set up; the settings carry the
-    // business WhatsApp number to confirm the payment on.
+    // The shop carries the payment methods the site offers; the settings carry
+    // the business WhatsApp number to confirm the payment on.
     return Promise.all([json('/api/shop'), json('/api/settings')]).then(function (res) {
-      payCfg = {
-        methods: ((res[0] || {}).methods || []).map(function (m) { return m && m.name ? m.name : m; }).filter(Boolean),
-        phone: (res[1] || {}).phone || sitePhone
-      };
+      var list = ((res[0] || {}).pay_methods || []).filter(function (m) { return m && m.id && m.name; });
+      payCfg = { methods: list.length ? list : PAY_METHODS, phone: (res[1] || {}).phone || sitePhone };
       return payCfg;
     });
   }
@@ -868,23 +808,21 @@
     pwOpen = true;
     o = o || {};
     var when = o.dateLine || o.when || '';
-    var where = [o.title, when, o.venue].filter(Boolean).join(' · ');
-    var msg = el('p', { class: 'upd-msg', role: 'status' });
-    var qty = 1;
-    var qtyText = el('span', { class: 'qty-n', text: '1' });
-    function setQty(n) { qty = Math.max(1, Math.min(20, n)); qtyText.textContent = String(qty); }
-    function field(label, input, hint) {
-      return el('label', { class: 'tk-field' }, [el('span', { class: 'tk-label' }, [label, hint ? el('small', { text: hint }) : null]), input]);
+    var qty = 1, method = 'ecocash';
+    // A price for the tickets when one is known (the event page sends the
+    // Megaticket tiers); otherwise the amount shows as a dash.
+    var priceNum = 0, cur = 'USD';
+    if (o.tiers && o.tiers.length) {
+      var t0 = o.tiers.filter(function (x) { return x && !x.sold_out && isFinite(Number(x.price)); })[0] || o.tiers[0];
+      if (t0) { priceNum = Number(t0.price) || 0; cur = t0.currency || 'USD'; }
     }
-    var name = el('input', { type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
-    var phone = el('input', { type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
-    var email = el('input', { type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
-    var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
-    var send = el('button', { type: 'submit', class: 'btn btn-primary btn-block tk-go', text: 'Continue to payment →' });
-    var tsBox = el('div', { class: 'ts-box' });
-    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
+    function money(n) {
+      var v = Number(n) || 0;
+      return (cur === 'USD' ? '$' : cur === 'ZAR' ? 'R' : cur === 'GBP' ? '£' : '') + (v % 1 ? v.toFixed(2) : String(v));
+    }
+    var msg = el('p', { class: 'upd-msg', role: 'status' });
     var bg = el('div', { class: 'tk-bg' });
-    var box = el('div', { class: 'tk-box', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pwTitle' });
+    var box = el('div', { class: 'tk-box tk-box-ck', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pwTitle' });
     var wrapEl = el('div', { class: 'tk-wrap' }, [bg, box]);
     function xBtn() { return el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }); }
     function close() {
@@ -894,30 +832,6 @@
       setTimeout(function () { wrapEl.remove(); pwOpen = false; }, 220);
     }
     function onKey(e) { if (e.key === 'Escape') close(); }
-    var form = el('form', { class: 'upd-form tk-form', novalidate: true }, [
-      el('div', { class: 'pw-row' }, [el('b', { text: 'How many tickets?' }),
-        el('div', { class: 'shop-qty' }, [
-          el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { setQty(qty - 1); } }), qtyText,
-          el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { setQty(qty + 1); } })
-        ])]),
-      field('Your name', name),
-      field('WhatsApp number', phone),
-      field('Email', email, 'optional'),
-      trap, tsBox, msg, send,
-      el('p', { class: 'tk-small' }, ['We use your details to arrange your tickets, as our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), ' explains.'])
-    ]);
-    function intro() {
-      box.textContent = '';
-      box.appendChild(xBtn());
-      box.appendChild(el('div', { class: 'tk-eq', 'aria-hidden': 'true' }, [el('i'), el('i'), el('i'), el('i'), el('i')]));
-      box.appendChild(el('p', { class: 'upd-kicker', text: 'Tickets · pay on this site' }));
-      box.appendChild(el('h3', { id: 'pwTitle', class: 'display', text: o.title || t('site_name') }));
-      if (where) box.appendChild(el('p', { class: 'upd-sub', text: where }));
-      box.appendChild(form);
-    }
-    // The last step: the ticket slip plus how to finish paying. Ticket money is
-    // collected by our ticket partner, so this step hands over to WhatsApp and
-    // never claims a payment went through on its own.
     function stamp() {
       try {
         return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
@@ -929,60 +843,155 @@
       for (var i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0;
       return String(h % 100000000).padStart(8, '0') + String(Date.now() % 1000).padStart(3, '0');
     }
-    function payStep(cfg) {
-      var id = ticketRef();
-      var text = 'Hi! I’d like to pay for ' + qty + (qty === 1 ? ' ticket' : ' tickets') + ' to ' + (o.title || 'your event') + (when ? ' on ' + when : '') + '. My name is ' + name.value.trim() + '. My ticket ID is ' + id + '.';
+    function fieldEl(label, input) { return el('label', { class: 'ck-field' }, [el('span', { text: label }), input]); }
+    // The checkout: order summary and payment method on the left, how you pay
+    // and your details on the right, one black Pay button — as in the design.
+    function checkout(cfg) {
+      var name = el('input', { class: 'ck-input', type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
+      var phone = el('input', { class: 'ck-input', type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
+      var email = el('input', { class: 'ck-input', type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
+      var cardNo = el('input', { class: 'ck-input', inputmode: 'numeric', autocomplete: 'cc-number', placeholder: '1234 5678 9012 3456', maxlength: '23' });
+      var cardExp = el('input', { class: 'ck-input', inputmode: 'numeric', autocomplete: 'cc-exp', placeholder: 'MM / YY', maxlength: '7' });
+      var cardCvc = el('input', { class: 'ck-input', inputmode: 'numeric', autocomplete: 'cc-csc', placeholder: 'CVC', maxlength: '4' });
+      var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
+      var tsBox = el('div', { class: 'ts-box' });
+      var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
+      var methods = cfg.methods || PAY_METHODS;
+      if (!methods.filter(function (m) { return m.id === method; }).length) method = methods[0] ? methods[0].id : 'ecocash';
+      function methodOf(id) { return methods.filter(function (m) { return m.id === id; })[0] || {}; }
+      var payTitle = el('h3', { id: 'pwTitle', class: 'ck-h' });
+      var paySub = el('p', { class: 'ck-sub' });
+      var fields = el('div', { class: 'ck-fields' });
+      var payBtn = el('button', { type: 'submit', class: 'btn btn-dark btn-block ck-go' });
+      var qtyN = el('span', { class: 'qty-n', text: '1' });
+      var lines = el('div', { class: 'co-lines' });
+      var totalVal = el('b');
+      function refresh() {
+        qtyN.textContent = String(qty);
+        lines.textContent = '';
+        lines.appendChild(el('div', { class: 'co-line' }, [
+          el('span', { class: 'co-line-name', text: o.title || t('site_name') }),
+          el('b', { text: qty + (qty === 1 ? ' ticket' : ' tickets') })
+        ]));
+        var total = priceNum ? money(priceNum * qty) : (o.priceText || '');
+        totalVal.textContent = total || '—';
+        payBtn.textContent = total ? 'Pay ' + total : 'Pay';
+      }
+      function buildFields() {
+        var m = methodOf(method);
+        payTitle.textContent = m.kind === 'card' ? 'Pay with card' : 'Pay with ' + (m.name || 'mobile money');
+        paySub.textContent = m.kind === 'card'
+          ? 'Enter your card details to complete your tickets.'
+          : 'You approve the payment on your phone when the prompt arrives.';
+        fields.textContent = '';
+        if (m.kind === 'card') {
+          fields.appendChild(fieldEl('Card number', cardNo));
+          fields.appendChild(el('div', { class: 'ck-two' }, [fieldEl('Expiry date', cardExp), fieldEl('CVC', cardCvc)]));
+        }
+      }
+      var opts = el('div', { class: 'ck-methods', role: 'radiogroup', 'aria-label': 'Payment method' });
+      function select(id) {
+        method = id;
+        Array.prototype.forEach.call(opts.children, function (x) { x.setAttribute('aria-checked', x.getAttribute('data-m') === id ? 'true' : 'false'); });
+        buildFields();
+      }
+      methods.forEach(function (m) {
+        var b = el('button', { type: 'button', role: 'radio', class: 'ck-method', 'data-m': m.id, 'aria-checked': m.id === method ? 'true' : 'false' }, [
+          payIcon(m.id),
+          el('span', { class: 'ck-mtxt' }, [el('b', { text: m.name }), el('small', { text: m.hint || 'Pay securely online' })]),
+          el('span', { class: 'ck-tick', 'aria-hidden': 'true' })
+        ]);
+        b.addEventListener('click', function () { select(m.id); });
+        opts.appendChild(b);
+      });
+      var left = el('div', { class: 'ck-left' }, [
+        el('h3', { class: 'ck-h', text: 'Order summary' }),
+        el('p', { class: 'ck-sub', text: [when, o.venue].filter(Boolean).join(' · ') || (o.title || t('site_name')) }),
+        el('div', { class: 'ck-qty' }, [el('b', { text: 'How many tickets?' }),
+          el('div', { class: 'shop-qty' }, [
+            el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { qty = Math.max(1, Math.min(20, qty - 1)); refresh(); } }), qtyN,
+            el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { qty = Math.min(20, qty + 1); refresh(); } })
+          ])]),
+        lines,
+        el('div', { class: 'co-total' }, [el('span', { text: 'Total' }), totalVal]),
+        el('h3', { class: 'ck-h ck-h-gap', text: 'Payment method' }),
+        opts
+      ]);
+      var form = el('form', { class: 'ck-main', novalidate: true }, [
+        payTitle, paySub, fields,
+        fieldEl('Your name', name),
+        fieldEl('WhatsApp number', phone),
+        fieldEl('Email (optional)', email),
+        trap, tsBox, msg,
+        el('p', { class: 'ck-note' }, [checkIc(), el('span', { text: 'You are charged only once our team confirms your payment.' })]),
+        payBtn,
+        el('p', { class: 'ck-secure' }, ['Your details are used only for these tickets. See our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.'])
+      ]);
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        msg.textContent = '';
+        if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
+        if (!phoneOk(phone.value)) { msg.textContent = 'Please type a valid WhatsApp number, e.g. 0771 234 567.'; phone.focus(); return; }
+        if (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { msg.textContent = 'Please check your email address, or leave it empty.'; email.focus(); return; }
+        var m = methodOf(method);
+        if (m.kind === 'card') {
+          if (cardNo.value.replace(/\D/g, '').length < 12) { msg.textContent = 'Please type your card number.'; cardNo.focus(); return; }
+          if (!/^\d{2}\s?\/\s?\d{2}$/.test(cardExp.value.trim())) { msg.textContent = 'Please add the expiry date, e.g. 09 / 26.'; cardExp.focus(); return; }
+          if (cardCvc.value.replace(/\D/g, '').length < 3) { msg.textContent = 'Please add the CVC.'; cardCvc.focus(); return; }
+        }
+        payBtn.disabled = true; payBtn.textContent = 'Working…';
+        // Saved in the background; the buyer never waits for it and is never stopped by it.
+        var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: false, source: 'tickets', page: location.pathname, turnstile: check ? check.now() : '' };
+        try { fetch('/api/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (err) { /* old browser */ }
+        try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
+        done(m, cfg, name.value.trim(), phone.value.trim(), cardNo.value.replace(/\D/g, '').slice(-4));
+      });
+      refresh();
+      buildFields();
       box.textContent = '';
+      box.classList.remove('tk-box-wide');
+      box.appendChild(xBtn());
+      box.appendChild(el('div', { class: 'ck ck-tix' }, [left, form]));
+      setTimeout(function () { name.focus({ preventScroll: true }); }, 40);
+    }
+    // The Thank-you slip, in the same style as the app's ticket receipt.
+    function done(m, cfg, buyerName, buyerPhone, last4) {
+      var id = ticketRef();
+      var amount = priceNum ? money(priceNum * qty) : (o.priceText || '');
+      var text = 'Hi! I’d like to pay for ' + qty + (qty === 1 ? ' ticket' : ' tickets') + ' to ' + (o.title || 'your event') + (when ? ' on ' + when : '') + ' by ' + (m.name || 'mobile money') + '. My name is ' + buyerName + '. My ticket ID is ' + id + '.';
+      box.textContent = '';
+      box.classList.remove('tk-box-ck');
       box.classList.add('tk-box-wide');
       box.appendChild(xBtn());
-      box.appendChild(el('p', { class: 'upd-kicker', text: 'Tickets · pay on this site' }));
-      box.appendChild(el('h3', { id: 'pwTitle', class: 'display', text: o.title || t('site_name') }));
-      if (where) box.appendChild(el('p', { class: 'upd-sub', text: where }));
-      box.appendChild(R.receipt({
+      box.appendChild(receipt({
         idLabel: 'TICKET ID', id: id,
-        amountText: o.priceText || '',
+        amountText: amount,
         whenText: stamp(),
-        payer: name.value.trim(),
-        payLine: phone.value.trim(),
+        payer: buyerName,
+        payLine: m.kind === 'card' ? '•••• ' + (last4 || '••••') : buyerPhone,
         code: id,
         title: 'Thank you!',
-        sub: 'Your ticket request is in — finish on WhatsApp and your entry comes to you.'
+        sub: 'Your ticket has been issued successfully'
       }));
-      if (cfg.methods.length) box.appendChild(el('div', { class: 'pw-methods' }, cfg.methods.map(function (m) { return el('span', { class: 'pw-method', text: m }); })));
-      box.appendChild(el('p', { class: 'pw-note', text: 'Nothing has been charged here. Tap below and we’ll confirm your payment and send your entry on WhatsApp.' }));
-      var go = el('a', { class: 'btn btn-primary btn-block', href: waLink(cfg.phone, text), target: '_blank', rel: 'noopener', text: 'Confirm on WhatsApp' });
+      box.appendChild(el('p', { class: 'pw-note', text: 'Tap below to confirm your ' + (m.name || 'mobile money') + ' payment and we’ll send your entry on WhatsApp.' }));
+      var go = el('a', { class: 'btn btn-dark btn-block', href: waLink(cfg.phone, text), target: '_blank', rel: 'noopener', text: 'Confirm on WhatsApp' });
       box.appendChild(go);
       box.appendChild(el('p', { class: 'pw-ref', text: 'Keep ticket ID ' + id + '. Quote it if you contact us about these tickets.' }));
       box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: close }));
       setTimeout(function () { go.focus({ preventScroll: true }); }, 40);
     }
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      msg.textContent = '';
-      if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
-      if (!phoneOk(phone.value)) { msg.textContent = 'Please type a valid WhatsApp number, e.g. 0771 234 567.'; phone.focus(); return; }
-      if (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { msg.textContent = 'Please check your email address, or leave it empty.'; email.focus(); return; }
-      send.disabled = true; send.textContent = 'Working…';
-      // Saved in the background, the same way the ticket step does; the buyer
-      // never waits for it and is never stopped by it.
-      var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: false, source: 'tickets', page: location.pathname, turnstile: check ? check.now() : '' };
-      try { fetch('/api/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (err) { /* old browser */ }
-      try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
-      loadPayCfg().then(payStep, function () { payStep({ methods: [], phone: sitePhone }); });
-    });
-    intro();
+    loadPayCfg().then(checkout, function () { checkout({ methods: PAY_METHODS, phone: sitePhone }); });
     bg.addEventListener('click', close);
     document.addEventListener('keydown', onKey);
     document.body.appendChild(wrapEl);
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(function () { wrapEl.classList.add('show'); });
-    setTimeout(function () { name.focus({ preventScroll: true }); }, 60);
   }
-  // Opened from a shared link: show the ticket step for that event straight away.
+  // Opened from a shared link: go straight to that event's tickets.
   function ticketIntent(href) {
     if (!href || EDIT) return;
     if (!/[?&]tickets=/.test(location.search)) return;
-    setTimeout(function () { openTicketStep(href); }, 400);
+    setTimeout(function () { openReady(href); }, 400);
   }
 
   if (!EDIT && !/^\/admin/.test(location.pathname)) {
@@ -990,9 +999,9 @@
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target.closest && e.target.closest('a[href]');
       if (!isTicketLink(a)) return;
-      if (tkSaved() && !isTicketSite(a.href)) return; // another site: opens in a new tab as usual
+      if (!isTicketSite(a.href)) return; // another site opens in a new tab as usual
       e.preventDefault();
-      openTicketStep(a.href);
+      openTicketWindow(a.href);
     });
   }
 

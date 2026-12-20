@@ -7,6 +7,7 @@
 
   R.api('/api/events/' + encodeURIComponent(id)).then(function (data) {
     var ev = data.event;
+    ev.tiers = data.tiers; // ticket types, so "Pay" shows the real amount
     document.title = ev.title + ' — ' + R.t('site_name');
     var poster = R.flyerStrip(ev, false);
     detail.textContent = '';

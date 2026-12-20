@@ -358,6 +358,11 @@ async function ticketsOnSale(settings) {
       ...placeOf(settings[`ticket${n}_subtitle`], settings[`ticket${n}_title`]),
     });
   }
+  // Ticket types for the events on sale, so the "Pay" checkout shows a real
+  // amount (the same Megaticket pages the app reads; cached for 20 minutes).
+  await Promise.all(out.filter((t) => t.kind === 'event' && /megaticket\.africa/i.test(t.url)).slice(0, TICKETS_MAX).map(async (t) => {
+    t.tiers = await megaticket.ticketTiers(t.url);
+  }));
   return out.sort((a, b) => a.sort - b.sort).slice(0, TICKETS_MAX).map(({ sort, ...t }) => t);
 }
 
@@ -653,7 +658,7 @@ app.get('/api/events/:id', wrap(async (req, res) => {
     "SELECT id, caption, width, height FROM media WHERE event_id = $1 AND category <> 'flyer' AND slot IS DISTINCT FROM 'poster' ORDER BY created_at DESC, id DESC",
     [id]
   );
-  res.json({ event: ev.rows[0], photos: photos.rows });
+  res.json({ event: ev.rows[0], photos: photos.rows, tiers: ev.rows[0].ticket_url ? await megaticket.ticketTiers(ev.rows[0].ticket_url) : null });
 }));
 
 app.get('/api/photos', wrap(async (req, res) => {

@@ -17,6 +17,17 @@ const security = require('./security');
 
 const PAYNOW_INIT = process.env.PAYNOW_INIT_URL || 'https://www.paynow.co.zw/interface/remotetransaction';
 const METHODS = { ecocash: 'EcoCash', innbucks: 'InnBucks' };
+// The ways a ticket buyer can pay on the site's own checkout. This list mirrors
+// the app (RNB-App public/js/pay.js) so both show the same choices; METHODS
+// above is only about what Paynow collects for the merch shop.
+const PAY_METHODS = [
+  { id: 'ecocash', name: 'EcoCash', kind: 'mobile', hint: 'Approve the prompt on your phone' },
+  { id: 'onemoney', name: 'OneMoney', kind: 'mobile', hint: 'Approve the prompt on your phone' },
+  { id: 'innbucks', name: 'InnBucks', kind: 'mobile', hint: 'Get a code in the InnBucks app' },
+  { id: 'omari', name: "O'mari", kind: 'mobile', hint: 'Approve the prompt on your phone' },
+  { id: 'zimswitch', name: 'ZimSwitch', kind: 'card', hint: 'Enter your card details' },
+  { id: 'card', name: 'Visa / Mastercard', kind: 'card', hint: 'Enter your card details' },
+];
 const STATUSES = ['pending', 'paid', 'failed', 'cancelled', 'sent', 'delivered'];
 const MAX_LINES = 10;
 const MAX_QTY = 20;
@@ -200,6 +211,7 @@ module.exports = function shop(app, admin, d) {
       products: rows.map(publicProduct),
       categories: CATEGORIES,
       methods: s.methods.map((m) => ({ id: m, name: METHODS[m] })),
+      pay_methods: PAY_METHODS,
       online: paynowOn(s),
     });
   }));

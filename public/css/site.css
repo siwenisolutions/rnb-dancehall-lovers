@@ -1320,6 +1320,30 @@ body:has(.shop-sheet.wide) header{background:#fff}
   .ck-left{position:sticky; top:8px}
 }
 
+/* ---------- Ticket checkout: the "Pay with card" design, opened by "Pay" ---------- */
+/* Same two-column checkout as the shop, sized to sit inside the ticket box. */
+.tk-box.tk-box-ck{width:min(920px,100%); padding:28px 26px 24px;}
+.ck-tix{gap:24px}
+.ck-tix .ck-left{background:var(--bg-soft); border-color:transparent; border-radius:18px}
+.ck-qty{display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--line); padding-top:14px; margin-top:2px}
+.ck-qty > b{font-size:14px}
+.ck-fields{display:flex; flex-direction:column; gap:14px; margin-top:16px}
+.ck-field{display:grid; gap:6px}
+.ck-field > span{font-size:13px; font-weight:700}
+.ck-input{width:100%; font:inherit; font-size:14px; color:var(--text); background:#fff; border:1.5px solid var(--line); border-radius:12px; padding:12px 14px; transition:border-color .15s, box-shadow .15s;}
+.ck-input::placeholder{color:#a3a09a}
+.ck-input:focus{outline:none; border-color:var(--text); box-shadow:0 0 0 3px rgba(20,18,16,.08)}
+.ck-two{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+/* Payment method badges show the real brand artwork (one image, or two for cards). */
+.ck-badge{display:flex; align-items:center; justify-content:center; gap:3px; width:auto; min-width:38px; height:34px; padding:0 5px; overflow:hidden;}
+.ck-badge img{width:auto; height:20px; max-width:30px; object-fit:contain;}
+.ck-badge .bx{font-size:12px; font-weight:800; color:var(--muted); letter-spacing:.02em;}
+.ck-method[aria-checked="true"] .ck-badge{background:rgba(255,255,255,.92);}
+.ck-method[aria-checked="true"] .ck-badge .bx{color:var(--text);}
+@media(max-width:759px){
+  .ck-tix .ck-left{position:static}
+}
+
 /* ---------- Receipt (tickets and shop orders), after the reference design ---------- */
 .rc{position:relative; width:100%; max-width:400px; margin:6px auto 14px; background:#fff; border:1px solid var(--line); border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(20,18,16,.08); text-align:left;}
 .rc-top{padding:26px 22px 16px; text-align:center}
