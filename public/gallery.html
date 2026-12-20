@@ -23,17 +23,20 @@
       <span class="ig-brand-name">{{site_name}}</span>
     </a>
 
-    <div class="ig-account">
-      <span class="ig-avatar ig-avatar-lg"><img src="/img/logo.png" alt="RnB Dancehall Lovers"></span>
-      <div class="ig-stats">
-        <span class="ig-stat"><b id="statPosts">—</b>Posts</span>
-        <span class="ig-stat"><b id="statFollowers">—</b>Followers</span>
-        <span class="ig-stat"><b id="statFollowing">—</b>Following</span>
-      </div>
+    <div class="ig-profile">
+      <span class="ig-avatar ig-avatar-lg"><img src="/img/logo.png" alt="{{site_name}}"></span>
+      <b class="ig-name" id="accName">{{site_name}}</b>
+      <a class="ig-handle" id="accHandle" href="#" target="_blank" rel="noopener"></a>
+    </div>
+
+    <div class="ig-stats">
+      <span class="ig-stat"><b id="statPosts">—</b><span>Posts</span></span>
+      <span class="ig-stat"><b id="statPhotos">—</b><span>Photos</span></span>
+      <span class="ig-stat"><b id="statEvents">—</b><span>Events</span></span>
     </div>
 
     <div class="ig-accname">
-      <b>RnB Dancehall Lovers</b>
+      <b>{{site_name}}</b>
       <span class="ig-role">R&amp;B &amp; Dancehall · Harare, Zimbabwe</span>
     </div>
 
@@ -42,26 +45,21 @@
       <div class="ig-hl-row" id="highlights"></div>
     </div>
 
-    <nav class="ig-nav" id="nav" aria-label="Feed views">
-      <button type="button" class="ig-nav-item is-active" data-view="feed"></button>
-      <button type="button" class="ig-nav-item" data-view="explore"></button>
-      <button type="button" class="ig-nav-item" data-view="reels"></button>
-      <a class="ig-nav-item" href="/account"></a>
-      <a class="ig-nav-item" href="/account"></a>
-    </nav>
+    <nav class="ig-nav" id="nav" aria-label="Feed views"></nav>
   </aside>
 
   <main class="ig-main">
     <div class="ig-topbar">
       <label class="ig-search">
         <span id="searchIcon" aria-hidden="true"></span>
-        <input class="ig-search-input" id="search" type="search" placeholder="Search posts" aria-label="Search posts">
+        <input class="ig-search-input" id="search" type="search" placeholder="Search" aria-label="Search posts">
       </label>
       <button type="button" class="ig-iconbtn" id="bell" aria-label="Notifications"></button>
       <button type="button" class="ig-iconbtn" id="msgs" aria-label="Messages"></button>
-      <button type="button" class="ig-create" id="create">Create a post</button>
+      <button type="button" class="ig-create" id="create"><span class="ig-i" id="createIcon" aria-hidden="true"></span>Create a post</button>
     </div>
 
+    <h2 class="ig-h2">Stories</h2>
     <section class="ig-stories" id="stories" aria-label="Stories"></section>
 
     <section class="ig-discover" aria-label="Discover">
@@ -73,11 +71,14 @@
       </div>
     </section>
 
-    <div class="ig-filters" id="filters" role="group" aria-label="Filter photos">
-      <button type="button" data-cat="" aria-pressed="true">{{gallery_tab_all}}</button>
-      <button type="button" data-cat="experience" aria-pressed="false">{{gallery_tab_experience}}</button>
-      <button type="button" data-cat="event" aria-pressed="false">{{gallery_tab_event}}</button>
-      <button type="button" data-cat="gallery" aria-pressed="false">{{gallery_tab_highlights}}</button>
+    <div class="ig-feedhead">
+      <h2 class="ig-h2">Feed</h2>
+      <div class="ig-filters" id="filters" role="group" aria-label="Filter photos">
+        <button type="button" data-cat="" aria-pressed="true">{{gallery_tab_all}}</button>
+        <button type="button" data-cat="experience" aria-pressed="false">{{gallery_tab_experience}}</button>
+        <button type="button" data-cat="event" aria-pressed="false">{{gallery_tab_event}}</button>
+        <button type="button" data-cat="gallery" aria-pressed="false">{{gallery_tab_highlights}}</button>
+      </div>
     </div>
 
     <p class="ig-status" id="status">Loading photos…</p>

@@ -12,7 +12,7 @@
   if (!R) return;
   var el = R.el, T = R.t, api = R.api, mediaUrl = R.mediaUrl;
 
-  var OFFICIAL = 'RnB Dancehall Lovers';
+  var OFFICIAL = T('site_name') || 'RnB Dancehall Lovers';
   var LOGO = '/img/logo.png';
   var TZ = 'Africa/Harare';
   var PER_POST = 15;   // photos per post (a carousel), like the mobile app
@@ -49,6 +49,10 @@
   var navEl = document.getElementById('nav');
   var searchEl = document.getElementById('search');
   var statPosts = document.getElementById('statPosts');
+  var statPhotos = document.getElementById('statPhotos');
+  var statEvents = document.getElementById('statEvents');
+  var accName = document.getElementById('accName');
+  var accHandle = document.getElementById('accHandle');
 
   // ---------- small helpers ----------
   function zf(iso, opts) {
@@ -58,6 +62,16 @@
   function dateLong(iso) { return zf(iso, { day: 'numeric', month: 'long', year: 'numeric' }); }
   function dateShort(iso) { return zf(iso, { day: 'numeric', month: 'short' }); }
   function setStatus(msg) { statusEl.textContent = msg || ''; }
+
+  // The account handle is derived from the live Instagram link in the site
+  // settings (falling back to a slug of the account name) — never hard-coded.
+  function slug(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
+  function setHandle(name, url) {
+    if (!accHandle) return;
+    accHandle.textContent = '@' + (name || slug(OFFICIAL));
+    if (url) { accHandle.href = url; accHandle.target = '_blank'; accHandle.rel = 'noopener'; }
+    else accHandle.removeAttribute('href');
+  }
 
   // Fixed line-icon markup (never from user input), so innerHTML is safe here.
   var SVGS = {
@@ -73,6 +87,7 @@
     share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8 15.8 6.2M8.2 13.2l7.6 4.6"/>',
     bookmark: '<path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/>',
     more: '<circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
     close: '<path d="M6 6l12 12M18 6 6 18"/>',
     left: '<path d="M15 5l-7 7 7 7"/>',
     right: '<path d="M9 5l7 7-7 7"/>',
@@ -294,8 +309,11 @@
     updateStat();
   }
   function updateStat() {
-    var n = groupPosts().length;
-    statPosts.textContent = n ? String(n) : '—';
+    statPosts.textContent = String(groupPosts().length);
+    statPhotos.textContent = String(photos.length);
+    var evs = {};
+    photos.forEach(function (p) { if (p.event_id != null) evs['e' + p.event_id] = 1; });
+    statEvents.textContent = String(Object.keys(evs).length);
   }
 
   // ---------- stories + highlights ----------
@@ -305,11 +323,13 @@
     storyPhotos.slice(0, 10).forEach(function (ph) { storiesEl.appendChild(storyItem(ph)); });
   }
   function storyItem(ph) {
+    var ring = el('span', { class: 'ig-story-ring' }, [
+      el('span', { class: 'ig-story-in' }, [el('img', { src: ph ? mediaUrl(ph.id, true) : LOGO, alt: '' })])
+    ]);
+    if (!ph) ring.appendChild(el('span', { class: 'ig-story-plus' }, [icon('plus')]));
     var btn = el('button', { class: 'ig-story', type: 'button', 'aria-label': ph ? 'Story' : 'Your story' }, [
-      el('span', { class: 'ig-story-ring' }, [
-        el('span', { class: 'ig-story-in' }, [el('img', { src: ph ? mediaUrl(ph.id, true) : LOGO, alt: '' })])
-      ]),
-      el('span', { class: 'ig-story-name', text: ph ? ((ph.event_title) || OFFICIAL) : OFFICIAL })
+      ring,
+      el('span', { class: 'ig-story-name', text: ph ? (ph.event_title || OFFICIAL) : 'Your story' })
     ]);
     btn.addEventListener('click', function () { openStory(ph ? storyPhotos.indexOf(ph) : 0); });
     return btn;
@@ -522,8 +542,22 @@
     buildNav();
     var searchIcon = document.getElementById('searchIcon');
     if (searchIcon) searchIcon.appendChild(icon('search'));
+    var createIcon = document.getElementById('createIcon');
+    if (createIcon) createIcon.appendChild(icon('plus'));
     document.getElementById('bell').appendChild(icon('bell'));
     document.getElementById('msgs').appendChild(icon('chat'));
+
+    // The account name, handle and Instagram link come from the live site
+    // settings, so nothing on the rail is hard-coded.
+    var siteName = T('site_name');
+    if (siteName && accName) accName.textContent = siteName;
+    setHandle(slug(OFFICIAL), '');
+    api('/api/settings').then(function (s) {
+      var url = (s && s.instagram_url) || '';
+      if (!/^https?:\/\//.test(url)) return;
+      var m = url.replace(/\/+$/, '').match(/([^\/?#]+)$/);
+      setHandle(m ? m[1] : slug(OFFICIAL), url);
+    }).catch(function () { /* the handle is optional */ });
 
     document.getElementById('bell').addEventListener('click', function () { toast('You are all caught up'); });
     document.getElementById('msgs').addEventListener('click', function () { toast('Messages coming soon'); });
