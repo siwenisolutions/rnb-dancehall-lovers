@@ -8,6 +8,17 @@
   var authMode = 'login';
   try { if (new URLSearchParams(location.search).get('mode') === 'register') authMode = 'register'; } catch (e) { /* old browser */ }
 
+  // /settings serves this same page; label it as Settings in the menu.
+  if (/^\/settings\/?$/.test(location.pathname)) {
+    document.title = 'Settings · RnB Dancehall Lovers';
+    var settingsH1 = document.querySelector('.account-head .display');
+    if (settingsH1) settingsH1.innerHTML = '<span class="outline">YOUR</span> SETTINGS';
+    var settingsCrumb = document.querySelector('.account-head .crumbs b');
+    if (settingsCrumb) settingsCrumb.textContent = 'Settings';
+    var settingsIntro = document.querySelector('.account-head .account-intro');
+    if (settingsIntro) settingsIntro.textContent = 'Your account settings: details, orders and password, all in one place.';
+  }
+
   function money(c) { return R.money ? R.money(c) : '$' + (c / 100).toFixed(2); }
   function when(iso) {
     try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Harare', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(iso)); }

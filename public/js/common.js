@@ -128,6 +128,8 @@
     function isHere(href) {
       if (href === '/') return path === '/';
       if (href === '/events') return path === '/events' || path === '/event' || path.indexOf('/events/') === 0;
+      if (href === '/gallery') return path === '/gallery' || path === '/explore' || path === '/reels';
+      if (href === '/account') return path === '/account' || path === '/settings';
       return path === href || path.indexOf(href + '/') === 0;
     }
     var nav = el('nav', { class: 'nav-links', id: 'navLinks' }, links.map(function (l) {

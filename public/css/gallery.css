@@ -113,8 +113,9 @@
 .ig-pill-line:hover{background:rgba(255,255,255,.14);}
 .ig-banner-photo{position:absolute; right:0; top:0; width:46%; height:100%; object-fit:cover; object-position:center 30%; -webkit-mask-image:linear-gradient(to right,transparent,#000 45%); mask-image:linear-gradient(to right,transparent,#000 45%);}
 .ig-dots{display:flex; justify-content:center; gap:6px; margin-top:14px;}
-.ig-dots i{width:6px; height:6px; border-radius:50%; background:var(--line);}
-.ig-dots i.on{background:var(--purple);}
+.ig-dots button{border:0; padding:0; cursor:pointer; width:7px; height:7px; border-radius:50%; background:var(--line); transition:background .2s ease, transform .2s ease;}
+.ig-dots button:hover{transform:scale(1.25);}
+.ig-dots button.on{background:var(--purple); transform:scale(1.25);}
 
 /* ---------- filters + status ---------- */
 .ig-filters{display:flex; gap:8px; flex-wrap:wrap;}

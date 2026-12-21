@@ -31,6 +31,9 @@ const COOKIE = IS_PROD ? '__Host-rnb_admin' : OLD_COOKIE;
 const EDITABLE_SETTINGS = Object.keys(SETTING_DEFAULTS).filter((k) => !k.endsWith('_image'));
 // Uploads through /photos are event photos; website sections use /slots.
 const CATEGORIES = ['event'];
+// Photos shown per gallery post (the gallery groups an event's photos into
+// posts of this size); used for the site-wide Posts total.
+const POST_PHOTOS = 15;
 // Event times are entered and shown in Zimbabwe time (CAT, UTC+2, no DST).
 const ZW_OFFSET = '+02:00';
 // Storage cap shown to the client. With Neon Object Storage, photos and videos
@@ -737,7 +740,18 @@ app.get('/api/photos', wrap(async (req, res) => {
        LIMIT $1 OFFSET $2`,
     params
   );
-  res.json({ photos: rows.slice(0, limit), more: rows.length > limit });
+  // Site-wide totals for the rail (Posts, Photos, Events): the whole set that
+  // matches the filter, not just the page of photos that was sent back.
+  const { rows: [totals] } = await pool.query(
+    `SELECT
+       (SELECT COUNT(*) FROM media m LEFT JOIN events e ON e.id = m.event_id ${where})::int AS photos,
+       (SELECT COUNT(DISTINCT m.event_id) FROM media m LEFT JOIN events e ON e.id = m.event_id ${where})::int AS events,
+       (SELECT COALESCE(SUM(CEIL(cnt::numeric / $1)), 0) FROM (
+          SELECT COUNT(*) AS cnt FROM media m LEFT JOIN events e ON e.id = m.event_id ${where} GROUP BY m.event_id
+        ) g)::int AS posts`,
+    [POST_PHOTOS]
+  );
+  res.json({ photos: rows.slice(0, limit), more: rows.length > limit, totals });
 }));
 
 // ---------- admin API ----------
@@ -1766,6 +1780,9 @@ function sendPage(res, file, status = 200) {
 const PAGES = {
   '/': 'index.html', '/index.html': 'index.html',
   '/admin': 'admin.html', '/events': 'events.html', '/gallery': 'gallery.html', '/shop': 'shop.html', '/account': 'account.html',
+  // Explore and Reels are the gallery's other views as their own pages; the
+  // rail menu on the gallery links to them.
+  '/explore': 'gallery.html', '/reels': 'gallery.html', '/settings': 'account.html',
   '/terms': 'terms.html', '/privacy': 'privacy.html', '/returns': 'returns.html',
   '/events.html': 'events.html', '/gallery.html': 'gallery.html', '/admin.html': 'admin.html', '/event.html': 'event.html',
 };

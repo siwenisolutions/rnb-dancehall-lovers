@@ -107,22 +107,16 @@ header.is-scrolled{
 .logo{display:flex; align-items:center; gap:10px;}
 .logo img{width:60px; height:auto; object-fit:contain; display:block;}
 
-.nav-links{display:flex; gap:34px; font-size:14px; font-weight:600; color:#f0ede6; transition:color .25s ease;}
+.nav-links{display:flex; gap:14px; font-size:14px; font-weight:600; color:#f0ede6; transition:color .25s ease;}
 header.is-scrolled .nav-links{color:#3a3733;}
-.nav-links a{opacity:.85; transition:opacity .15s; display:inline-flex; align-items:center; gap:7px;}
+.nav-links a{opacity:.85; transition:opacity .15s ease, background .2s ease; display:inline-flex; align-items:center; gap:7px; padding:9px 14px; border-radius:999px;}
 .nav-ic{display:inline-flex; flex:none;}
 .nav-ic svg{width:16px; height:16px; display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
 .nav-links a:hover{opacity:1;}
-/* The page you are on: full strength, with a pink bar under it. */
+/* The page you are on: the whole item (icon + text) sits in a filled pink pill. */
 .nav-links a{position:relative;}
-.nav-links a::after{
-  content:''; position:absolute; left:0; right:0; bottom:-9px; height:3px; border-radius:3px;
-  background:var(--pink); transform:scaleX(0); transform-origin:center; transition:transform .25s ease;
-}
-.nav-links a.is-active{opacity:1; font-weight:800;}
-.nav-links a.is-active::after{transform:scaleX(1);}
-header.is-scrolled .nav-links a.is-active, body.subpage .nav-links a.is-active{color:var(--text);}
-.nav-links a.is-active .nav-ic{color:var(--pink);}
+.nav-links a.is-active{opacity:1; font-weight:800; background:var(--pink); color:#fff;}
+.nav-links a.is-active .nav-ic{color:#fff;}
 .nav-cta{display:flex; align-items:center;}
 .burger{
   display:none; flex-direction:column; justify-content:center; align-items:center;
@@ -458,10 +452,12 @@ footer{padding:80px 0 40px; margin-top:90px; border-top:1px solid var(--line);}
     color:#3a3733;
   }
   .nav-links.is-open{max-height:320px; opacity:1;}
-  .nav-links a{padding:16px 32px; border-top:1px solid var(--line); opacity:1; display:flex; gap:12px;}
+  .nav-links a{padding:16px 32px; border-top:1px solid var(--line); opacity:1; display:flex; gap:12px; border-radius:0;}
   /* Phone menu: a pink bar down the left and a light pink row. */
-  .nav-links a::after{left:0; right:auto; top:0; bottom:0; width:4px; height:auto; border-radius:0 3px 3px 0; transform:scaleY(0);}
+  .nav-links a{position:relative;}
+  .nav-links a::after{content:''; position:absolute; left:0; right:auto; top:0; bottom:0; width:4px; height:auto; border-radius:0 3px 3px 0; background:var(--pink); transform:scaleY(0); transition:transform .25s ease;}
   .nav-links a.is-active{background:rgba(255,92,126,.09); color:var(--text);}
+  .nav-links a.is-active .nav-ic{color:var(--pink);}
   .nav-links a.is-active::after{transform:scaleY(1);}
   .nav-ic svg{width:18px; height:18px;}
   .burger{display:flex;}
@@ -1207,9 +1203,13 @@ body:has(.shop-sheet.wide) header{background:#fff}
 
 /* ---------- Your account: log in, register, and dashboard ---------- */
 .account-page{padding-top:96px}
-.account-head{margin-bottom:26px}
+.account-head{margin-bottom:26px; text-align:center}
+.account-head .crumbs{justify-content:center; color:var(--muted)}
+.account-head .crumbs a{color:var(--muted)}
+.account-head .crumbs a:hover{color:var(--text)}
+.account-head .crumbs b{color:var(--text)}
 .account-head .display{font-size:clamp(40px,8vw,76px); line-height:.92; margin:12px 0 0}
-.account-intro{color:var(--muted); max-width:620px; margin:12px 0 0; font-size:15px; line-height:1.6}
+.account-intro{color:var(--muted); max-width:620px; margin:12px auto 0; font-size:15px; line-height:1.6}
 .account-main{display:grid; gap:18px; max-width:900px; margin:0 auto; padding-bottom:64px}
 .account-card{background:#fff; border:1px solid var(--line); border-radius:20px; padding:24px 22px}
 .account-h{font-family:'Archivo',sans-serif; font-weight:800; font-size:22px; letter-spacing:-.01em; margin:0 0 4px}

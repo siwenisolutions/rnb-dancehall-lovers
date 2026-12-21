@@ -40,6 +40,7 @@
   var request = 0;
   var hasMore = false;
   var loaded = false;
+  var totals = null;        // site-wide counts from the API (not just what is loaded)
 
   // DOM refs.
   var feedEl = document.getElementById('feed');
@@ -57,6 +58,7 @@
   var statPosts = document.getElementById('statPosts');
   var statPhotos = document.getElementById('statPhotos');
   var statEvents = document.getElementById('statEvents');
+  var feedTitle = document.getElementById('feedTitle');
   var accName = document.getElementById('accName');
   var accHandle = document.getElementById('accHandle');
 
@@ -317,6 +319,7 @@
     feedEl.hidden = view !== 'feed';
     gridEl.hidden = view !== 'explore';
     reelsEl.hidden = view !== 'reels';
+    if (feedTitle) feedTitle.textContent = view === 'explore' ? 'Explore' : (view === 'reels' ? 'Reels' : 'Feed');
     if (view === 'feed') renderFeed();
     else if (view === 'explore') renderExplore();
     else renderReels();
@@ -330,6 +333,14 @@
     updateBanner();
   }
   function updateStat() {
+    // The numbers are the whole site's totals (from the API), not just the
+    // photos loaded so far. The fallback keeps the rail sensible offline.
+    if (totals) {
+      statPosts.textContent = String(totals.posts);
+      statPhotos.textContent = String(totals.photos);
+      statEvents.textContent = String(totals.events);
+      return;
+    }
     statPosts.textContent = String(groupPosts().length);
     statPhotos.textContent = String(photos.length);
     var evs = {};
@@ -337,7 +348,7 @@
     statEvents.textContent = String(Object.keys(evs).length);
   }
   // The banner is a slideshow of real gallery photos: it cycles through a few
-  // of them and the dots below mark the active slide.
+  // of them and the dots below mark (and pick) the active slide.
   var bannerSlides = [], bannerIndex = 0, bannerTimer = null;
   function updateBanner() {
     if (!bannerPhoto) return;
@@ -350,9 +361,17 @@
       return;
     }
     bannerPhoto.hidden = false;
+    // Tapping the photo opens the highlighted one in the full-screen viewer.
+    bannerPhoto.style.cursor = 'pointer';
+    bannerPhoto.onclick = function () { openViewer(bannerSlides, bannerIndex); };
     if (bannerDots) {
       bannerDots.textContent = '';
-      bannerSlides.forEach(function () { bannerDots.appendChild(el('i')); });
+      bannerSlides.forEach(function (ph, k) {
+        bannerDots.appendChild(el('button', {
+          class: 'ig-dot', type: 'button', 'aria-label': 'Show featured photo ' + (k + 1),
+          onclick: function () { setBanner(k); startBanner(); }
+        }));
+      });
     }
     setBanner(0);
     startBanner();
@@ -367,7 +386,10 @@
     bannerPhoto.src = mediaUrl(ph.id);
     bannerPhoto.alt = ph.event_title || OFFICIAL;
     if (bannerDots) {
-      Array.prototype.forEach.call(bannerDots.children, function (d, k) { d.className = k === bannerIndex ? 'on' : ''; });
+      Array.prototype.forEach.call(bannerDots.children, function (d, k) {
+        d.className = k === bannerIndex ? 'ig-dot on' : 'ig-dot';
+        if (k === bannerIndex) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
+      });
     }
   }
   function startBanner() {
@@ -549,6 +571,7 @@
       if (mine !== request) return; // a newer filter was picked meanwhile
       var got = (data && data.photos) || [];
       got.forEach(function (p) { photos.push(p); });
+      if (data && data.totals) totals = data.totals;
       hasMore = !!(data && data.more);
       loaded = true;
       renderAll();
@@ -572,34 +595,39 @@
     history.replaceState(null, '', url);
     load(true);
   }
-  function switchView(v) {
-    view = v;
-    Array.prototype.forEach.call(navEl.querySelectorAll('[data-view]'), function (b) {
-      b.classList.toggle('is-active', b.getAttribute('data-view') === v);
-    });
-    setStatus('');
-    renderView();
+  // The rail menu (Feed / Explore / Reels) are real pages now, so the view
+  // follows the address: /explore and /reels show their own view, everything
+  // else shows the feed.
+  function viewFromPath() {
+    var p = location.pathname.replace(/\/+$/, '') || '/';
+    if (p === '/explore') return 'explore';
+    if (p === '/reels') return 'reels';
+    return 'feed';
   }
 
   function buildNav() {
+    var here = location.pathname.replace(/\/+$/, '') || '/';
     var items = [
-      { icon: 'feed', label: 'Feed', view: 'feed' },
-      { icon: 'explore', label: 'Explore', view: 'explore' },
-      { icon: 'reels', label: 'Reels', view: 'reels' },
-      { icon: 'settings', label: 'Settings', href: '/account' },
+      { icon: 'feed', label: 'Feed', href: '/gallery' },
+      { icon: 'explore', label: 'Explore', href: '/explore' },
+      { icon: 'reels', label: 'Reels', href: '/reels' },
+      { icon: 'settings', label: 'Settings', href: '/settings' },
       { icon: 'logout', label: 'Logout', href: '/account' }
     ];
     navEl.textContent = '';
     items.forEach(function (it) {
-      var node = it.href ? el('a', { class: 'ig-nav-item', href: it.href }) : el('button', { class: 'ig-nav-item' + (it.view === view ? ' is-active' : ''), type: 'button', 'data-view': it.view });
-      node.appendChild(icon(it.icon));
-      node.appendChild(el('span', { text: it.label }));
-      if (it.view) node.addEventListener('click', function () { switchView(it.view); });
+      var active = it.href === here;
+      var node = el('a', { class: 'ig-nav-item' + (active ? ' is-active' : ''), href: it.href }, [
+        icon(it.icon),
+        el('span', { text: it.label })
+      ]);
+      if (active) node.setAttribute('aria-current', 'page');
       navEl.appendChild(node);
     });
   }
 
   function init() {
+    view = viewFromPath();
     buildNav();
     var searchIcon = document.getElementById('searchIcon');
     if (searchIcon) searchIcon.appendChild(icon('search'));
