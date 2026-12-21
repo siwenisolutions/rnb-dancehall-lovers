@@ -22,10 +22,6 @@
     s.innerHTML = '<svg viewBox="0 0 24 24">' + ICONS[name] + '</svg>';
     return s;
   }
-  // A quiet "good to know" bar at the top of a checkout panel.
-  function payNote(text) {
-    return el('p', { class: 'ck-note' }, [icon('check'), el('span', { text: text })]);
-  }
   function deliveryNote(extra) {
     return el('p', { class: 'shop-note' }, [icon('truck'), tx('shop_delivery', 'Delivery within 14 days') + (extra || '')]);
   }
@@ -380,7 +376,7 @@
       if (unpriced) {
         // No price yet (POA): the buyer can reserve and pay once we confirm the
         // amount with them on WhatsApp, or just ask us about the item.
-        var reserve = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_reserve', 'Reserve & pay') })]);
+        var reserve = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_reserve', 'Reserve now') })]);
         reserve.addEventListener('click', function () {
           if (p.sizes.length && !size) { msg.textContent = 'Choose your size first.'; msg.hidden = false; return; }
           showReserve(p, size, qty);
@@ -465,11 +461,6 @@
       if (d.account[k]) saved[k] = d.account[k];
     });
   }).catch(function () { /* not signed in */ });
-  function field(label, name, attrs) {
-    var input = el(attrs && attrs.rows ? 'textarea' : 'input', Object.assign({ name: name, id: 'co_' + name }, attrs || {}));
-    if (saved[name]) input.value = saved[name];
-    return el('div', { class: 'co-field' }, [el('label', { for: 'co_' + name, text: label }), input]);
-  }
   // ---------- checkout: the same popup the tickets use ----------
   // Tapping Pay on an item (or Checkout in the bag) opens the site's shared
   // checkout popup, already filled in with this bag. The order is still saved
@@ -500,53 +491,25 @@
   }
 
   // ---------- reserve an item that has no price yet (POA) ----------
+  // The same shared checkout the tickets use: the buyer gives their details,
+  // nothing is charged now, and the order is saved as a reservation.
   function showReserve(p, size, qty) {
-    var form = el('form', { class: 'co-form ck-main', novalidate: true });
-    form.appendChild(payNote('No payment now. We confirm the price before you pay anything.'));
-    form.appendChild(el('p', { class: 'shop-label', text: 'Your details' }));
-    form.appendChild(field('Full name', 'name', { autocomplete: 'name', required: true, maxlength: '120' }));
-    form.appendChild(field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', required: true, placeholder: '0771 234 567' }));
-    form.appendChild(field('Email (optional)', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }));
-    form.appendChild(field('Note (optional)', 'note', { maxlength: '500', placeholder: 'e.g. a colour or size you want' }));
-    var msg = el('p', { class: 'shop-msg', hidden: true });
-    var tsBox = el('div', { class: 'ts-box' });
-    form.appendChild(tsBox);
-    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'checkout') : null;
-    form.appendChild(msg);
-    form.appendChild(el('p', { class: 'co-terms' }, ['By reserving you agree to our ', el('a', { href: '/terms#shop', target: '_blank', text: 'Terms' }), '. See how we use your details in our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']));
-    var btn = el('button', { class: 'btn btn-primary btn-block', type: 'submit', text: tx('shop_reserve', 'Reserve & pay') });
-    form.appendChild(btn);
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var data = {};
-      ['name', 'phone', 'email', 'note'].forEach(function (k) { if (form.elements[k]) data[k] = form.elements[k].value.trim(); });
-      if (!data.name) { msg.textContent = 'Please type your name.'; msg.hidden = false; return; }
-      try { localStorage.setItem('rnbBuyer', JSON.stringify({ name: data.name, phone: data.phone, email: data.email })); } catch (err) { /* ignore */ }
-      data.reserve = true;
-      data.items = [{ product_id: p.id, size: size, qty: qty }];
-      btn.disabled = true; btn.textContent = 'Sending…'; msg.hidden = true;
-      (check ? check.token(8000) : Promise.resolve('')).then(function (t) {
-        data.turnstile = t;
-        return fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
-      })
-        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
-        .then(function (o) { try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* ignore */ } showReserveDone(o, p, size, qty, data.name); })
-        .catch(function (err) {
-          msg.textContent = err.message; msg.hidden = false;
-          if (check) check.reset(); btn.disabled = false; btn.textContent = tx('shop_reserve', 'Reserve & pay');
-        });
+    close();
+    R.checkout({
+      mode: 'merch',
+      reserve: true,
+      title: tx('shop_checkout', 'Checkout'),
+      priceText: 'POA',
+      items: [{ product_id: p.id, size: size, qty: qty, name: p.name, price_cents: 0 }],
+      totalCents: 0,
+      methods: [],
+      online: false,
+      saved: saved,
+      onOrder: function (o) {
+        try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* ignore */ }
+        showReserveDone(o, p, size, qty, o.name || (saved && saved.name) || '');
+      }
     });
-    var side = el('div', { class: 'ck-left' }, [
-      el('h3', { class: 'ck-h', text: 'Your reservation' }),
-      el('p', { class: 'ck-sub', text: 'Price to be confirmed' }),
-      el('div', { class: 'co-lines' }, [el('div', { class: 'co-line' }, [
-        el('span', { class: 'co-line-name', text: p.name + (size ? ' · ' + size : '') + (qty > 1 ? ' × ' + qty : '') }),
-        el('b', { text: 'POA' })
-      ])]),
-      el('div', { class: 'co-total' }, [el('span', { text: 'Total' }), el('b', { text: 'POA' })])
-    ]);
-    open([el('div', { class: 'ck' }, [side, form])], tx('shop_reserve', 'Reserve & pay'));
-    sheet.classList.add('checkout-sheet');
   }
   function showReserveDone(o, p, size, qty, who) {
     var digits = String(contactPhone).replace(/\D/g, '').replace(/^0/, '263');

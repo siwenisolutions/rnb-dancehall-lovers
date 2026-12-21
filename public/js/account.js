@@ -30,12 +30,13 @@
   }
 
   // ---------- signed out: log in or create an account ----------
-  // Two panels: the house side (theme colours) and the form. No admin sign-in
-  // is ever shown here — that lives at its own address and is not linked.
-  var PERKS = [
-    'Your name, number and address saved once, ready for tickets and merch.',
-    'Every shop order and receipt in one place.',
-    'Works on your phone, tablet and computer.'
+  // Two panels: the brand side (theme colours, with the three steps) and the
+  // form. No admin sign-in is ever shown here — that lives at its own address
+  // and is not linked.
+  var STEPS = [
+    ['1', 'Register your account'],
+    ['2', 'Set up your profile information'],
+    ['3', 'Tickets and merch, ready to go']
   ];
   function authCard(mode) {
     var login = mode !== 'register';
@@ -72,7 +73,7 @@
     form.appendChild(trap);
     form.appendChild(tsBox);
     form.appendChild(msg);
-    var submit = el('button', { class: 'btn btn-primary btn-block auth-go', type: 'submit', text: login ? 'Log in' : 'Create my account' });
+    var submit = el('button', { class: 'btn btn-primary btn-block auth-go', type: 'submit', text: login ? 'Log in' : 'Continue' });
     form.appendChild(submit);
 
     form.addEventListener('submit', function (e) {
@@ -98,30 +99,33 @@
       }).catch(function (err) {
         msg.textContent = err.message; msg.hidden = false;
         submit.disabled = false;
-        submit.textContent = login ? 'Log in' : 'Create my account';
+        submit.textContent = login ? 'Log in' : 'Continue';
         if (check) check.reset();
       });
     });
 
     var side = el('aside', { class: 'auth-side' }, [
-      el('span', { class: 'auth-kicker', text: 'RnB Dancehall Lovers' }),
-      el('h2', { class: 'auth-side-h', text: login ? 'Welcome back to the floor.' : 'Join the RnB Dancehall Lovers.' }),
-      el('p', { class: 'auth-side-p', text: 'A customer account — for tickets and merch. Nothing here is for staff or admin.' }),
-      el('ul', { class: 'auth-perks' }, PERKS.map(function (p) {
-        return el('li', {}, [el('span', { class: 'auth-tick', 'aria-hidden': 'true' }), el('span', { text: p })]);
+      el('span', { class: 'auth-pill', text: 'RnB Dancehall Lovers' }),
+      el('h2', { class: 'auth-side-h', text: login ? 'Welcome back to the floor.' : 'Start your Journey' }),
+      el('p', { class: 'auth-side-p', text: login ? 'Log in to pick up where you left off.' : 'Follow these simple steps to set up your account.' }),
+      el('div', { class: 'auth-steps' }, STEPS.map(function (s, i) {
+        return el('div', { class: 'auth-step' + (i === 0 ? ' on' : '') }, [
+          el('span', { class: 'auth-step-n', text: s[0] }),
+          el('span', { class: 'auth-step-t', text: s[1] })
+        ]);
       }))
     ]);
-    var tabs = el('div', { class: 'auth-tabs', role: 'tablist' }, [
-      el('button', { type: 'button', role: 'tab', class: 'auth-tab' + (login ? ' on' : ''), 'aria-selected': login ? 'true' : 'false', text: 'Log in', onclick: login ? null : go('login') }),
-      el('button', { type: 'button', role: 'tab', class: 'auth-tab' + (login ? '' : ' on'), 'aria-selected': login ? 'false' : 'true', text: 'Create account', onclick: login ? go('register') : null })
-    ]);
     var panel = el('div', { class: 'auth-panel' }, [
-      tabs,
-      el('h2', { class: 'account-h', text: login ? 'Log in' : 'Create your account' }),
-      el('p', { class: 'account-sub', text: login
-        ? 'Your details and orders are waiting for you.'
-        : 'One account for tickets and merch. Your details are then always ready.' }),
-      form
+      el('h2', { class: 'auth-h', text: login ? 'Welcome back' : 'Join Us' }),
+      el('p', { class: 'auth-sub', text: login
+        ? 'Log in with the email and password you signed up with.'
+        : 'One account for tickets and merch — your details stay ready.' }),
+      form,
+      el('p', { class: 'auth-alt' }, [
+        el('span', { text: login ? 'New here? ' : 'Already have an account? ' }),
+        el('button', { type: 'button', class: 'auth-link', text: login ? 'Create an account' : 'Log in', onclick: go(login ? 'register' : 'login') })
+      ]),
+      el('p', { class: 'auth-terms' }, ['By continuing you agree to our ', el('a', { href: '/terms', target: '_blank', text: 'Terms' }), ' and ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.'])
     ]);
 
     main.textContent = '';

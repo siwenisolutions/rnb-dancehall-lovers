@@ -814,6 +814,7 @@
     // bag lines priced in cents, plus the delivery address. Tickets use the
     // event's own Megaticket tiers instead.
     var isMerch = o.mode === 'merch';
+    var isReserve = !!o.reserve; // shop item with no price yet: reserve, pay later
     var merchCents = isMerch ? (Number(o.totalCents) || 0) : 0;
     // A price for the tickets when one is known (the event page sends the
     // Megaticket tiers); otherwise the amount shows as a dash.
@@ -889,6 +890,8 @@
         var allowed = (o.methods || []).map(function (x) { return typeof x === 'string' ? x : x.id; });
         methods = o.online === false ? [] : methods.filter(function (m) { return allowed.indexOf(m.id) !== -1; });
       }
+      // Nothing to collect now for a reservation: we confirm the price first.
+      if (isReserve) methods = [];
       if (!methods.filter(function (m) { return m.id === method; }).length) method = methods[0] ? methods[0].id : 'ecocash';
       function methodOf(id) { return methods.filter(function (m) { return m.id === id; })[0] || {}; }
 
@@ -965,6 +968,7 @@
       // A live ticket/receipt preview in exactly the style of the slip the buyer
       // receives after paying — so what they see here is what they get.
       function pvAmount() {
+        if (isReserve) return o.priceText || 'POA';
         return isMerch ? money(merchCents) : (priceNum ? money(priceNum * qty) : (o.priceText || ''));
       }
       function buildPv() {
@@ -1021,11 +1025,11 @@
         (o.items || []).forEach(function (it) {
           sum.appendChild(el('div', { class: 'ckx-line' }, [
             el('span', { text: (it.name || 'Item') + (it.size ? ' · ' + it.size : '') + (it.qty > 1 ? ' × ' + it.qty : '') }),
-            el('b', { text: money((it.price_cents || 0) * (it.qty || 1)) })
+            el('b', { text: isReserve ? (o.priceText || 'POA') : money((it.price_cents || 0) * (it.qty || 1)) })
           ]));
         });
         sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Delivery' }), el('b', { text: 'Included' })]));
-        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Pay with' }), sumMethod]));
+        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: isReserve ? 'Price' : 'Pay with' }), sumMethod]));
       } else {
         sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Ticket' }), sumName]));
         sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Quantity' }), sumQty]));
@@ -1048,10 +1052,10 @@
         qtyN.textContent = String(qty);
         sumName.textContent = selTier ? (selTier.name || o.title || t('site_name')) : (o.title || t('site_name'));
         sumQty.textContent = String(qty);
-        sumMethod.textContent = methodOf(method).name || (methods.length ? '' : 'Pay on delivery');
+        sumMethod.textContent = isReserve ? (o.priceText || 'To be confirmed') : (methodOf(method).name || (methods.length ? '' : 'Pay on delivery'));
         var total = pvAmount();
         totalVal.textContent = total || '\u2014';
-        payLabel.textContent = total ? 'Pay ' + total : (isMerch ? 'Place order' : 'Pay');
+        payLabel.textContent = isReserve ? 'Reserve now' : (total ? 'Pay ' + total : (isMerch ? 'Place order' : 'Pay'));
         syncPay();
         // Keep the live ticket/order preview in step with the choices above.
         refreshPv();
@@ -1159,6 +1163,7 @@
           method: method, website: trap.value,
           items: (o.items || []).map(function (it) { return { product_id: it.product_id, size: it.size, qty: it.qty }; })
         };
+        if (isReserve) data.reserve = true;
         (check ? check.token(8000) : Promise.resolve('')).then(function (tk) {
           data.turnstile = tk;
           return fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });

@@ -381,13 +381,12 @@
   // ---------- stories + highlights ----------
   function renderStories() {
     storiesEl.textContent = '';
-    storyPhotos.slice(0, 10).forEach(function (ph, i) { storiesEl.appendChild(storyItem(ph, i === 0)); });
+    storyPhotos.slice(0, 10).forEach(function (ph) { storiesEl.appendChild(storyItem(ph)); });
   }
-  function storyItem(ph, live) {
+  function storyItem(ph) {
     var ring = el('span', { class: 'ig-story-ring' }, [
       el('span', { class: 'ig-story-in' }, [el('img', { src: mediaUrl(ph.id, true), alt: '' })])
     ]);
-    if (live) ring.appendChild(el('span', { class: 'ig-story-live', text: 'LIVE' }));
     var btn = el('button', { class: 'ig-story', type: 'button', 'aria-label': ph.event_title || OFFICIAL }, [
       ring,
       el('span', { class: 'ig-story-name', text: ph.event_title || OFFICIAL })
@@ -397,10 +396,6 @@
   }
   function renderHighlights() {
     highlightsEl.textContent = '';
-    highlightsEl.appendChild(el('button', { class: 'ig-hl', type: 'button', 'aria-label': 'New highlight', onclick: function () { toast('Story highlights are coming soon'); } }, [
-      el('span', { class: 'ig-hl-new' }, [icon('plus')]),
-      el('span', { class: 'ig-hl-name', text: 'New' })
-    ]));
     if (!photos.length) return;
     var n = photos.length;
     var picks = [];
@@ -611,7 +606,6 @@
     var createIcon = document.getElementById('createIcon');
     if (createIcon) createIcon.appendChild(icon('plus'));
     document.getElementById('bell').appendChild(icon('bell'));
-    document.getElementById('msgs').appendChild(icon('chat'));
 
     // The account name, handle and Instagram link come from the live site
     // settings, so nothing on the rail is hard-coded.
@@ -626,7 +620,6 @@
     }).catch(function () { /* the handle is optional */ });
 
     document.getElementById('bell').addEventListener('click', function () { toast('You are all caught up'); });
-    document.getElementById('msgs').addEventListener('click', function () { toast('Messages coming soon'); });
     document.getElementById('create').addEventListener('click', function () { toast('Posting from the website is coming soon'); });
     moreBtn.addEventListener('click', function () { load(false); });
     searchEl.addEventListener('input', function () { query = searchEl.value.trim().toLowerCase(); renderView(); });
