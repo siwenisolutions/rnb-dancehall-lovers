@@ -53,6 +53,7 @@
   var navEl = document.getElementById('nav');
   var searchEl = document.getElementById('search');
   var bannerPhoto = document.getElementById('bannerPhoto');
+  var bannerDots = document.getElementById('bannerDots');
   var statPosts = document.getElementById('statPosts');
   var statPhotos = document.getElementById('statPhotos');
   var statEvents = document.getElementById('statEvents');
@@ -335,33 +336,63 @@
     photos.forEach(function (p) { if (p.event_id != null) evs['e' + p.event_id] = 1; });
     statEvents.textContent = String(Object.keys(evs).length);
   }
-  // The banner's photo is one of the real gallery photos, with a soft fade.
+  // The banner is a slideshow of real gallery photos: it cycles through a few
+  // of them and the dots below mark the active slide.
+  var bannerSlides = [], bannerIndex = 0, bannerTimer = null;
   function updateBanner() {
     if (!bannerPhoto) return;
-    var pick = photos.length > 1 ? photos[1] : photos[0];
-    if (!pick) { bannerPhoto.hidden = true; bannerPhoto.removeAttribute('src'); return; }
-    bannerPhoto.src = mediaUrl(pick.id);
-    bannerPhoto.alt = pick.event_title || OFFICIAL;
+    bannerSlides = photos.slice(0, 4);
+    if (!bannerSlides.length) {
+      stopBanner();
+      bannerPhoto.hidden = true;
+      bannerPhoto.removeAttribute('src');
+      if (bannerDots) bannerDots.textContent = '';
+      return;
+    }
     bannerPhoto.hidden = false;
+    if (bannerDots) {
+      bannerDots.textContent = '';
+      bannerSlides.forEach(function () { bannerDots.appendChild(el('i')); });
+    }
+    setBanner(0);
+    startBanner();
   }
+  function setBanner(i) {
+    if (!bannerSlides.length) return;
+    bannerIndex = ((i % bannerSlides.length) + bannerSlides.length) % bannerSlides.length;
+    var ph = bannerSlides[bannerIndex];
+    bannerPhoto.style.opacity = '0';
+    bannerPhoto.onload = function () { bannerPhoto.style.opacity = '1'; };
+    bannerPhoto.onerror = function () { bannerPhoto.style.opacity = '1'; };
+    bannerPhoto.src = mediaUrl(ph.id);
+    bannerPhoto.alt = ph.event_title || OFFICIAL;
+    if (bannerDots) {
+      Array.prototype.forEach.call(bannerDots.children, function (d, k) { d.className = k === bannerIndex ? 'on' : ''; });
+    }
+  }
+  function startBanner() {
+    stopBanner();
+    if (bannerSlides.length < 2) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    bannerTimer = setInterval(function () { setBanner(bannerIndex + 1); }, 5000);
+  }
+  function stopBanner() { if (bannerTimer) { clearInterval(bannerTimer); bannerTimer = null; } }
 
   // ---------- stories + highlights ----------
   function renderStories() {
     storiesEl.textContent = '';
-    storiesEl.appendChild(storyItem(null));
     storyPhotos.slice(0, 10).forEach(function (ph, i) { storiesEl.appendChild(storyItem(ph, i === 0)); });
   }
   function storyItem(ph, live) {
     var ring = el('span', { class: 'ig-story-ring' }, [
-      el('span', { class: 'ig-story-in' }, [el('img', { src: ph ? mediaUrl(ph.id, true) : LOGO, alt: '' })])
+      el('span', { class: 'ig-story-in' }, [el('img', { src: mediaUrl(ph.id, true), alt: '' })])
     ]);
-    if (!ph) ring.appendChild(el('span', { class: 'ig-story-plus' }, [icon('plus')]));
     if (live) ring.appendChild(el('span', { class: 'ig-story-live', text: 'LIVE' }));
-    var btn = el('button', { class: 'ig-story' + (ph ? '' : ' you'), type: 'button', 'aria-label': ph ? 'Story' : 'Your story' }, [
+    var btn = el('button', { class: 'ig-story', type: 'button', 'aria-label': ph.event_title || OFFICIAL }, [
       ring,
-      el('span', { class: 'ig-story-name', text: ph ? (ph.event_title || OFFICIAL) : 'Your story' })
+      el('span', { class: 'ig-story-name', text: ph.event_title || OFFICIAL })
     ]);
-    btn.addEventListener('click', function () { openStory(ph ? storyPhotos.indexOf(ph) : 0); });
+    btn.addEventListener('click', function () { openStory(storyPhotos.indexOf(ph)); });
     return btn;
   }
   function renderHighlights() {
@@ -410,6 +441,7 @@
       if (e.key === 'ArrowLeft') showStory(svIndex - 1);
       if (e.key === 'ArrowRight') showStory(svIndex + 1);
     });
+    document.body.appendChild(sv);
   }
   function showStory(i) {
     ensureStory();

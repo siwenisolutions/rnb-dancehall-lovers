@@ -1356,7 +1356,7 @@ body:has(.shop-sheet.wide) header{background:#fff}
 /* brand bar + offer countdown (room on the right for the close button) */
 .ckx-topbar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-right:38px}
 .ckx-brand{display:flex; align-items:center; gap:9px; font-size:16px; font-weight:800; letter-spacing:-.01em}
-.ckx-logo{display:block; width:30px; height:30px; border-radius:9px; object-fit:cover; background:#0a0a0f; flex:none}
+.ckx-logo{display:block; width:34px; height:34px; border-radius:9px; object-fit:contain; background:none; flex:none}
 .ckx-timer{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted)}
 .ckx-digits{display:flex; align-items:center; gap:4px; font-variant-numeric:tabular-nums}
 .ckx-box{background:none; color:var(--text); padding:0; font-size:13px; font-weight:700}

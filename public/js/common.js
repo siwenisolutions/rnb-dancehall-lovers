@@ -910,7 +910,7 @@
       var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!reduce) timerId = setInterval(function () { secs = secs > 0 ? secs - 1 : 899; drawTimer(); }, 1000);
       var topbar = el('div', { class: 'ckx-topbar' }, [
-        el('div', { class: 'ckx-brand' }, [el('img', { class: 'ckx-logo', src: '/img/logo.png', alt: '', width: '30', height: '30' }), el('b', { text: t('site_name') || 'Tickets' })]),
+        el('div', { class: 'ckx-brand' }, [el('img', { class: 'ckx-logo', src: '/img/logo.png', alt: t('site_name') || 'Logo', width: '34', height: '34' })]),
         el('div', { class: 'ckx-timer' }, [
           el('span', { text: isMerch ? 'Held for you' : 'Tickets held for' }),
           el('div', { class: 'ckx-digits', role: 'timer', 'aria-label': 'Offer countdown' }, [mmEl, el('span', { class: 'ckx-colon', text: ':' }), ssEl])
@@ -962,30 +962,29 @@
         ])
       ]);
 
-      // A live ticket/receipt preview where a card preview used to sit: it shows
-      // exactly what the buyer walks away with, updating as they choose their
-      // tickets, the quantity and how they want to pay.
-      var pvHead = el('span', { class: 'ckx-wl', text: isMerch ? 'Your order' : 'Your ticket' });
-      var pvTitle = el('b', { class: 'ckx-wn', text: o.title || t('site_name') || '' });
-      var pvLbl1 = el('span', { class: 'ckx-wl', text: 'Ticket' });
-      var pvVal1 = el('b');
-      var pvLbl2 = el('span', { class: 'ckx-wl', text: 'Quantity' });
-      var pvVal2 = el('b');
-      var pvMethod = el('b');
-      var pvTotal = el('b');
-      function pvRow(lbl, val) { return el('div', { class: 'ckx-tkrow' }, [lbl, val]); }
-      var ticketPv = el('div', { class: 'ckx-pvwrap' }, [
-        el('div', { class: 'ckx-wallet' }, [
-          el('div', {}, [pvHead, pvTitle]),
-          el('div', { class: 'ckx-tklines' }, [
-            pvRow(pvLbl1, pvVal1),
-            pvRow(pvLbl2, pvVal2),
-            pvRow(el('span', { class: 'ckx-wl', text: 'Pay with' }), pvMethod),
-            el('div', { class: 'ckx-tkdash' }),
-            el('div', { class: 'ckx-tkrow ckx-tktotal' }, [el('span', { text: 'Total' }), pvTotal])
-          ])
-        ])
-      ]);
+      // A live ticket/receipt preview in exactly the style of the slip the buyer
+      // receives after paying — so what they see here is what they get.
+      function pvAmount() {
+        return isMerch ? money(merchCents) : (priceNum ? money(priceNum * qty) : (o.priceText || ''));
+      }
+      function buildPv() {
+        return receipt({
+          idLabel: isMerch ? 'ORDER ID' : 'TICKET ID',
+          id: '',
+          amountText: pvAmount() || '\u2014',
+          whenText: when || stamp(),
+          payer: (name.value || '').trim() || 'Your name',
+          payLine: methodOf(method).name || (methods.length ? '' : 'Pay on delivery'),
+          code: 'RNB',
+          title: o.title || t('site_name') || (isMerch ? 'Your order' : 'Your ticket'),
+          sub: [when, o.venue].filter(Boolean).join(' · ') || (isMerch ? 'Review your order' : 'Review your tickets')
+        });
+      }
+      var ticketPv = el('div', { class: 'ckx-pvwrap' }, [buildPv()]);
+      function refreshPv() {
+        ticketPv.textContent = '';
+        ticketPv.appendChild(buildPv());
+      }
 
       var opts = el('div', { class: 'ckx-methods', role: 'radiogroup', 'aria-label': 'Payment method' });
       var noteText = el('span');
@@ -1036,33 +1035,26 @@
       sum.appendChild(el('div', { class: 'ckx-due' }, [el('span', { text: 'Due today' }), totalVal]));
 
       var payLabel = el('span', { text: 'Pay' });
-      var payBtn = el('button', { type: 'submit', class: 'ckx-pay' }, [iconSpan(LOCK_SVG), payLabel]);
+      // Deactivated until the buyer's required details are in — for security the
+      // button cannot be triggered before a name and a valid WhatsApp number exist.
+      var payBtn = el('button', { type: 'submit', class: 'ckx-pay', disabled: true }, [iconSpan(LOCK_SVG), payLabel]);
       var cancelBtn = el('button', { type: 'button', class: 'ckx-cancel', text: 'Cancel', onclick: close });
       var fine = el('p', { class: 'ckx-fine' }, [checkIc(), ' You are charged only once our team confirms your payment. See our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']);
+
+      function payReady() { return !!name.value.trim() && phoneOk(phone.value); }
+      function syncPay() { payBtn.disabled = !payReady(); }
 
       function refresh() {
         qtyN.textContent = String(qty);
         sumName.textContent = selTier ? (selTier.name || o.title || t('site_name')) : (o.title || t('site_name'));
         sumQty.textContent = String(qty);
         sumMethod.textContent = methodOf(method).name || (methods.length ? '' : 'Pay on delivery');
-        var total = isMerch ? money(merchCents) : (priceNum ? money(priceNum * qty) : (o.priceText || ''));
+        var total = pvAmount();
         totalVal.textContent = total || '\u2014';
         payLabel.textContent = total ? 'Pay ' + total : (isMerch ? 'Place order' : 'Pay');
+        syncPay();
         // Keep the live ticket/order preview in step with the choices above.
-        pvTitle.textContent = o.title || t('site_name') || (isMerch ? 'Your order' : 'Your ticket');
-        if (isMerch) {
-          var units = (o.items || []).reduce(function (n, it) { return n + (it.qty || 1); }, 0);
-          pvLbl1.textContent = 'Items';
-          pvVal1.textContent = String(units) + (units === 1 ? ' item' : ' items');
-          pvLbl2.hidden = true; pvVal2.textContent = '';
-        } else {
-          pvLbl1.textContent = 'Ticket';
-          pvVal1.textContent = selTier ? (selTier.name || 'Ticket') : (o.title || 'Ticket');
-          pvLbl2.hidden = false;
-          pvVal2.textContent = String(qty);
-        }
-        pvMethod.textContent = methodOf(method).name || (methods.length ? '' : 'Pay on delivery');
-        pvTotal.textContent = total || '\u2014';
+        refreshPv();
       }
       function applyMethod() {
         var m = methodOf(method);
@@ -1098,6 +1090,13 @@
         cardExp.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
       });
       cardCvc.addEventListener('input', function () { cardCvc.value = cardCvc.value.replace(/\D/g, '').slice(0, 4); });
+      function onDetailInput() {
+        syncPay();
+        var pb = ticketPv.querySelector('.rc-pay b');
+        if (pb) pb.textContent = (name.value || '').trim() || 'Your name';
+      }
+      name.addEventListener('input', onDetailInput);
+      phone.addEventListener('input', onDetailInput);
 
       var leftKids = [
         topbar,
