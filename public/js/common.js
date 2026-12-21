@@ -808,8 +808,13 @@
     pwOpen = true;
     o = o || {};
     var when = o.dateLine || o.when || '';
-    var qty = 1, method = 'ecocash';
+    var qty = 1, method = o.method || 'ecocash';
     var timerId = null;
+    // Merchandise (the shop) reuses this same checkout: the order comes in as
+    // bag lines priced in cents, plus the delivery address. Tickets use the
+    // event's own Megaticket tiers instead.
+    var isMerch = o.mode === 'merch';
+    var merchCents = isMerch ? (Number(o.totalCents) || 0) : 0;
     // A price for the tickets when one is known (the event page sends the
     // Megaticket tiers); otherwise the amount shows as a dash.
     var priceNum = 0, cur = 'USD';
@@ -819,6 +824,7 @@
     }
     function money(n) {
       var v = Number(n) || 0;
+      if (isMerch) { v = v / 100; return '$' + (v % 1 ? v.toFixed(2) : String(v)); }
       return (cur === 'USD' ? '$' : cur === 'ZAR' ? 'R' : cur === 'GBP' ? '£' : '') + (v % 1 ? v.toFixed(2) : String(v));
     }
     var msg = el('p', { class: 'upd-msg', role: 'status' });
@@ -853,21 +859,36 @@
     // own colours. The details are collected exactly as before.
     function checkout(cfg) {
       var LOCK_SVG = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-      var SPARK_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>';
       var SHIELD_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
       var INFO_SVG = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
-      var DOTS = '\u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022 \u2022\u2022\u2022\u2022';
 
       var name = el('input', { class: 'ckx-input', type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
       var phone = el('input', { class: 'ckx-input', type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
       var email = el('input', { class: 'ckx-input', type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
+      // Merch orders need somewhere to deliver to; tickets do not.
+      var city = el('input', { class: 'ckx-input', type: 'text', name: 'city', autocomplete: 'address-level2', maxlength: '100', placeholder: 'Harare' });
+      var addr = el('textarea', { class: 'ckx-input ckx-area', name: 'address', autocomplete: 'street-address', rows: '2', maxlength: '500', placeholder: 'House number, street, suburb' });
+      var note = el('input', { class: 'ckx-input', type: 'text', name: 'note', maxlength: '500', placeholder: 'e.g. call before delivering' });
+      if (o.saved) {
+        if (o.saved.name) name.value = o.saved.name;
+        if (o.saved.phone) phone.value = o.saved.phone;
+        if (o.saved.email) email.value = o.saved.email;
+        if (o.saved.city) city.value = o.saved.city;
+        if (o.saved.address) addr.value = o.saved.address;
+      }
       var cardNo = el('input', { class: 'ckx-input', inputmode: 'numeric', autocomplete: 'cc-number', placeholder: '1234 5678 9012 3456', maxlength: '23' });
       var cardExp = el('input', { class: 'ckx-input', inputmode: 'numeric', autocomplete: 'cc-exp', placeholder: 'MM / YY', maxlength: '7' });
       var cardCvc = el('input', { class: 'ckx-input', inputmode: 'numeric', autocomplete: 'cc-csc', placeholder: 'CVC', maxlength: '4' });
       var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
       var tsBox = el('div', { class: 'ts-box' });
-      var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
+      var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, isMerch ? 'checkout' : 'tickets') : null;
       var methods = cfg.methods || PAY_METHODS;
+      // The merch shop only offers the methods it is set up to collect (and none
+      // at all when it takes orders without online payment). Tickets show all.
+      if (isMerch) {
+        var allowed = (o.methods || []).map(function (x) { return typeof x === 'string' ? x : x.id; });
+        methods = o.online === false ? [] : methods.filter(function (m) { return allowed.indexOf(m.id) !== -1; });
+      }
       if (!methods.filter(function (m) { return m.id === method; }).length) method = methods[0] ? methods[0].id : 'ecocash';
       function methodOf(id) { return methods.filter(function (m) { return m.id === id; })[0] || {}; }
 
@@ -889,15 +910,15 @@
       var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (!reduce) timerId = setInterval(function () { secs = secs > 0 ? secs - 1 : 899; drawTimer(); }, 1000);
       var topbar = el('div', { class: 'ckx-topbar' }, [
-        el('div', { class: 'ckx-brand' }, [iconSpan(SPARK_SVG, 'ckx-logo'), el('b', { text: t('site_name') || 'Tickets' })]),
+        el('div', { class: 'ckx-brand' }, [el('img', { class: 'ckx-logo', src: '/img/logo.png', alt: '', width: '30', height: '30' }), el('b', { text: t('site_name') || 'Tickets' })]),
         el('div', { class: 'ckx-timer' }, [
-          el('span', { text: 'Tickets held for' }),
+          el('span', { text: isMerch ? 'Held for you' : 'Tickets held for' }),
           el('div', { class: 'ckx-digits', role: 'timer', 'aria-label': 'Offer countdown' }, [mmEl, el('span', { class: 'ckx-colon', text: ':' }), ssEl])
         ])
       ]);
       var head = el('div', {}, [
-        el('h1', { class: 'ckx-h1', text: o.title || t('site_name') || 'Get your tickets' }),
-        el('p', { class: 'ckx-sub', text: [when, o.venue].filter(Boolean).join(' · ') || 'Choose your tickets and pay securely.' })
+        el('h1', { class: 'ckx-h1', text: o.title || t('site_name') || (isMerch ? 'Checkout' : 'Get your tickets') }),
+        el('p', { class: 'ckx-sub', text: [when, o.venue].filter(Boolean).join(' · ') || (isMerch ? 'Where should we deliver your order?' : 'Choose your tickets and pay securely.') })
       ]);
 
       var planWrap = null, planBtns = [];
@@ -941,27 +962,28 @@
         ])
       ]);
 
-      // Live card preview (cards) and wallet preview (mobile money).
-      var pvBrand = el('span', { class: 'ckx-brandname' });
-      var pvNum = el('span', { class: 'ckx-num', text: DOTS });
-      var pvName = el('span', { class: 'ckx-val' });
-      var pvExp = el('span', { class: 'ckx-val ckx-exp', text: 'MM/YY' });
-      var cardPv = el('div', { class: 'ckx-pvwrap' }, [
-        el('div', { class: 'ckx-pv', 'aria-hidden': 'true' }, [
-          el('div', { class: 'ckx-pv-top' }, [el('span', { class: 'ckx-chip' }), pvBrand]),
-          pvNum,
-          el('div', { class: 'ckx-pv-bottom' }, [
-            el('div', {}, [el('span', { class: 'ckx-cap', text: 'CARDHOLDER' }), pvName]),
-            el('div', { class: 'ckx-r' }, [el('span', { class: 'ckx-cap', text: 'EXPIRES' }), pvExp])
+      // A live ticket/receipt preview where a card preview used to sit: it shows
+      // exactly what the buyer walks away with, updating as they choose their
+      // tickets, the quantity and how they want to pay.
+      var pvHead = el('span', { class: 'ckx-wl', text: isMerch ? 'Your order' : 'Your ticket' });
+      var pvTitle = el('b', { class: 'ckx-wn', text: o.title || t('site_name') || '' });
+      var pvLbl1 = el('span', { class: 'ckx-wl', text: 'Ticket' });
+      var pvVal1 = el('b');
+      var pvLbl2 = el('span', { class: 'ckx-wl', text: 'Quantity' });
+      var pvVal2 = el('b');
+      var pvMethod = el('b');
+      var pvTotal = el('b');
+      function pvRow(lbl, val) { return el('div', { class: 'ckx-tkrow' }, [lbl, val]); }
+      var ticketPv = el('div', { class: 'ckx-pvwrap' }, [
+        el('div', { class: 'ckx-wallet' }, [
+          el('div', {}, [pvHead, pvTitle]),
+          el('div', { class: 'ckx-tklines' }, [
+            pvRow(pvLbl1, pvVal1),
+            pvRow(pvLbl2, pvVal2),
+            pvRow(el('span', { class: 'ckx-wl', text: 'Pay with' }), pvMethod),
+            el('div', { class: 'ckx-tkdash' }),
+            el('div', { class: 'ckx-tkrow ckx-tktotal' }, [el('span', { text: 'Total' }), pvTotal])
           ])
-        ])
-      ]);
-      var wlName = el('span', { class: 'ckx-wn' });
-      var wlDetail = el('span', { class: 'ckx-wd' });
-      var walletPv = el('div', { class: 'ckx-pvwrap' }, [
-        el('div', { class: 'ckx-wallet', 'aria-hidden': 'true' }, [
-          el('div', {}, [el('span', { class: 'ckx-wl', text: 'PAYING WITH' }), wlName]),
-          wlDetail
         ])
       ]);
 
@@ -983,52 +1005,73 @@
         fieldEl('WhatsApp number', phone),
         fieldEl('Email (optional)', email)
       ]);
+      var deliveryFields = isMerch ? el('div', { class: 'ckx-fields' }, [
+        fieldEl('City / town', city),
+        fieldEl('Delivery address', addr),
+        fieldEl('Note (optional)', note)
+      ]) : null;
 
       var sumName = el('b');
       var sumQty = el('b');
       var sumMethod = el('b');
       var totalVal = el('strong');
       var sum = el('div', { class: 'ckx-sum' }, [
-        el('div', { class: 'ckx-sum-head' }, [el('h2', { text: 'Order summary' }), el('span', { class: 'ckx-orderno', text: when || '' })]),
-        el('div', { class: 'ckx-line' }, [el('span', { text: 'Ticket' }), sumName]),
-        el('div', { class: 'ckx-line' }, [el('span', { text: 'Quantity' }), sumQty]),
-        el('div', { class: 'ckx-line' }, [el('span', { text: 'Pay with' }), sumMethod]),
-        el('div', { class: 'ckx-dash' }),
-        el('div', { class: 'ckx-due' }, [el('span', { text: 'Due today' }), totalVal])
+        el('div', { class: 'ckx-sum-head' }, [el('h2', { text: 'Order summary' }), el('span', { class: 'ckx-orderno', text: when || '' })])
       ]);
+      if (isMerch) {
+        (o.items || []).forEach(function (it) {
+          sum.appendChild(el('div', { class: 'ckx-line' }, [
+            el('span', { text: (it.name || 'Item') + (it.size ? ' · ' + it.size : '') + (it.qty > 1 ? ' × ' + it.qty : '') }),
+            el('b', { text: money((it.price_cents || 0) * (it.qty || 1)) })
+          ]));
+        });
+        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Delivery' }), el('b', { text: 'Included' })]));
+        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Pay with' }), sumMethod]));
+      } else {
+        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Ticket' }), sumName]));
+        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Quantity' }), sumQty]));
+        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Pay with' }), sumMethod]));
+      }
+      sum.appendChild(el('div', { class: 'ckx-dash' }));
+      sum.appendChild(el('div', { class: 'ckx-due' }, [el('span', { text: 'Due today' }), totalVal]));
 
       var payLabel = el('span', { text: 'Pay' });
       var payBtn = el('button', { type: 'submit', class: 'ckx-pay' }, [iconSpan(LOCK_SVG), payLabel]);
       var cancelBtn = el('button', { type: 'button', class: 'ckx-cancel', text: 'Cancel', onclick: close });
       var fine = el('p', { class: 'ckx-fine' }, [checkIc(), ' You are charged only once our team confirms your payment. See our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']);
 
-      function brandOf(d) { if (/^4/.test(d)) return 'VISA'; if (/^(5[1-5]|2[2-7])/.test(d)) return 'MASTERCARD'; return ''; }
-      function maskPhone(v) {
-        var d = String(v || '').replace(/\D/g, '');
-        return d.length >= 7 ? d.slice(0, 3) + ' \u2022\u2022\u2022 ' + d.slice(-4) : '\u2022\u2022\u2022 \u2022\u2022\u2022 \u2022\u2022\u2022\u2022';
-      }
       function refresh() {
         qtyN.textContent = String(qty);
         sumName.textContent = selTier ? (selTier.name || o.title || t('site_name')) : (o.title || t('site_name'));
         sumQty.textContent = String(qty);
-        sumMethod.textContent = methodOf(method).name || '';
-        var total = priceNum ? money(priceNum * qty) : (o.priceText || '');
+        sumMethod.textContent = methodOf(method).name || (methods.length ? '' : 'Pay on delivery');
+        var total = isMerch ? money(merchCents) : (priceNum ? money(priceNum * qty) : (o.priceText || ''));
         totalVal.textContent = total || '\u2014';
-        payLabel.textContent = total ? 'Pay ' + total : 'Pay';
-        if (methodOf(method).kind !== 'card') wlDetail.textContent = maskPhone(phone.value);
+        payLabel.textContent = total ? 'Pay ' + total : (isMerch ? 'Place order' : 'Pay');
+        // Keep the live ticket/order preview in step with the choices above.
+        pvTitle.textContent = o.title || t('site_name') || (isMerch ? 'Your order' : 'Your ticket');
+        if (isMerch) {
+          var units = (o.items || []).reduce(function (n, it) { return n + (it.qty || 1); }, 0);
+          pvLbl1.textContent = 'Items';
+          pvVal1.textContent = String(units) + (units === 1 ? ' item' : ' items');
+          pvLbl2.hidden = true; pvVal2.textContent = '';
+        } else {
+          pvLbl1.textContent = 'Ticket';
+          pvVal1.textContent = selTier ? (selTier.name || 'Ticket') : (o.title || 'Ticket');
+          pvLbl2.hidden = false;
+          pvVal2.textContent = String(qty);
+        }
+        pvMethod.textContent = methodOf(method).name || (methods.length ? '' : 'Pay on delivery');
+        pvTotal.textContent = total || '\u2014';
       }
       function applyMethod() {
         var m = methodOf(method);
         var isCard = m.kind === 'card';
         noteText.textContent = isCard
-          ? 'Enter your card details to complete your tickets.'
+          ? 'Enter your card details to complete your order.'
           : (m.hint || 'Approve the payment on your phone when the prompt arrives.');
         cardGroup.hidden = !isCard;
         Array.prototype.forEach.call(cardGroup.querySelectorAll('input'), function (i) { i.disabled = !isCard; });
-        cardPv.hidden = !isCard;
-        walletPv.hidden = isCard;
-        wlName.textContent = m.name || 'Mobile money';
-        if (isCard) pvBrand.textContent = method === 'zimswitch' ? 'ZIMSWITCH' : brandOf(cardNo.value.replace(/\D/g, ''));
         refresh();
       }
       function select(id) {
@@ -1046,33 +1089,38 @@
         opts.appendChild(b);
       });
 
-      name.addEventListener('input', function () { pvName.textContent = name.value.trim(); });
       cardNo.addEventListener('input', function () {
         var d = cardNo.value.replace(/\D/g, '').slice(0, 19);
-        var s = d.replace(/(.{4})/g, '$1 ').trim();
-        cardNo.value = s;
-        pvNum.textContent = s || DOTS;
-        pvBrand.textContent = method === 'zimswitch' ? 'ZIMSWITCH' : brandOf(d);
+        cardNo.value = d.replace(/(.{4})/g, '$1 ').trim();
       });
       cardExp.addEventListener('input', function () {
         var d = cardExp.value.replace(/\D/g, '').slice(0, 4);
         cardExp.value = d.length > 2 ? d.slice(0, 2) + '/' + d.slice(2) : d;
-        pvExp.textContent = cardExp.value || 'MM/YY';
       });
       cardCvc.addEventListener('input', function () { cardCvc.value = cardCvc.value.replace(/\D/g, '').slice(0, 4); });
-      phone.addEventListener('input', function () { if (methodOf(method).kind !== 'card') wlDetail.textContent = maskPhone(phone.value); });
 
+      var leftKids = [
+        topbar,
+        el('div', { class: 'ckx-section' }, [
+          el('h2', { class: 'ckx-h2', text: 'Your details' }),
+          detailFields
+        ])
+      ];
+      if (deliveryFields) leftKids.push(el('div', { class: 'ckx-section' }, [el('h2', { class: 'ckx-h2', text: 'Delivery' }), deliveryFields]));
+      leftKids.push(head);
+      if (!isMerch) leftKids.push(planWrap, qtyRow);
+      leftKids.push(secure);
+      leftKids.push(el('div', { class: 'ckx-section' }, [
+        el('h2', { class: 'ckx-h2', text: methods.length ? 'Pay with' : 'Finish your order' }),
+        methods.length ? opts : el('div', { class: 'ckx-methodnote' }, [iconSpan(INFO_SVG), el('span', { text: 'Send your order and we’ll confirm the payment details with you on WhatsApp.' })]),
+        methods.length ? noteBox : null,
+        methods.length ? cardGroup : null,
+        trap, tsBox
+      ]));
       var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
-        el('div', { class: 'ckx-left' }, [
-          topbar, head, planWrap, qtyRow, secure,
-          el('div', { class: 'ckx-section' }, [
-            el('h2', { class: 'ckx-h2', text: 'Pay with' }),
-            opts, noteBox, detailFields, cardGroup,
-            trap, tsBox
-          ])
-        ]),
+        el('div', { class: 'ckx-left' }, leftKids),
         el('div', { class: 'ckx-right' }, [
-          cardPv, walletPv, sum,
+          ticketPv, sum,
           el('div', { class: 'ckx-actions' }, [msg, payBtn, cancelBtn, fine])
         ])
       ]);
@@ -1088,6 +1136,12 @@
           if (!/^\d{2}\s?\/\s?\d{2}$/.test(cardExp.value.trim())) { msg.textContent = 'Please add the expiry date, e.g. 09 / 26.'; cardExp.focus(); return; }
           if (cardCvc.value.replace(/\D/g, '').length < 3) { msg.textContent = 'Please add the CVC.'; cardCvc.focus(); return; }
         }
+        if (isMerch) {
+          if (!city.value.trim()) { msg.textContent = 'Please add your city or town.'; city.focus(); return; }
+          if (!addr.value.trim()) { msg.textContent = 'Please add your delivery address.'; addr.focus(); return; }
+          submitOrder();
+          return;
+        }
         payBtn.disabled = true; payLabel.textContent = 'Working…';
         // Saved in the background; the buyer never waits for it and is never stopped by it.
         var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: false, source: 'tickets', page: location.pathname, turnstile: check ? check.now() : '' };
@@ -1095,6 +1149,48 @@
         try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
         done(m, cfg, name.value.trim(), phone.value.trim(), cardNo.value.replace(/\D/g, '').slice(-4));
       });
+      // Merchandise: the same checkout, but the order goes to the shop's own
+      // orders endpoint (delivery details and all), and the caller shows the
+      // result (the shop's order status screen).
+      function submitOrder() {
+        payBtn.disabled = true; payLabel.textContent = 'Working…';
+        var data = {
+          name: name.value.trim(), phone: phone.value.trim(), email: email.value.trim(),
+          city: city.value.trim(), address: addr.value.trim(), note: note.value.trim(),
+          method: method, website: trap.value,
+          items: (o.items || []).map(function (it) { return { product_id: it.product_id, size: it.size, qty: it.qty }; })
+        };
+        (check ? check.token(8000) : Promise.resolve('')).then(function (tk) {
+          data.turnstile = tk;
+          return fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
+        }).then(function (r) {
+          return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; });
+        }).then(function (order) {
+          try { localStorage.setItem(TK_KEY, JSON.stringify({ name: data.name, phone: data.phone, at: Date.now() })); } catch (err) { /* private mode */ }
+          if (check) check.reset();
+          if (o.onOrder) { close(); o.onOrder(order); return; }
+          orderDone(order);
+        }).catch(function (err) {
+          msg.textContent = err.message;
+          if (check) check.reset();
+          payBtn.disabled = false;
+          refresh();
+        });
+      }
+      // A fallback slip when the caller does not take over the result.
+      function orderDone(order) {
+        var amount = money(order.total_cents);
+        box.textContent = '';
+        box.classList.remove('tk-box-ck');
+        box.classList.add('tk-box-wide');
+        box.appendChild(xBtn());
+        box.appendChild(receipt({
+          idLabel: 'ORDER ID', id: order.ref, amountText: amount, whenText: stamp(order.created_at),
+          payer: order.name, payLine: order.method_name || 'We’ll confirm on WhatsApp', code: order.ref,
+          title: 'Order received', sub: 'We’ll deliver within 14 days. Use ' + order.ref + ' as your payment reference.'
+        }));
+        box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: close }));
+      }
       applyMethod();
       box.textContent = '';
       box.classList.remove('tk-box-wide');
@@ -1325,7 +1421,7 @@
 
   window.RNB = {
     t: t, el: el, api: api, mediaUrl: mediaUrl, fmtLong: fmtLong, fmtDay: fmtDay, fmtMonth: fmtMonth,
-    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt
+    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt, checkout: openPaywall
   };
 
   renderHeader();

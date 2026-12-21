@@ -395,7 +395,7 @@
         var add = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_add', 'Add to bag') })]);
         add.addEventListener('click', function () { if (putInBag()) showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.'); });
         var buy = el('button', { class: 'btn btn-outline pdp-buy', type: 'button', text: tx('shop_pay', 'Pay') + ' · ' + money(p.price_cents) });
-        buy.addEventListener('click', function () { if (putInBag()) showCheckout(); });
+        buy.addEventListener('click', function () { if (putInBag()) openMerch(); });
         actions = pick.concat([
           add, buy,
           el('div', { class: 'pdp-perks' }, [
@@ -450,7 +450,7 @@
       list,
       el('div', { class: 'bag-total' }, [el('span', { text: 'Total' }), el('b', { text: money(bagTotal()) })]),
       deliveryNote(),
-      el('button', { class: 'btn btn-primary btn-block', type: 'button', text: tx('shop_checkout', 'Checkout'), onclick: showCheckout }),
+      el('button', { class: 'btn btn-primary btn-block', type: 'button', text: tx('shop_checkout', 'Checkout'), onclick: openMerch }),
       el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Keep shopping', onclick: close })
     ], tx('shop_bag', 'Your bag'));
   }
@@ -470,109 +470,33 @@
     if (saved[name]) input.value = saved[name];
     return el('div', { class: 'co-field' }, [el('label', { for: 'co_' + name, text: label }), input]);
   }
-  // ---------- checkout: order summary on the left, payment on the right ----------
-  // The look follows the design the shop uses (summary, how you pay, your
-  // details, one pay button). The charge itself always happens on Paynow's own
-  // secure page — no card or PIN details are ever typed into this site.
-  var METHOD_HINT = { ecocash: 'Approve the prompt on your phone', innbucks: 'Get a code in the InnBucks app' };
-  function methodName(id) {
-    var m = (shop.methods || []).filter(function (x) { return x.id === id; })[0];
-    return m ? m.name : 'mobile money';
-  }
-  function showCheckout() {
-    var method = shop.methods[0] ? shop.methods[0].id : '';
-    var count = bagCount();
-    var form = el('form', { class: 'co-form ck-main', novalidate: true });
-    var left = el('div', { class: 'ck-left' }, [
-      el('h3', { class: 'ck-h', text: 'Order summary' }),
-      el('p', { class: 'ck-sub', text: count + (count === 1 ? ' item' : ' items') + ' · delivered in ' + tx('shop_delivery_short', '14 days') }),
-      el('div', { class: 'co-lines' }, bagLines().map(function (l) {
+  // ---------- checkout: the same popup the tickets use ----------
+  // Tapping Pay on an item (or Checkout in the bag) opens the site's shared
+  // checkout popup, already filled in with this bag. The order is still saved
+  // through the shop's own /api/orders endpoint, and the order-status screen
+  // below takes over as soon as the order is placed.
+  function openMerch() {
+    var lines = bagLines();
+    if (!lines.length) return;
+    close();
+    R.checkout({
+      mode: 'merch',
+      title: tx('shop_checkout', 'Checkout'),
+      items: lines.map(function (l) {
         var p = product(l.product_id);
-        return el('div', { class: 'co-line' }, [
-          el('span', { class: 'co-line-name', text: p.name + (l.size ? ' · ' + l.size : '') + (l.qty > 1 ? ' × ' + l.qty : '') }),
-          el('b', { text: money(p.price_cents * l.qty) })
-        ]);
-      })),
-      el('div', { class: 'co-summ-row' }, [el('span', { text: 'Delivery' }), el('b', { text: 'Included' })]),
-      el('div', { class: 'co-total' }, [el('span', { text: 'Total' }), el('b', { text: money(bagTotal()) })])
-    ]);
-
-    var payPhone = null;
-    var payTitle = el('h3', { class: 'ck-h', text: shop.online ? 'Pay with ' + methodName(method) : 'Place your order' });
-    if (shop.online) {
-      var opts = el('div', { class: 'ck-methods', role: 'radiogroup', 'aria-label': 'Payment method' });
-      (shop.methods || []).forEach(function (m) {
-        var b = el('button', { type: 'button', role: 'radio', class: 'ck-method ck-' + m.id, 'aria-checked': m.id === method ? 'true' : 'false' }, [
-          el('span', { class: 'ck-badge', 'aria-hidden': 'true' }),
-          el('span', { class: 'ck-mtxt' }, [el('b', { text: m.name }), el('small', { text: METHOD_HINT[m.id] || 'Pay securely online' })]),
-          el('span', { class: 'ck-tick', 'aria-hidden': 'true' })
-        ]);
-        b.addEventListener('click', function () {
-          method = m.id;
-          Array.prototype.forEach.call(opts.children, function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
-          payTitle.textContent = 'Pay with ' + methodName(m.id);
-          if (payPhone) payPhone.hidden = m.id === 'innbucks';
-        });
-        opts.appendChild(b);
-      });
-      left.appendChild(el('h3', { class: 'ck-h ck-h-gap', text: 'Payment method' }));
-      left.appendChild(opts);
-    }
-
-    form.appendChild(payTitle);
-    form.appendChild(el('p', { class: 'ck-sub', text: shop.online
-      ? 'You finish the payment on Paynow, our secure payment partner. Card and wallet details never touch this site.'
-      : 'Send your order and we will get in touch with the payment details.' }));
-    if (shop.online) {
-      payPhone = field('Number to pay from', 'pay_phone', { type: 'tel', placeholder: 'Same as your phone number' });
-      payPhone.appendChild(el('small', { class: 'co-hint', text: 'You’ll get a prompt on this phone to enter your PIN.' }));
-      payPhone.hidden = method === 'innbucks';
-      form.appendChild(payPhone);
-    }
-    form.appendChild(el('p', { class: 'ck-h3', text: 'Your details' }));
-    form.appendChild(field('Full name', 'name', { autocomplete: 'name', required: true, maxlength: '120' }));
-    form.appendChild(field('Phone number', 'phone', { type: 'tel', autocomplete: 'tel', required: true, placeholder: '0771 234 567' }));
-    form.appendChild(field(shop.online ? 'Email (for your receipt)' : 'Email (optional)', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }));
-    form.appendChild(field('City / town', 'city', { autocomplete: 'address-level2', required: true, maxlength: '100' }));
-    form.appendChild(field('Delivery address', 'address', { autocomplete: 'street-address', required: true, rows: '2', maxlength: '500' }));
-    form.appendChild(field('Note (optional)', 'note', { maxlength: '500', placeholder: 'e.g. call before delivering' }));
-    var msg = el('p', { class: 'shop-msg', hidden: true });
-    var tsBox = el('div', { class: 'ts-box' });
-    form.appendChild(tsBox);
-    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'checkout') : null;
-    form.appendChild(msg);
-    form.appendChild(el('p', { class: 'co-terms' }, ['By placing your order you agree to our ', el('a', { href: '/terms#shop', target: '_blank', text: 'Terms' }), ' and ', el('a', { href: '/returns#merch', target: '_blank', text: 'Returns policy' }), '. See how we use your details in our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']));
-    var btn = el('button', { class: 'btn btn-primary btn-block ck-go', type: 'submit', text: (shop.online ? tx('shop_pay', 'Pay') + ' ' : 'Place order · ') + money(bagTotal()) });
-    form.appendChild(btn);
-    form.appendChild(el('p', { class: 'ck-secure' }, [icon('check'), el('span', { text: shop.online ? 'Secure payment powered by Paynow.' : 'We’ll confirm your order on WhatsApp.' })]));
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      var data = {};
-      ['name', 'phone', 'email', 'city', 'address', 'note', 'pay_phone'].forEach(function (k) { if (form.elements[k]) data[k] = form.elements[k].value.trim(); });
-      try { localStorage.setItem('rnbBuyer', JSON.stringify({ name: data.name, phone: data.phone, email: data.email, city: data.city, address: data.address })); } catch (err) { /* ignore */ }
-      data.method = method;
-      data.items = bagLines();
-      btn.disabled = true;
-      btn.textContent = shop.online ? 'Starting payment…' : 'Sending…';
-      msg.hidden = true;
-      (check ? check.token(8000) : Promise.resolve('')).then(function (t) {
-        data.turnstile = t;
-        return fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
-      })
-        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
-        .then(function (o) {
-          try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* ignore */ }
-          showOrder(o);
-        })
-        .catch(function (err) {
-          msg.textContent = err.message; msg.hidden = false;
-          if (check) check.reset();
-          btn.disabled = false;
-          btn.textContent = (shop.online ? tx('shop_pay', 'Pay') + ' ' : 'Place order · ') + money(bagTotal());
-        });
+        return { product_id: p.id, size: l.size, qty: l.qty, name: p.name, price_cents: p.price_cents };
+      }),
+      totalCents: bagTotal(),
+      method: shop.methods[0] ? shop.methods[0].id : '',
+      methods: (shop.methods || []).map(function (m) { return m.id; }),
+      online: shop.online,
+      saved: saved,
+      onOrder: function (o) {
+        try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* old browser */ }
+        close();
+        showOrder(o);
+      }
     });
-    open([el('div', { class: 'ck' }, [left, form])], tx('shop_checkout', 'Checkout'));
-    sheet.classList.add('checkout-sheet');
   }
 
   // ---------- reserve an item that has no price yet (POA) ----------
@@ -664,7 +588,7 @@
     if (o.status === 'failed' || o.status === 'cancelled') {
       nodes = [el('div', { class: 'order-big bad' }, [icon('alert')]),
         el('p', { class: 'shop-desc', text: (o.error ? o.error + '. ' : '') + 'The payment didn’t go through, so nothing was taken. Your bag is still saved.' }), ref,
-        el('button', { class: 'btn btn-primary btn-block', type: 'button', text: 'Try again', onclick: showCheckout })];
+        el('button', { class: 'btn btn-primary btn-block', type: 'button', text: 'Try again', onclick: openMerch })];
       open(nodes, 'Payment not completed');
       return;
     }
@@ -695,7 +619,7 @@
       nodes = [el('div', { class: 'order-spin', 'aria-hidden': 'true' }),
         el('p', { class: 'shop-desc', text: 'Check your phone' + (o.pay_phone ? ' (' + o.pay_phone + ')' : '') + ': enter your ' + (o.method_name || 'mobile money') + ' PIN to pay ' + money(o.total_cents) + '.' }),
         el('p', { class: 'shop-note', text: 'No prompt after a minute? Check the number and your balance, then try again.' }),
-        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Change number or payment method', onclick: showCheckout })];
+        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Change number or payment method', onclick: openMerch })];
     }
     nodes.push(el('p', { class: 'shop-note wait', text: 'This page updates by itself once you’ve paid.' }), ref, summary(o));
     open(nodes, 'Approve the payment');

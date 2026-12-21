@@ -78,12 +78,6 @@
     return '↑';
   }
   function fmtDist(m) { return m >= 1000 ? (m / 1000).toFixed(m >= 10000 ? 0 : 1) + ' km' : Math.max(10, Math.round(m / 10) * 10) + ' m'; }
-  // The app links straight to the pin by latitude/longitude; before geocoding
-  // (or when it fails) the venue name is used instead, so the link always works.
-  function gmapsUrl(lat, lng, place) {
-    var dest = (typeof lat === 'number' && typeof lng === 'number') ? lat + ',' + lng : encodeURIComponent(place);
-    return 'https://www.google.com/maps/dir/?api=1&destination=' + dest;
-  }
   function geocode(term) {
     return R.api('/api/geocode?q=' + encodeURIComponent(term)).then(function (d) {
       return (d && typeof d.lat === 'number' && typeof d.lng === 'number') ? d : null;
@@ -130,9 +124,6 @@
           el('span', { id: 'dr-dist', text: 'Finding your location…' }),
           el('span', { class: 'dir-arr', id: 'dr-arr', text: '' })
         ]),
-        el('div', { class: 'dir-actions' }, [
-          el('a', { class: 'btn btn-primary dir-gmaps', id: 'dr-gmaps', href: gmapsUrl(null, null, place), target: '_blank', rel: 'noopener noreferrer', text: 'Open in Google Maps' })
-        ]),
         el('div', { class: 'dsteps', id: 'dr-steps', hidden: true })
       ])
     ]);
@@ -151,11 +142,9 @@
       if (directions !== dr) return;
       if (!hit) { noMap('We could not find this venue on the map.'); return; }
       dr.lat = hit.lat; dr.lng = hit.lng;
-      var link = q('#dr-gmaps', root);
-      if (link) link.setAttribute('href', gmapsUrl(hit.lat, hit.lng, place));
       return ready.then(function () {
         if (directions !== dr) return;
-        if (!window.RDLMap || !window.maplibregl) { noMap('The map could not load. Use the link below.'); return; }
+        if (!window.RDLMap || !window.maplibregl) { noMap('The map could not load here.'); return; }
         buildMap(dr, hit);
       });
     }).catch(function () {
@@ -164,7 +153,7 @@
   }
 
   // The map could not be drawn (no library, off-line, or no match): keep the
-  // panel and the Google Maps link, but never show a blank or broken map.
+  // panel, but never show a blank or broken map.
   function noMap(msg) {
     var dr = directions; if (!dr) return;
     var root = dr.w;
@@ -172,7 +161,7 @@
     var m = q('#drmap', root);
     if (m && m.parentNode) m.parentNode.removeChild(m);
     var fb = q('#drfb', root);
-    if (fb) fb.textContent = msg || 'The map could not load here. Use the link below.';
+    if (fb) fb.textContent = msg || 'The map could not load here.';
     var dist = q('#dr-dist', root);
     if (dist) dist.textContent = 'Map unavailable';
   }
@@ -182,7 +171,7 @@
     var map;
     try {
       map = window.RDLMap.create(q('#drmap', root), { center: [hit.lng, hit.lat], zoom: 14, interactive: true });
-    } catch (e) { noMap('The map could not load. Use the link below.'); return; }
+    } catch (e) { noMap('The map could not load here.'); return; }
     dr.map = map;
     window.RDLMap.whenReady(map, function () { var f = q('#drfb', root); if (f && f.parentNode) f.parentNode.removeChild(f); });
     new window.maplibregl.Marker({ element: window.RDLMap.pinEl('var(--pink)', '', ''), anchor: 'bottom' }).setLngLat([hit.lng, hit.lat]).addTo(map);
@@ -201,7 +190,7 @@
       if (box) {
         box.hidden = false; box.textContent = '';
         box.appendChild(el('div', { class: 'dir-off' }, [
-          'Allow location access to see the route from where you are. You can also open the route in Google Maps.',
+          'Allow location access to see the route from where you are.',
           el('button', { type: 'button', class: 'btn btn-outline dir-retry', text: 'Try again', onclick: function () { if (box) box.hidden = true; dirRoute(dr); } })
         ]));
       }

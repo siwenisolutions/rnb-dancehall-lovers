@@ -24,11 +24,11 @@
 
   // Persisted state (mirrors how the app persists its own state).
   var K_LIKES = 'rdl_g_likes', K_SAVES = 'rdl_g_saves', K_COMMENTS = 'rdl_g_comments';
-  function load(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function readStore(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function store(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage is optional */ } }
-  var likes = load(K_LIKES, {});
-  var saves = load(K_SAVES, {});
-  var comments = load(K_COMMENTS, {});
+  var likes = readStore(K_LIKES, {});
+  var saves = readStore(K_SAVES, {});
+  var comments = readStore(K_COMMENTS, {});
 
   // Loaded data + view state.
   var photos = [];          // every photo loaded so far, newest first

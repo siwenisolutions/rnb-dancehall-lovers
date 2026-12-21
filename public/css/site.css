@@ -1252,7 +1252,7 @@ body:has(.shop-sheet.wide) header{background:#fff}
 /* Sign in / sign up: the house panel beside the form. Customer accounts only
    (staff sign in at their own address, which is never linked from here). */
 .account-auth{display:grid; grid-template-columns:1fr; border:1px solid var(--line); border-radius:24px; overflow:hidden; background:#fff; box-shadow:0 18px 50px -30px rgba(20,18,16,.5)}
-.auth-side{position:relative; overflow:hidden; background:linear-gradient(140deg,var(--violet),var(--purple) 46%,var(--pink)); color:#fff; padding:30px 26px; display:flex; flex-direction:column; gap:12px}
+.auth-side{position:relative; overflow:hidden; background:linear-gradient(150deg,rgba(58,24,86,.88),rgba(126,22,150,.76) 52%,rgba(193,31,214,.72)), url('/img/p6.jpg') center/cover no-repeat; color:#fff; padding:30px 26px; display:flex; flex-direction:column; gap:12px}
 .auth-side::after{content:""; position:absolute; right:-70px; bottom:-90px; width:230px; height:230px; border-radius:50%; background:rgba(255,233,95,.30); pointer-events:none}
 .auth-kicker{font-size:11px; letter-spacing:.2em; text-transform:uppercase; font-weight:800; opacity:.86}
 .auth-side-h{font-family:'Anton',sans-serif; text-transform:uppercase; font-size:clamp(26px,4vw,34px); line-height:1.02; margin:0}
@@ -1356,11 +1356,10 @@ body:has(.shop-sheet.wide) header{background:#fff}
 /* brand bar + offer countdown (room on the right for the close button) */
 .ckx-topbar{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-right:38px}
 .ckx-brand{display:flex; align-items:center; gap:9px; font-size:16px; font-weight:800; letter-spacing:-.01em}
-.ckx-logo{display:grid; place-items:center; width:30px; height:30px; border-radius:9px; background:var(--text); color:var(--green)}
-.ckx-logo svg{width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.ckx-logo{display:block; width:30px; height:30px; border-radius:9px; object-fit:cover; background:#0a0a0f; flex:none}
 .ckx-timer{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted)}
 .ckx-digits{display:flex; align-items:center; gap:4px; font-variant-numeric:tabular-nums}
-.ckx-box{background:var(--text); color:#fff; border-radius:6px; padding:4px 7px; font-size:13px; font-weight:700}
+.ckx-box{background:none; color:var(--text); padding:0; font-size:13px; font-weight:700}
 .ckx-colon{font-weight:800; color:var(--text)}
 
 /* heading */
@@ -1438,6 +1437,14 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .ckx-wl{display:block; font-size:10px; letter-spacing:.1em; color:rgba(255,255,255,.72)}
 .ckx-wn{display:block; font-size:22px; font-weight:800; letter-spacing:-.01em; margin-top:2px}
 .ckx-wd{font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; letter-spacing:.04em}
+
+/* live ticket / order preview (where a card preview used to sit) */
+.ckx-tklines{display:flex; flex-direction:column; gap:9px}
+.ckx-tkrow{display:flex; align-items:baseline; justify-content:space-between; gap:12px}
+.ckx-tkrow > b{font-size:14px; font-weight:700; text-align:right; min-width:0; overflow-wrap:anywhere}
+.ckx-tkdash{border-top:1.5px dashed rgba(255,255,255,.3); margin:3px 0}
+.ckx-tktotal span{font-size:13px; font-weight:800; letter-spacing:.02em}
+.ckx-tktotal b{font-size:22px; font-weight:800; letter-spacing:-.01em; font-variant-numeric:tabular-nums}
 
 /* order summary */
 .ckx-sum{background:#fff; border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:11px; box-shadow:0 1px 2px rgba(20,18,16,.06)}
