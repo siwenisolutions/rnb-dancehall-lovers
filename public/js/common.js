@@ -731,7 +731,7 @@
     // the event's own page, so they only appear when the caller asks for the
     // full set with o.detail.
     if (!o.detail) return out;
-    // "Pay now" opens our own payment step on this site — never the ticket site.
+    // "Pay now" opens our own payment step on this site - never the ticket site.
     if (ticket) {
       var pay = el('button', { type: 'button', class: 'btn btn-dark btn-pay ' + (cls || ''), text: 'Pay', 'aria-label': 'Pay for tickets to ' + (o.title || t('site_name')) });
       pay.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPaywall(o); });
@@ -763,7 +763,7 @@
   // the ticket site: an order summary, how they want to pay (EcoCash, O'mari,
   // InnBucks, OneMoney, ZimSwitch or Visa / Mastercard) and their details, then
   // a Thank-you slip in the same style as the app's. Ticket money is collected
-  // by our ticket partner, so the last step confirms on WhatsApp — it never
+  // by our ticket partner, so the last step confirms on WhatsApp - it never
   // says a payment went through by itself.
   var pwOpen = false, payCfg = null;
   // Real brand artwork, the same files the app ships (public/pay/*). OneMoney
@@ -854,9 +854,9 @@
     }
     function fieldEl(label, input) { return el('label', { class: 'ckx-field' }, [el('span', { text: label }), input]); }
     function iconSpan(markup, cls) { var s = el('span', { class: cls || null, 'aria-hidden': 'true' }); s.innerHTML = markup; return s; }
-    // The checkout: the reference's two-column design — the brand bar, your
+    // The checkout: the reference's two-column design - the brand bar, your
     // ticket, how you pay and your details on the left; a live card preview and
-    // the order summary on the right, one black Pay button — rebranded with our
+    // the order summary on the right, one black Pay button - rebranded with our
     // own colours. The details are collected exactly as before.
     function checkout(cfg) {
       var LOCK_SVG = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -966,7 +966,7 @@
       ]);
 
       // A live ticket/receipt preview in exactly the style of the slip the buyer
-      // receives after paying — so what they see here is what they get.
+      // receives after paying - so what they see here is what they get.
       function pvAmount() {
         if (isReserve) return o.priceText || 'POA';
         return isMerch ? money(merchCents) : (priceNum ? money(priceNum * qty) : (o.priceText || ''));
@@ -1039,7 +1039,7 @@
       sum.appendChild(el('div', { class: 'ckx-due' }, [el('span', { text: 'Due today' }), totalVal]));
 
       var payLabel = el('span', { text: 'Pay' });
-      // Deactivated until the buyer's required details are in — for security the
+      // Deactivated until the buyer's required details are in - for security the
       // button cannot be triggered before a name and a valid WhatsApp number exist.
       var payBtn = el('button', { type: 'submit', class: 'ckx-pay', disabled: true }, [iconSpan(LOCK_SVG), payLabel]);
       var cancelBtn = el('button', { type: 'button', class: 'ckx-cancel', text: 'Cancel', onclick: close });

@@ -442,7 +442,7 @@
     [['Email', settings.contact_email], ['Phone', settings.phone], ['Address', settings.address], ['Instagram', (settings.instagram_url || '').replace(/^https?:\/\/(www\.)?/, '')]]
       .forEach(function (f) {
         facts.appendChild(el('dt', { text: f[0] }));
-        facts.appendChild(el('dd', { text: f[1] || '—' }));
+        facts.appendChild(el('dd', { text: f[1] || '-' }));
       });
 
     updateOverviewTiles();
@@ -450,7 +450,7 @@
 
   // Shop order and contact tiles on the overview, filled from the same data the
   // Shop and Contacts tabs use. Nothing here is made up: a value shows only once
-  // its endpoint has answered, otherwise it stays "—".
+  // its endpoint has answered, otherwise it stays "-".
   function updateOverviewTiles() {
     var oNum = $('sOrders'), oFoot = $('sOrdersFoot');
     if (oNum && Array.isArray(shopState.orders)) {
@@ -570,7 +570,7 @@
           el('span', null, [el('b', { text: ev.title }), el('small', null, [ev.ticket_url ? 'Tickets on sale' : 'No ticket page yet', ev.megaticket_slug ? el('span', { class: 'tag-mt', text: 'From Megaticket' }) : null])])
         ])]),
         el('td', null, [el('span', { text: fmtDate(ev.starts_at) }), el('br'), el('small', { class: 'muted', text: fmtTime(ev.starts_at) })]),
-        el('td', { text: ev.venue || '—' }),
+        el('td', { text: ev.venue || '-' }),
         el('td', null, [el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: String(ev.photo_count), title: 'Add or manage photos', onclick: function () { openEventPhotos(ev); } })]),
         el('td', null, [el('span', { class: 'status ' + (ev.up ? 'up' : 'past'), text: ev.up ? 'Upcoming' : 'Past' })]),
         el('td', { style: 'text-align:right' }, [eventMenu(ev)])
@@ -783,7 +783,7 @@
     });
   });
 
-  // "This event may already exist" — update the existing one, add a new one anyway, or go back.
+  // "This event may already exist" - update the existing one, add a new one anyway, or go back.
   function askDuplicate(dup, typed) {
     return new Promise(function (resolve) {
       var last = document.activeElement;
@@ -796,7 +796,7 @@
       }
       function onKey(e) { if (e.key === 'Escape') done('cancel'); }
       var update = el('button', { class: 'btn btn-dark btn-block', type: 'button', text: 'Update the existing event' });
-      var create = el('button', { class: 'btn btn-ghost btn-block', type: 'button', text: 'No, it’s a different event — add it' });
+      var create = el('button', { class: 'btn btn-ghost btn-block', type: 'button', text: 'No, it’s a different event - add it' });
       var back = el('button', { class: 'btn btn-ghost btn-block', type: 'button', text: 'Go back' });
       update.addEventListener('click', function () { done('update'); });
       create.addEventListener('click', function () { done('create'); });
@@ -1217,7 +1217,7 @@
   }
 
   // The album tools at the top of the drawer: Select, Download album, Send to
-  // Drive, and — once photos are ticked — the bulk actions.
+  // Drive, and - once photos are ticked - the bulk actions.
   function renderAlbumTools() {
     var box = $('albumTools');
     if (!box) return;
@@ -2306,7 +2306,7 @@
     });
   });
 
-  // Only people who ticked "Agreed" may be messaged with news or offers — the
+  // Only people who ticked "Agreed" may be messaged with news or offers - the
   // Cyber and Data Protection Act asks for that agreement first.
   function agreedContacts() {
     return (ctState.list || []).filter(function (c) { return c.consent === true; });
@@ -2340,7 +2340,7 @@
     var wa = agreed.filter(function (c) { return c.phone; }).length;
     var em = agreed.filter(function (c) { return c.email; }).length;
     note.textContent = 'Only contacts marked Agreed are included: ' + wa + ' with a WhatsApp number, ' + em + ' with an email. ' +
-      'Nothing is sent from this panel — it opens your own WhatsApp or email app so the message comes from you.';
+      'Nothing is sent from this panel - it opens your own WhatsApp or email app so the message comes from you.';
   }
   function broadcastWhatsApp() {
     var msg = $('ctBcMsg');
@@ -2450,10 +2450,10 @@
       tbody.appendChild(el('tr', null, [
         el('td', null, [el('b', { text: d.name }), d.link ? el('a', { href: d.link, target: '_blank', rel: 'noopener', text: 'Open document', style: 'display:block;font-size:12px;text-decoration:underline' }) : null]),
         el('td', null, [el('span', { class: 'crm-badge', text: d.category || 'Other' })]),
-        el('td', { text: d.reference || '—' }),
-        el('td', { text: d.authority || '—' }),
-        el('td', { text: d.owner || '—' }),
-        el('td', { class: 'crm-date', text: d.issue_date ? fmtDate(d.issue_date) : '—' }),
+        el('td', { text: d.reference || '-' }),
+        el('td', { text: d.authority || '-' }),
+        el('td', { text: d.owner || '-' }),
+        el('td', { class: 'crm-date', text: d.issue_date ? fmtDate(d.issue_date) : '-' }),
         el('td', null, [expiryBadge(d.expiry_date)]),
         el('td', { style: 'text-align:right;white-space:nowrap' }, [
           el('button', { class: 'crm-del', type: 'button', text: 'Edit', onclick: function () { editLegal(d); } }),
@@ -2615,8 +2615,8 @@
         if (o.status !== 'cancelled' && o.status !== 'delivered') act('Cancel order', 'cancelled', 'btn-ghost', 'Cancel order ' + o.ref + '? If it was paid, refund the customer yourself.');
         row.appendChild(el('div', { class: 'o-detail' }, [
           el('div', { class: 'o-items' }, o.items.map(function (i) {
-            return el('div', { text: i.qty + ' × ' + i.name + (i.size ? ' (size ' + i.size + ')' : '') + ' — ' + (i.price_cents > 0 ? dollars(i.price_cents * i.qty) : 'POA') });
-          }).concat([el('b', { text: o.pay_method === 'reserve' && !(o.total_cents > 0) ? 'Reservation — price to confirm' : 'Total ' + dollars(o.total_cents) })])),
+            return el('div', { text: i.qty + ' × ' + i.name + (i.size ? ' (size ' + i.size + ')' : '') + ' - ' + (i.price_cents > 0 ? dollars(i.price_cents * i.qty) : 'POA') });
+          }).concat([el('b', { text: o.pay_method === 'reserve' && !(o.total_cents > 0) ? 'Reservation - price to confirm' : 'Total ' + dollars(o.total_cents) })])),
           el('div', null, [el('b', { text: 'Deliver to: ' }), o.address + ', ' + o.city]),
           el('div', null, [el('b', { text: 'Phone: ' }), el('a', { href: 'tel:' + o.phone, text: o.phone, style: 'text-decoration:underline' }), ' · ',
             el('a', { href: 'https://wa.me/' + tel, target: '_blank', rel: 'noopener', text: 'WhatsApp', style: 'text-decoration:underline' })]),

@@ -187,7 +187,7 @@
   }
   function sharePost(p) {
     var url = location.origin + '/gallery';
-    var text = [p.title, p.meta].filter(Boolean).join(' · ') + ' — ' + OFFICIAL;
+    var text = [p.title, p.meta].filter(Boolean).join(' · ') + ' · ' + OFFICIAL;
     if (navigator.share) {
       navigator.share({ title: OFFICIAL, text: text, url: url }).catch(function () { /* user cancelled */ });
       return;

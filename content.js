@@ -125,7 +125,7 @@ const FIELDS = [
   { key: 'gallery_empty', page: 'Gallery page', section: 'Photos', label: 'When a tab has no photos', type: 'line', def: 'No photos here yet.', client: true },
 
   // ---------- shop ----------
-  { key: 'shop_title', page: 'Shop page', section: 'Browser tab and sharing', label: 'Title in the browser tab', type: 'line', def: 'Merch Shop — RnB Dancehall Lovers' },
+  { key: 'shop_title', page: 'Shop page', section: 'Browser tab and sharing', label: 'Title in the browser tab', type: 'line', def: 'Merch Shop · RnB Dancehall Lovers' },
   { key: 'shop_title1', page: 'Shop page', section: 'Top of the page', label: 'Title, first line (outlined)', type: 'line', def: 'MERCH' },
   { key: 'shop_title2', page: 'Shop page', section: 'Top of the page', label: 'Title, second line', type: 'line', def: 'SHOP' },
   { key: 'shop_intro', page: 'Shop page', section: 'Top of the page', label: 'Text under the title', type: 'text', def: 'Rep the movement. Pick your item and size, pay with EcoCash or InnBucks, and we deliver to your door.' },

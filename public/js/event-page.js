@@ -13,7 +13,7 @@
   R.api('/api/events/' + encodeURIComponent(id)).then(function (data) {
     ev = data.event;
     ev.tiers = data.tiers; // ticket types, so "Pay" shows the real amount
-    document.title = ev.title + ' — ' + R.t('site_name');
+    document.title = ev.title + ' · ' + R.t('site_name');
     var poster = R.flyerStrip(ev, false);
     var btns = ev.is_upcoming ? R.eventButtons(ev, '', R.t('event_ticket_btn')) : [];
     if (ev.venue) btns.push(el('button', {

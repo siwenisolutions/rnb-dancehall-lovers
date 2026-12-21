@@ -56,7 +56,7 @@
     if (!login) {
       form.appendChild(nameField);
       form.appendChild(phoneField);
-      form.appendChild(el('p', { class: 'co-hint', text: 'Used for delivery and event news only — never shared.' }));
+      form.appendChild(el('p', { class: 'co-hint', text: 'Used for delivery and event news only, never shared.' }));
     }
     form.appendChild(email);
     form.appendChild(password);
@@ -119,7 +119,7 @@
       el('h2', { class: 'auth-h', text: login ? 'Welcome back' : 'Join Us' }),
       el('p', { class: 'auth-sub', text: login
         ? 'Log in with the email and password you signed up with.'
-        : 'One account for tickets and merch — your details stay ready.' }),
+        : 'One account for tickets and merch. Your details stay ready.' }),
       form,
       el('p', { class: 'auth-alt' }, [
         el('span', { text: login ? 'New here? ' : 'Already have an account? ' }),

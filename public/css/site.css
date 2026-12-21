@@ -42,7 +42,7 @@ img{display:block; width:100%; height:100%; object-fit:cover;}
   color:var(--muted); font-weight:700;
 }
 
-/* placeholder photo blocks — used in place of real photography */
+/* placeholder photo blocks - used in place of real photography */
 .ph{
   position:relative;
   background:linear-gradient(135deg,#2a2a2a,#161616);
@@ -557,7 +557,7 @@ body.subpage .burger span{background:#3a3733;}
 /* The gallery page is a photo wall (masonry): every photo keeps its own shape
    and the columns pack tightly, like a phone's photo library. The photos sit
    inside day blocks, so we lay the wall out with CSS columns and pin each
-   day's date — it stays put while you scroll through that day's photos. */
+   day's date - it stays put while you scroll through that day's photos. */
 .gallery-days .gallery-grid{display:block; columns:2; column-gap:4px; padding-top:10px;}
 @media (min-width:520px){ .gallery-days .gallery-grid{columns:3;} }
 @media (min-width:900px){ .gallery-days .gallery-grid{columns:4;} }
@@ -1206,7 +1206,7 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 body:has(.shop-sheet.wide) header{background:#fff}
 
 /* ---------- Your account: log in, register, and dashboard ---------- */
-.account-page{padding-top:34px}
+.account-page{padding-top:96px}
 .account-head{margin-bottom:26px}
 .account-head .display{font-size:clamp(40px,8vw,76px); line-height:.92; margin:12px 0 0}
 .account-intro{color:var(--muted); max-width:620px; margin:12px 0 0; font-size:15px; line-height:1.6}
@@ -1249,7 +1249,7 @@ body:has(.shop-sheet.wide) header{background:#fff}
   .ao-side{flex-direction:row; align-items:center; justify-content:space-between; width:100%}
 }
 
-/* Sign in / sign up: the brand panel beside the form — the reference
+/* Sign in / sign up: the brand panel beside the form - the reference
    two-column "join us" screen in our own colours (never a black background).
    Customer accounts only (staff sign in at their own address, never linked). */
 .account-auth{display:grid; grid-template-columns:1fr; border:1px solid var(--line); border-radius:26px; overflow:hidden; background:#fff; box-shadow:0 18px 50px -30px rgba(20,18,16,.5)}
@@ -1358,7 +1358,7 @@ body:has(.shop-sheet.wide) header{background:#fff}
 /* Opened by "Pay": the brand bar with the offer countdown, ticket tiers, how you
    pay and your details on the left; a live card preview and the order summary on
    the right, closed with one near-black Pay button. Same validation and flow as
-   before — only the look follows the reference. */
+   before - only the look follows the reference. */
 .ckx{display:grid; gap:24px}
 .ckx-left{display:flex; flex-direction:column; gap:20px; min-width:0}
 .ckx-right{display:flex; flex-direction:column; gap:18px; min-width:0; background:var(--bg-soft); border-radius:20px; padding:22px 20px}

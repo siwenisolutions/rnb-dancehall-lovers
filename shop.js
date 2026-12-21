@@ -372,7 +372,7 @@ module.exports = function shop(app, admin, d) {
     let price = null;
     if (rawPrice) {
       price = Math.round(parseFloat(rawPrice.replace(/[^0-9.]/g, '')) * 100);
-      if (!(price > 0)) throw httpError(400, 'Type a price, e.g. 25 or 12.50 — or leave it empty for "Price coming soon".');
+      if (!(price > 0)) throw httpError(400, 'Type a price, e.g. 25 or 12.50, or leave it empty for "Price coming soon".');
       if (price >= 100000000) throw httpError(400, 'That price is too high.');
     }
     const sizes = security.stripHidden(String(b.sizes || '')).split(/\n|,/).map((x) => x.trim().slice(0, 20)).filter(Boolean).slice(0, 15).join('\n');

@@ -217,7 +217,7 @@
     }
     filtersBox.appendChild(el('div', { class: 'sf-help' }, [
       el('b', { text: 'Need help?' }),
-      el('p', { text: 'Sizes, bulk orders for your crew, or something you want back in stock — message us on WhatsApp.' }),
+      el('p', { text: 'Sizes, bulk orders for your crew, or something you want back in stock. Message us on WhatsApp.' }),
       el('a', { href: enquireUrl({ name: 'merch' }).replace(/text=.*/, 'text=' + encodeURIComponent('Hi! I have a question about your merch.')), target: '_blank', rel: 'noopener', text: 'Chat on WhatsApp →' })
     ]));
   }

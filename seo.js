@@ -89,7 +89,7 @@ module.exports = function seo({ pool, siteUrl, getSettings, eventColumns, UPCOMI
         if (e) {
           graph.push(eventLd(e, siteName));
           const when = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Harare', weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(e.starts_at));
-          out.title = `${e.title} — ${siteName}`;
+          out.title = `${e.title} · ${siteName}`;
           out.description = `${when}${e.venue ? ` · ${e.venue}` : ''}. ${e.description || `${siteName}: R&B and dancehall, old school classics.`}`.slice(0, 300);
           out.image = e.cover_media_id ? media(e.cover_media_id) : null;
           out.lists = { detail: `<div class="event-detail">${e.cover_media_id ? `<img src="/media/${e.cover_media_id}.webp" alt="${esc(e.title)} flyer" style="width:100%;border-radius:18px">` : ''}<div><h1 class="display">${esc(e.title)}</h1><div class="when">${esc(fmt(e.starts_at))}</div>${e.venue ? `<div class="venue">${esc(e.venue)}</div>` : ''}${e.description ? `<div class="desc">${esc(e.description)}</div>` : ''}${e.ticket_url ? `<a class="btn btn-primary" href="${esc(e.ticket_url)}" rel="noopener">Get Tickets →</a>` : ''}</div></div>` };

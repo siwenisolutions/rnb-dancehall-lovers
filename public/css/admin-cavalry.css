@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RNB admin — a faithful port of the Cavalry CRM.
+   RNB admin - a faithful port of the Cavalry CRM.
    Grey canvas with a light-grey sidebar, a framed white content panel, a top
    bar with page title + breadcrumb, grouped nav with small uppercase labels,
    Inter type and a monochrome navy-greyscale palette. Flat bordered cards;
@@ -10,7 +10,7 @@
   --n50:#f7f7f7; --n100:#efefef; --n200:#e4e4e4; --n300:#d0d0d0; --n400:#9e9e9e;
   --n500:#717171; --n600:#525252; --n700:#3a3a3a; --n800:#262626; --n900:#171717; --n950:#0b0b0b;
   --canvas:#ebebeb; --card:#fff; --line:#e5e5e5;
-  /* RNB Dancehall Lovers brand colours — purple leads, pink + lime accent */
+  /* RNB Dancehall Lovers brand colours - purple leads, pink + lime accent */
   --brand:#c11fd6; --brand-fg:#fff; --accent2:#ff5c7e; --accent3:#aaff5f; --brand-ink:#0a0a0f;
   --side:16.5rem; --radius:1.375rem;
   --shadow-card:0 0 0 1px rgba(15,15,15,.05),0 1px 2px rgba(15,15,15,.06),0 6px 16px -6px rgba(15,15,15,.10),0 18px 40px -20px rgba(15,15,15,.16);
