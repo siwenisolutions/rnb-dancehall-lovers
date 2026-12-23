@@ -104,17 +104,22 @@
     { id: '50+', label: '$50 and up', test: function (c) { return c >= 5000; } },
     { id: 'soon', label: 'Price coming soon', test: function (c) { return !(c > 0); } }
   ];
-  var state = { cat: '', sizes: [], price: '', stock: false, sort: 'featured' };
+  var state = { cat: '', sizes: [], price: '', stock: false, sort: 'featured', q: '' };
   try { var qc = new URLSearchParams(location.search).get('cat'); if (qc && CAT_NAMES[qc]) state.cat = qc; } catch (e) { /* old browser */ }
   var catsBox = document.getElementById('shopCats');
   var filtersBox = document.getElementById('shopFilters');
   var countEl = document.getElementById('shopCount');
   var sortSel = document.getElementById('shopSort');
   var filterToggle = document.getElementById('filterToggle');
+  var searchInput = document.getElementById('shopSearchInput');
+  var seeAllBtn = document.getElementById('shopSeeAll');
+  var shopNowBtn = document.getElementById('shopShopNow');
   var newestId = null;
 
   function band(id) { return PRICE_BANDS.filter(function (b) { return b.id === id; })[0]; }
   function matches(p, skip) {
+    // The search box on the phones matches an item's name or its category.
+    if (skip !== 'q' && state.q && (p.name + ' ' + (CAT_NAMES[p.category] || '')).toLowerCase().indexOf(state.q) === -1) return false;
     if (skip !== 'cat' && state.cat && p.category !== state.cat) return false;
     if (skip !== 'size' && state.sizes.length && !(p.sizes.length ? p.sizes.some(function (z) { return state.sizes.indexOf(z) !== -1; }) : state.sizes.indexOf('One size') !== -1)) return false;
     if (skip !== 'price' && state.price && !band(state.price).test(p.price_cents)) return false;
@@ -152,14 +157,22 @@
   }
   function setCat(c) { state.cat = c; render(); }
 
+  // The first photo of an item in a category, used as its round thumbnail on
+  // the phones (site.css turns the pills into a row of circles there).
+  function catPhoto(id) {
+    var p = shop.products.filter(function (x) { return (!id || x.category === id) && x.photo_ids && x.photo_ids.length; })[0];
+    return p ? photo(p.photo_ids[0], true) : '';
+  }
   function renderCats() {
     catsBox.textContent = '';
     var cats = catsPresent();
     if (!cats.length) { catsBox.hidden = true; return; }
     catsBox.hidden = false;
     [{ id: '', name: 'All merch', n: shop.products.length }].concat(cats).forEach(function (c) {
+      var img = catPhoto(c.id);
       catsBox.appendChild(el('button', { type: 'button', class: 'shop-cat', 'aria-pressed': state.cat === c.id ? 'true' : 'false', onclick: function () { setCat(c.id); } }, [
-        c.name, el('small', { text: String(c.n) })
+        el('span', { class: 'shop-cat-thumb', 'aria-hidden': 'true', style: img ? "background-image:url('" + img + "')" : '' }),
+        el('span', { class: 'shop-cat-name', text: c.name }), el('small', { text: String(c.n) })
       ]));
     });
   }
@@ -172,7 +185,7 @@
     var any = state.cat || state.sizes.length || state.price || state.stock;
     filtersBox.appendChild(el('div', { class: 'sf-top' }, [
       el('b', { text: 'Filters' }),
-      any ? el('button', { type: 'button', class: 'sf-clear', text: 'Clear all', onclick: function () { state = { cat: '', sizes: [], price: '', stock: false, sort: state.sort }; render(); } }) : null
+      any ? el('button', { type: 'button', class: 'sf-clear', text: 'Clear all', onclick: function () { state = { cat: '', sizes: [], price: '', stock: false, sort: state.sort, q: state.q }; render(); } }) : null
     ]));
     var cats = catsPresent();
     if (cats.length) {
@@ -249,7 +262,11 @@
     countEl.textContent = list.length === shop.products.length ? list.length + (list.length === 1 ? ' item' : ' items') : list.length + ' of ' + shop.products.length + ' items';
     if (!list.length) {
       grid.appendChild(el('div', { class: 'empty-state' }, [el('b', { text: 'Nothing matches those filters.' }),
-        el('button', { type: 'button', class: 'btn btn-outline', text: 'Clear filters', onclick: function () { state = { cat: '', sizes: [], price: '', stock: false, sort: state.sort }; render(); } })]));
+        el('button', { type: 'button', class: 'btn btn-outline', text: 'Clear filters', onclick: function () {
+          state = { cat: '', sizes: [], price: '', stock: false, sort: state.sort, q: '' };
+          if (searchInput) searchInput.value = '';
+          render();
+        } })]));
       return;
     }
     var delivery = tx('shop_delivery_short', '14 days');
@@ -263,6 +280,22 @@
   filterToggle.addEventListener('click', function () {
     var open = filtersBox.classList.toggle('open');
     filterToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  // Search box (shown on the phones): filters the grid as you type.
+  if (searchInput) searchInput.addEventListener('input', function () {
+    state.q = searchInput.value.trim().toLowerCase();
+    render();
+  });
+  // "See all" clears the search and the category, showing the whole shop.
+  if (seeAllBtn) seeAllBtn.addEventListener('click', function () {
+    state = { cat: '', sizes: [], price: '', stock: false, sort: state.sort, q: '' };
+    if (searchInput) searchInput.value = '';
+    render();
+  });
+  // "Shop Now" on the banner scrolls down to the products.
+  if (shopNowBtn) shopNowBtn.addEventListener('click', function () {
+    var main = document.querySelector('.shop-main');
+    if (main) main.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   document.getElementById('bagPill').addEventListener('click', showBag);
 

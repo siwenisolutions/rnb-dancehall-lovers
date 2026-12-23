@@ -16,14 +16,25 @@
 <header data-site class="is-scrolled"></header>
 
 <main class="wrap shop-page">
+  <!-- Phones and small tablets: search + a jump to the filters (see site.css). -->
+  <div class="shop-search-m">
+    <label class="shop-search-field">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input type="search" id="shopSearchInput" placeholder="Search…" aria-label="Search products" autocomplete="off">
+    </label>
+    <button class="shop-filter-btn" id="filterToggle" type="button" aria-expanded="false" aria-controls="shopFilters" aria-label="Filters">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M8 12h8M11 17h2"/></svg>
+    </button>
+  </div>
   <section class="shop-hero">
-    <div class="shop-hero-img" id="shopBanner" aria-hidden="true"></div>
+    <div class="shop-hero-img" id="shopBanner"></div>
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><b>Merch</b></nav>
     <div class="shop-hero-main">
       <div class="shop-hero-copy">
         <p class="shop-kicker">Official merch · {{site_name}}</p>
         <h1 class="display"><span class="outline">{{shop_title1}}</span> {{shop_title2}}</h1>
         <p class="shop-hero-intro">{{shop_intro}}</p>
+        <button class="shop-shopnow" id="shopShopNow" type="button">Shop Now</button>
         <div class="shop-cats" id="shopCats" role="group" aria-label="Category"></div>
       </div>
       <aside class="shop-hero-side">
@@ -44,10 +55,11 @@
   <section class="shop-main">
     <aside class="shop-filters" id="shopFilters" aria-label="Filters"></aside>
     <div class="shop-results">
+      <div class="shop-sec-head">
+        <h2>Special For You</h2>
+        <button type="button" class="shop-seeall" id="shopSeeAll">See all</button>
+      </div>
       <div class="shop-toolbar">
-        <button class="shop-filter-btn" id="filterToggle" type="button" aria-expanded="false" aria-controls="shopFilters">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filters
-        </button>
         <span class="shop-count" id="shopCount" aria-live="polite"></span>
         <label class="shop-sort">Sort by
           <select id="shopSort">

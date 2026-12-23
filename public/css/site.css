@@ -153,8 +153,10 @@ header.is-scrolled .burger span{background:#3a3733;}
 @media (max-width:560px){
   .hero-inner{padding:50px 24px 90px;}
   .hero p{max-width:300px;}
-  .hero-ctas{margin-top:28px;}
   .hero-spacer{height:104px;}
+  /* "Get tickets" and "Upcoming events" sit side by side (never stacked). */
+  .hero-ctas{margin-top:28px; flex-wrap:nowrap; gap:10px; width:100%; max-width:420px;}
+  .hero-ctas .btn{flex:1 1 0; min-width:0; justify-content:center; padding:14px 10px; font-size:13px; white-space:nowrap;}
 }
 @supports (-webkit-touch-callout: none){
   @media (max-width:980px){
@@ -1028,6 +1030,60 @@ video.slide{width:100%; height:100%; object-fit:cover;}
   .shop-bagpill{justify-content:center;}
   .shop-grid{gap:10px;}
   .shop-sort{font-size:0; gap:0;}
+}
+
+/* ---------- Phones: a light, tap-first shop (search, round categories, 2-up cards) ---------- */
+/* Desktop keeps the pill categories; the round thumbnail only appears on the phones. */
+.shop-cat-thumb{display:none;}
+.shop-search-m{display:none;}
+.shop-shopnow{display:none;}
+.shop-sec-head{display:none;}
+@media (max-width:900px){
+  /* Search field and a jump to the filters, pinned above the hero. */
+  .shop-search-m{display:flex; align-items:center; gap:10px; margin:0 0 16px;}
+  .shop-search-field{flex:1 1 auto; display:flex; align-items:center; gap:10px; min-width:0; padding:12px 18px; border-radius:999px; border:1px solid var(--line); background:var(--bg-soft);}
+  .shop-search-field svg{width:18px; height:18px; flex:none; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round;}
+  .shop-search-field input{flex:1 1 auto; min-width:0; border:0; background:none; font:inherit; font-size:15px; color:var(--text);}
+  .shop-search-field:focus-within{border-color:var(--text); box-shadow:0 0 0 3px rgba(20,18,16,.06);}
+  .shop-search-field input:focus{outline:none;}
+  .shop-filter-btn{width:48px; height:48px; padding:0; justify-content:center; flex:none;}
+  /* Orange call to action on the banner (scrolls to the products). */
+  .shop-shopnow{display:inline-flex; align-items:center; justify-content:center; align-self:flex-start; margin-top:20px; padding:13px 26px; border:0; border-radius:999px; background:var(--orange); color:#fff; font:inherit; font-weight:800; font-size:14px; cursor:pointer;}
+  /* Round category row: the pills turn into scrollable circles with a photo. */
+  .shop-cats{flex-wrap:nowrap; gap:16px; margin-top:22px; overflow-x:auto; padding-bottom:2px; scrollbar-width:none; -webkit-overflow-scrolling:touch;}
+  .shop-cats::-webkit-scrollbar{display:none;}
+  .shop-cat{flex:0 0 auto; flex-direction:column; gap:8px; padding:0; border:0; background:none; color:#fff; font-size:12px; font-weight:600;}
+  .shop-cat:hover{background:none;}
+  .shop-cat[aria-pressed="true"]{background:none; color:#fff; border-color:transparent;}
+  .shop-cat small{display:none;}
+  .shop-cat-thumb{display:block; width:62px; height:62px; border-radius:50%; background:rgba(255,255,255,.14) center/cover no-repeat; border:2px solid rgba(255,255,255,.28); box-shadow:0 4px 14px rgba(0,0,0,.3);}
+  .shop-cat[aria-pressed="true"] .shop-cat-thumb{border-color:var(--pink);}
+  .shop-cat-name{white-space:nowrap;}
+  /* "Special For You" heading above the grid. */
+  .shop-sec-head{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:4px 0 12px;}
+  .shop-sec-head h2{font-size:19px; font-weight:800; letter-spacing:-.01em;}
+  .shop-seeall{border:0; background:none; font:inherit; font-size:13px; font-weight:700; color:var(--muted); cursor:pointer;}
+}
+@media (max-width:640px){
+  /* Two white cards per row, photo on top, name and price underneath. */
+  .shop-grid{grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px;}
+  .shop-grid .mcard{aspect-ratio:auto; min-height:0; flex-direction:column; justify-content:flex-start; border-radius:18px; border:1px solid var(--line); background:#fff; color:var(--text); box-shadow:0 1px 2px rgba(20,18,16,.05); overflow:hidden;}
+  .shop-grid .mcard:hover{transform:none; box-shadow:0 1px 2px rgba(20,18,16,.05);}
+  .shop-grid .mcard::after{display:none;}
+  .shop-grid .mcard-img{position:relative; inset:auto; z-index:0; order:-1; width:100%; aspect-ratio:1/1; border-radius:0; transition:none;}
+  .shop-grid .mcard:hover .mcard-img{transform:none;}
+  .shop-grid .mcard-img.empty{display:block; padding-top:0; background:radial-gradient(120% 80% at 30% 10%, #ff5c7e 0%, #c11fd6 38%, #5b266c 70%, #1a1420 100%);}
+  .shop-grid .mcard-img.empty span{display:none;}
+  .shop-grid .mcard-tags{top:10px; left:10px; right:10px;}
+  .shop-grid .mtag{font-size:9px; padding:4px 8px;}
+  .shop-grid .mcard-body{order:0; padding:11px 12px 14px; gap:6px; color:var(--text);}
+  .shop-grid .mcard-body h3{font-size:14px; font-weight:700; line-height:1.25; color:var(--text);}
+  .shop-grid .mcard-meta{display:none;}
+  .shop-grid .mcard-foot{margin-top:2px;}
+  .shop-grid .mcard-price{padding:0; border:0; background:none; backdrop-filter:none; -webkit-backdrop-filter:none; color:var(--text); font-size:15px; font-weight:800;}
+  .shop-grid .mcard-price.soon{color:var(--muted); font-size:12px; font-weight:700;}
+  .shop-grid .mcard-price .bi{color:var(--muted);}
+  .shop-grid .mcard-btn{display:none;}
 }
 
 /* ---------- Ticket cards: tickets, tables and a copy-link button ---------- */
