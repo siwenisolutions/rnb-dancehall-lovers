@@ -400,29 +400,55 @@ END $$;
 // Bump when SCHEMA changes: the daily job runs it again once.
 const SCHEMA_VERSION = 'cf-8';
 
+// The whole schema is ~95 statements, but a Worker invocation may only make
+// 50 subrequests (and the request that triggered the migration needs some
+// too). So each run applies at most MIGRATE_BUDGET steps and remembers where
+// it stopped in settings._schema_step; the next run (first request after a
+// deploy, or the 5-minute tidy-up) resumes from there. The version is only
+// stamped once every step has run, and a failed step retries the whole list
+// next time — same as before, just in slices.
+const MIGRATE_BUDGET = 15;
+
 // Creates or updates tables, default settings and the first admin login.
 // Runs from the scheduled job (and is cheap to repeat).
 async function migrate({ force = false } = {}) {
   const client = await pool.connect();
   try {
-    if (!force) {
-      const v = await client.query("SELECT value FROM settings WHERE key = '_schema_version'").catch(() => ({ rows: [] }));
-      if (v.rows[0] && v.rows[0].value === SCHEMA_VERSION) {
-        await setUpAdmin(client);
-        return false;
+    const v = await client.query("SELECT value FROM settings WHERE key = '_schema_version'").catch(() => ({ rows: [] }));
+    if (!force && v.rows[0] && v.rows[0].value === SCHEMA_VERSION) {
+      await setUpAdmin(client);
+      return false;
+    }
+    const stmts = statements(SCHEMA);
+    const defaults = Object.entries(SETTING_DEFAULTS);
+    const prog = await client.query("SELECT value FROM settings WHERE key = '_schema_step'").catch(() => ({ rows: [] }));
+    let step = prog.rows[0] ? (parseInt(prog.rows[0].value, 10) || 0) : 0;
+    const total = stmts.length + defaults.length;
+    let failed = 0, spent = 0;
+    while (step < total && spent < MIGRATE_BUDGET) {
+      if (step < stmts.length) {
+        // One statement failing (a slow update, a lock) must not stop the
+        // rest: the tables and columns after it still get created.
+        try { await client.query(stmts[step]); }
+        catch (err) { failed++; console.warn('[schema] statement failed:', err.message, '·', stmts[step].slice(0, 80)); }
+      } else {
+        const [key, value] = defaults[step - stmts.length];
+        await client.query('INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING', [key, value]);
       }
+      step++; spent++;
     }
-    // One statement failing (a slow update, a lock) must not stop the rest: the tables and
-    // columns after it still get created, and the next run tries the failed one again.
-    let failed = 0;
-    for (const st of statements(SCHEMA)) {
-      try { await client.query(st); } catch (err) { failed++; console.warn('[schema] statement failed:', err.message, '·', st.slice(0, 80)); }
-    }
-    for (const [key, value] of Object.entries(SETTING_DEFAULTS)) {
-      await client.query('INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING', [key, value]);
-    }
+    await client.query(
+      "INSERT INTO settings (key, value) VALUES ('_schema_step', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value",
+      [String(step)]);
+    if (step < total) return false; // more to do on the next run
     await setUpAdmin(client);
-    if (!failed) await client.query("INSERT INTO settings (key, value) VALUES ('_schema_version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [SCHEMA_VERSION]);
+    if (!failed) {
+      await client.query("INSERT INTO settings (key, value) VALUES ('_schema_version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [SCHEMA_VERSION]);
+      await client.query("DELETE FROM settings WHERE key = '_schema_step'");
+    } else {
+      // A step failed: start the list over next run so it gets another try.
+      await client.query("UPDATE settings SET value = '0' WHERE key = '_schema_step'");
+    }
     return true;
   } finally {
     try { client.release(); } catch (e) { /* already closed */ }
