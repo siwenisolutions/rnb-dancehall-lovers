@@ -13,12 +13,15 @@ const PUBLIC = path.join(root, 'public');
 const ASSET_LINK = /(href|src)="(\/(?:css|js)\/[^"?]+)"/g;
 
 const versions = {};
-for (const dir of ['css', 'js']) {
-  for (const f of fs.readdirSync(path.join(PUBLIC, dir))) {
-    const p = `/${dir}/${f}`;
-    versions[p] = crypto.createHash('md5').update(fs.readFileSync(path.join(PUBLIC, dir, f))).digest('hex').slice(0, 10);
+function hashDir(dir, prefix) {
+  for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, f.name);
+    if (f.isDirectory()) { hashDir(p, `${prefix}${f.name}/`); continue; }
+    const url = `/${prefix}${f.name}`;
+    versions[url] = crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex').slice(0, 10);
   }
 }
+for (const dir of ['css', 'js']) hashDir(path.join(PUBLIC, dir), `${dir}/`);
 const html = {};
 for (const f of fs.readdirSync(PUBLIC).filter((x) => x.endsWith('.html'))) {
   html[f] = fs.readFileSync(path.join(PUBLIC, f), 'utf8')

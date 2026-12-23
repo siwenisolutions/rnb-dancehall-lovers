@@ -330,6 +330,7 @@
   // plus the date and venue the paywall shows.
   function eventButtons(ev, cls, ticketText) {
     return ticketActions({ url: ev.ticket_url, tablesUrl: ev.tables_url, eventId: ev.id, title: ev.title,
+      onsite: ev.ticket_price_cents > 0,
       when: ev.starts_at ? fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at) : '',
       dateLine: ev.starts_at ? fmtLong(ev.starts_at) : '', venue: ev.venue || '',
       tiers: ev.tiers || null,
@@ -341,6 +342,7 @@
     var upcoming = new Date(ev.starts_at) > new Date(Date.now() - 12 * 3600e3);
     return photoCard({
       url: upcoming ? ev.ticket_url : '', tablesUrl: upcoming ? ev.tables_url : '', eventId: ev.id, title: ev.title,
+      onsite: upcoming && ev.ticket_price_cents > 0,
       when: fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at), photo: ev.cover_media_id, link: '/events/' + ev.id,
       fallbackText: upcoming ? 'See details' : 'See photos',
       tags: [upcoming && safeLink(ev.ticket_url) ? { text: 'Tickets on sale', cls: 'new', ic: 'ticket' } : null],
@@ -727,14 +729,25 @@
   function ticketActions(o, cls) {
     var out = [];
     var ticket = safeLink(o.url);
-    if (ticket) out.push(el('a', { class: 'btn btn-primary ' + (cls || ''), href: ticket, target: '_blank', rel: 'noopener', 'data-ticket': '', text: o.ticketText || t('ticket_btn') || 'Get Tickets' }));
+    var onsite = !!o.onsite;
+    // Tickets sold on this site: the admin prints codes, the buyer pays here
+    // and gets a QR code and barcode for the door. This is the main button
+    // whenever the event sells tickets here; an outside ticket link becomes
+    // the second choice.
+    if (onsite) {
+      var buy = el('button', { type: 'button', class: 'btn btn-primary btn-buy ' + (cls || ''), 'data-ticket': '', text: o.buyText || 'Buy tickets', 'aria-label': 'Buy tickets to ' + (o.title || t('site_name')) });
+      buy.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openTicketSale(o); });
+      out.push(buy);
+    }
+    if (ticket) out.push(el('a', { class: 'btn ' + (onsite ? 'btn-outline' : 'btn-primary') + ' ' + (cls || ''), href: ticket, target: '_blank', rel: 'noopener', 'data-ticket': '', text: o.ticketText || t('ticket_btn') || 'Get Tickets' }));
     // List cards keep it simple: the poster, the date and one "Get Tickets"
     // button. The extra actions (pay, book a table, copy the link) belong on
     // the event's own page, so they only appear when the caller asks for the
     // full set with o.detail.
     if (!o.detail) return out;
-    // "Pay now" opens our own payment step on this site - never the ticket site.
-    if (ticket) {
+    // "Pay" opens our own payment step on this site - never the ticket site.
+    // Events selling tickets here use the "Buy tickets" button instead.
+    if (!onsite && ticket) {
       var pay = el('button', { type: 'button', class: 'btn btn-dark btn-pay ' + (cls || ''), text: 'Pay', 'aria-label': 'Pay for tickets to ' + (o.title || t('site_name')) });
       pay.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPaywall(o); });
       out.push(pay);
@@ -805,7 +818,41 @@
   function waLink(phone, text) {
     return 'https://wa.me/' + String(phone || sitePhone).replace(/\D/g, '').replace(/^0/, '263') + '?text=' + encodeURIComponent(text);
   }
-  function openPaywall(o) {
+  // QR + barcode for issued tickets, from the vendored libs — loaded once,
+  // only when a buyer actually gets codes.
+  var tkLibs = null;
+  function ticketLibs() {
+    if (tkLibs) return tkLibs;
+    function one(src) {
+      return new Promise(function (resolve) {
+        var s = document.createElement('script');
+        s.src = src; s.onload = resolve; s.onerror = resolve;
+        document.head.appendChild(s);
+      });
+    }
+    tkLibs = Promise.all([one('/js/qrcode.js'), one('/js/vendor/JsBarcode.all.min.js')]);
+    return tkLibs;
+  }
+  function qrImg(code) {
+    try {
+      if (!window.qrcode) return null;
+      var q = window.qrcode(0, 'M');
+      q.addData(code); q.make();
+      var img = el('img', { class: 'tk-qr', alt: 'QR code for ticket ' + code });
+      img.src = q.createDataURL(5, 2);
+      return img;
+    } catch (e) { return null; }
+  }
+  function barcodeSvg(code) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'tk-barcode');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', 'Barcode for ticket ' + code);
+    try { if (window.JsBarcode) window.JsBarcode(svg, code, { format: 'CODE128', displayValue: false, margin: 0, height: 48, width: 1.8 }); } catch (e) { /* no barcode */ }
+    return svg;
+  }
+
+  function openPaywall(o, ord) {
     if (pwOpen || EDIT) return;
     pwOpen = true;
     o = o || {};
@@ -831,12 +878,15 @@
       return (cur === 'USD' ? '$' : cur === 'ZAR' ? 'R' : cur === 'GBP' ? '£' : '') + (v % 1 ? v.toFixed(2) : String(v));
     }
     var msg = el('p', { class: 'upd-msg', role: 'status' });
+    var where = [o.title, when, o.venue].filter(Boolean).join(' · ');
     var bg = el('div', { class: 'tk-bg' });
     var box = el('div', { class: 'tk-box tk-box-ck', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pwTitle' });
     var wrapEl = el('div', { class: 'tk-wrap' }, [bg, box]);
+    var tkPoll = null, saleInfo = null;
     function xBtn() { return el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }); }
     function close() {
       if (timerId) { clearInterval(timerId); timerId = null; }
+      if (tkPoll) { clearTimeout(tkPoll); tkPoll = null; }
       wrapEl.classList.remove('show');
       document.body.style.overflow = '';
       document.removeEventListener('keydown', onKey);
@@ -1237,6 +1287,284 @@
     document.body.style.overflow = 'hidden';
     requestAnimationFrame(function () { wrapEl.classList.add('show'); });
   }
+
+  // ---------- Tickets sold on this site ----------
+  // When the admin puts a price on an event (Admin → Tickets), "Buy tickets"
+  // sells real codes from the printed batches: the buyer picks how many and
+  // how to pay (Paynow or cash at the door), and each code comes back as a QR
+  // code and a barcode for the door.
+  function tkSheet() {
+    var timers = [];
+    var bg = el('div', { class: 'tk-bg' });
+    var box = el('div', { class: 'tk-box tk-box-wide', role: 'dialog', 'aria-modal': 'true' });
+    var wrapEl = el('div', { class: 'tk-wrap' }, [bg, box]);
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    function close() {
+      timers.forEach(clearTimeout);
+      wrapEl.classList.remove('show');
+      document.body.style.overflow = '';
+      document.removeEventListener('keydown', onKey);
+      setTimeout(function () { wrapEl.remove(); pwOpen = false; }, 220);
+    }
+    return {
+      wrap: wrapEl, box: box, close: close,
+      x: function () { return el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }); },
+      later: function (fn, ms) { var id = setTimeout(fn, ms); timers.push(id); return id; },
+      open: function () {
+        document.addEventListener('keydown', onKey);
+        bg.addEventListener('click', close);
+        document.body.appendChild(wrapEl);
+        document.body.style.overflow = 'hidden';
+        requestAnimationFrame(function () { wrapEl.classList.add('show'); });
+      }
+    };
+  }
+  function tkDollars(cents) { var v = (Number(cents) || 0) / 100; return '$' + (v % 1 ? v.toFixed(2) : String(v)); }
+  var TK_TICKET_WORDS = { available: 'Valid', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
+
+  function openTicketSale(o) {
+    if (pwOpen || EDIT || !o || !o.eventId) return;
+    pwOpen = true;
+    var sh = tkSheet();
+    sh.box.appendChild(sh.x());
+    sh.box.appendChild(el('h3', { class: 'display', text: o.title || 'Buy tickets' }));
+    sh.box.appendChild(el('p', { class: 'upd-msg', text: 'Checking what is left…' }));
+    sh.open();
+    api('/api/tickets/event/' + o.eventId).then(function (info) {
+      sh.box.textContent = '';
+      sh.box.appendChild(sh.x());
+      if (!info.on_sale || !(info.available > 0)) {
+        sh.box.appendChild(el('h3', { class: 'display', text: 'Sold out' }));
+        sh.box.appendChild(el('p', { class: 'pw-note', text: info.on_sale ? 'Sorry, tickets for this event just sold out.' : 'Tickets for this event are not on sale here.' }));
+        sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
+        return;
+      }
+      saleForm(info);
+    }, function () {
+      sh.box.textContent = '';
+      sh.box.appendChild(sh.x());
+      sh.box.appendChild(el('p', { class: 'upd-msg', text: 'We couldn’t check the tickets just now. Please close this and try again.' }));
+      sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
+    });
+
+    function saleForm(info) {
+      var ev = info.event || {};
+      var maxQty = Math.max(1, Math.min(info.max_per_order || 10, info.available));
+      var qty = 1;
+      var methods = info.methods && info.methods.length ? info.methods : [{ id: 'cash', name: 'Cash' }];
+      var method = (methods.filter(function (m) { return m.id === 'ecocash'; })[0] || methods[0]).id;
+      var when = ev.starts_at ? fmtLong(ev.starts_at) : (o.dateLine || o.when || '');
+
+      var qtyN = el('span', { class: 'qty-n', text: '1' });
+      var totalEl = el('b');
+      var msg = el('p', { class: 'upd-msg', role: 'status' });
+      var name = el('input', { class: 'ckx-input', type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
+      var phone = el('input', { class: 'ckx-input', type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
+      var email = el('input', { class: 'ckx-input', type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
+      var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
+      var tsBox = el('div', { class: 'ts-box' });
+      var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
+      var lockIc = el('span', { class: 'ckx-ic', 'aria-hidden': 'true' });
+      lockIc.innerHTML = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+      var payLabel = el('span', { text: 'Get tickets' });
+      var payBtn = el('button', { type: 'submit', class: 'ckx-pay', disabled: true }, [lockIc, payLabel]);
+
+      function methodOf(id) { return methods.filter(function (m) { return m.id === id; })[0] || {}; }
+      function refresh() {
+        qtyN.textContent = String(qty);
+        totalEl.textContent = tkDollars(info.price_cents * qty);
+        payBtn.disabled = !(name.value.trim() && phoneOk(phone.value));
+      }
+      var opts = el('div', { class: 'ckx-methods', role: 'radiogroup', 'aria-label': 'Payment method' });
+      methods.forEach(function (m) {
+        var b = el('button', { type: 'button', role: 'radio', class: 'ckx-method', 'data-m': m.id, 'aria-checked': m.id === method ? 'true' : 'false' }, [
+          payIcon(m.id),
+          el('span', { class: 'ckx-mn', text: m.name }),
+          el('span', { class: 'ckx-ms', text: m.id === 'cash' ? 'Pay on the night' : 'Approve the prompt on your phone' })
+        ]);
+        b.addEventListener('click', function () {
+          method = m.id;
+          Array.prototype.forEach.call(opts.children, function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
+        });
+        opts.appendChild(b);
+      });
+      name.addEventListener('input', refresh);
+      phone.addEventListener('input', refresh);
+
+      var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
+        el('div', { class: 'ckx-left' }, [
+          el('div', { class: 'ckx-section' }, [
+            el('h2', { class: 'ckx-h2', text: 'How many tickets?' }),
+            el('div', { class: 'ckx-qty' }, [
+              el('b', { text: 'Tickets' }),
+              el('div', { class: 'shop-qty' }, [
+                el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { qty = Math.max(1, qty - 1); refresh(); } }),
+                qtyN,
+                el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { qty = Math.min(maxQty, qty + 1); refresh(); } })
+              ])
+            ]),
+            el('p', { class: 'pw-price', text: tkDollars(info.price_cents) + ' each · ' + info.available + ' left · up to ' + maxQty + ' per order' })
+          ]),
+          el('div', { class: 'ckx-section' }, [
+            el('h2', { class: 'ckx-h2', text: 'Your details' }),
+            el('div', { class: 'ckx-fields' }, [
+              el('label', { class: 'ckx-field' }, [el('span', { text: 'Your name' }), name]),
+              el('label', { class: 'ckx-field' }, [el('span', { text: 'WhatsApp number' }), phone]),
+              el('label', { class: 'ckx-field' }, [el('span', { text: 'Email (for your receipt)' }), email])
+            ])
+          ]),
+          el('div', { class: 'ckx-section' }, [
+            el('h2', { class: 'ckx-h2', text: 'Pay with' }),
+            opts,
+            trap, tsBox
+          ])
+        ]),
+        el('div', { class: 'ckx-right' }, [
+          el('div', { class: 'ckx-sum' }, [
+            el('div', { class: 'ckx-sum-head' }, [el('h2', { text: 'Order summary' }), el('span', { class: 'ckx-orderno', text: when || '' })]),
+            el('div', { class: 'ckx-line' }, [el('span', { text: ev.title || o.title || 'Tickets' }), el('b', { class: 'sum-qty', text: '× 1' })]),
+            el('div', { class: 'ckx-line' }, [el('span', { text: 'Pay with' }), el('b', { class: 'sum-method' })]),
+            el('div', { class: 'ckx-dash' }),
+            el('div', { class: 'ckx-due' }, [el('span', { text: 'Due today' }), totalEl])
+          ]),
+          el('div', { class: 'ckx-actions' }, [msg, payBtn, el('button', { type: 'button', class: 'ckx-cancel', text: 'Cancel', onclick: sh.close })]),
+          el('p', { class: 'ckx-fine' }, [checkIc(), ' Cash tickets are paid at the door. Online payments are confirmed by Paynow before your codes appear.'])
+        ])
+      ]);
+      // Keep the summary's quantity and method in step.
+      var sumQty = form.querySelector('.sum-qty'), sumMethod = form.querySelector('.sum-method');
+      var baseRefresh = refresh;
+      refresh = function () {
+        baseRefresh();
+        sumQty.textContent = '× ' + qty;
+        sumMethod.textContent = methodOf(method).name || method;
+      };
+      Array.prototype.forEach.call(opts.children, function (x) {
+        x.addEventListener('click', refresh);
+      });
+      refresh();
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        msg.textContent = '';
+        if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
+        if (!phoneOk(phone.value)) { msg.textContent = 'Please type a valid WhatsApp number, e.g. 0771 234 567.'; phone.focus(); return; }
+        if (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { msg.textContent = 'Please check your email address, or leave it empty.'; email.focus(); return; }
+        payBtn.disabled = true; payLabel.textContent = 'Working…';
+        (check ? check.token(8000) : Promise.resolve('')).then(function (tk) {
+          return fetch('/api/ticket-orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              event_id: info.event.id, qty: qty,
+              name: name.value.trim(), phone: phone.value.trim(), email: email.value.trim(),
+              method: method, turnstile: tk
+            })
+          });
+        }).then(function (r) {
+          return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; });
+        }).then(function (ord) {
+          if (check) check.reset();
+          try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
+          showTicketOrder(ord, sh, function () { sh.close(); openTicketSale(o); });
+        }).catch(function (err) {
+          msg.textContent = err.message;
+          if (check) check.reset();
+          payBtn.disabled = false;
+          payLabel.textContent = 'Get tickets';
+          refresh();
+        });
+      });
+
+      sh.box.textContent = '';
+      sh.box.appendChild(sh.x());
+      sh.box.appendChild(el('h3', { class: 'display', text: ev.title || o.title || 'Buy tickets' }));
+      sh.box.appendChild(el('p', { class: 'pw-price', text: [when, ev.venue || o.venue].filter(Boolean).join(' · ') }));
+      sh.box.appendChild(form);
+      setTimeout(function () { name.focus({ preventScroll: true }); }, 40);
+    }
+  }
+
+  // The order view: passes with QR + barcode once the codes are the buyer's,
+  // or a "approve the payment" screen that polls until Paynow confirms.
+  function showTicketOrder(ord, sh, retry) {
+    sh.box.textContent = '';
+    sh.box.appendChild(sh.x());
+    var ev = ord.event || {};
+    var when = ev.starts_at ? fmtLong(ev.starts_at) : '';
+    var where = [ev.title, when, ev.venue].filter(Boolean).join(' · ');
+
+    function shell(title, note) {
+      sh.box.appendChild(el('h3', { class: 'display', text: title }));
+      if (where) sh.box.appendChild(el('p', { class: 'pw-price', text: where }));
+      if (note) sh.box.appendChild(el('p', { class: 'pw-note', text: note }));
+    }
+    function closeBtn(label) {
+      sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: label || 'Close', onclick: sh.close }));
+    }
+    function passCard(tk) {
+      var word = TK_TICKET_WORDS[tk.status] || tk.status || '';
+      var kids = [barcodeSvg(tk.code), el('code', { class: 'tk-code-text', text: tk.code })];
+      var qr = qrImg(tk.code);
+      if (qr) kids.unshift(qr);
+      if (word) kids.push(el('small', { class: 'muted', text: word }));
+      return el('div', { class: 'tk-pass' + (tk.status === 'used' || tk.status === 'void' ? ' used' : '') }, kids);
+    }
+    function codesView() {
+      shell(ord.cash ? 'Your tickets' : 'Thank you!',
+        ord.cash
+          ? 'Pay ' + tkDollars(ord.total_cents) + ' in cash at the door. Show these codes to get in.'
+          : 'Payment confirmed — ' + tkDollars(ord.total_cents) + '. Show these codes at the door.');
+      var passes = el('div', { class: 'tk-passes' });
+      sh.box.appendChild(passes);
+      ticketLibs().then(function () {
+        (ord.tickets || []).forEach(function (tk) { passes.appendChild(passCard(tk)); });
+      });
+      sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Order ' + ord.ref + ' · ' + (ord.tickets || []).length + ((ord.tickets || []).length === 1 ? ' ticket' : ' tickets') + '. Keep this page handy on the night.' }));
+      closeBtn();
+    }
+    function waitingView() {
+      shell('Almost there',
+        'We sent a payment request for ' + tkDollars(ord.total_cents) + (ord.pay_method ? ' by ' + (ord.method_name || ord.pay_method) : '') + '. Approve it on your phone — this page updates by itself once Paynow confirms.' +
+        (ord.auth_code ? ' Payment code: ' + ord.auth_code : ''));
+      var marker = el('span');
+      sh.box.appendChild(marker);
+      sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Order ' + ord.ref }));
+      closeBtn('Close — I’ll check later');
+      var tries = 0;
+      function tick() {
+        if (!marker.isConnected || ++tries > 90) return;
+        api('/api/ticket-orders/' + ord.ref).then(function (n) {
+          if (!marker.isConnected) return;
+          if ((n.tickets && n.tickets.length) || n.status !== 'pending') { showTicketOrder(n, sh, retry); return; }
+          sh.later(tick, 4000);
+        }, function () { if (marker.isConnected) sh.later(tick, 8000); });
+      }
+      sh.later(tick, 4000);
+    }
+    function badView(title, note) {
+      shell(title, note + (ord.error ? ' (' + ord.error + ')' : ''));
+      sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Order ' + ord.ref }));
+      if (retry) sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-dark btn-block', text: 'Try again', onclick: retry }));
+      closeBtn();
+    }
+
+    if (ord.tickets && ord.tickets.length) return codesView();
+    if (ord.status === 'failed') return badView('Payment failed', 'The payment did not go through, so no tickets were issued.');
+    if (ord.status === 'cancelled') return badView('Order cancelled', 'This order was cancelled.');
+    if (ord.waiting || ord.status === 'pending') return waitingView();
+    badView('Order ' + (ord.status || ''), 'Something went wrong with this order.');
+  }
+
+  // Reopen an order from the Paynow return link (?order=REF on the event page).
+  function openTicketOrder(ord) {
+    if (pwOpen || EDIT || !ord) return;
+    pwOpen = true;
+    var sh = tkSheet();
+    sh.box.appendChild(sh.x());
+    sh.open();
+    showTicketOrder(ord, sh, null);
+  }
   // Opened from a shared link: go straight to that event's tickets.
   function ticketIntent(href) {
     if (!href || EDIT) return;
@@ -1253,6 +1581,18 @@
       e.preventDefault();
       openTicketWindow(a.href);
     });
+  }
+
+  // Coming back from Paynow lands on the event page with ?order=REF: fetch the
+  // ticket order and reopen the paywall on its codes (the shop page handles
+  // its own ?order= for merch).
+  if (!EDIT && !/^\/(admin|shop)/.test(location.pathname)) {
+    var wantOrder = new URLSearchParams(location.search).get('order');
+    if (wantOrder && /^RDL[0-9A-F]{8}$/.test(wantOrder)) {
+      setTimeout(function () {
+        api('/api/ticket-orders/' + wantOrder).then(function (ord) { openTicketOrder(ord); }, function () { /* not a ticket order */ });
+      }, 600);
+    }
   }
 
 

@@ -304,7 +304,7 @@
 
   // ---------- tabs ----------
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', shop: 'Shop', contacts: 'Contacts', finance: 'Finance', database: 'Database', legal: 'Legal & Compliance', account: 'Account' };
+  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', shop: 'Shop', tickets: 'Tickets', finance: 'Finance', database: 'Database', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
   function goTo(name) {
     closeMenu();
     var title = PAGE_TITLES[name] || name;
@@ -314,6 +314,8 @@
     if (name === 'details' && !loadedText) { loadedText = true; loadText(); }
     if (name === 'events') loadMegaticket();
     if (name === 'shop') loadShop();
+    if (name === 'tickets') loadTickets();
+    if (name === 'finance') loadFinance();
     if (name === 'contacts') loadContacts();
     if (name === 'finance') loadFinance();
     if (name === 'database') loadDatabase();
@@ -2594,7 +2596,7 @@
         !o.seen && o.status === 'paid' ? el('span', { class: 'o-new', title: 'New' }) : null,
         el('span', { class: 'o-main' }, [
           el('b', { text: o.name + ' · ' + o.ref }),
-          el('small', { text: fmtDate(o.created_at) + ' ' + fmtTime(o.created_at) + ' · ' + o.items.reduce(function (n, i) { return n + i.qty; }, 0) + ' item(s) · ' + (o.city || '') })
+          el('small', { text: fmtDate(o.created_at) + ' ' + fmtTime(o.created_at) + ' · ' + o.items.reduce(function (n, i) { return n + i.qty; }, 0) + (o.kind === 'ticket' ? ' ticket(s)' : ' item(s)') + ' · ' + (o.kind === 'ticket' ? 'Ticket' : o.city || '') })
         ]),
         el('span', { class: 'o-total', text: dollars(o.total_cents) }),
         el('span', { class: 'o-status ' + o.status, text: ORDER_WORDS[o.status] || o.status })
@@ -2619,12 +2621,14 @@
           el('div', { class: 'o-items' }, o.items.map(function (i) {
             return el('div', { text: i.qty + ' × ' + i.name + (i.size ? ' (size ' + i.size + ')' : '') + ' - ' + (i.price_cents > 0 ? dollars(i.price_cents * i.qty) : 'POA') });
           }).concat([el('b', { text: o.pay_method === 'reserve' && !(o.total_cents > 0) ? 'Reservation - price to confirm' : 'Total ' + dollars(o.total_cents) })])),
-          el('div', null, [el('b', { text: 'Deliver to: ' }), o.address + ', ' + o.city]),
+          o.kind === 'ticket'
+            ? el('div', null, [el('b', { text: 'Ticket order: ' }), 'the buyer shows their QR/barcode at the door. Mark paid once the money is in (cash orders stay "waiting" until then).'])
+            : el('div', null, [el('b', { text: 'Deliver to: ' }), o.address + ', ' + o.city]),
           el('div', null, [el('b', { text: 'Phone: ' }), el('a', { href: 'tel:' + o.phone, text: o.phone, style: 'text-decoration:underline' }), ' · ',
             el('a', { href: 'https://wa.me/' + tel, target: '_blank', rel: 'noopener', text: 'WhatsApp', style: 'text-decoration:underline' })]),
           o.email ? el('div', null, [el('b', { text: 'Email: ' }), o.email]) : null,
           o.note ? el('div', null, [el('b', { text: 'Note: ' }), o.note]) : null,
-          el('div', { class: 'muted' }, [(o.pay_method === 'reserve' ? 'Reservation' : o.pay_method === 'manual' ? 'Own instructions' : (o.pay_method || '')) + (o.pay_phone ? ' from ' + o.pay_phone : '') + (o.paynow_ref ? ' · Paynow ref ' + o.paynow_ref : '') + (o.error ? ' · ' + o.error : '')]),
+          el('div', { class: 'muted' }, [(o.kind === 'ticket' ? 'Ticket · ' : '') + (o.pay_method === 'reserve' ? 'Reservation' : o.pay_method === 'manual' ? 'Own instructions' : (o.pay_method || '')) + (o.pay_phone ? ' from ' + o.pay_phone : '') + (o.paynow_ref ? ' · Paynow ref ' + o.paynow_ref : '') + (o.error ? ' · ' + o.error : '')]),
           el('div', { class: 'btn-row', style: 'margin-top:4px' }, actions)
         ]));
       }
@@ -2745,6 +2749,11 @@
     return get('/api/admin/finance').then(renderFinance).catch(function (err) { toast(err.message); });
   }
   function finBox(id, value) { var e = $(id); if (e) e.textContent = value; }
+  var finCharts = [];
+  var FN_KIND = { ticket: 'Tickets', merch: 'Merch' };
+  var FN_COLORS = { ticket: '#c11fd6', merch: '#0e9f6e' };
+  function finKindName(k) { return FN_KIND[k] || (k ? String(k).charAt(0).toUpperCase() + String(k).slice(1) : 'Other'); }
+  function finKindColor(k) { return FN_COLORS[k] || '#8a8a8a'; }
   function renderFinance(d) {
     var t = d.totals || {};
     finBox('finPaid', dollars(Number(t.paid_cents) || 0));
@@ -2827,6 +2836,85 @@
         el('span', { text: (p.price_cents > 0 ? dollars(p.price_cents) : 'Price coming soon') + ' · ' + plural(p.sold_qty || 0, 'sold') }),
         el('span', { class: 'fin-line-status ' + (inStock ? 'paid' : 'failed'), text: p.in_stock === false ? 'Sold out' : (p.active ? 'In stock' : 'Hidden') }),
         el('b', { class: 'fin-line-amt', text: dollars(Number(p.sold_cents) || 0) })
+      ]));
+    });
+
+    finDrawCharts(d);
+    finDrawPaynow(d);
+  }
+  // Chart.js graphs: paid sales per day split tickets vs merch, and the
+  // revenue share between the two. Drawn only when the library is loaded.
+  function finDrawCharts(d) {
+    finCharts.forEach(function (c) { try { c.destroy(); } catch (e) { /* ignore */ } });
+    finCharts = [];
+    if (!window.Chart) return;
+    var days = {};
+    (d.daily || []).forEach(function (r) { (days[r.day] = days[r.day] || {})[r.kind || 'merch'] = Number(r.cents) || 0; });
+    var labels = Object.keys(days).sort();
+    function series(kind) { return labels.map(function (day) { return (days[day][kind] || 0) / 100; }); }
+    var kinds = ['ticket', 'merch'].filter(function (k) { return labels.some(function (day) { return days[day][k]; }); });
+    if (labels.length) {
+      finCharts.push(new Chart($('finDailyChart'), {
+        type: 'line',
+        data: {
+          labels: labels.map(function (day) { return fmtDate(day + 'T12:00:00'); }),
+          datasets: kinds.map(function (k) {
+            return { label: finKindName(k), data: series(k), borderColor: finKindColor(k), backgroundColor: finKindColor(k) + '33', fill: true, tension: 0.35, pointRadius: 2 };
+          })
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 12 } } }, scales: { y: { beginAtZero: true, ticks: { callback: function (v) { return '$' + v; } } } } }
+      }));
+      finBox('finDailyNote', 'Paid orders per day (Zimbabwe time). Cash and manual orders count once you mark them paid.');
+    } else {
+      finBox('finDailyNote', 'No paid orders in the last 5 weeks yet.');
+    }
+    var split = (d.by_kind || []).filter(function (r) { return Number(r.cents) > 0; });
+    var sl = $('finShareList');
+    sl.textContent = '';
+    if (d.tickets) sl.appendChild(el('p', { class: 'hint', text: 'Tickets: ' + d.tickets.sold + ' sold of ' + d.tickets.issued + ' printed, ' + d.tickets.used + ' checked in.' }));
+    if (!split.length) { sl.appendChild(el('p', { class: 'empty', text: 'No paid sales yet.' })); }
+    split.forEach(function (r) {
+      sl.appendChild(el('div', { class: 'fn-split-row' }, [
+        el('i', { style: 'background:' + finKindColor(r.kind) }),
+        el('span', { text: finKindName(r.kind) + ' — ' + r.orders + ' order' + (r.orders === 1 ? '' : 's') }),
+        el('b', { text: dollars(Number(r.cents) || 0) })
+      ]));
+    });
+    if (split.length) {
+      finCharts.push(new Chart($('finShareChart'), {
+        type: 'doughnut',
+        data: {
+          labels: split.map(function (r) { return finKindName(r.kind); }),
+          datasets: [{ data: split.map(function (r) { return Number(r.cents) / 100; }), backgroundColor: split.map(function (r) { return finKindColor(r.kind); }), borderWidth: 2, borderColor: '#fff' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      }));
+    }
+  }
+  // The Paynow merchant card and the recent payments table.
+  function finDrawPaynow(d) {
+    var pm = d.paynow || {};
+    var pb = $('finPaynowBox');
+    pb.textContent = '';
+    pb.appendChild(el('div', { class: 'fn-paynow-grid' }, [
+      el('div', null, [el('small', { text: 'Status' }), el('b', { text: pm.online ? 'Online — ' + (pm.methods || []).join(' + ') : 'Offline' })]),
+      el('div', null, [el('small', { text: 'Integration ID' }), el('b', { text: pm.id || '—' })]),
+      el('div', null, [el('small', { text: 'Paynow email' }), el('b', { text: pm.email || '—' })]),
+      el('div', null, [el('small', { text: 'Manual payments' }), el('b', { text: pm.manual ? 'Instructions set' : 'Not set' })])
+    ]));
+    var tb = $('finPayBody');
+    tb.textContent = '';
+    var pays = d.payments || [];
+    if (!pays.length) tb.appendChild(el('tr', null, [el('td', { colspan: '6', class: 'muted', text: 'No paid orders yet.' })]));
+    var methodName = function (m) { return (d.methods && d.methods[m]) || m || '—'; };
+    pays.forEach(function (o) {
+      tb.appendChild(el('tr', null, [
+        el('td', null, [el('b', { text: o.ref }), o.paynow_ref ? el('br') : null, o.paynow_ref ? el('small', { class: 'muted', text: o.paynow_ref }) : null]),
+        el('td', { text: o.kind === 'ticket' ? 'Ticket' : 'Merch' }),
+        el('td', { text: o.name }),
+        el('td', { text: methodName(o.pay_method) }),
+        el('td', { text: dollars(Number(o.total_cents) || 0) }),
+        el('td', { text: fmtDate(o.paid_at || o.created_at) + ' ' + fmtTime(o.paid_at || o.created_at) })
       ]));
     });
   }
@@ -2945,6 +3033,152 @@
   }
   $('dbRefresh').addEventListener('click', function () { loadDatabase().then(function () { toast('Codes rebuilt'); }); });
   segment('dbSeg', function (v) { dbState.tab = v; if (dbState.loaded) renderDatabase(); });
+  // ---------- tickets (sold on this site) ----------
+  var tkState = { data: null, filter: '', open: {} };
+  var TK_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
+  function loadTickets() {
+    return get('/api/admin/tickets').then(function (d) {
+      tkState.data = d;
+      renderTicketStats(); renderTicketEvents(); renderTicketList();
+    }).catch(function (err) { toast(err.message); });
+  }
+  function renderTicketStats() {
+    var d = tkState.data; if (!d) return;
+    var sum = function (k) { return d.events.reduce(function (n, e) { return n + (e[k] || 0); }, 0); };
+    var set = function (id, v) { var e = $(id); if (e) e.textContent = v; };
+    var issued = sum('available') + sum('sold') + sum('used') + sum('void');
+    set('tkIssued', String(issued));
+    set('tkIssuedNote', plural(d.events.length, 'event'));
+    set('tkSold', String(sum('sold') + sum('reserved')));
+    set('tkSoldNote', sum('reserved') + ' held unpaid');
+    set('tkUsed', String(sum('used')));
+    set('tkUsedNote', sum('void') + ' void');
+    set('tkRevenue', dollars(d.revenue_cents || 0));
+  }
+  function renderTicketEvents() {
+    var d = tkState.data, box = $('tkEvents');
+    box.textContent = '';
+    if (!d.events.length) { box.appendChild(el('p', { class: 'empty', text: 'No upcoming events. Add one under Events first.' })); return; }
+    d.events.forEach(function (ev) {
+      var priceIn = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'e.g. 5', value: ev.ticket_price_cents > 0 ? (ev.ticket_price_cents / 100).toFixed(2).replace(/\.00$/, '') : '', 'aria-label': 'Ticket price in US dollars for ' + ev.title });
+      var msg = el('span', { class: 'muted' });
+      function savePrice(btn) {
+        busy(btn, true, 'Saving…');
+        call('PUT', '/api/admin/tickets/events/' + ev.id, { price: priceIn.value }).then(function () {
+          busy(btn, false); toast('Ticket price saved'); loadTickets();
+        }).catch(function (err) { busy(btn, false); msg.textContent = err.message; });
+      }
+      var gen = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: '+ ' + d.batch + ' codes' });
+      gen.addEventListener('click', function () {
+        busy(gen, true, 'Printing…');
+        call('POST', '/api/admin/tickets/events/' + ev.id + '/generate', { count: d.batch }).then(function (r) {
+          busy(gen, false); toast(plural(r.added, 'ticket code') + ' printed for ' + ev.title); loadTickets();
+        }).catch(function (err) { busy(gen, false); toast(err.message); });
+      });
+      box.appendChild(el('div', { class: 'tk-event' }, [
+        el('div', { class: 'tk-event-main' }, [
+          el('b', { text: ev.title }),
+          el('small', { text: fmtDate(ev.starts_at) + (ev.venue ? ' · ' + ev.venue : '') })
+        ]),
+        el('div', { class: 'tk-event-stats' }, [
+          el('span', { class: 'chip', text: ev.available + ' available' }),
+          el('span', { class: 'chip', text: ev.sold + ' sold' }),
+          el('span', { class: 'chip', text: ev.used + ' in' }),
+          ev.void ? el('span', { class: 'chip', text: ev.void + ' void' }) : null
+        ]),
+        el('div', { class: 'tk-event-price' }, [
+          el('label', { class: 'tk-price-label', text: 'Price $' }), priceIn,
+          el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Save', onclick: function (e) { savePrice(e.currentTarget); } }),
+          gen, msg
+        ])
+      ]));
+    });
+  }
+  function tkQR(code) {
+    try {
+      if (!window.qrcode) return el('code', { class: 'tk-code-text', text: code });
+      var q = window.qrcode(0, 'M'); q.addData(code); q.make();
+      var img = el('img', { class: 'tk-qr', alt: 'QR code for ' + code });
+      img.src = q.createDataURL(6, 2);
+      return img;
+    } catch (e) { return el('code', { class: 'tk-code-text', text: code }); }
+  }
+  function tkBar(code) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'tk-barcode'); svg.setAttribute('aria-label', 'Barcode for ' + code);
+    try { if (window.JsBarcode) window.JsBarcode(svg, code, { format: 'CODE128', displayValue: false, margin: 0, height: 44, width: 1.7 }); } catch (e) { /* ignore */ }
+    return svg;
+  }
+  segment('tkSeg', function (v) { tkState.filter = v; renderTicketList(); });
+  function renderTicketList() {
+    var d = tkState.data, box = $('tkList');
+    box.textContent = '';
+    if (!d) return;
+    var list = d.tickets.filter(function (t) { return !tkState.filter || t.status === tkState.filter; });
+    if (!list.length) { box.appendChild(el('p', { class: 'empty', text: 'No ticket codes yet. Set a price and print some above.' })); return; }
+    list.slice(0, 200).forEach(function (tk) {
+      var row = el('div', { class: 'tk-row' + (tkState.open[tk.id] ? ' open' : '') });
+      var head = el('button', { type: 'button', class: 'tk-row-head', 'aria-expanded': tkState.open[tk.id] ? 'true' : 'false' }, [
+        el('code', { class: 'tk-code-text', text: tk.code }),
+        el('span', { class: 'tk-row-ev', text: tk.event_title }),
+        tk.buyer_name ? el('span', { class: 'tk-row-who', text: tk.buyer_name }) : null,
+        el('span', { class: 'tk-status ' + tk.status, text: (d.words || TK_WORDS)[tk.status] || tk.status }),
+        tk.order_ref ? el('span', { class: 'muted', text: tk.order_ref }) : null
+      ]);
+      head.addEventListener('click', function () { tkState.open[tk.id] = !tkState.open[tk.id]; renderTicketList(); });
+      row.appendChild(head);
+      if (tkState.open[tk.id]) {
+        var acts = [];
+        function st(label, status, cls, ask) {
+          acts.push(el('button', { class: 'btn btn-sm ' + (cls || 'btn-light'), type: 'button', text: label, onclick: function () {
+            if (ask && !confirm(ask)) return;
+            call('POST', '/api/admin/tickets/' + tk.id + '/status', { status: status }).then(function () { toast('Ticket ' + tk.code + ' → ' + ((d.words || TK_WORDS)[status] || status)); loadTickets(); })
+              .catch(function (err) { toast(err.message); });
+          } }));
+        }
+        if (tk.status !== 'used') st('Checked in', 'used', 'btn-green');
+        if (tk.status !== 'sold') st('Mark sold', 'sold', 'btn-light');
+        if (tk.status !== 'available') st('Back to available', 'available', 'btn-light');
+        if (tk.status !== 'void') st('Void', 'void', 'btn-ghost', 'Void ticket ' + tk.code + '? It will stop working at the door.');
+        if (tk.status === 'void') st('Restore', 'available', 'btn-light');
+        row.appendChild(el('div', { class: 'tk-detail' }, [
+          el('div', { class: 'tk-pass' }, [tkQR(tk.code), tkBar(tk.code)]),
+          el('div', null, [
+            el('div', null, [el('b', { text: 'Code: ' }), tk.code]),
+            el('div', null, [el('b', { text: 'Event: ' }), tk.event_title + (tk.order_ref ? ' · order ' + tk.order_ref : '')]),
+            tk.buyer_name ? el('div', null, [el('b', { text: 'Buyer: ' }), tk.buyer_name + (tk.buyer_phone ? ' · ' + tk.buyer_phone : '')]) : el('div', { class: 'muted', text: 'Not sold yet' }),
+            tk.sold_at ? el('div', null, [el('b', { text: 'Sold: ' }), fmtDate(tk.sold_at) + ' ' + fmtTime(tk.sold_at)]) : null,
+            tk.used_at ? el('div', null, [el('b', { text: 'Checked in: ' }), fmtDate(tk.used_at) + ' ' + fmtTime(tk.used_at) + (tk.used_by ? ' by ' + tk.used_by : '')]) : null,
+            tk.price_cents > 0 ? el('div', null, [el('b', { text: 'Price: ' }), dollars(tk.price_cents)]) : null
+          ]),
+          el('div', { class: 'btn-row', style: 'margin-top:8px' }, acts)
+        ]));
+      }
+      box.appendChild(row);
+    });
+    if (list.length > 200) box.appendChild(el('p', { class: 'hint', text: 'Showing the newest 200. Use the filters to narrow it down.' }));
+  }
+  $('tkCheckForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var code = $('tkCheckInput').value.trim().toUpperCase();
+    var out = $('tkCheckResult');
+    if (!code) return;
+    out.textContent = 'Checking…';
+    get('/api/admin/tickets/check/' + encodeURIComponent(code)).then(function (r) {
+      out.textContent = '';
+      if (!r.found) { out.appendChild(el('p', { class: 'tk-check-bad', text: 'No ticket with that code — it was never printed here.' })); return; }
+      var ok = r.valid;
+      out.appendChild(el('div', { class: 'tk-check ' + (ok ? 'ok' : 'bad') }, [
+        el('b', { text: ok ? 'Valid — let them in' : 'Not valid — ' + (r.words || r.status) }),
+        el('span', { text: r.event.title + (r.event.venue ? ' · ' + r.event.venue : '') + ' · ' + fmtDate(r.event.starts_at) }),
+        r.buyer ? el('span', { text: 'Buyer: ' + r.buyer + (r.phone ? ' · ' + r.phone : '') }) : null,
+        r.order_ref ? el('span', { text: 'Order ' + r.order_ref }) : null,
+        r.used_at ? el('span', { text: 'Checked in ' + fmtDate(r.used_at) + ' ' + fmtTime(r.used_at) + (r.used_by ? ' by ' + r.used_by : '') }) : null
+      ]));
+      if (ok) { var b = $('tkCheckInput'); b.select(); }
+    }).catch(function (err) { out.textContent = err.message; });
+  });
+
 
   // ---------- start ----------
   try { $('loginEmail').value = localStorage.getItem('rnbLoginEmail') || ''; } catch (e) { /* ignore */ }
@@ -2955,7 +3189,7 @@
       setMe(s);
       if (s.mustChange) return showSetPassword(false);
       showApp();
-      if (['events', 'photos', 'details', 'shop', 'contacts', 'finance', 'database', 'legal', 'account'].indexOf(startTab) >= 0) goTo(startTab);
+      if (['events', 'photos', 'details', 'shop', 'tickets', 'finance', 'database', 'contacts', 'legal', 'account'].indexOf(startTab) >= 0) goTo(startTab);
     }, showLogin);
 })();
 
@@ -3000,9 +3234,11 @@
     shield: '<path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
-    data: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'
+    data: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+    ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+    cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>'
   };
-  var TAB = { overview: 'grid', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', contacts: 'users', finance: 'card', database: 'data', legal: 'shield', account: 'key' };
+  var TAB = { overview: 'grid', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', tickets: 'ticket', finance: 'card', database: 'data', contacts: 'users', legal: 'shield', account: 'key' };
   var RULES = [
     [/log ?in\b/, 'login'], [/log out/, 'logout'], [/password/, 'key'],
     [/google drive/, 'drive'], [/folder/, 'folder'],

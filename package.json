@@ -20,7 +20,10 @@
     "multer": "^2.0.2"
   },
   "devDependencies": {
+    "chart.js": "^4.6.3",
+    "jsbarcode": "^3.12.3",
     "pg": "^8.23.1",
+    "qrcode-generator": "^2.0.4",
     "wrangler": "^4.176.0"
   }
 }

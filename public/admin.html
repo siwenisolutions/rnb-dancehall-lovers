@@ -96,6 +96,7 @@
 
         <div class="nav-group">Shop</div>
         <button role="tab" data-tab="shop" aria-selected="false" title="Merch shop: orders, items and payments">Shop <span class="tab-n" id="shopBadge" hidden></span></button>
+        <button role="tab" data-tab="tickets" aria-selected="false" title="Tickets sold on this site: codes, QR and barcode, door check">Tickets</button>
         <button role="tab" data-tab="contacts" aria-selected="false" title="People who asked for event updates, and shop customers">Contacts <span class="tab-n" id="contactsBadge" hidden></span></button>
 
         <div class="nav-group">Business</div>
@@ -665,6 +666,54 @@
       </div>
     </section>
 
+    <!-- ===== TICKETS (sold on this site) ===== -->
+    <section data-panel="tickets" hidden>
+      <div class="page-head">
+        <h1>Tickets</h1>
+        <p class="muted">Tickets you sell on this website. Each one is a code with a QR code and a barcode — print them, sell them at the door or online, and scan a code here to check it.</p>
+      </div>
+
+      <div class="shop-stats">
+        <div class="shop-stat"><small>Codes printed</small><b id="tkIssued">0</b><span id="tkIssuedNote"></span></div>
+        <div class="shop-stat"><small>Sold / held</small><b id="tkSold">0</b><span id="tkSoldNote"></span></div>
+        <div class="shop-stat"><small>Checked in</small><b id="tkUsed">0</b><span id="tkUsedNote"></span></div>
+        <div class="shop-stat"><small>Ticket sales</small><b id="tkRevenue">$0</b><span>Paid ticket orders</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-row wrap">
+          <div><h3>Sell tickets for an event</h3><p class="hint" style="margin-top:4px">Set a price and print codes. Buyers pay on the site (EcoCash, InnBucks or cash) and get their QR code and barcode straight away. Leave the price empty to stop selling tickets here.</p></div>
+        </div>
+        <div id="tkEvents" class="tk-events"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-row wrap">
+          <div><h3>Check a code at the door</h3><p class="hint" style="margin-top:4px">Type or scan the code on the buyer's phone. Green means let them in; anything else means don't.</p></div>
+        </div>
+        <form class="tk-check" id="tkCheckForm">
+          <input type="text" id="tkCheckInput" placeholder="e.g. RNB-1A2B-3C4D" autocomplete="off" autocapitalize="characters" spellcheck="false">
+          <button class="btn btn-dark" type="submit">Check</button>
+        </form>
+        <div id="tkCheckResult"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-row wrap">
+          <div><h3>All ticket codes</h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code and barcode, or change its status.</p></div>
+          <div class="seg seg-sm" role="radiogroup" id="tkSeg">
+            <button type="button" role="radio" aria-checked="true" data-val="">All</button>
+            <button type="button" role="radio" aria-checked="false" data-val="available">Available</button>
+            <button type="button" role="radio" aria-checked="false" data-val="reserved">Held</button>
+            <button type="button" role="radio" aria-checked="false" data-val="sold">Sold</button>
+            <button type="button" role="radio" aria-checked="false" data-val="used">Checked in</button>
+            <button type="button" role="radio" aria-checked="false" data-val="void">Void</button>
+          </div>
+        </div>
+        <div id="tkList" class="tk-list"></div>
+      </div>
+    </section>
+
     <!-- ===== CONTACTS (CRM) ===== -->
     <section data-panel="contacts" class="crm" hidden>
       <div class="crm-head">
@@ -764,6 +813,31 @@
           <div class="card-row"><h3>Recent orders</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="shop">Open shop</button></div>
           <div class="fin-table" id="finRecent"></div>
         </div>
+      </div>
+
+      <div class="fin-grid">
+        <div class="card">
+          <div class="card-row"><h3>Sales per day — tickets vs merch</h3><span class="muted">Last 5 weeks</span></div>
+          <div class="fn-chart"><canvas id="finDailyChart"></canvas></div>
+          <p class="hint" id="finDailyNote"></p>
+        </div>
+        <div class="card">
+          <div class="card-row"><h3>Revenue split</h3></div>
+          <div class="fn-split">
+            <div class="fn-doughnut"><canvas id="finShareChart"></canvas></div>
+            <div id="finShareList" class="fn-split-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-row wrap">
+          <div><h3>Paynow monitor</h3><p class="hint" style="margin-top:4px">Your merchant account as this site sees it. Change the details under Shop → Payments.</p></div>
+          <a class="btn btn-light btn-sm" href="https://www.paynow.co.zw" target="_blank" rel="noopener">Open Paynow ↗</a>
+        </div>
+        <div id="finPaynowBox" class="fn-paynow"></div>
+        <h4 class="fn-sub">Recent payments</h4>
+        <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Order</th><th>What</th><th>Name</th><th>Paid via</th><th>Amount</th><th>When</th></tr></thead><tbody id="finPayBody"></tbody></table></div>
       </div>
 
       <div class="card">
@@ -1040,6 +1114,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
+<script src="/js/vendor/chart.umd.min.js"></script>
+<script src="/js/vendor/JsBarcode.all.min.js"></script>
 <script src="/js/turnstile.js"></script>
 <script src="/js/qrcode.js"></script><!-- QR codes for the Database page (qrcode-generator, MIT) -->
 <script src="/js/admin.js"></script>

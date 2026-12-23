@@ -270,6 +270,36 @@ CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC);
 -- customers). (Lookup by reference is already covered by ref's UNIQUE index.)
 CREATE INDEX IF NOT EXISTS orders_phone_idx ON orders (phone) WHERE phone <> '';
 CREATE INDEX IF NOT EXISTS orders_status_created_idx ON orders (status, created_at DESC);
+-- Tickets sold on this site (tickets.js). Each ticket is a row with its own
+-- code, printed as a QR code and a barcode; the buyer's order is in orders
+-- (kind = 'ticket'). status: available (printed, not sold), reserved (held for
+-- an unpaid online order), sold, used (checked in at the door), void.
+CREATE TABLE IF NOT EXISTS tickets (
+  id          serial PRIMARY KEY,
+  event_id    integer NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  code        text NOT NULL UNIQUE,
+  status      text NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'reserved', 'sold', 'used', 'void')),
+  order_id    integer REFERENCES orders(id) ON DELETE SET NULL,
+  buyer_name  text NOT NULL DEFAULT '',
+  buyer_phone text NOT NULL DEFAULT '',
+  buyer_email text NOT NULL DEFAULT '',
+  price_cents integer NOT NULL DEFAULT 0,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  sold_at     timestamptz,
+  used_at     timestamptz,
+  used_by     text NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS tickets_event_idx ON tickets (event_id, status);
+CREATE INDEX IF NOT EXISTS tickets_order_idx ON tickets (order_id) WHERE order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS tickets_code_idx ON tickets (code);
+-- Orders are merch by default; 'ticket' orders carry event_id and their
+-- entry codes live in tickets.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'merch';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS event_id integer;
+CREATE INDEX IF NOT EXISTS orders_kind_idx ON orders (kind, created_at DESC);
+-- Price in US cents for tickets sold on this site; NULL/0 = not sold here.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS ticket_price_cents integer;
+
 -- Website logins for ticket buyers and shop customers (buyers.js): they save
 -- their details once, then their info is ready at checkout and on every device.
 CREATE TABLE IF NOT EXISTS buyers (

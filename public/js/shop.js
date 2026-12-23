@@ -498,11 +498,15 @@
   // Tapping Pay on an item (or Checkout in the bag) opens the site's shared
   // checkout popup, already filled in with this bag. The order is still saved
   // through the shop's own /api/orders endpoint, and the order-status screen
-  // below takes over as soon as the order is placed.
+  // below takes over as soon as the order is placed. Cash on delivery is
+  // always offered; without Paynow the buyer can also pay another way.
   function openMerch() {
     var lines = bagLines();
     if (!lines.length) return;
     close();
+    var methods = (shop.methods || []).map(function (m) { return m.id; });
+    methods.push('cash');
+    if (!shop.online) methods.push('manual');
     R.checkout({
       mode: 'merch',
       title: tx('shop_checkout', 'Checkout'),
@@ -511,8 +515,8 @@
         return { product_id: p.id, size: l.size, qty: l.qty, name: p.name, price_cents: p.price_cents };
       }),
       totalCents: bagTotal(),
-      method: shop.methods[0] ? shop.methods[0].id : '',
-      methods: (shop.methods || []).map(function (m) { return m.id; }),
+      method: shop.methods[0] ? shop.methods[0].id : 'cash',
+      methods: methods,
       online: shop.online,
       saved: saved,
       onOrder: function (o) {
@@ -597,6 +601,14 @@
       }),
         o.manual ? el('div', { class: 'order-manual', text: o.manual }) : null, summary(o),
         deliveryNote(' after payment.')];
+      open(nodes, 'Order received');
+      return;
+    }
+    if (o.cash) {
+      bag = []; saveBag();
+      nodes = [el('div', { class: 'order-big ok' }, [icon('check')]), el('p', { class: 'shop-desc', text: 'Your order is in. Pay ' + money(o.total_cents) + ' in cash when your order arrives — no payment needed now.' }), ref, summary(o),
+        deliveryNote(),
+        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: function () { close(); history.replaceState(null, '', '/shop'); } })];
       open(nodes, 'Order received');
       return;
     }

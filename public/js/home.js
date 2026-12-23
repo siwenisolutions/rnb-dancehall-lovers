@@ -103,7 +103,7 @@
     var grid = document.getElementById('ticketGrid');
     var cards = (tickets || []).map(function (tk) {
       var url = R.safeLink(tk.url);
-      if (!url) return null;
+      if (!url && !tk.onsite) return null;
       var title = tk.title || R.t('site_name');
       var host = '';
       try { host = new URL(url).hostname.replace(/^www\./, ''); } catch (e) { /* ignore */ }
@@ -123,7 +123,7 @@
       var dateLine = tk.kind === 'event' ? R.fmtLong(tk.starts_at) : (tk.date ? R.fmtLong(tk.date + 'T12:00:00+02:00') : '');
       return R.photoCard({
         url: url, tablesUrl: tk.tables_url, eventId: tk.event_id, card: tk.card, title: title, when: when, dateLine: dateLine,
-        venue: tk.venue || '', tiers: tk.tiers || null, detail: true, bg: thumb,
+        venue: tk.venue || '', tiers: tk.tiers || null, detail: true, bg: thumb, onsite: !!tk.onsite,
         ticketText: label + ' →', link: tk.kind === 'event' ? '/events/' + tk.event_id : '', cls: 'tcard',
         tags: [{ text: R.t('ticket_chip') || 'Tickets on sale', cls: 'new', ic: 'ticket' }, tk.country ? { text: tk.country, ic: 'pin' } : null],
         meta: tk.kind === 'event' ? [['pin', tk.venue]] : [['pin', sub]],

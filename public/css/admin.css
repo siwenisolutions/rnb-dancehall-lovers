@@ -844,3 +844,60 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .lg-check-ic svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
 .lg-check b{font-size:15px}
 .lg-check p{margin:4px 0 0; color:var(--muted); font-size:14px; line-height:1.55; max-width:780px}
+
+/* ---------- Tickets: event batches, check-in, QR database ---------- */
+.tk-events{display:flex; flex-direction:column; margin-top:14px;}
+.tk-event{display:flex; flex-wrap:wrap; align-items:center; gap:12px 18px; padding:14px 0; border-top:1px solid var(--line);}
+.tk-event:first-child{border-top:0; padding-top:0;}
+.tk-event-main{flex:1 1 220px; display:flex; flex-direction:column; gap:3px;}
+.tk-event-main b{font-size:15px;}
+.tk-event-main small{color:var(--muted); font-size:13px;}
+.tk-event-stats{display:flex; gap:6px; flex-wrap:wrap;}
+.tk-event-price{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.tk-price-label{font-size:12px; font-weight:600; color:var(--muted);}
+.tk-event-price input{width:96px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:14px;}
+.tk-check{display:flex; gap:8px; margin-top:16px;}
+.tk-check input{flex:1; min-width:0; padding:12px 14px; border:1.5px solid var(--line); border-radius:12px; font:inherit; font-size:16px; text-transform:uppercase; letter-spacing:.08em;}
+.tk-check input:focus{outline:2px solid var(--purple); outline-offset:1px; border-color:var(--purple);}
+.tk-check-result{margin-top:12px;}
+.tk-check.ok, .tk-check-detail{border:1.5px solid var(--green); background:#eef7e8; border-radius:14px; padding:14px 16px; display:grid; gap:5px;}
+.tk-check.bad, .tk-check-miss{border:1.5px solid var(--red); background:#fdf1f0; border-radius:14px; padding:14px 16px; font-weight:700; color:var(--red);}
+.tk-check-detail{border:1px solid var(--line); background:#fff; padding:14px 16px; display:grid; gap:5px;}
+.tk-code-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:14px; font-weight:700; letter-spacing:.08em; background:var(--soft); border-radius:8px; padding:5px 10px;}
+.tk-check-ok{color:var(--green); font-weight:700;}
+.tk-check-sub{font-size:13px; color:var(--muted);}
+.tk-list{margin-top:16px; display:flex; flex-direction:column;}
+.tk-row{border-top:1px solid var(--line);}
+.tk-row:first-child{border-top:0;}
+.tk-row-head{display:flex; align-items:center; gap:12px; width:100%; padding:11px 4px; border:0; background:none; font:inherit; text-align:left; cursor:pointer; flex-wrap:wrap;}
+.tk-row-head:hover{background:var(--soft);}
+.tk-row-head:focus-visible{outline:2px solid var(--purple); outline-offset:-2px; border-radius:8px;}
+.tk-row-ev{flex:1 1 140px; min-width:120px; font-size:13px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.tk-row-who{font-size:13px; flex:0 1 auto;}
+.tk-status{font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px; background:var(--soft); border:1px solid var(--line); white-space:nowrap;}
+.tk-status.reserved{background:#fff4d6; border-color:#e8c35c; color:#6b4d00;}
+.tk-status.sold{background:#e7e4fb; border-color:#b9b0e8; color:#3c2f8f;}
+.tk-status.used{background:#dff3d8; border-color:#8fca6b; color:#1f4d12;}
+.tk-status.void{background:#fdf1f0; border-color:#e8a09a; color:var(--red);}
+.tk-detail{display:grid; grid-template-columns:auto 1fr; gap:14px 18px; padding:4px 4px 16px;}
+.tk-detail .tk-pass{background:var(--soft); border-radius:14px; padding:12px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+.tk-detail .tk-qr{width:110px; height:110px; image-rendering:pixelated;}
+.tk-detail .tk-barcode{width:220px; height:40px; display:block;}
+.tk-detail .btn-row{grid-column:1/-1; display:flex; gap:8px; flex-wrap:wrap;}
+@media(max-width:640px){ .tk-detail{grid-template-columns:1fr;} }
+
+/* ---------- Finance ---------- */
+.fn-chart{position:relative; height:260px; margin-top:10px;}
+.fn-chart canvas{width:100% !important;}
+.fn-split{display:flex; gap:26px; align-items:center; flex-wrap:wrap; margin-top:14px;}
+.fn-doughnut{width:170px; height:170px; position:relative; flex:none;}
+.fn-doughnut canvas{width:170px !important; height:170px !important;}
+.fn-split-list{flex:1; min-width:230px; display:flex; flex-direction:column; gap:8px;}
+.fn-split-row{display:flex; align-items:center; gap:10px; font-size:14px; padding:6px 10px; background:var(--soft); border-radius:10px;}
+.fn-split-row i{width:12px; height:12px; border-radius:4px; flex:none;}
+.fn-split-row b{margin-left:auto;}
+.fn-paynow{margin-top:18px;}
+.fn-paynow-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; margin-top:10px; padding:16px; background:var(--soft); border-radius:14px;}
+.fn-paynow-grid small{display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-bottom:4px;}
+.fn-paynow-grid b{font-size:15px; word-break:break-word;}
+.fn-sub{margin:20px 0 8px; font-size:14px;}

@@ -1,0 +1,326 @@
+'use strict';
+// Tickets sold on this site (not through Megaticket).
+//
+// The admin prints a batch of tickets for an event (Admin → Tickets); each one
+// is a row in `tickets` with its own code, shown to the buyer as a QR code and
+// a barcode. When someone buys online, the order (kind = 'ticket' in `orders`)
+// holds the codes: Paynow orders reveal them once the payment is confirmed,
+// cash orders show them straight away (paid at the door). At the door the admin
+// scans or types a code and the panel says whether it is valid, already used
+// or void.
+//
+// Payments reuse the shop's Paynow setup (shop.js): the same Integration ID
+// and key, the same /api/paynow/result answer, and "Cash" as a third way to
+// pay next to EcoCash and InnBucks.
+
+const crypto = require('crypto');
+const express = require('express');
+const security = require('./security');
+
+const MAX_QTY = 10;
+const BATCH = 20;          // "create more tickets" adds this many at a time
+const MAX_BATCH = 100;
+const TICKET_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
+
+module.exports = function tickets(app, admin, d) {
+  const { pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer, shop } = d;
+  const METHODS = shop.METHODS;
+  const paynowOn = (s) => !!(s.paynowId && s.paynowKey);
+
+  // ---------- shared ----------
+  function upcomingSql(alias) {
+    return `COALESCE(${alias}.ends_at, ${alias}.starts_at + interval '6 hours') > now()`;
+  }
+  async function eventForSale(id) {
+    const { rows } = await pool.query(
+      `SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.ticket_price_cents,
+              ${upcomingSql('e')} AS upcoming
+         FROM events e WHERE e.id = $1`, [id]);
+    const e = rows[0];
+    if (!e) throw httpError(404, 'This event is not on the website.');
+    return e;
+  }
+  async function stockOf(eventId) {
+    const { rows } = await pool.query(
+      `SELECT count(*) FILTER (WHERE status = 'available')::int AS available,
+              count(*) FILTER (WHERE status IN ('reserved', 'sold'))::int AS sold,
+              count(*) FILTER (WHERE status = 'used')::int AS used,
+              count(*) FILTER (WHERE status = 'void')::int AS void
+         FROM tickets WHERE event_id = $1`, [eventId]);
+    return rows[0];
+  }
+
+  // ---------- public ----------
+  // What the buy panel needs: the price, how many codes are left, and the ways
+  // to pay (Cash always; EcoCash/InnBucks when Paynow is set up).
+  app.get('/api/tickets/event/:id', wrap(async (req, res) => {
+    const e = await eventForSale(parseId(req.params.id));
+    const s = await shop.shopSettings();
+    const stock = await stockOf(e.id);
+    const onSale = !!e.upcoming && e.ticket_price_cents > 0;
+    const methods = [];
+    if (paynowOn(s)) for (const m of s.methods) methods.push({ id: m, name: METHODS[m] });
+    methods.push({ id: 'cash', name: 'Cash' }); // pay on the night / at pickup
+    res.json({
+      on_sale: onSale,
+      price_cents: onSale ? e.ticket_price_cents : 0,
+      available: onSale ? stock.available : 0,
+      max_per_order: MAX_QTY,
+      event: { id: e.id, title: e.title, venue: e.venue, starts_at: e.starts_at },
+      methods,
+      online: methods.length > 1,
+    });
+  }));
+
+  const orderBody = express.json({ limit: '10kb' });
+  const recent = new Map(); // ip -> [times]
+  function limit(ip) {
+    const now = Date.now();
+    const list = (recent.get(ip) || []).filter((t) => now - t < 3600000);
+    list.push(now);
+    recent.set(ip, list);
+    if (recent.size > 5000) recent.clear();
+    return list.length > 10;
+  }
+  function cleanPhone(v, field) {
+    let p = String(v || '').replace(/[\s()-]/g, '');
+    if (/^\+?263/.test(p)) p = '0' + p.replace(/^\+?263/, '');
+    if (!/^07\d{8}$/.test(p)) throw httpError(400, `${field}: please type a Zimbabwe mobile number, e.g. 0771 234 567.`);
+    return p;
+  }
+
+  async function fetchOrder(ref) {
+    const { rows } = await pool.query(
+      `SELECT o.*, e.title AS event_title, e.starts_at AS event_starts, e.venue AS event_venue
+         FROM orders o LEFT JOIN events e ON e.id = o.event_id WHERE o.ref = $1 AND o.kind = 'ticket'`, [ref]);
+    return rows[0] || null;
+  }
+  async function ticketOrderView(ref) {
+    let o = await fetchOrder(ref);
+    if (!o) throw httpError(404, 'Order not found.');
+    if (o.status === 'pending' && o.paynow_poll_url) {
+      await shop.pollOrder(o);
+      o = (await fetchOrder(ref)) || o;
+    }
+    const s = await shop.shopSettings();
+    const { rows: tix } = await pool.query(
+      `SELECT code, status FROM tickets WHERE order_id = $1 ORDER BY id`, [o.id]);
+    // Codes are only shown once they are the buyer's to use: paid orders, and
+    // cash orders (paid at the door — the code is what they show to get in).
+    const showCodes = (o.status === 'paid' || o.pay_method === 'cash') && o.status !== 'failed' && o.status !== 'cancelled';
+    return {
+      ref: o.ref, kind: 'ticket', status: o.status, total_cents: o.total_cents,
+      name: o.name, pay_method: o.pay_method, method_name: METHODS[o.pay_method] || 'Cash',
+      pay_phone: o.pay_phone ? o.pay_phone.replace(/\d(?=\d{4})/g, '•') : '',
+      auth_code: o.status === 'pending' ? o.auth_code : null, auth_expires: o.status === 'pending' ? o.auth_expires : null,
+      manual: o.pay_method === 'manual' ? s.manual : '', cash: o.pay_method === 'cash',
+      error: o.status === 'failed' ? o.error : null,
+      event: { id: o.event_id, title: o.event_title, starts_at: o.event_starts, venue: o.event_venue },
+      tickets: showCodes ? tix.map((t) => ({ code: t.code, status: t.status })) : [],
+      waiting: o.status === 'pending' && !showCodes,
+      created_at: o.created_at,
+    };
+  }
+
+  app.post('/api/ticket-orders', orderBody, wrap(async (req, res) => {
+    const ip = clientIp(req);
+    if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
+    if (limit(ip) || await security.limited('orders', ip)) {
+      security.log('ticket_orders_rate_limited', { ip });
+      throw httpError(429, 'Too many ticket orders from this connection. Please try again later.');
+    }
+    if (!await security.turnstile(req, 'tickets', { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
+    const b = req.body || {};
+    const eid = parseInt(b.event_id, 10);
+    if (!Number.isFinite(eid) || eid < 1) throw httpError(400, 'Choose an event.');
+    const e = await eventForSale(eid);
+    if (!e.upcoming || !(e.ticket_price_cents > 0)) throw httpError(400, 'Tickets for this event are not on sale here.');
+    const s = await shop.shopSettings();
+    const online = paynowOn(s);
+    const qty = parseInt(b.qty, 10);
+    if (!(qty >= 1 && qty <= MAX_QTY)) throw httpError(400, `Please choose between 1 and ${MAX_QTY} tickets.`);
+    const stock = await stockOf(e.id);
+    if (stock.available < qty) throw httpError(400, stock.available ? `Only ${stock.available} ticket${stock.available === 1 ? '' : 's'} left for this event.` : 'Sorry, tickets for this event just sold out.');
+
+    const method = String(b.method || 'cash');
+    const cash = method === 'cash';
+    if (!cash && !(online && s.methods.includes(method))) throw httpError(400, 'Choose how you want to pay.');
+    const name = cleanText(b.name, 120, 'Name');
+    if (!name) throw httpError(400, 'Please type your name.');
+    const phone = cleanPhone(b.phone, 'Phone');
+    const email = cleanText(b.email, 200, 'Email');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'That email address looks wrong.');
+    const payPhone = online && !cash && method !== 'innbucks' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
+    if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
+
+    const total = e.ticket_price_cents * qty;
+    const buyer = currentBuyer ? await currentBuyer(req) : null;
+    const ref = `RDL${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const ins = await pool.query(
+      `INSERT INTO orders (ref, kind, event_id, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id)
+       VALUES ($1, 'ticket', $2, $3, $4, $5, '', '', '', $6, $7, $8, $9, $10) RETURNING *`,
+      [ref, e.id, name, phone, email,
+        JSON.stringify([{ name: `Ticket — ${e.title}`, qty, price_cents: e.ticket_price_cents }]),
+        total, cash ? 'cash' : method, payPhone, buyer ? buyer.id : null]);
+    const order = ins.rows[0];
+
+    // Hold the next `qty` available codes for this order. The status check in
+    // the UPDATE keeps two buyers from ever holding the same code.
+    const held = await pool.query(
+      `UPDATE tickets SET status = 'reserved', order_id = $1, buyer_name = $2, buyer_phone = $3, buyer_email = $4,
+              price_cents = $5, sold_at = now()
+        WHERE status = 'available' AND event_id = $6
+          AND id IN (SELECT id FROM tickets WHERE event_id = $6 AND status = 'available' ORDER BY id LIMIT $7)
+        RETURNING id`,
+      [order.id, name, phone, email, e.ticket_price_cents, e.id, qty]);
+    if (held.rowCount < qty) {
+      await pool.query("UPDATE tickets SET status = 'available', order_id = NULL, buyer_name = '', buyer_phone = '', buyer_email = '' WHERE order_id = $1 AND status = 'reserved'", [order.id]);
+      await pool.query('DELETE FROM orders WHERE id = $1', [order.id]);
+      throw httpError(400, 'Sorry, those tickets were just taken. Please try again.');
+    }
+    // Cash tickets are the buyer's straight away (they pay at the door); online
+    // ones stay reserved until Paynow confirms the money.
+    if (cash) {
+      await pool.query("UPDATE tickets SET status = 'sold' WHERE order_id = $1 AND status = 'reserved'", [order.id]);
+    }
+    // The buyer becomes a contact (ticket buyer), same as the old ticket step.
+    await upsertBuyerContact({ name, phone, email, page: `/events/${e.id}` }).catch(() => {});
+    security.log('ticket_order_created', { order: ref, event: e.id, qty, cents: total, method: order.pay_method, ip });
+
+    if (!cash && online) {
+      try {
+        await shop.startPayment(order, s);
+      } catch (err) {
+        // startPayment already marked the order failed; hand the codes back.
+        await pool.query("UPDATE tickets SET status = 'available', order_id = NULL, buyer_name = '', buyer_phone = '', buyer_email = '' WHERE order_id = $1 AND status = 'reserved'", [order.id]).catch(() => {});
+        throw err;
+      }
+    }
+    res.status(201).json(await ticketOrderView(ref));
+  }));
+
+  app.get('/api/ticket-orders/:ref', wrap(async (req, res) => {
+    const ref = String(req.params.ref || '');
+    if (await security.limited('lookup', `${clientIp(req)}:tix`)) {
+      security.log('ticket_lookup_rate_limited', { ip: clientIp(req) });
+      throw httpError(429, 'Too many requests. Please wait a minute and refresh.');
+    }
+    if (!/^RDL[0-9A-F]{8}$/.test(ref)) throw httpError(404, 'Order not found.');
+    res.set('Cache-Control', 'no-store');
+    res.json(await ticketOrderView(ref));
+  }));
+
+  // Save the buyer as a contact so they show up under Contacts → People.
+  async function upsertBuyerContact(c) {
+    const found = await pool.query(
+      `SELECT id FROM contacts WHERE (phone <> '' AND phone = $1) OR (email <> '' AND email = $2) LIMIT 1`, [c.phone, c.email]);
+    if (found.rowCount) {
+      await pool.query(
+        `UPDATE contacts SET name = $2, phone = COALESCE(NULLIF($3, ''), phone), email = COALESCE(NULLIF($4, ''), email),
+           interests = ARRAY(SELECT DISTINCT unnest(interests || ARRAY['tickets'])), page = $5, updated_at = now(), seen = false
+         WHERE id = $1`, [found.rows[0].id, c.name, c.phone, c.email, c.page]);
+    } else {
+      await pool.query(
+        `INSERT INTO contacts (name, phone, email, source, interests, page)
+         VALUES ($1, $2, $3, 'tickets', ARRAY['tickets'], $4)`, [c.name, c.phone, c.email, c.page]);
+    }
+  }
+
+  // ---------- admin: events on sale + ticket batches ----------
+  admin.get('/tickets', wrap(async (req, res) => {
+    const { rows: events } = await pool.query(
+      `SELECT e.id, e.title, e.venue, e.starts_at, e.ticket_price_cents, ${upcomingSql('e')} AS upcoming,
+              (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'available') AS available,
+              (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status IN ('reserved', 'sold')) AS sold,
+              (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'used') AS used,
+              (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'void') AS void
+         FROM events e WHERE ${upcomingSql('e')} OR e.ticket_price_cents IS NOT NULL
+         ORDER BY e.starts_at DESC LIMIT 50`);
+    const { rows: list } = await pool.query(
+      `SELECT t.id, t.code, t.status, t.buyer_name, t.buyer_phone, t.buyer_email, t.price_cents, t.created_at, t.sold_at, t.used_at, t.used_by,
+              e.id AS event_id, e.title AS event_title, o.ref AS order_ref
+         FROM tickets t JOIN events e ON e.id = t.event_id LEFT JOIN orders o ON o.id = t.order_id
+         ORDER BY t.id DESC LIMIT 300`);
+    const { rows: rev } = await pool.query(
+      `SELECT COALESCE(sum(price_cents), 0)::bigint AS cents FROM tickets WHERE status IN ('sold', 'used')`);
+    res.json({ events, tickets: list, words: TICKET_WORDS, batch: BATCH, methods: METHODS, revenue_cents: Number(rev[0].cents) });
+  }));
+
+  // Price (US dollars, empty = not sold here) for an event's on-site tickets.
+  admin.put('/tickets/events/:id', wrap(async (req, res) => {
+    const id = parseId(req.params.id);
+    const raw = String((req.body || {}).price == null ? '' : req.body.price).trim();
+    let cents = null;
+    if (raw) {
+      cents = Math.round(parseFloat(raw.replace(/[^0-9.]/g, '')) * 100);
+      if (!(cents > 0) || cents >= 100000000) throw httpError(400, 'Type a price in US dollars, e.g. 5 or 12.50 — or leave it empty to stop selling here.');
+    }
+    const r = await pool.query('UPDATE events SET ticket_price_cents = $2 WHERE id = $1', [id, cents]);
+    if (!r.rowCount) throw httpError(404, 'Event not found.');
+    clearPublicCache();
+    res.json({ ok: true });
+  }));
+
+  // Print more codes: `count` new available tickets (default 20, max 100).
+  admin.post('/tickets/events/:id/generate', wrap(async (req, res) => {
+    const id = parseId(req.params.id);
+    const ev = await eventForSale(id);
+    const count = Math.min(Math.max(parseInt((req.body || {}).count, 10) || BATCH, 1), MAX_BATCH);
+    const codes = [];
+    for (let i = 0; i < count; i++) {
+      // RNB-XXXX-XXXX: random, unique (the UNIQUE constraint catches a rare clash).
+      let code;
+      for (let tries = 0; tries < 5; tries++) {
+        code = `RNB-${crypto.randomBytes(2).toString('hex').toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+        const dup = await pool.query('SELECT 1 FROM tickets WHERE code = $1', [code]);
+        if (!dup.rowCount) break;
+      }
+      codes.push(code);
+    }
+    await pool.query(
+      `INSERT INTO tickets (event_id, code) SELECT $1, c FROM unnest($2::text[]) AS c`, [id, codes]);
+    security.log('tickets_generated', { event: id, event_title: ev.title, count, admin: req.admin && req.admin.id });
+    res.status(201).json({ ok: true, added: codes.length, codes });
+  }));
+
+  // Door check: is this code valid right now?
+  admin.get('/tickets/check/:code', wrap(async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase().slice(0, 40);
+    if (!code) throw httpError(400, 'Type or scan a ticket code.');
+    const { rows } = await pool.query(
+      `SELECT t.code, t.status, t.buyer_name, t.buyer_phone, t.used_at, t.used_by, e.id AS event_id, e.title AS event_title,
+              e.starts_at, e.venue, o.ref AS order_ref
+         FROM tickets t JOIN events e ON e.id = t.event_id LEFT JOIN orders o ON o.id = t.order_id
+        WHERE t.code = $1`, [code]);
+    const t = rows[0];
+    if (!t) return res.json({ found: false });
+    res.json({
+      found: true, code: t.code, status: t.status, valid: t.status === 'available' || t.status === 'sold' || t.status === 'reserved',
+      words: TICKET_WORDS[t.status] || t.status,
+      event: { id: t.event_id, title: t.event_title, starts_at: t.starts_at, venue: t.venue },
+      buyer: t.buyer_name, phone: t.buyer_phone, used_at: t.used_at, used_by: t.used_by, order_ref: t.order_ref,
+    });
+  }));
+
+  // Change a ticket's state at the door: used (checked in), void, or put back.
+  admin.post('/tickets/:id/status', wrap(async (req, res) => {
+    const id = parseId(req.params.id);
+    const status = String((req.body || {}).status || '');
+    if (!['used', 'void', 'available', 'sold'].includes(status)) throw httpError(400, 'Unknown ticket status.');
+    const who = cleanText((req.body || {}).who, 120, 'Name') || (req.admin && req.admin.name) || 'admin';
+    const r = await pool.query(
+      `UPDATE tickets SET status = $2,
+              used_at = CASE WHEN $2 = 'used' THEN now() ELSE used_at END,
+              used_by = CASE WHEN $2 = 'used' THEN $3 ELSE used_by END,
+              sold_at = CASE WHEN $2 IN ('sold', 'used') AND sold_at IS NULL THEN now() ELSE sold_at END
+        WHERE id = $1 RETURNING code`, [id, status, who]);
+    if (!r.rowCount) throw httpError(404, 'Ticket not found.');
+    security.log('ticket_status', { ticket: r.rows[0].code, status, by: who });
+    res.json({ ok: true });
+  }));
+
+  // Finance lives in server.js (/api/admin/finance) so merch and tickets are
+  // counted in one place; this module only owns the ticket codes.
+
+  return {};
+};

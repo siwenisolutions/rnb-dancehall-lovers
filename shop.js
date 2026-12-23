@@ -16,10 +16,12 @@ const express = require('express');
 const security = require('./security');
 
 const PAYNOW_INIT = process.env.PAYNOW_INIT_URL || 'https://www.paynow.co.zw/interface/remotetransaction';
-const METHODS = { ecocash: 'EcoCash', innbucks: 'InnBucks' };
+const METHODS = { ecocash: 'EcoCash', innbucks: 'InnBucks', cash: 'Cash' };
 // The ways a ticket buyer can pay on the site's own checkout. This list mirrors
 // the app (RNB-App public/js/pay.js) so both show the same choices; METHODS
-// above is only about what Paynow collects for the merch shop.
+// above is only about what Paynow collects for the merch shop. 'cash' and
+// 'manual' are not Paynow methods - the shared checkout offers them for
+// pay-on-delivery / pay-another-way orders and each flow filters them in.
 const PAY_METHODS = [
   { id: 'ecocash', name: 'EcoCash', kind: 'mobile', hint: 'Approve the prompt on your phone' },
   { id: 'onemoney', name: 'OneMoney', kind: 'mobile', hint: 'Approve the prompt on your phone' },
@@ -27,6 +29,8 @@ const PAY_METHODS = [
   { id: 'omari', name: "O'mari", kind: 'mobile', hint: 'Approve the prompt on your phone' },
   { id: 'zimswitch', name: 'ZimSwitch', kind: 'card', hint: 'Enter your card details' },
   { id: 'card', name: 'Visa / Mastercard', kind: 'card', hint: 'Enter your card details' },
+  { id: 'cash', name: 'Cash', kind: 'other', hint: 'Pay in cash — at the door for tickets, on delivery for merch' },
+  { id: 'manual', name: 'Pay another way', kind: 'other', hint: 'We send you the payment details' },
 ];
 const STATUSES = ['pending', 'paid', 'failed', 'cancelled', 'sent', 'delivered'];
 const MAX_LINES = 10;
@@ -116,8 +120,10 @@ module.exports = function shop(app, admin, d) {
       id: s.paynowId,
       reference: order.ref,
       amount: (order.total_cents / 100).toFixed(2),
-      additionalinfo: 'RnB-Dancehall-Lovers-merch',
-      returnurl: `${siteUrl()}/shop?order=${order.ref}`,
+      additionalinfo: order.kind === 'ticket' ? 'RnB-Dancehall-Lovers-tickets' : 'RnB-Dancehall-Lovers-merch',
+      returnurl: order.kind === 'ticket' && order.event_id
+        ? `${siteUrl()}/events/${order.event_id}?order=${order.ref}`
+        : `${siteUrl()}/shop?order=${order.ref}`,
       resulturl: `${siteUrl()}/api/paynow/result`,
       authemail: s.paynowEmail || order.email,
       phone: order.pay_phone,
@@ -152,11 +158,22 @@ module.exports = function shop(app, admin, d) {
 
   // Returns true when the order changed. A paid order never goes back to
   // pending or cancelled, and a repeated "paid" message changes nothing.
+  // Ticket orders (kind = 'ticket') also move their entry codes: paid marks
+  // them sold, cancelled/failed hands reserved ones back to the pool.
+  async function syncTickets(orderId, status) {
+    if (status === 'paid') {
+      await pool.query("UPDATE tickets SET status = 'sold', sold_at = COALESCE(sold_at, now()) WHERE order_id = $1 AND status = 'reserved'", [orderId]);
+    } else if (status === 'cancelled' || status === 'failed') {
+      await pool.query("UPDATE tickets SET status = 'available', order_id = NULL, buyer_name = '', buyer_phone = '', buyer_email = '' WHERE order_id = $1 AND status = 'reserved'", [orderId]);
+      await pool.query("UPDATE tickets SET status = 'void' WHERE order_id = $1 AND status = 'sold'", [orderId]);
+    }
+  }
   async function setPaid(id, status, paynowRef) {
     const r = await pool.query(
       `UPDATE orders SET status = $2, paynow_ref = COALESCE($3, paynow_ref), updated_at = now(),
               paid_at = CASE WHEN $2 = 'paid' AND paid_at IS NULL THEN now() ELSE paid_at END, seen = CASE WHEN $2 = 'paid' THEN false ELSE seen END
         WHERE id = $1 AND (status = 'pending' OR (status = 'failed' AND $2 = 'paid'))`, [id, status, paynowRef || null]);
+    if (r.rowCount > 0) await syncTickets(id, status).catch((err) => console.warn('[tickets] sync failed:', err.message));
     return r.rowCount > 0;
   }
 
@@ -279,16 +296,20 @@ module.exports = function shop(app, admin, d) {
     const note = cleanText(b.note, 500, 'Note');
     const online = paynowOn(s) && !reserve;
     const method = String(b.method || '');
-    if (online && !s.methods.includes(method)) throw httpError(400, 'Choose how you want to pay.');
-    const payPhone = online && method !== 'innbucks' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
-    if (online && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
+    const cash = method === 'cash';
+    // Cash is always offered (pay on delivery / at pickup); the Paynow methods
+    // only when online payments are set up.
+    if (online && !cash && !s.methods.includes(method)) throw httpError(400, 'Choose how you want to pay.');
+    const payPhone = online && !cash && method !== 'innbucks' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
+    if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const buyer = currentBuyer ? await currentBuyer(req) : null;
     const ref = `RDL${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    const payMethod = reserve ? 'reserve' : cash ? 'cash' : online ? method : 'manual';
     const ins = await pool.query(
       `INSERT INTO orders (ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
-      [ref, name, phone, email, city, address, note, JSON.stringify(items), total, reserve ? 'reserve' : (online ? method : 'manual'), payPhone, buyer ? buyer.id : null]);
+      [ref, name, phone, email, city, address, note, JSON.stringify(items), total, payMethod, payPhone, buyer ? buyer.id : null]);
     // A logged-in buyer's account keeps the latest delivery details, so the
     // next order (any device) is already filled in.
     if (buyer) {
@@ -297,8 +318,8 @@ module.exports = function shop(app, admin, d) {
         [buyer.id, name, phone, email || buyer.email, city, address]);
     }
     const order = ins.rows[0];
-    security.log('order_created', { order: ref, cents: total, lines: items.length, ip });
-    if (online) await startPayment(order, s);
+    security.log('order_created', { order: ref, cents: total, lines: items.length, method: payMethod, ip });
+    if (online && !cash) await startPayment(order, s);
     res.status(201).json(await orderView(ref));
   }));
 
@@ -308,7 +329,7 @@ module.exports = function shop(app, admin, d) {
   }
 
   async function orderView(ref) {
-    const { rows } = await pool.query('SELECT * FROM orders WHERE ref = $1', [ref]);
+    const { rows } = await pool.query("SELECT * FROM orders WHERE ref = $1 AND kind = 'merch'", [ref]);
     if (!rows.length) throw httpError(404, 'Order not found.');
     const o = await poll(rows[0]);
     const s = await shopSettings();
@@ -317,7 +338,7 @@ module.exports = function shop(app, admin, d) {
       // Anyone with the order link sees this page: only part of the number is shown.
       pay_method: o.pay_method, method_name: METHODS[o.pay_method] || '', pay_phone: maskPhone(o.pay_phone),
       auth_code: o.status === 'pending' ? o.auth_code : null, auth_expires: o.status === 'pending' ? o.auth_expires : null,
-      manual: o.pay_method === 'manual' ? s.manual : '', reserve: o.pay_method === 'reserve',
+      manual: o.pay_method === 'manual' ? s.manual : '', reserve: o.pay_method === 'reserve', cash: o.pay_method === 'cash',
       error: o.status === 'failed' ? o.error : null,
       created_at: o.created_at,
     };
@@ -476,7 +497,7 @@ module.exports = function shop(app, admin, d) {
   // ---------- admin: orders ----------
   admin.get('/shop/orders', wrap(async (req, res) => {
     const { rows } = await pool.query(
-      `SELECT id, ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, status, paynow_ref,
+      `SELECT id, ref, kind, event_id, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, status, paynow_ref,
               error, seen, created_at, paid_at, updated_at
          FROM orders ORDER BY created_at DESC LIMIT 300`);
     res.json({ orders: rows, methods: METHODS });
@@ -490,18 +511,29 @@ module.exports = function shop(app, admin, d) {
               paid_at = CASE WHEN $2 IN ('paid', 'sent', 'delivered') AND paid_at IS NULL THEN now() ELSE paid_at END
         WHERE id = $1`, [id, status]);
     if (!r.rowCount) throw httpError(404, 'Order not found.');
+    await syncTickets(id, status).catch((err) => console.warn('[tickets] sync failed:', err.message));
     res.json({ ok: true });
   }));
   admin.post('/shop/orders/seen', wrap(async (req, res) => {
     await pool.query('UPDATE orders SET seen = true WHERE NOT seen');
     res.json({ ok: true });
   }));
-  return { shopSettings };
+  return { shopSettings, startPayment, pollOrder: poll, paidEnough, mapStatus, METHODS, PAY_METHODS, syncTickets };
 };
 
 // Pending orders older than a day were never paid (run by the scheduled job).
-module.exports.cancelStaleOrders = (pool) => pool.query(
-  "UPDATE orders SET status = 'cancelled', error = 'Not paid within a day', updated_at = now() WHERE status = 'pending' AND created_at < now() - interval '1 day' AND pay_method NOT IN ('manual', 'reserve')");
+// Cash, manual and reservation orders are left alone: the admin confirms those
+// by hand. Ticket orders that do time out give their held codes back.
+module.exports.cancelStaleOrders = async (pool) => {
+  const stale = await pool.query(
+    `UPDATE orders SET status = 'cancelled', error = 'Not paid within a day', updated_at = now()
+      WHERE status = 'pending' AND created_at < now() - interval '1 day' AND pay_method NOT IN ('manual', 'reserve', 'cash')
+      RETURNING id`);
+  for (const r of stale.rows) {
+    await pool.query("UPDATE tickets SET status = 'available', order_id = NULL, buyer_name = '', buyer_phone = '', buyer_email = '' WHERE order_id = $1 AND status = 'reserved'", [r.id]).catch(() => {});
+    await pool.query("UPDATE tickets SET status = 'void' WHERE order_id = $1 AND status = 'sold'", [r.id]).catch(() => {});
+  }
+};
 
 module.exports.hashForTest = (values, key) => {
   let str = '';

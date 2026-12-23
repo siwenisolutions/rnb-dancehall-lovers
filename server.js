@@ -266,7 +266,7 @@ function requireAdmin(req, res, next) {
 // (the Poster box in the admin panel, or Megaticket's flyer): the current one
 // (the cover) leads the card, older ones that were replaced are left out.
 const eventColumns = `e.id, e.title, e.venue, e.starts_at, e.description, e.ticket_url, e.tables_url, e.cover_media_id,
-  e.megaticket_slug, e.ends_at,
+  e.megaticket_slug, e.ends_at, e.ticket_price_cents,
   (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.slot = 'tickets' ORDER BY m.id DESC LIMIT 1) AS tickets_flyer_id,
   (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.slot = 'tables' ORDER BY m.id DESC LIMIT 1) AS tables_flyer_id,
   (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster') AS photo_count,
@@ -337,14 +337,16 @@ function placeOf(...texts) {
 }
 async function ticketsOnSale(settings) {
   const { rows } = await pool.query(
-    `SELECT ${eventColumns} FROM events e WHERE ${UPCOMING} AND e.ticket_url <> '' ORDER BY e.starts_at ASC LIMIT ${TICKETS_MAX}`);
+    `SELECT ${eventColumns} FROM events e WHERE ${UPCOMING} AND (e.ticket_url <> '' OR e.ticket_price_cents > 0) ORDER BY e.starts_at ASC LIMIT ${TICKETS_MAX}`);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Harare' }).format(new Date()); // YYYY-MM-DD
   const out = rows.map((e) => ({
     kind: 'event', event_id: e.id, title: e.title, venue: e.venue, starts_at: e.starts_at, url: e.ticket_url, tables_url: e.tables_url,
-    photo_ids: e.photo_ids, sort: new Date(e.starts_at).getTime(), ...placeOf(e.venue, e.title, e.description),
+    photo_ids: e.photo_ids, sort: new Date(e.starts_at).getTime(), onsite: e.ticket_price_cents > 0, ...placeOf(e.venue, e.title, e.description),
   }));
   // The same ticket page added twice (by hand and from Megaticket) shows once: the copy with photos.
+  // Events sold only on this site have no outside link, so they never clash.
   for (let i = out.length - 1; i >= 0; i--) {
+    if (!out[i].url) continue;
     const j = out.findIndex((t) => t.url === out[i].url);
     if (j === i) continue;
     if ((out[i].photo_ids || []).length > (out[j].photo_ids || []).length) out[j] = out[i];
@@ -1022,9 +1024,43 @@ admin.get('/finance', wrap(async (req, res) => {
        ) sold ON sold.pid = p.id
       ORDER BY sold_qty DESC, p.sort, p.id`)).rows;
   const recent = (await pool.query(
-    `SELECT id, ref, name, total_cents, pay_method, status, created_at, paid_at
+    `SELECT id, ref, kind, name, total_cents, pay_method, paynow_ref, status, created_at, paid_at
        FROM orders ORDER BY created_at DESC LIMIT 12`)).rows;
-  res.json({ totals, months, top, by_method: byMethod, inventory, recent });
+  // Tickets vs merch: paid money per kind, per day (for the Chart.js graphs)
+  // and per month, plus the ticket-code counts.
+  const byKind = (await pool.query(
+    `SELECT kind, count(*)::int AS orders, COALESCE(sum(total_cents), 0)::bigint AS cents
+       FROM orders WHERE ${PAID_SQL} GROUP BY kind`)).rows;
+  const monthKind = (await pool.query(
+    `SELECT kind, COALESCE(sum(total_cents), 0)::bigint AS cents, count(*)::int AS orders
+       FROM orders WHERE ${PAID_SQL}
+         AND COALESCE(paid_at, created_at) >= date_trunc('month', now() AT TIME ZONE 'Africa/Harare') AT TIME ZONE 'Africa/Harare'
+       GROUP BY kind`)).rows;
+  const daily = (await pool.query(
+    `SELECT kind, to_char(date_trunc('day', COALESCE(paid_at, created_at)) AT TIME ZONE 'Africa/Harare', 'YYYY-MM-DD') AS day,
+            count(*)::int AS orders, COALESCE(sum(total_cents), 0)::bigint AS cents
+       FROM orders WHERE ${PAID_SQL}
+         AND COALESCE(paid_at, created_at) > now() - interval '35 days'
+       GROUP BY 1, 2 ORDER BY 2`)).rows;
+  const ticketStats = (await pool.query(
+    `SELECT count(*)::int AS issued,
+            count(*) FILTER (WHERE status IN ('reserved', 'sold'))::int AS sold,
+            count(*) FILTER (WHERE status = 'used')::int AS used,
+            COALESCE(sum(price_cents) FILTER (WHERE status IN ('reserved', 'sold', 'used')), 0)::bigint AS cents
+       FROM tickets`)).rows[0];
+  const payments = (await pool.query(
+    `SELECT ref, kind, name, total_cents, pay_method, paynow_ref, status, paid_at, created_at
+       FROM orders WHERE ${PAID_SQL} ORDER BY COALESCE(paid_at, created_at) DESC LIMIT 40`)).rows;
+  // The Paynow merchant as the shop sees it — never the key, only whether it
+  // is set and which methods it collects.
+  const ss = await shopApi.shopSettings();
+  const paynow = {
+    online: !!(ss.paynowId && ss.paynowKey),
+    id: ss.paynowId || '', email: ss.paynowEmail || '',
+    methods: (ss.methods || []).map((m) => (shopApi.METHODS && shopApi.METHODS[m]) || m),
+    manual: !!ss.manual,
+  };
+  res.json({ totals, months, top, by_method: byMethod, inventory, recent, by_kind: byKind, month_kind: monthKind, daily, tickets: ticketStats, payments, paynow, methods: shopApi.METHODS });
 }));
 
 // ---------- Database (real QR codes and barcodes) ----------
@@ -1385,9 +1421,14 @@ const upload = makeUpload({ fileSize: 15 * 1024 * 1024, files: 20 });
 const buyers = require('./buyers')(app, { pool, httpError, wrap, cleanText, clientIp });
 
 // Merchandise shop and its payments (shop.js).
-require('./shop')(app, admin, {
+const shopApi = require('./shop')(app, admin, {
   pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor: (n) => assertRoomFor(n), httpError, wrap, cleanText, parseId,
   upload, clientIp, clearPublicCache, siteUrl: () => SITE_URL, currentBuyer: buyers.currentBuyer,
+});
+
+// Tickets sold on this site: codes, QR/barcode, door check, finance (tickets.js).
+require('./tickets')(app, admin, {
+  pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer: buyers.currentBuyer, shop: shopApi,
 });
 
 // Visitor contacts: "Get event updates" signups and shop customers (contacts.js).

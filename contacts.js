@@ -136,7 +136,7 @@ module.exports = function contacts(app, admin, d) {
                 ARRAY[]::text[] AS interests, false AS consent, NULL::timestamptz AS consent_at, '' AS page, true AS seen,
                 o.created_at, o.created_at AS updated_at
            FROM orders o
-          WHERE NOT EXISTS (SELECT 1 FROM contacts c WHERE c.phone <> '' AND c.phone = o.phone)
+          WHERE o.kind = 'merch' AND NOT EXISTS (SELECT 1 FROM contacts c WHERE c.phone <> '' AND c.phone = o.phone)
           ORDER BY o.phone, o.created_at DESC
        ) shop_customers`);
     return rows.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
