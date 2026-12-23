@@ -317,7 +317,6 @@
     if (name === 'tickets') loadTickets();
     if (name === 'finance') loadFinance();
     if (name === 'contacts') loadContacts();
-    if (name === 'finance') loadFinance();
     if (name === 'database') loadDatabase();
     if (name === 'legal') loadLegal();
     if (name === 'account') loadAccount();
