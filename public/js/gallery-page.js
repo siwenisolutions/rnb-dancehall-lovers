@@ -288,9 +288,9 @@
     if (!list.length) { setStatus(loaded ? (T('gallery_empty') || 'No photos here yet.') : ''); return; }
     setStatus('');
     list.forEach(function (ph, i) {
-      gridEl.appendChild(el('button', { class: 'ig-explore-item', type: 'button', 'aria-label': 'Open photo', onclick: function () { openViewer(list, i); } }, [
-        el('img', { src: mediaUrl(ph.id, true), alt: '', loading: 'lazy' })
-      ]));
+      var kids = [el('img', { src: mediaUrl(ph.id, true), alt: '', loading: 'lazy' })];
+      if (ph.event_title) kids.push(el('span', { class: 'ig-explore-meta', text: ph.event_title }));
+      gridEl.appendChild(el('button', { class: 'ig-explore-item', type: 'button', 'aria-label': ph.event_title || 'Open photo', onclick: function () { openViewer(list, i); } }, kids));
     });
   }
   function renderReels() {

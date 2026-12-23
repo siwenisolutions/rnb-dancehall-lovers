@@ -171,6 +171,8 @@ button.ig-media{cursor:zoom-in;}
 .ig-explore-item{display:block; width:100%; aspect-ratio:1/1; padding:0; border:0; cursor:zoom-in; overflow:hidden; border-radius:8px; background:#0a0a0f;}
 .ig-explore-item img{width:100%; height:100%; object-fit:cover; transition:transform .3s ease;}
 .ig-explore-item:hover img{transform:scale(1.05);}
+/* Bottom-left caption baked into each tile — only shown in the mobile grid. */
+.ig-explore-meta{display:none;}
 
 /* ---------- reels ---------- */
 .ig-reels{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px;}
@@ -232,15 +234,38 @@ button.ig-media{cursor:zoom-in;}
   .ig-banner-photo{width:52%;}
 }
 @media (max-width:880px){
-  .ig-app{flex-direction:column; padding:96px 18px 40px;}
-  .ig-main{margin-left:0; margin-top:0; width:100%;}
-  .ig-profile{align-items:flex-start; text-align:left;}
-  .ig-stats{max-width:360px;}
-  /* Mobile gallery: photos only, as an Instagram-explore grid. The social
-     chrome (account rail, top bar, stories and featured banner) is dropped. */
+  /* Mobile gallery: a photo-only explore feed — a pill search bar, a scrollable
+     row of filter chips and a 3-column grid of portrait tiles. The social chrome
+     (account rail, top-bar extras, stories and featured banner) is dropped. */
+  .ig-app{flex-direction:column; padding:92px 0 36px;}
+  .ig-main{margin:0; width:100%; background:none; border-radius:0; padding:0 0 26px; gap:14px;}
   .ig-rail,.ig-socialonly{display:none;}
-  .ig-explore{gap:4px;}
-  .ig-explore-item{border-radius:4px;}
+
+  /* pill search + notification, on one row */
+  .ig-top{flex-wrap:nowrap; padding:0 14px;}
+  .ig-search{flex:1 1 auto; max-width:none; height:46px; background:var(--bg-soft); border-color:transparent;}
+  .ig-search-input{font-size:15px;}
+
+  /* filter chips: a single scrollable row */
+  .ig-feedhead{padding:0 14px; gap:0;}
+  .ig-feedhead .ig-h2{display:none;}
+  .ig-filters{flex-wrap:nowrap; overflow-x:auto; width:100%; padding:2px 0;}
+  .ig-filters button{flex:0 0 auto; white-space:nowrap; background:var(--bg-soft); border-color:transparent;}
+  .ig-filters button[aria-pressed="true"]{background:var(--text); border-color:var(--text); color:#fff;}
+
+  .ig-status{padding:0 14px;}
+  .ig-loadmore{padding:16px 14px 0;}
+
+  /* 3-column portrait grid, running edge to edge */
+  .ig-explore{gap:3px; grid-template-columns:repeat(3, minmax(0,1fr));}
+  .ig-explore-item{position:relative; aspect-ratio:3/4; border-radius:8px;}
+  .ig-explore-meta{
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+    position:absolute; left:0; right:0; bottom:0; overflow:hidden;
+    padding:16px 7px 6px; text-align:left; pointer-events:none;
+    color:#fff; font-size:10px; font-weight:700; line-height:1.25;
+    background:linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0));
+  }
 }
 @media (max-width:560px){
   .ig-banner-copy{max-width:100%;}
