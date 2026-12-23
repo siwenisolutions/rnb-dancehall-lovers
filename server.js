@@ -1063,6 +1063,25 @@ admin.get('/finance', wrap(async (req, res) => {
   res.json({ totals, months, top, by_method: byMethod, inventory, recent, by_kind: byKind, month_kind: monthKind, daily, tickets: ticketStats, payments, paynow, methods: shopApi.METHODS });
 }));
 
+// ---------- Accounts (registered buyers) ----------
+// The business side of buyer accounts: who signed up and what they bought.
+// Only fields a shop legitimately needs for orders and support are exposed —
+// no password hashes, no session internals, no tracking data.
+admin.get('/accounts', wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT b.id, b.name, b.email, b.phone, b.city, b.address, b.created_at, b.last_login_at,
+            (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders,
+            (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
+              WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) AS spent_cents,
+            (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) AS last_order_at
+       FROM buyers b ORDER BY b.created_at DESC LIMIT 500`);
+  res.json({
+    accounts: rows.map((r) => ({
+      ...r, spent_cents: Number(r.spent_cents),
+    })),
+  });
+}));
+
 // ---------- Database (real QR codes and barcodes) ----------
 // The admin Database page turns each merch order and each event ticket link
 // into a scannable QR code and a Code 128 barcode, drawn in the browser.
@@ -1919,9 +1938,12 @@ const PAGES = {
   '/explore': 'gallery.html', '/reels': 'gallery.html', '/settings': 'account.html',
   '/terms': 'terms.html', '/privacy': 'privacy.html', '/returns': 'returns.html',
   '/events.html': 'events.html', '/gallery.html': 'gallery.html', '/admin.html': 'admin.html', '/event.html': 'event.html',
+  '/ticket.html': 'ticket.html', '/tickets': 'tickets.html', '/tickets.html': 'tickets.html',
 };
 for (const [route, file] of Object.entries(PAGES)) app.get(route, (req, res) => sendPage(res, file));
 app.get('/events/:id', (req, res) => sendPage(res, 'event.html'));
+// Scanning a ticket's QR opens /ticket/CODE — a status page for that code.
+app.get('/ticket/:code', (req, res) => sendPage(res, 'ticket.html'));
 // Pages are only sent through sendPage (which fills in their text).
 app.use((req, res, next) => (/\.html$/i.test(req.path) ? next(httpError(404, 'Not found.')) : next()));
 

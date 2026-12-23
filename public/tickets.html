@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="/js/guard.js"></script><!-- no "view source" / "inspect" menu or shortcuts on computers and Android (not iPhone/iPad) -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tickets · {{site_name}}</title>
+<link rel="icon" href="/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body class="subpage">
+<header data-site class="is-scrolled"></header>
+
+<main class="wrap">
+  <section class="page-head">
+    <a class="back-link" href="/">{{nav_home}}</a>
+    <h1 class="display">Sold out on Megaticket?</h1>
+    <p>You're in the right place. Tickets for our events that sold out on Megaticket are now sold <b>exclusively by {{site_name}}</b> — right here on our own site. No third-party queues, no markup prices, and every ticket comes with its own QR code and barcode.</p>
+  </section>
+
+  <section class="tkp-how">
+    <h2 class="sub-title">How it works</h2>
+    <div class="tkp-steps">
+      <div class="tkp-step"><b>1 · Pick your event</b><span>Choose from the events below that are on sale here.</span></div>
+      <div class="tkp-step"><b>2 · Pay your way</b><span>EcoCash, InnBucks or cash — pay online and get your codes instantly, or pay cash at the door.</span></div>
+      <div class="tkp-step"><b>3 · Get your codes</b><span>Each ticket arrives as a QR code and a barcode. Show them at the door — one scan per person.</span></div>
+    </div>
+    <p class="tkp-note">Already bought? Scan your ticket's QR code any time to check its status — <b>valid</b>, <b>not bought yet</b>, <b>already checked in</b>, <b>void</b> or <b>expired</b> — and see your next steps.</p>
+  </section>
+
+  <section>
+    <h2 class="sub-title">Events on sale here</h2>
+    <div class="event-grid" id="tkEvents"><p class="status-msg">Loading events…</p></div>
+  </section>
+</main>
+
+<footer data-site></footer>
+
+<script src="/js/turnstile.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/tickets-page.js"></script>
+</body>
+</html>

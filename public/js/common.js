@@ -833,6 +833,10 @@
     tkLibs = Promise.all([one('/js/qrcode.js'), one('/js/vendor/JsBarcode.all.min.js')]);
     return tkLibs;
   }
+  // The QR on a ticket opens its public check page (/ticket/CODE) so anyone
+  // scanning it sees the status; the barcode stays the raw code for door
+  // scanners that type it into the check box.
+  function ticketCheckUrl(code) { return location.origin + '/ticket/' + encodeURIComponent(code); }
   function qrImg(code) {
     try {
       if (!window.qrcode) return null;
@@ -1480,6 +1484,7 @@
       sh.box.appendChild(sh.x());
       sh.box.appendChild(el('h3', { class: 'display', text: ev.title || o.title || 'Buy tickets' }));
       sh.box.appendChild(el('p', { class: 'pw-price', text: [when, ev.venue || o.venue].filter(Boolean).join(' · ') }));
+      sh.box.appendChild(el('p', { class: 'pw-note', text: 'Sold out on Megaticket? These tickets are sold exclusively by ' + t('site_name') + ' — no third-party queues.' }));
       sh.box.appendChild(form);
       setTimeout(function () { name.focus({ preventScroll: true }); }, 40);
     }
@@ -1505,7 +1510,7 @@
     function passCard(tk) {
       var word = TK_TICKET_WORDS[tk.status] || tk.status || '';
       var kids = [barcodeSvg(tk.code), el('code', { class: 'tk-code-text', text: tk.code })];
-      var qr = qrImg(tk.code);
+      var qr = qrImg(ticketCheckUrl(tk.code));
       if (qr) kids.unshift(qr);
       if (word) kids.push(el('small', { class: 'muted', text: word }));
       return el('div', { class: 'tk-pass' + (tk.status === 'used' || tk.status === 'void' ? ' used' : '') }, kids);

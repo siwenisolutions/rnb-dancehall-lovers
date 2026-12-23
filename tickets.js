@@ -72,6 +72,36 @@ module.exports = function tickets(app, admin, d) {
     });
   }));
 
+  // Public ticket check: scanning a ticket's QR opens /ticket/CODE, which asks
+  // this for the state to show. It deliberately returns no buyer details —
+  // only whether the code is good and which event it belongs to.
+  app.get('/api/tickets/verify/:code', wrap(async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase().slice(0, 40);
+    if (!code) throw httpError(400, 'Missing ticket code.');
+    if (await security.limited('lookup', `${clientIp(req)}:verify`)) {
+      security.log('ticket_verify_rate_limited', { ip: clientIp(req) });
+      throw httpError(429, 'Too many requests. Please wait a minute and try again.');
+    }
+    const { rows } = await pool.query(
+      `SELECT t.status, t.code, e.id AS event_id, e.title, e.venue, e.starts_at,
+              COALESCE(e.ends_at, e.starts_at + interval '6 hours') > now() AS upcoming
+         FROM tickets t JOIN events e ON e.id = t.event_id WHERE t.code = $1`, [code]);
+    const t = rows[0];
+    res.set('Cache-Control', 'no-store');
+    if (!t) return res.json({ found: false });
+    const PUBLIC_WORDS = {
+      available: 'not_bought', reserved: 'being_purchased', sold: 'valid',
+      used: 'used', void: 'void',
+    };
+    const word = !t.upcoming ? 'expired' : (PUBLIC_WORDS[t.status] || t.status);
+    res.json({
+      found: true, code: t.code, status: t.status, word,
+      upcoming: !!t.upcoming,
+      valid: t.status === 'sold' && !!t.upcoming,
+      event: { id: t.event_id, title: t.title, venue: t.venue, starts_at: t.starts_at },
+    });
+  }));
+
   const orderBody = express.json({ limit: '10kb' });
   const recent = new Map(); // ip -> [times]
   function limit(ip) {

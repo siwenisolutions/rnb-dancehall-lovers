@@ -2922,10 +2922,15 @@
   // ---------- database: real QR codes and Code 128 barcodes ----------
   // The QR codes are made with qrcode-generator (MIT, see js/qrcode.js) and the
   // barcodes with a real Code 128 encoder, so both scan with any phone.
-  var dbState = { tab: 'codes', loaded: false, data: { orders: [], tickets: [], codes: [], code_events: [] } };
+  var dbState = { tab: 'codes', loaded: false, data: { orders: [], tickets: [], codes: [], code_events: [], accounts: [] } };
   function loadDatabase() {
-    return get('/api/admin/database').then(function (d) { dbState.loaded = true; dbState.data = d; renderDatabase(); fillDbEvents(); })
-      .catch(function (err) { toast(err.message); });
+    return Promise.all([
+      get('/api/admin/database'),
+      get('/api/admin/accounts').catch(function () { return { accounts: [] }; })
+    ]).then(function (res) {
+      var d = res[0]; d.accounts = res[1].accounts || [];
+      dbState.loaded = true; dbState.data = d; renderDatabase(); fillDbEvents();
+    }).catch(function (err) { toast(err.message); });
   }
   function fillDbEvents() {
     var sel = $('dbEventSel');
@@ -3040,19 +3045,37 @@
     head.textContent = ''; body.textContent = '';
     var note = $('dbNote'), empty = $('dbEmpty'), emptyText = $('dbEmptyText');
     var rows = [];
-    if (tab === 'codes') {
+    if (tab === 'accounts') {
+      head.appendChild(el('tr', null, ['Name', 'Email', 'Phone', 'City', 'Joined', 'Orders', 'Spent', 'Last login', 'Last order', ''].map(function (h) { return el('th', { text: h }); })));
+      (d.accounts || []).forEach(function (a) {
+        rows.push(dbRow([
+          el('td', { text: a.name || '—' }),
+          el('td', null, [el('a', { href: 'mailto:' + a.email, text: a.email })]),
+          el('td', { text: a.phone || '—' }),
+          el('td', { text: a.city || a.address ? [a.city, a.address].filter(Boolean).join(' · ') : '—' }),
+          el('td', { text: fmtDate(a.created_at) }),
+          el('td', { text: String(a.orders || 0) }),
+          el('td', { text: dollars(a.spent_cents || 0) }),
+          el('td', { text: a.last_login_at ? fmtDate(a.last_login_at) : '—' }),
+          el('td', { text: a.last_order_at ? fmtDate(a.last_order_at) : '—' }),
+          el('td', { text: '' })
+        ]));
+      });
+      note.textContent = 'People who created an account on the website — the details they gave us for orders and support. ' + plural((d.accounts || []).length, 'account') + '.';
+      emptyText.textContent = 'No accounts yet. They appear here when someone signs up on the website.';
+    } else if (tab === 'codes') {
       head.appendChild(el('tr', null, ['Code', 'QR', 'Barcode', 'Event', 'Buyer', 'Status', ''].map(function (h) { return el('th', { text: h }); })));
       var words = d.ticket_words || {};
       (d.codes || []).forEach(function (t) {
         rows.push(dbRow([
           el('td', null, [el('code', { class: 'tk-code-text', text: t.code })]),
-          el('td', null, [qrCell(t.code)]),
+          el('td', null, [qrCell(ticketCheckUrl(t.code))]),
           el('td', null, [barCell(t.code)]),
           el('td', { text: (t.event_title || '') + (t.order_ref ? ' · ' + t.order_ref : '') }),
           el('td', { text: t.buyer_name || '—' }),
           el('td', null, [el('span', { class: 'tk-status ' + t.status, text: words[t.status] || t.status })]),
           el('td', null, [el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Preview', onclick: function () {
-            dbPreview({ title: t.code, sub: (t.event_title || '') + ' · ' + (words[t.status] || t.status) + (t.buyer_name ? ' · ' + t.buyer_name : ''), code: t.code });
+            dbPreview({ title: t.code, sub: (t.event_title || '') + ' · ' + (words[t.status] || t.status) + (t.buyer_name ? ' · ' + t.buyer_name : ''), code: t.code, url: ticketCheckUrl(t.code) });
           } })])
         ]));
       });
@@ -3101,6 +3124,9 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
+  // A ticket code's QR opens its public check page so scanning it shows the
+  // status; the barcode stays the raw code for door scanners.
+  function ticketCheckUrl(code) { return location.origin + '/ticket/' + encodeURIComponent(code); }
   function makeQr(text, cellSize, margin) {
     if (typeof qrcode !== 'function') return '';
     try {
@@ -3211,7 +3237,7 @@
   function tkQR(code) {
     try {
       if (!window.qrcode) return el('code', { class: 'tk-code-text', text: code });
-      var q = window.qrcode(0, 'M'); q.addData(code); q.make();
+      var q = window.qrcode(0, 'M'); q.addData(ticketCheckUrl(code)); q.make();
       var img = el('img', { class: 'tk-qr', alt: 'QR code for ' + code });
       img.src = q.createDataURL(6, 2);
       return img;
