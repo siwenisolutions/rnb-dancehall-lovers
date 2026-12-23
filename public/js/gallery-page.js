@@ -71,6 +71,10 @@
   function dateShort(iso) { return zf(iso, { day: 'numeric', month: 'short' }); }
   function setStatus(msg) { statusEl.textContent = msg || ''; }
 
+  // On phones the gallery is a plain Instagram-explore grid: photos only, with
+  // the social chrome (rail, top bar, stories, banner) hidden by gallery.css.
+  function isCompact() { return !!(window.matchMedia && window.matchMedia('(max-width:880px)').matches); }
+
   // The account handle is derived from the live Instagram link in the site
   // settings (falling back to a slug of the account name) — never hard-coded.
   function slug(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
@@ -316,21 +320,20 @@
     ]);
   }
   function renderView() {
-    feedEl.hidden = view !== 'feed';
-    gridEl.hidden = view !== 'explore';
-    reelsEl.hidden = view !== 'reels';
-    if (feedTitle) feedTitle.textContent = view === 'explore' ? 'Explore' : (view === 'reels' ? 'Reels' : 'Feed');
-    if (view === 'feed') renderFeed();
-    else if (view === 'explore') renderExplore();
+    var v = isCompact() ? 'explore' : view; // phones: always the image grid
+    feedEl.hidden = v !== 'feed';
+    gridEl.hidden = v !== 'explore';
+    reelsEl.hidden = v !== 'reels';
+    if (feedTitle) feedTitle.textContent = v === 'explore' ? 'Explore' : (v === 'reels' ? 'Reels' : 'Feed');
+    if (v === 'feed') renderFeed();
+    else if (v === 'explore') renderExplore();
     else renderReels();
   }
   function renderAll() {
     storyPhotos = photos.slice(0, 12);
-    renderStories();
-    renderHighlights();
+    if (!isCompact()) { renderStories(); renderHighlights(); updateBanner(); }
     renderView();
     updateStat();
-    updateBanner();
   }
   function updateStat() {
     // The numbers are the whole site's totals (from the API), not just the
@@ -651,6 +654,9 @@
     document.getElementById('create').addEventListener('click', function () { toast('Posting from the website is coming soon'); });
     moreBtn.addEventListener('click', function () { load(false); });
     searchEl.addEventListener('input', function () { query = searchEl.value.trim().toLowerCase(); renderView(); });
+    // Re-render when the viewport crosses the mobile breakpoint (resize/rotate).
+    var resizeT;
+    window.addEventListener('resize', function () { clearTimeout(resizeT); resizeT = setTimeout(renderAll, 150); });
     Array.prototype.forEach.call(filtersEl.querySelectorAll('[data-cat]'), function (b) {
       b.addEventListener('click', function () { selectCategory(b.getAttribute('data-cat')); });
     });

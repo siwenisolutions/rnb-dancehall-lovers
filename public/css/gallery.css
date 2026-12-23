@@ -233,10 +233,14 @@ button.ig-media{cursor:zoom-in;}
 }
 @media (max-width:880px){
   .ig-app{flex-direction:column; padding:96px 18px 40px;}
-  .ig-main{margin-left:0; margin-top:18px; width:100%;}
-  .ig-rail{position:static; width:100%; flex-basis:auto; padding:0;}
+  .ig-main{margin-left:0; margin-top:0; width:100%;}
   .ig-profile{align-items:flex-start; text-align:left;}
   .ig-stats{max-width:360px;}
+  /* Mobile gallery: photos only, as an Instagram-explore grid. The social
+     chrome (account rail, top bar, stories and featured banner) is dropped. */
+  .ig-rail,.ig-socialonly{display:none;}
+  .ig-explore{gap:4px;}
+  .ig-explore-item{border-radius:4px;}
 }
 @media (max-width:560px){
   .ig-banner-copy{max-width:100%;}
