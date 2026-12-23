@@ -2922,63 +2922,123 @@
   // ---------- database: real QR codes and Code 128 barcodes ----------
   // The QR codes are made with qrcode-generator (MIT, see js/qrcode.js) and the
   // barcodes with a real Code 128 encoder, so both scan with any phone.
-  var dbState = { tab: 'orders', loaded: false, data: { orders: [], tickets: [] } };
+  var dbState = { tab: 'codes', loaded: false, data: { orders: [], tickets: [], codes: [], code_events: [] } };
   function loadDatabase() {
-    return get('/api/admin/database').then(function (d) { dbState.loaded = true; dbState.data = d; renderDatabase(); })
+    return get('/api/admin/database').then(function (d) { dbState.loaded = true; dbState.data = d; renderDatabase(); fillDbEvents(); })
       .catch(function (err) { toast(err.message); });
   }
-  function dbRows() {
-    var d = dbState.data || { orders: [], tickets: [] };
-    if (dbState.tab === 'tickets') {
-      return (d.tickets || []).map(function (t) {
-        var url = t.ticket_url || (t.megaticket_slug ? 'https://megaticket.co.zw/' + t.megaticket_slug : '');
-        return { title: t.title, sub: fmtDate(t.starts_at), url: url, code: 'EVT-' + t.id };
-      }).filter(function (r) { return !!r.url; });
+  function fillDbEvents() {
+    var sel = $('dbEventSel');
+    if (!sel) return;
+    var evs = dbState.data.code_events || [];
+    sel.textContent = '';
+    var gen = $('dbGen');
+    if (!evs.length) {
+      sel.appendChild(el('option', { text: 'No upcoming events' }));
+      if (gen) gen.disabled = true;
+      return;
     }
-    return (d.orders || []).map(function (o) {
-      return {
-        title: o.ref + ' · ' + o.name,
-        sub: fmtDate(o.created_at) + ' · ' + (ORDER_WORDS[o.status] || o.status) + ' · ' + dollars(o.total_cents || 0),
-        url: location.origin + '/shop?order=' + encodeURIComponent(o.ref),
-        code: o.ref
-      };
+    if (gen) gen.disabled = false;
+    evs.forEach(function (e) {
+      sel.appendChild(el('option', { value: String(e.id), text: e.title + ' — ' + fmtDate(e.starts_at) + ' (' + e.available + ' codes left)' }));
     });
   }
-  function renderDatabase() {
-    var rows = dbRows();
-    var grid = $('dbGrid');
-    grid.textContent = '';
-    var n = dbState.tab === 'orders' ? (dbState.data.orders || []).length : rows.length;
-    $('dbNote').textContent = dbState.tab === 'orders'
-      ? 'Every merch order gets a QR code that opens its order page, and a barcode of its reference. ' + plural(n, 'order') + ' so far.'
-      : 'Every event with a ticket link gets a QR code that opens the ticket page, and a barcode of its event number. ' + plural(n, 'event') + '.';
-    $('dbEmpty').hidden = rows.length > 0;
-    if (!rows.length) {
-      $('dbEmptyText').textContent = dbState.tab === 'orders'
-        ? 'No merch orders yet. Codes appear here the moment someone orders.'
-        : 'No events have a ticket link yet. Add a ticket link to an event, then come back.';
-    }
-    rows.forEach(function (r) { grid.appendChild(dbCard(r)); });
+  $('dbGen').addEventListener('click', function () {
+    var sel = $('dbEventSel'), msg = $('dbGenMsg');
+    var id = sel && sel.value;
+    if (!id) { if (msg) msg.textContent = 'Pick an event first.'; return; }
+    var btn = this;
+    busy(btn, true, 'Printing…');
+    if (msg) msg.textContent = '';
+    call('POST', '/api/admin/tickets/events/' + id + '/generate', { count: 20 }).then(function (r) {
+      busy(btn, false);
+      toast(plural(r.added, 'ticket code') + ' printed');
+      loadDatabase(); loadTickets();
+    }).catch(function (err) { busy(btn, false); if (msg) msg.textContent = err.message; });
+  });
+  function qrCell(text) {
+    var svg = makeQr(text, 3, 4);
+    var box = el('div', { class: 'db-qrcell' });
+    if (svg) box.innerHTML = svg; else box.textContent = '—';
+    return box;
   }
-  function dbCard(r) {
-    var qrBox = el('div', { class: 'db-code db-qr' });
-    var qrSvg = makeQr(r.url);
-    if (qrSvg) qrBox.innerHTML = qrSvg; else qrBox.appendChild(el('small', { text: 'QR code unavailable' }));
-    var barBox = el('div', { class: 'db-code db-bar' });
-    var barSvg = code128Svg(r.code);
-    barBox.innerHTML = barSvg;
-    return el('div', { class: 'db-card' }, [
-      el('div', { class: 'db-card-txt' }, [el('b', { text: r.title }), el('small', { text: r.sub })]),
-      el('div', { class: 'db-codes' }, [qrBox, barBox]),
-      el('div', { class: 'db-card-foot' }, [
-        el('span', { class: 'db-url', text: r.url }),
-        el('div', { class: 'btn-row', style: 'margin-top:0' }, [
-          qrSvg ? el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Download QR', onclick: function () { downloadSvg(qrSvg, 'qr-' + r.code); } }) : null,
-          el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Download barcode', onclick: function () { downloadSvg(barSvg, 'barcode-' + r.code); } }),
-          el('a', { class: 'btn btn-light btn-sm', href: r.url, target: '_blank', rel: 'noopener', text: 'Open' })
-        ])
-      ])
-    ]);
+  function barCell(code) {
+    var box = el('div', { class: 'db-barcell' });
+    box.innerHTML = code128Svg(code, { height: 26, module: 1.4, quiet: 6 });
+    return box;
+  }
+  function dbActions(r) {
+    return el('td', null, [el('div', { class: 'btn-row', style: 'margin-top:0;flex-wrap:nowrap' }, [
+      r.qrSvg ? el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'QR', onclick: function () { downloadSvg(r.qrSvg, 'qr-' + r.code); } }) : null,
+      el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Barcode', onclick: function () { downloadSvg(r.barSvg, 'barcode-' + r.code); } }),
+      r.url ? el('a', { class: 'btn btn-light btn-sm', href: r.url, target: '_blank', rel: 'noopener', text: 'Open' }) : null
+    ])]);
+  }
+  function dbRow(cells) {
+    var tr = el('tr');
+    cells.forEach(function (c) { tr.appendChild(c.nodeType ? c : el('td', { text: c })); });
+    return tr;
+  }
+  function renderDatabase() {
+    var d = dbState.data || {};
+    var tab = dbState.tab;
+    var genCard = $('dbGenCard');
+    if (genCard) genCard.hidden = tab !== 'codes';
+    var head = $('dbHead'), body = $('dbBody');
+    head.textContent = ''; body.textContent = '';
+    var note = $('dbNote'), empty = $('dbEmpty'), emptyText = $('dbEmptyText');
+    var rows = [];
+    if (tab === 'codes') {
+      head.appendChild(el('tr', null, ['Code', 'QR', 'Barcode', 'Event', 'Buyer', 'Status'].map(function (h) { return el('th', { text: h }); })));
+      var words = d.ticket_words || {};
+      (d.codes || []).forEach(function (t) {
+        rows.push(dbRow([
+          el('td', null, [el('code', { class: 'tk-code-text', text: t.code })]),
+          el('td', null, [qrCell(t.code)]),
+          el('td', null, [barCell(t.code)]),
+          el('td', { text: (t.event_title || '') + (t.order_ref ? ' · ' + t.order_ref : '') }),
+          el('td', { text: t.buyer_name || '—' }),
+          el('td', null, [el('span', { class: 'tk-status ' + t.status, text: words[t.status] || t.status })])
+        ]));
+      });
+      note.textContent = 'Every on-site ticket code. The QR and barcode are what the buyer shows at the door. ' + plural((d.codes || []).length, 'code') + ' so far.';
+      emptyText.textContent = 'No ticket codes yet. Print some with the button above.';
+    } else {
+      var isEvents = tab === 'events';
+      head.appendChild(el('tr', null, [isEvents ? 'Event' : 'Order', 'QR', 'Barcode', isEvents ? 'Ticket link' : 'Total · status', 'When', ''].map(function (h) { return el('th', { text: h }); })));
+      var list = isEvents ? (d.tickets || []) : (d.orders || []);
+      list.forEach(function (r) {
+        var url, code, title, sub, when;
+        if (isEvents) {
+          url = r.ticket_url || (r.megaticket_slug ? 'https://megaticket.co.zw/' + r.megaticket_slug : '');
+          code = 'EVT-' + r.id; title = r.title; sub = ''; when = fmtDate(r.starts_at);
+        } else {
+          url = location.origin + '/shop?order=' + encodeURIComponent(r.ref);
+          code = r.ref; title = r.ref + ' · ' + r.name;
+          sub = dollars(r.total_cents || 0) + ' · ' + (ORDER_WORDS[r.status] || r.status); when = fmtDate(r.created_at);
+        }
+        if (!url) return;
+        var qrSvg = makeQr(url, 3, 4), barSvg = code128Svg(code, { height: 26, module: 1.4, quiet: 6 });
+        rows.push(dbRow([
+          el('td', null, [el('b', { text: title }), isEvents ? el('br') : null, isEvents ? null : el('small', { class: 'muted', text: r.name })].filter(Boolean)),
+          el('td', null, [qrCell(url)]),
+          el('td', null, [barCell(code)]),
+          el('td', { text: isEvents ? url : sub }),
+          el('td', { text: when }),
+          dbActions({ url: url, code: code, qrSvg: qrSvg, barSvg: barSvg })
+        ]));
+      });
+      note.textContent = isEvents
+        ? 'Every event with a ticket link gets a QR code that opens the ticket page, and a barcode of its event number. ' + plural(rows.length, 'event') + '.'
+        : 'Every merch order gets a QR code that opens its order page, and a barcode of its reference. ' + plural(rows.length, 'order') + ' so far.';
+      emptyText.textContent = isEvents
+        ? 'No events have a ticket link yet. Add a ticket link to an event, then come back.'
+        : 'No merch orders yet. Codes appear here the moment someone orders.';
+    }
+    rows.forEach(function (r) { body.appendChild(r); });
+    empty.hidden = rows.length > 0;
+    var wrap = body.closest('.ct-table-wrap');
+    if (wrap) wrap.hidden = rows.length === 0;
   }
   function downloadSvg(svg, name) {
     var url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
@@ -2986,13 +3046,13 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
-  function makeQr(text) {
+  function makeQr(text, cellSize, margin) {
     if (typeof qrcode !== 'function') return '';
     try {
       var q = qrcode(0, 'M');
       q.addData(String(text || 'RNB'));
       q.make();
-      return q.createSvgTag({ cellSize: 4, margin: 8, scalable: true, alt: 'QR code' });
+      return q.createSvgTag({ cellSize: cellSize || 4, margin: margin == null ? 8 : margin, scalable: true, alt: 'QR code' });
     } catch (err) { return ''; }
   }
   // Code 128 (subset B) patterns. Each code is a row of bar/space widths in

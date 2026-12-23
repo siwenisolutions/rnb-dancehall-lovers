@@ -901,3 +901,9 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .fn-paynow-grid small{display:block; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin-bottom:4px;}
 .fn-paynow-grid b{font-size:15px; word-break:break-word;}
 .fn-sub{margin:20px 0 8px; font-size:14px;}
+
+/* ---------- Database tables ---------- */
+.db-table td{vertical-align:middle;}
+.db-qrcell svg{width:36px; height:36px; display:block;}
+.db-barcell svg{width:110px; height:26px; display:block;}
+.db-event-sel{padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; font:inherit; font-size:14px; max-width:340px;}

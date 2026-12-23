@@ -861,12 +861,24 @@
       </div>
 
       <div class="db-seg seg" role="radiogroup" id="dbSeg" aria-label="What to make codes for">
-        <button type="button" role="radio" aria-checked="true" data-val="orders">Merch orders</button>
-        <button type="button" role="radio" aria-checked="false" data-val="tickets">Ticket links</button>
+        <button type="button" role="radio" aria-checked="true" data-val="codes">Ticket codes</button>
+        <button type="button" role="radio" aria-checked="false" data-val="orders">Merch orders</button>
+        <button type="button" role="radio" aria-checked="false" data-val="events">Ticket links</button>
+      </div>
+
+      <div class="card" id="dbGenCard" style="margin-top:14px">
+        <div class="card-row wrap">
+          <div><h3>Print more ticket codes</h3><p class="hint" style="margin-top:4px">Adds 20 new codes for the chosen event (max 100 per print). Set the ticket price under Tickets first so buyers can pay for them.</p></div>
+        </div>
+        <div class="btn-row" style="margin-top:10px">
+          <select id="dbEventSel" class="db-event-sel" aria-label="Event to print codes for"></select>
+          <button class="btn btn-dark btn-sm" type="button" id="dbGen">Print 20 codes</button>
+          <span class="muted" id="dbGenMsg"></span>
+        </div>
       </div>
 
       <p class="hint" id="dbNote" style="margin:12px 0 0"></p>
-      <div class="db-grid" id="dbGrid"></div>
+      <div class="ct-table-wrap"><table class="ct-table db-table"><thead id="dbHead"></thead><tbody id="dbBody"></tbody></table></div>
       <div class="crm-empty" id="dbEmpty" hidden><b>Nothing here yet</b><p id="dbEmptyText"></p></div>
     </section>
 

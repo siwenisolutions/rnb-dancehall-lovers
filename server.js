@@ -1069,14 +1069,32 @@ admin.get('/finance', wrap(async (req, res) => {
 // This endpoint only supplies the rows to draw from; nothing is stored.
 admin.get('/database', wrap(async (req, res) => {
   const orders = (await pool.query(
-    `SELECT id, ref, name, total_cents, status, created_at
-       FROM orders ORDER BY created_at DESC LIMIT 200`)).rows;
+    `SELECT id, ref, kind, name, total_cents, status, created_at
+       FROM orders WHERE kind = 'merch'
+      ORDER BY created_at DESC LIMIT 200`)).rows;
   const tickets = (await pool.query(
     `SELECT id, title, starts_at, ticket_url, megaticket_slug
        FROM events
       WHERE ticket_url <> '' OR megaticket_slug IS NOT NULL
       ORDER BY starts_at DESC LIMIT 200`)).rows;
-  res.json({ orders, tickets, site: SITE_URL });
+  // On-site ticket codes (Admin → Tickets batches) and the events they can be
+  // printed for, so the Database page can show and create them too.
+  const codes = (await pool.query(
+    `SELECT t.code, t.status, t.buyer_name, t.price_cents, t.created_at,
+            e.id AS event_id, e.title AS event_title, o.ref AS order_ref
+       FROM tickets t JOIN events e ON e.id = t.event_id
+       LEFT JOIN orders o ON o.id = t.order_id
+      ORDER BY t.id DESC LIMIT 500`)).rows;
+  const codeEvents = (await pool.query(
+    `SELECT e.id, e.title, e.starts_at,
+            (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'available') AS available
+       FROM events e
+      WHERE COALESCE(e.ends_at, e.starts_at + interval '6 hours') > now()
+      ORDER BY e.starts_at ASC LIMIT 50`)).rows;
+  res.json({
+    orders, tickets, site: SITE_URL, codes, code_events: codeEvents,
+    ticket_words: { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' },
+  });
 }));
 
 // ---------- Legal & compliance ----------
