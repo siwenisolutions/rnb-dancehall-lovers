@@ -1210,22 +1210,47 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .account-head .crumbs b{color:var(--text)}
 .account-head .display{font-size:clamp(40px,8vw,76px); line-height:.92; margin:12px 0 0}
 .account-intro{color:var(--muted); max-width:620px; margin:12px auto 0; font-size:15px; line-height:1.6}
-.account-main{display:grid; gap:18px; max-width:900px; margin:0 auto; padding-bottom:64px}
+.account-main{display:grid; gap:18px; max-width:1000px; margin:0 auto; padding-bottom:64px}
+/* Signed-in dashboard: a sidebar of sections beside the content, like a chat app. */
+.account-app{display:grid; gap:16px; align-items:start}
+.account-nav{display:grid; gap:6px; background:var(--bg-soft); border:1px solid var(--line); border-radius:20px; padding:10px}
+.account-nav-brand{font-family:'Archivo',sans-serif; font-weight:800; font-size:15px; letter-spacing:-.01em; padding:8px 12px 10px}
+.account-nav-list{display:grid; gap:4px}
+.account-nav-item{display:flex; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; font-weight:600; font-size:14.5px; color:var(--text); background:none; border:0; border-radius:12px; padding:11px 12px; cursor:pointer; transition:background .15s ease}
+.account-nav-item:hover{background:#fff}
+.account-nav-item.is-on{background:#fff; font-weight:800; box-shadow:0 1px 3px -2px rgba(20,18,16,.35)}
+.account-nav-item .bi{margin:0}
+.account-nav-ico svg{width:18px; height:18px; stroke-width:2}
+.account-nav-user{margin-top:4px; border-top:1px solid var(--line); padding:12px 6px 4px; display:flex; align-items:center; gap:10px}
+.account-nav-user .account-avatar{width:36px; height:36px; font-size:13px}
+.account-nav-who{min-width:0; flex:1 1 auto}
+.account-nav-who b{display:block; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.account-nav-who small{display:block; color:var(--muted); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.account-signout{flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; font-weight:700; font-size:13px; color:var(--text); cursor:pointer}
+.account-signout:hover{border-color:var(--text)}
+.account-signout .bi{margin:0}
+.account-pane{min-width:0}
+@media(min-width:760px){
+  .account-app{grid-template-columns:250px minmax(0,1fr); gap:20px}
+  .account-nav{position:sticky; top:88px}
+}
+@media(max-width:759px){
+  .account-nav-list{grid-auto-flow:column; grid-auto-columns:max-content; gap:8px; overflow-x:auto; padding-bottom:2px}
+  .account-nav-item{width:auto; white-space:nowrap; border:1px solid var(--line); background:#fff}
+  .account-nav-item.is-on{background:var(--text); color:#fff; border-color:var(--text)}
+  .account-nav-who{display:none}
+  .account-signout-t{display:none}
+}
 .account-card{background:#fff; border:1px solid var(--line); border-radius:20px; padding:24px 22px}
 .account-h{font-family:'Archivo',sans-serif; font-weight:800; font-size:22px; letter-spacing:-.01em; margin:0 0 4px}
 .account-sub{color:var(--muted); font-size:14px; margin:0 0 16px; line-height:1.5}
 .account-switch{margin:14px 0 0; font-size:14px; color:var(--muted)}
-.account-link{background:none; border:0; padding:0; font:inherit; font-weight:700; color:var(--purple); cursor:pointer; text-decoration:underline; text-underline-offset:3px}
-.account-welcome{display:flex; align-items:center; justify-content:space-between; gap:14px; background:linear-gradient(135deg, rgba(193,31,214,.10), rgba(255,92,126,.10)); border:1px solid var(--line); border-radius:20px; padding:18px 20px}
-.account-avatar{flex:0 0 auto; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:linear-gradient(135deg,var(--purple),var(--pink)); color:#fff; font-weight:800; font-size:16px; letter-spacing:.02em}
-.account-who{flex:1 1 auto; min-width:0}
-.account-who small{color:var(--muted); word-break:break-all}
-.account-hi{font-weight:800; font-size:18px; margin:0}
-.account-welcome small{color:var(--muted)}
+.account-link{background:none; border:0; padding:0; font:inherit; font-weight:700; color:var(--pink); cursor:pointer; text-decoration:underline; text-underline-offset:3px}
+.account-avatar{flex:0 0 auto; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:var(--text); color:#fff; font-weight:800; font-size:16px; letter-spacing:.02em}
 .account-ok{background:#e9ffd6; color:var(--green-ink); font-weight:700; border-radius:12px; padding:10px 12px; margin-top:12px}
 .account-orders{display:flex; flex-direction:column; gap:10px}
 .account-order{display:flex; align-items:center; justify-content:space-between; gap:14px; background:var(--bg-soft); border:1px solid var(--line); border-radius:14px; padding:13px 15px; text-decoration:none; color:var(--text)}
-.account-order:hover{border-color:var(--purple)}
+.account-order:hover{border-color:var(--text)}
 .ao-main{display:flex; flex-direction:column; gap:3px; min-width:0}
 .ao-main b{font-size:15px}
 .ao-main small{color:var(--muted); font-size:12.5px}
@@ -1236,15 +1261,8 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .ao-status.pending{background:#fff5d6; color:#7a5b00}
 .ao-status.failed, .ao-status.cancelled{background:#ffd9d4; color:#a32a1c}
 .ao-status.sent, .ao-status.delivered{background:#e0f0ff; color:#0b4a7a}
-.account-accordion{padding:0}
-.account-acc-head{display:flex; align-items:center; justify-content:space-between; width:100%; background:none; border:0; padding:18px 22px; font:inherit; font-weight:700; font-size:16px; cursor:pointer; color:var(--text)}
-.account-chev{transition:transform .2s ease; color:var(--muted); font-size:18px}
-.account-accordion.open .account-chev{transform:rotate(180deg)}
-.account-acc-body{padding:0 22px 20px}
-.account-acc-body .account-ok{margin-bottom:4px}
 @media(max-width:560px){
   .account-card{padding:20px 16px}
-  .account-acc-head{padding:16px 16px} .account-acc-body{padding:0 16px 18px}
   .account-order{flex-direction:column; align-items:flex-start; gap:8px}
   .ao-side{flex-direction:row; align-items:center; justify-content:space-between; width:100%}
 }
@@ -1253,16 +1271,15 @@ body:has(.shop-sheet.wide) header{background:#fff}
    two-column "join us" screen in our own colours (never a black background).
    Customer accounts only (staff sign in at their own address, never linked). */
 .account-auth{display:grid; grid-template-columns:1fr; border:1px solid var(--line); border-radius:26px; overflow:hidden; background:#fff; box-shadow:0 18px 50px -30px rgba(20,18,16,.5)}
-.auth-side{position:relative; overflow:hidden; margin:12px; border-radius:18px; background:linear-gradient(150deg,rgba(58,24,86,.94),rgba(126,22,150,.82) 52%,rgba(193,31,214,.78)), url('/img/p6.jpg') center/cover no-repeat; color:#fff; padding:30px 26px; display:flex; flex-direction:column; gap:14px}
-.auth-side::after{content:""; position:absolute; right:-70px; bottom:-90px; width:230px; height:230px; border-radius:50%; background:rgba(255,233,95,.30); pointer-events:none}
-.auth-pill{align-self:flex-start; font-size:12px; font-weight:700; letter-spacing:.02em; padding:7px 14px; border-radius:999px; background:rgba(255,255,255,.20); border:1px solid rgba(255,255,255,.28)}
+.auth-side{position:relative; overflow:hidden; margin:12px; border-radius:18px; background:var(--bg-soft); border:1px solid var(--line); color:var(--text); padding:30px 26px; display:flex; flex-direction:column; gap:14px}
+.auth-pill{align-self:flex-start; font-size:12px; font-weight:700; letter-spacing:.02em; padding:7px 14px; border-radius:999px; background:#fff; border:1px solid var(--line)}
 .auth-side-h{font-family:'Anton',sans-serif; text-transform:uppercase; font-size:clamp(28px,4.4vw,40px); line-height:1.02; margin:8px 0 0; position:relative}
-.auth-side-p{font-size:14px; line-height:1.55; margin:0; max-width:34ch; opacity:.94; position:relative}
+.auth-side-p{font-size:14px; line-height:1.55; margin:0; max-width:34ch; color:var(--muted); position:relative}
 .auth-steps{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:auto; padding-top:20px; position:relative}
-.auth-step{display:flex; flex-direction:column; gap:10px; border-radius:16px; padding:12px; min-height:104px; background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.24)}
-.auth-step.on{background:#fff; color:var(--text)}
-.auth-step-n{flex:0 0 auto; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; background:rgba(255,255,255,.28)}
-.auth-step.on .auth-step-n{background:var(--purple); color:#fff}
+.auth-step{display:flex; flex-direction:column; gap:10px; border-radius:16px; padding:12px; min-height:104px; background:#fff; border:1px solid var(--line)}
+.auth-step.on{background:var(--text); color:#fff; border-color:var(--text)}
+.auth-step-n{flex:0 0 auto; width:22px; height:22px; border-radius:50%; display:grid; place-items:center; font-size:12px; font-weight:800; background:var(--cream); color:var(--text)}
+.auth-step.on .auth-step-n{background:var(--green); color:var(--green-ink)}
 .auth-step-t{font-size:12px; line-height:1.35; font-weight:700; margin-top:auto}
 .auth-panel{padding:26px 24px}
 .auth-h{font-weight:800; font-size:24px; letter-spacing:-.01em; margin:0 0 6px; text-align:center}
@@ -1270,13 +1287,13 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .auth-form .co-field{margin-bottom:12px}
 .auth-form .co-field label{font-size:12.5px; font-weight:700; color:var(--text)}
 .auth-form .co-field input, .auth-form .co-field textarea{background:var(--bg-soft); border:1.5px solid transparent; border-radius:12px; padding:13px 14px; font-size:15px}
-.auth-form .co-field input:focus, .auth-form .co-field textarea:focus{border-color:var(--purple); background:#fff; outline:none}
+.auth-form .co-field input:focus, .auth-form .co-field textarea:focus{border-color:var(--pink); background:#fff; outline:none}
 .auth-form .co-hint{margin:-4px 0 12px}
 .auth-check{display:flex; gap:10px; align-items:flex-start; font-size:13px; line-height:1.45; color:var(--muted); margin:2px 0 14px; cursor:pointer}
-.auth-check input{width:18px; height:18px; flex:0 0 auto; margin-top:1px; accent-color:var(--purple)}
+.auth-check input{width:18px; height:18px; flex:0 0 auto; margin-top:1px; accent-color:var(--pink)}
 .auth-go{margin-top:8px}
 .auth-alt{margin:16px 0 0; font-size:13.5px; color:var(--muted); text-align:center}
-.auth-link{background:none; border:0; padding:0; font:inherit; font-weight:700; color:var(--purple); cursor:pointer; text-decoration:underline; text-underline-offset:3px}
+.auth-link{background:none; border:0; padding:0; font:inherit; font-weight:700; color:var(--pink); cursor:pointer; text-decoration:underline; text-underline-offset:3px}
 .auth-terms{margin:16px 0 0; font-size:11.5px; line-height:1.5; color:var(--muted); text-align:center}
 @media(min-width:760px){
   .account-auth{grid-template-columns:1fr 1fr}

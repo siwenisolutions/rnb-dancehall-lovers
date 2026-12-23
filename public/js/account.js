@@ -205,15 +205,16 @@
     return card;
   }
 
-  function passwordCard() {
+  function securityCard() {
     var msg = el('p', { class: 'shop-msg', hidden: true });
     var okMsg = el('p', { class: 'account-ok', hidden: true, text: 'Password changed. Your other devices are now signed out.' });
     var form = el('form', { class: 'co-form', novalidate: true });
     form.appendChild(field('Current password', 'current_password', { type: 'password', autocomplete: 'current-password' }));
     form.appendChild(field('New password', 'new_password', { type: 'password', autocomplete: 'new-password', minlength: '10' }));
+    form.appendChild(el('p', { class: 'co-hint', text: 'At least 10 characters. A short sentence is easiest to remember.' }));
     form.appendChild(msg);
     form.appendChild(okMsg);
-    var submit = el('button', { class: 'btn btn-outline', type: 'submit', text: 'Change password' });
+    var submit = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Change password' });
     form.appendChild(submit);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -224,51 +225,84 @@
         .catch(function (err) { msg.textContent = err.message; msg.hidden = false; })
         .then(function () { submit.disabled = false; submit.textContent = 'Change password'; });
     });
-    var box = el('div', { class: 'account-card account-accordion' });
-    var body = el('div', { class: 'account-acc-body', hidden: true }, [form]);
-    var head = el('button', { type: 'button', class: 'account-acc-head', 'aria-expanded': 'false' }, [
-      el('span', { text: 'Change your password' }), el('span', { class: 'account-chev', 'aria-hidden': 'true', text: '⌄' })
+    return el('div', { class: 'account-card' }, [
+      el('h2', { class: 'account-h', text: 'Password & security' }),
+      el('p', { class: 'account-sub', text: 'Change the password you use to log in. Your other devices are signed out when you do.' }),
+      form
     ]);
-    head.addEventListener('click', function () {
-      var open = body.hidden;
-      body.hidden = !open;
-      head.setAttribute('aria-expanded', open ? 'true' : 'false');
-      box.classList.toggle('open', open);
-    });
-    box.appendChild(head);
-    box.appendChild(body);
-    return box;
   }
+
+  // Orders load from the server, so show the card straight away and swap it in.
+  function ordersPane() {
+    var wrap = el('div', { class: 'account-card' }, [
+      el('h2', { class: 'account-h', text: 'Your orders' }),
+      el('p', { class: 'account-sub', text: 'Loading…' })
+    ]);
+    R.api('/api/buyer/orders').then(function (d) {
+      if (wrap.parentNode) wrap.parentNode.replaceChild(ordersCard(d.orders || []), wrap);
+    }).catch(function () {
+      if (!wrap.parentNode) return;
+      wrap.textContent = '';
+      wrap.appendChild(el('h2', { class: 'account-h', text: 'Your orders' }));
+      wrap.appendChild(el('p', { class: 'account-sub', text: 'Your orders could not load. Please refresh.' }));
+    });
+    return wrap;
+  }
+
+  // ---------- signed in: a sidebar of sections beside the content ----------
+  var SECTIONS = [
+    { id: 'details', label: 'Your details', icon: 'edit', build: detailsCard },
+    { id: 'orders', label: 'Your orders', icon: 'bag', build: null },
+    { id: 'password', label: 'Password & security', icon: 'lock', build: securityCard }
+  ];
 
   function render() {
     main.textContent = '';
     if (!account) { authCard(authMode); return; }
-    var first = (account.name || '').split(/\s+/)[0] || 'there';
     var initials = (account.name || 'You').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
-    var head = el('div', { class: 'account-welcome' }, [
-      el('span', { class: 'account-avatar', 'aria-hidden': 'true', text: initials }),
-      el('div', { class: 'account-who' }, [
-        el('p', { class: 'account-hi', text: 'Welcome back, ' + first }),
-        el('small', { text: account.email })
-      ]),
-      el('button', { type: 'button', class: 'btn btn-outline btn-pill', text: 'Sign out', onclick: signOut })
-    ]);
-    main.appendChild(head);
-    main.appendChild(detailsCard());
-    var ordersWrap = el('div', { class: 'account-card' }, [
-      el('h2', { class: 'account-h', text: 'Your orders' }),
-      el('p', { class: 'account-sub', text: 'Loading…' })
-    ]);
-    main.appendChild(ordersWrap);
-    main.appendChild(passwordCard());
-    R.api('/api/buyer/orders').then(function (d) {
-      var fresh = ordersCard(d.orders || []);
-      ordersWrap.parentNode.replaceChild(fresh, ordersWrap);
-    }).catch(function () {
-      ordersWrap.textContent = '';
-      ordersWrap.appendChild(el('h2', { class: 'account-h', text: 'Your orders' }));
-      ordersWrap.appendChild(el('p', { class: 'account-sub', text: 'Your orders could not load. Please refresh.' }));
+
+    var pane = el('section', { class: 'account-pane', 'aria-live': 'polite' });
+    var list = el('nav', { class: 'account-nav-list', 'aria-label': 'Account sections' });
+    var buttons = {};
+    function show(id) {
+      Object.keys(buttons).forEach(function (k) {
+        buttons[k].classList.toggle('is-on', k === id);
+        buttons[k].setAttribute('aria-current', k === id ? 'true' : 'false');
+      });
+      pane.textContent = '';
+      var s = null;
+      SECTIONS.forEach(function (x) { if (x.id === id) s = x; });
+      if (!s) return;
+      pane.appendChild(s.build ? s.build() : ordersPane());
+    }
+    SECTIONS.forEach(function (s) {
+      var b = el('button', { type: 'button', class: 'account-nav-item' }, [
+        R.icon2 ? R.icon2(s.icon, 'account-nav-ico') : null,
+        el('span', { text: s.label })
+      ]);
+      b.addEventListener('click', function () { show(s.id); });
+      buttons[s.id] = b;
+      list.appendChild(b);
     });
+
+    var nav = el('aside', { class: 'account-nav' }, [
+      el('span', { class: 'account-nav-brand', text: 'My account' }),
+      list,
+      el('div', { class: 'account-nav-user' }, [
+        el('span', { class: 'account-avatar', 'aria-hidden': 'true', text: initials }),
+        el('div', { class: 'account-nav-who' }, [
+          el('b', { text: account.name || 'You' }),
+          el('small', { text: account.email })
+        ]),
+        el('button', { type: 'button', class: 'account-signout', title: 'Sign out', onclick: signOut }, [
+          R.icon2 ? R.icon2('back') : null,
+          el('span', { class: 'account-signout-t', text: 'Sign out' })
+        ])
+      ])
+    ]);
+
+    main.appendChild(el('div', { class: 'account-app' }, [nav, pane]));
+    show('details');
   }
 
   function signOut() {
