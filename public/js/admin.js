@@ -2969,10 +2969,62 @@
   }
   function dbActions(r) {
     return el('td', null, [el('div', { class: 'btn-row', style: 'margin-top:0;flex-wrap:nowrap' }, [
+      el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Preview', onclick: function () { dbPreview(r); } }),
       r.qrSvg ? el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'QR', onclick: function () { downloadSvg(r.qrSvg, 'qr-' + r.code); } }) : null,
       el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Barcode', onclick: function () { downloadSvg(r.barSvg, 'barcode-' + r.code); } }),
       r.url ? el('a', { class: 'btn btn-light btn-sm', href: r.url, target: '_blank', rel: 'noopener', text: 'Open' }) : null
     ])]);
+  }
+  function dbHtml(svg) {
+    if (!svg) return null;
+    var s = el('span');
+    s.innerHTML = svg;
+    return s;
+  }
+  // A large preview of one code set - QR, barcode, the link and print/download.
+  function dbPreview(r) {
+    var old = document.querySelector('.db-preview');
+    if (old) old.remove();
+    var qrSvg = makeQr(r.url || r.code, 6, 8);
+    var barSvg = code128Svg(r.code, { height: 72, module: 2.2, quiet: 12 });
+    function close() { ov.remove(); document.removeEventListener('keydown', onKey); }
+    function onKey(e) { if (e.key === 'Escape') close(); }
+    function printIt() {
+      var w = window.open('', '_blank');
+      if (!w) { toast('Allow pop-ups to print.'); return; }
+      w.document.write('<!doctype html><title>' + String(r.title || 'Code').replace(/[<>&]/g, '') + '</title>' +
+        '<body style="font-family:sans-serif;text-align:center;padding:40px">' +
+        '<h2>' + String(r.title || '').replace(/[<>&]/g, '') + '</h2>' +
+        (r.sub ? '<p>' + String(r.sub).replace(/[<>&]/g, '') + '</p>' : '') +
+        (qrSvg || '') + '<br>' + (barSvg || '') +
+        '<p style="font-family:monospace;font-size:18px;letter-spacing:.1em">' + String(r.code || '').replace(/[<>&]/g, '') + '</p>' +
+        (r.url ? '<p style="word-break:break-all;font-size:12px;color:#555">' + String(r.url).replace(/[<>&]/g, '') + '</p>' : '') +
+        '</body>');
+      w.document.close();
+      w.focus();
+      setTimeout(function () { w.print(); }, 300);
+    }
+    var ov = el('div', { class: 'db-preview' }, [
+      el('div', { class: 'db-preview-card' }, [
+        el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }),
+        el('h3', { text: r.title || 'Code preview' }),
+        r.sub ? el('p', { class: 'muted', text: r.sub }) : null,
+        el('div', { class: 'db-preview-codes' }, [
+          el('div', { class: 'db-pv-qr' }, [dbHtml(qrSvg) || el('span', { text: 'QR unavailable' })]),
+          el('div', { class: 'db-pv-bar' }, [dbHtml(barSvg)])
+        ]),
+        r.url ? el('p', { class: 'db-url', text: r.url }) : null,
+        el('div', { class: 'btn-row', style: 'justify-content:center;margin-top:14px' }, [
+          qrSvg ? el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Download QR', onclick: function () { downloadSvg(qrSvg, 'qr-' + r.code); } }) : null,
+          el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Download barcode', onclick: function () { downloadSvg(barSvg, 'barcode-' + r.code); } }),
+          el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Print', onclick: printIt }),
+          r.url ? el('a', { class: 'btn btn-light btn-sm', href: r.url, target: '_blank', rel: 'noopener', text: 'Open link' }) : null
+        ])
+      ])
+    ]);
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    document.body.appendChild(ov);
+    document.addEventListener('keydown', onKey);
   }
   function dbRow(cells) {
     var tr = el('tr');
@@ -2989,7 +3041,7 @@
     var note = $('dbNote'), empty = $('dbEmpty'), emptyText = $('dbEmptyText');
     var rows = [];
     if (tab === 'codes') {
-      head.appendChild(el('tr', null, ['Code', 'QR', 'Barcode', 'Event', 'Buyer', 'Status'].map(function (h) { return el('th', { text: h }); })));
+      head.appendChild(el('tr', null, ['Code', 'QR', 'Barcode', 'Event', 'Buyer', 'Status', ''].map(function (h) { return el('th', { text: h }); })));
       var words = d.ticket_words || {};
       (d.codes || []).forEach(function (t) {
         rows.push(dbRow([
@@ -2998,7 +3050,10 @@
           el('td', null, [barCell(t.code)]),
           el('td', { text: (t.event_title || '') + (t.order_ref ? ' · ' + t.order_ref : '') }),
           el('td', { text: t.buyer_name || '—' }),
-          el('td', null, [el('span', { class: 'tk-status ' + t.status, text: words[t.status] || t.status })])
+          el('td', null, [el('span', { class: 'tk-status ' + t.status, text: words[t.status] || t.status })]),
+          el('td', null, [el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Preview', onclick: function () {
+            dbPreview({ title: t.code, sub: (t.event_title || '') + ' · ' + (words[t.status] || t.status) + (t.buyer_name ? ' · ' + t.buyer_name : ''), code: t.code });
+          } })])
         ]));
       });
       note.textContent = 'Every on-site ticket code. The QR and barcode are what the buyer shows at the door. ' + plural((d.codes || []).length, 'code') + ' so far.';
@@ -3025,7 +3080,7 @@
           el('td', null, [barCell(code)]),
           el('td', { text: isEvents ? url : sub }),
           el('td', { text: when }),
-          dbActions({ url: url, code: code, qrSvg: qrSvg, barSvg: barSvg })
+          dbActions({ url: url, code: code, qrSvg: qrSvg, barSvg: barSvg, title: title, sub: isEvents ? url : (r.name + ' · ' + sub) })
         ]));
       });
       note.textContent = isEvents
