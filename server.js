@@ -968,6 +968,81 @@ admin.get('/stats', wrap(async (req, res) => {
   });
 }));
 
+// ---------- Finance (sales, inventory and payments) ----------
+// Read-only numbers for the admin Finance page: money taken, money still
+// waiting, the best sellers and how each order was paid. Every figure is
+// summed from the real orders and products tables, nothing is estimated.
+const PAID_SQL = "status IN ('paid', 'sent', 'delivered')";
+const PAID_SQL_O = "o.status IN ('paid', 'sent', 'delivered')";
+admin.get('/finance', wrap(async (req, res) => {
+  const totals = (await pool.query(
+    `SELECT
+       count(*)::int AS orders,
+       count(*) FILTER (WHERE ${PAID_SQL})::int AS paid_orders,
+       COALESCE(sum(total_cents) FILTER (WHERE ${PAID_SQL}), 0)::bigint AS paid_cents,
+       count(*) FILTER (WHERE status = 'pending')::int AS pending_orders,
+       COALESCE(sum(total_cents) FILTER (WHERE status = 'pending'), 0)::bigint AS pending_cents,
+       count(*) FILTER (WHERE status = 'failed')::int AS failed_orders,
+       count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_orders,
+       COALESCE(sum(total_cents) FILTER (WHERE ${PAID_SQL} AND created_at >= date_trunc('month', now())), 0)::bigint AS month_cents,
+       count(*) FILTER (WHERE ${PAID_SQL} AND created_at >= date_trunc('month', now()))::int AS month_orders
+     FROM orders`)).rows[0];
+  // Revenue per month for the last 12 months (empty months come back as 0).
+  const months = (await pool.query(
+    `SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS month,
+            COALESCE(sum(total_cents) FILTER (WHERE ${PAID_SQL}), 0)::bigint AS cents,
+            count(*) FILTER (WHERE ${PAID_SQL})::int AS orders
+       FROM orders
+      WHERE created_at >= date_trunc('month', now()) - interval '11 months'
+      GROUP BY 1 ORDER BY 1`)).rows;
+  // Best sellers: units and money per item, read out of the saved order lines.
+  const top = (await pool.query(
+    `SELECT it->>'name' AS name,
+            COALESCE(sum((it->>'qty')::int), 0)::int AS qty,
+            COALESCE(sum((it->>'qty')::int * COALESCE((it->>'price_cents')::int, 0)), 0)::bigint AS cents
+       FROM orders o, jsonb_array_elements(o.items) it
+      WHERE ${PAID_SQL_O}
+      GROUP BY 1 ORDER BY qty DESC NULLS LAST LIMIT 8`)).rows;
+  const byMethod = (await pool.query(
+    `SELECT pay_method, count(*)::int AS n, COALESCE(sum(total_cents), 0)::bigint AS cents
+       FROM orders GROUP BY 1 ORDER BY n DESC`)).rows;
+  // Inventory: every item with its price, stock flag and how many have sold.
+  const inventory = (await pool.query(
+    `SELECT p.id, p.name, p.price_cents, p.active, p.in_stock, p.category,
+            COALESCE(sold.qty, 0)::int AS sold_qty,
+            COALESCE(sold.cents, 0)::bigint AS sold_cents
+       FROM products p
+       LEFT JOIN (
+         SELECT (it->>'product_id')::int AS pid,
+                sum((it->>'qty')::int)::int AS qty,
+                sum((it->>'qty')::int * COALESCE((it->>'price_cents')::int, 0))::bigint AS cents
+           FROM orders o, jsonb_array_elements(o.items) it
+          WHERE ${PAID_SQL_O}
+          GROUP BY 1
+       ) sold ON sold.pid = p.id
+      ORDER BY sold_qty DESC, p.sort, p.id`)).rows;
+  const recent = (await pool.query(
+    `SELECT id, ref, name, total_cents, pay_method, status, created_at, paid_at
+       FROM orders ORDER BY created_at DESC LIMIT 12`)).rows;
+  res.json({ totals, months, top, by_method: byMethod, inventory, recent });
+}));
+
+// ---------- Database (real QR codes and barcodes) ----------
+// The admin Database page turns each merch order and each event ticket link
+// into a scannable QR code and a Code 128 barcode, drawn in the browser.
+// This endpoint only supplies the rows to draw from; nothing is stored.
+admin.get('/database', wrap(async (req, res) => {
+  const orders = (await pool.query(
+    `SELECT id, ref, name, total_cents, status, created_at
+       FROM orders ORDER BY created_at DESC LIMIT 200`)).rows;
+  const tickets = (await pool.query(
+    `SELECT id, title, starts_at, ticket_url, megaticket_slug
+       FROM events
+      WHERE ticket_url <> '' OR megaticket_slug IS NOT NULL
+      ORDER BY starts_at DESC LIMIT 200`)).rows;
+  res.json({ orders, tickets, site: SITE_URL });
+}));
+
 // ---------- Legal & compliance ----------
 // The owner's own record of registrations, licences, permits and policies
 // (admin panel → Governance → Legal & Compliance). Kept as one JSON list under

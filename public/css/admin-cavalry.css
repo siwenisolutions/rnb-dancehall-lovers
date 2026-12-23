@@ -251,6 +251,57 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 @media (max-width:900px){ .shop-stats{grid-template-columns:1fr 1fr} }
 @media (max-width:520px){ .shop-stats{grid-template-columns:1fr} }
 
+/* ---------- Finance: sales, inventory and payments ---------- */
+.fin-stats{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:18px}
+.fin-stat{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
+.fin-stat small{display:block; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)}
+.fin-stat b{display:block; font-size:28px; font-weight:600; letter-spacing:-.02em; margin:8px 0 2px}
+.fin-stat span{font-size:12px; color:var(--muted)}
+.fin-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-bottom:18px}
+.fin-grid .card{margin:0}
+.fin-chart{display:flex; align-items:stretch; gap:6px; height:180px; margin-top:16px}
+.fin-bar{position:relative; flex:1 1 0; min-width:0; height:100%; display:flex; align-items:flex-end; justify-content:center; padding-bottom:16px}
+.fin-bar-fill{width:100%; max-width:32px; min-height:2px; border-radius:6px 6px 0 0; background:var(--brand)}
+.fin-bar small{position:absolute; left:0; right:0; bottom:0; text-align:center; font-size:10px; color:var(--muted); white-space:nowrap}
+.fin-bars{display:flex; flex-direction:column; gap:12px; margin-top:16px}
+.fin-bar-row{display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,2fr) auto auto; align-items:center; gap:10px; font-size:13px}
+.fin-bar-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500}
+.fin-bar-track{height:8px; border-radius:999px; background:var(--n100); overflow:hidden}
+.fin-bar-track-fill{display:block; height:100%; border-radius:999px; background:var(--brand)}
+.fin-bar-row b{font-weight:600}
+.fin-bar-row small{color:var(--muted); min-width:58px; text-align:right}
+.fin-table{display:flex; flex-direction:column; margin-top:6px}
+.fin-line{display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); font-size:13.5px}
+.fin-line:first-child{border-top:0}
+.fin-line > b:first-child{min-width:92px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.fin-line > span{flex:1; min-width:0; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.fin-line > span.fin-line-status{flex:0 0 auto; color:var(--n700); font-size:11px; font-weight:600; padding:3px 9px; border:1px solid var(--line); border-radius:999px; background:#fff; white-space:nowrap}
+.fin-line-amt{min-width:74px; text-align:right; font-weight:600}
+.fin-line-status.paid,.fin-line-status.delivered{background:var(--brand); color:#fff; border-color:var(--brand)}
+.fin-line-status.sent{background:var(--accent3); color:var(--green-ink); border-color:var(--accent3)}
+.fin-line-status.pending{background:#fff; color:var(--n950); border-color:var(--n300)}
+.fin-line-status.failed,.fin-line-status.cancelled{background:#fff; color:var(--red); border-color:var(--red)}
+@media (max-width:900px){ .fin-stats{grid-template-columns:1fr 1fr} .fin-grid{grid-template-columns:1fr} }
+@media (max-width:520px){ .fin-stats{grid-template-columns:1fr} .fin-line > b:first-child{min-width:70px} }
+
+/* ---------- Database: real QR codes and barcodes ---------- */
+.db-seg{max-width:360px; margin-bottom:4px}
+.db-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; margin-top:16px}
+.db-card{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:16px; display:flex; flex-direction:column; gap:14px}
+.db-card-txt{display:flex; flex-direction:column; gap:3px; min-width:0}
+.db-card-txt b{font-size:14.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.db-card-txt small{font-size:12px; color:var(--muted)}
+.db-codes{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+.db-code{display:flex; align-items:center; justify-content:center; padding:8px; border:1px solid var(--line); border-radius:12px; background:#fff}
+.db-code svg{stroke:none}
+.db-qr svg{width:128px; height:128px; display:block; shape-rendering:crispEdges}
+.db-bar{flex:1 1 150px; min-width:120px; overflow:hidden}
+.db-bar svg{width:100%; height:auto; display:block}
+.db-card-foot{display:flex; flex-direction:column; gap:10px; padding-top:12px; border-top:1px solid var(--line)}
+.db-url{font-size:11.5px; color:var(--muted); line-height:1.4; word-break:break-all}
+.db-card-foot .btn-row{margin-top:0}
+.db-card-foot .btn-row .btn{flex:0 0 auto}
+
 /* ---------- phones / small tablets: sidebar becomes a top bar ---------- */
 @media (max-width:1024px){
   .shell{flex-direction:column}

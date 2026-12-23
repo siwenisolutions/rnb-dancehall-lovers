@@ -7,8 +7,8 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Website Admin · RnB Dancehall Lovers</title>
 <link rel="icon" href="/img/logo.png">
-<link rel="stylesheet" href="/css/admin.css?v=6">
-<link rel="stylesheet" href="/css/admin-cavalry.css?v=6">
+<link rel="stylesheet" href="/css/admin.css">
+<link rel="stylesheet" href="/css/admin-cavalry.css">
 </head>
 <body>
 
@@ -97,6 +97,10 @@
         <div class="nav-group">Shop</div>
         <button role="tab" data-tab="shop" aria-selected="false" title="Merch shop: orders, items and payments">Shop <span class="tab-n" id="shopBadge" hidden></span></button>
         <button role="tab" data-tab="contacts" aria-selected="false" title="People who asked for event updates, and shop customers">Contacts <span class="tab-n" id="contactsBadge" hidden></span></button>
+
+        <div class="nav-group">Business</div>
+        <button role="tab" data-tab="finance" aria-selected="false" title="Finance: sales, inventory and payments">Finance</button>
+        <button role="tab" data-tab="database" aria-selected="false" title="Database: QR codes and barcodes for orders and tickets">Database</button>
 
         <div class="nav-group">Governance</div>
         <button role="tab" data-tab="legal" aria-selected="false" title="Legal &amp; compliance: keep your documents and permits in one place">Legal &amp; Compliance</button>
@@ -398,6 +402,9 @@
               <p class="hint" style="margin-top:4px;">Each event with photos is an album. Open one to edit captions, choose a cover, or tick several photos to move, delete or download them. <b>Download all</b> gives you every photo in one ZIP file.</p>
             </div>
             <div class="btn-row" style="margin-top:0;">
+              <button class="btn btn-dark btn-sm" type="button" data-action="drive">
+                <svg viewBox="0 0 24 24"><path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10M16 3 10 13M2 13h20"/></svg> Add from Google Drive
+              </button>
               <button class="btn btn-light btn-sm" type="button" id="exportAllBtn">Download all</button>
               <button class="btn btn-light btn-sm" type="button" id="driveSendBtn">Send to Google Drive</button>
             </div>
@@ -719,6 +726,76 @@
       </div>
     </section>
 
+    <!-- ===== FINANCE ===== -->
+    <section data-panel="finance" hidden>
+      <div class="page-head row">
+        <div>
+          <h1>Finance</h1>
+          <p class="muted">Money in, what is still waiting, best sellers and stock. Every figure is worked out from your real shop orders.</p>
+        </div>
+        <button class="btn btn-light" type="button" id="financeRefresh">Refresh</button>
+      </div>
+
+      <div class="fin-stats">
+        <div class="fin-stat"><small>Money in</small><b id="finPaid">$0</b><span id="finPaidNote">Paid orders, all time</span></div>
+        <div class="fin-stat"><small>This month</small><b id="finMonth">$0</b><span id="finMonthNote">0 orders</span></div>
+        <div class="fin-stat"><small>Waiting for payment</small><b id="finPending">$0</b><span id="finPendingNote">0 orders</span></div>
+        <div class="fin-stat"><small>Orders</small><b id="finOrders">0</b><span id="finOrdersNote">-</span></div>
+      </div>
+
+      <div class="fin-grid">
+        <div class="card">
+          <div class="card-row"><h3>Sales by month</h3><span class="muted" id="finChartNote">Last 12 months</span></div>
+          <div class="fin-chart" id="finChart" aria-label="Sales per month chart"></div>
+        </div>
+        <div class="card">
+          <div class="card-row"><h3>Best sellers</h3><span class="chip" id="finTopCount">0</span></div>
+          <div class="fin-bars" id="finTop"></div>
+        </div>
+      </div>
+
+      <div class="fin-grid">
+        <div class="card">
+          <div class="card-row"><h3>How customers paid</h3></div>
+          <p class="hint" style="margin:-2px 0 10px">Every order, grouped by payment method.</p>
+          <div class="fin-table" id="finMethods"></div>
+        </div>
+        <div class="card">
+          <div class="card-row"><h3>Recent orders</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="shop">Open shop</button></div>
+          <div class="fin-table" id="finRecent"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-row wrap">
+          <h3>Inventory</h3>
+          <span class="muted" id="finInvNote"></span>
+        </div>
+        <p class="hint" style="margin:-2px 0 10px">Every item you sell, its price, how many have sold, and whether it is in stock. Change items in the Shop.</p>
+        <div class="fin-table" id="finInventory"></div>
+      </div>
+    </section>
+
+    <!-- ===== DATABASE (QR CODES & BARCODES) ===== -->
+    <section data-panel="database" hidden>
+      <div class="page-head row">
+        <div>
+          <h1>Database</h1>
+          <p class="muted">Real QR codes and barcodes made from your merch orders and event ticket links. Point any phone camera at a QR code to open it, or download either code for printing.</p>
+        </div>
+        <button class="btn btn-light" type="button" id="dbRefresh">Refresh</button>
+      </div>
+
+      <div class="db-seg seg" role="radiogroup" id="dbSeg" aria-label="What to make codes for">
+        <button type="button" role="radio" aria-checked="true" data-val="orders">Merch orders</button>
+        <button type="button" role="radio" aria-checked="false" data-val="tickets">Ticket links</button>
+      </div>
+
+      <p class="hint" id="dbNote" style="margin:12px 0 0"></p>
+      <div class="db-grid" id="dbGrid"></div>
+      <div class="crm-empty" id="dbEmpty" hidden><b>Nothing here yet</b><p id="dbEmptyText"></p></div>
+    </section>
+
     <!-- ===== LEGAL & COMPLIANCE (GOVERNANCE) ===== -->
     <section data-panel="legal" hidden>
       <div class="page-head">
@@ -964,6 +1041,7 @@
 </div>
 
 <script src="/js/turnstile.js"></script>
-<script src="/js/admin.js?v=6"></script>
+<script src="/js/qrcode.js"></script><!-- QR codes for the Database page (qrcode-generator, MIT) -->
+<script src="/js/admin.js"></script>
 </body>
 </html>
