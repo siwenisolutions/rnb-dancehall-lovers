@@ -560,10 +560,11 @@
       <div class="card" style="margin-top:18px">
         <div class="card-row wrap">
           <div>
-            <h3>Photo library</h3>
+            <h3>All photos</h3>
             <p class="hint" style="margin-top:4px;">Event albums group each event's photos. Mass photos are everything else — website picture spots and bulk uploads.</p>
           </div>
           <div class="btn-row" style="margin-top:0;">
+            <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="photoSearch" placeholder="Search photos" aria-label="Search photos"></label>
             <button class="btn btn-dark btn-sm" type="button" data-action="drive">
               <svg viewBox="0 0 24 24"><path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10M16 3 10 13M2 13h20"/></svg> Add from Google Drive
             </button>
@@ -571,18 +572,13 @@
             <button class="btn btn-light btn-sm" type="button" id="driveSendBtn">Send to Google Drive</button>
           </div>
         </div>
-        <div class="pill-tabs" role="tablist" id="photoLibTabs" aria-label="Photo collections" style="margin:12px 0 16px">
-          <button type="button" role="tab" data-photolib="albums" aria-selected="true">Event albums</button>
-          <button type="button" role="tab" data-photolib="mass" aria-selected="false">Mass photos</button>
-        </div>
-        <div data-photolib-panel="albums">
-          <div class="alb-list" id="albumGrid"></div>
-        </div>
-        <div data-photolib-panel="mass" hidden>
-          <div class="alb-list">
-            <div class="alb-head"><h3>All photos</h3><span class="muted" id="massCount"></span></div>
-            <div class="alb-grid" id="massGrid"></div>
+        <div class="alb-list" id="albumGrid" style="margin-top:16px"></div>
+        <div class="alb-sec" id="massSec" hidden>
+          <div class="alb-sec-head">
+            <h3>Mass photos</h3>
+            <span class="muted" id="massCount"></span>
           </div>
+          <div class="alb-grid" id="massGrid"></div>
         </div>
       </div>
     </section>

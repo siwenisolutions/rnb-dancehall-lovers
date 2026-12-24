@@ -1038,6 +1038,7 @@
 
   function refreshAlbum() {
     loadEventPhotos();
+    massLoaded = false;
     loadAlbums();
   }
 
@@ -1351,23 +1352,32 @@
   }
   $('upTarget').addEventListener('change', updateTargetHint);
 
-  // ---------- photos page: albums ----------
-  // Photos belong to an event, so each event with photos shows here as an album
-  // with its cover. Opening one brings its photos up in the drawer, where
-  // several can be ticked at once to move, delete, set the cover or download.
+  // ---------- photos page: all photos ----------
+  // Event albums and mass photos (everything not tied to an event or product)
+  // render as stacked sections in one list, like the v4 mockup. The search
+  // box filters album titles and mass-photo captions.
+  var photoAlbums = [], massPhotos = [], massLoaded = false, photoQuery = '';
   function loadAlbums() {
     var grid = $('albumGrid');
     if (!grid) return;
-    grid.textContent = '';
-    grid.appendChild(el('p', { class: 'empty', text: 'Loading albums…' }));
+    if (!massLoaded) { massLoaded = true; loadMassPhotos(); }
     get('/api/admin/albums').then(function (d) {
-      grid.textContent = '';
-      if (!d.albums.length) {
-        grid.appendChild(el('p', { class: 'empty', text: 'No event photos yet. Upload photos to an event and its album appears here.' }));
-        return;
-      }
-      d.albums.forEach(function (a) { grid.appendChild(albumSection(a)); });
+      photoAlbums = d.albums || [];
+      renderPhotoLibrary();
     }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
+  }
+
+  function photoMatch(text) { return !photoQuery || String(text || '').toLowerCase().indexOf(photoQuery) >= 0; }
+  function renderPhotoLibrary() {
+    var grid = $('albumGrid');
+    if (!grid) return;
+    grid.textContent = '';
+    var shown = photoAlbums.filter(function (a) { return photoMatch(a.title); });
+    if (!shown.length) {
+      grid.appendChild(el('p', { class: 'empty', text: photoAlbums.length ? 'No albums match that search.' : 'No event photos yet. Upload photos to an event and its album appears here.' }));
+    }
+    shown.forEach(function (a) { grid.appendChild(albumSection(a)); });
+    renderMassGrid();
   }
 
   // v4 layout: each album is a titled section with a grid of photo tiles.
@@ -1390,46 +1400,33 @@
     ]);
   }
 
-  // Event albums / Mass photos tabs in the photo library. Mass photos are
-  // everything that isn't tied to an event or a product (picture spots,
-  // gallery uploads, bulk uploads).
-  var massLoaded = false;
-  function setPhotoLib(tab) {
-    $$('#photoLibTabs [data-photolib]').forEach(function (b) {
-      var on = b.getAttribute('data-photolib') === tab;
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
-    });
-    $$('[data-photolib-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-photolib-panel') !== tab; });
-    if (tab === 'mass' && !massLoaded) loadMassPhotos();
-  }
-  var massPhotos = [];
   function loadMassPhotos() {
-    var grid = $('massGrid');
-    if (!grid) return;
-    massLoaded = true;
-    grid.textContent = '';
-    grid.appendChild(el('p', { class: 'empty', text: 'Loading photos…' }));
     get('/api/admin/photos/mass').then(function (d) {
-      grid.textContent = '';
       massPhotos = d.photos || [];
-      var count = $('massCount');
-      if (count) count.textContent = plural(massPhotos.length, 'photo');
-      if (!massPhotos.length) {
-        grid.appendChild(el('p', { class: 'empty', text: 'No mass photos yet. Photos uploaded without an event or product show here.' }));
-        return;
-      }
-      massPhotos.slice(0, 60).forEach(function (p, i) {
-        grid.appendChild(el('span', {
-          class: 'alb-tile', title: p.caption || 'Photo',
-          style: "background-image:url('" + media(p.id, true) + "')",
-          onclick: function () { openPhotoViewer(massPhotos, i); }
-        }));
-      });
-      if (massPhotos.length > 60) grid.appendChild(el('span', { class: 'alb-tile alb-more', text: '+' + (massPhotos.length - 60) }));
-    }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
+      renderMassGrid();
+    }).catch(function () { /* mass photos are optional; albums still show */ });
   }
-  $$('#photoLibTabs [data-photolib]').forEach(function (b) {
-    b.addEventListener('click', function () { setPhotoLib(b.getAttribute('data-photolib')); });
+  function renderMassGrid() {
+    var grid = $('massGrid'), sec = $('massSec');
+    if (!grid || !sec) return;
+    grid.textContent = '';
+    var shown = massPhotos.map(function (p, i) { return { p: p, i: i }; }).filter(function (x) { return photoMatch(x.p.caption); });
+    sec.hidden = !shown.length;
+    var count = $('massCount');
+    if (count) count.textContent = plural(massPhotos.length, 'photo') + (photoQuery && shown.length !== massPhotos.length ? ' · ' + shown.length + ' shown' : '');
+    shown.slice(0, 60).forEach(function (x) {
+      grid.appendChild(el('span', {
+        class: 'alb-tile', title: x.p.caption || 'Photo',
+        style: "background-image:url('" + media(x.p.id, true) + "')",
+        onclick: function () { openPhotoViewer(massPhotos, x.i); }
+      }));
+    });
+    if (shown.length > 60) grid.appendChild(el('span', { class: 'alb-tile alb-more', text: '+' + (shown.length - 60) }));
+  }
+  var photoSearch = $('photoSearch');
+  if (photoSearch) photoSearch.addEventListener('input', function () {
+    photoQuery = this.value.trim().toLowerCase();
+    renderPhotoLibrary();
   });
 
   // Starts a ZIP download without leaving the page: a hidden frame takes the

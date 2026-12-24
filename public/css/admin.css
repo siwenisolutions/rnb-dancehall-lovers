@@ -1132,6 +1132,7 @@ body[data-sales="codes"] .sales-merch{display:none;}
 
 /* ---------- Photo library: v4 album sections + mass grid ---------- */
 .alb-list{display:flex; flex-direction:column; gap:22px;}
+#massSec{margin-top:22px;}
 .alb-head{display:flex; align-items:baseline; gap:10px;}
 .alb-head h3{margin:0; font-size:15px;}
 .alb-sec-head{display:flex; align-items:baseline; gap:12px; margin-bottom:10px; flex-wrap:wrap;}
