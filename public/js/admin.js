@@ -32,11 +32,13 @@
   function mkChart(id, config, hasData, emptyMsg) {
     var c = $(id);
     if (!c || !c.getContext) return;
-    var holder = c.parentNode;
+    var mount = c.closest('.chart-mount');
+    var anchor = mount || c;
+    var holder = anchor.parentNode;
     var note = holder.querySelector('.chart-empty[data-for="' + id + '"]');
     if (!note) {
       note = el('p', { class: 'chart-empty', 'data-for': id, text: emptyMsg || 'Nothing to show yet.' });
-      holder.insertBefore(note, c.nextSibling);
+      holder.insertBefore(note, anchor.nextSibling);
     }
     if (charts[id]) { charts[id].destroy(); delete charts[id]; }
     if (!hasData || !window.Chart) {

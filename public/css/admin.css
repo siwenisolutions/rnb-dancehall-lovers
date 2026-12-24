@@ -1266,10 +1266,10 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .crm-stat span svg{width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; vertical-align:-2px; margin-right:5px; opacity:.7;}
 
 /* Radley batch 4: Chart.js canvases, placeholders, scanner, hints, plain card */
-.visit-chart{display:block; width:100%; height:200px; margin-top:20px;}
-.chart-box canvas#chart{width:100%; height:190px; display:block;}
-.fd-cash canvas{width:100%; height:190px; display:block;}
-.so-spark{width:100%; height:90px; display:block; margin:2px 0 10px;}
+.chart-mount{position:relative; margin-top:14px;}
+.chart-mount > canvas{display:block;}
+.chart-box .chart-mount{margin-top:16px;}
+.fd-cash .chart-empty, .chart-mount + .chart-empty{margin-top:10px;}
 .chart-empty{margin-top:14px; padding:34px 16px; border:1.5px dashed #d8d4cc; border-radius:14px; background:#faf9f7; color:var(--muted); font-size:13px; text-align:center;}
 .fd-cash .chart-empty{margin-top:10px; padding:26px 12px;}
 /* All events list sits on the page without a card outline */

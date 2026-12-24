@@ -164,7 +164,7 @@
           <div><small>Last 7 days</small><b id="v7">0</b><span id="v7Views">0 page views</span></div>
           <div><small>Last 30 days</small><b id="v30">0</b><span id="v30Views">0 page views</span></div>
         </div>
-        <canvas class="visit-chart" id="visitChart" height="200" aria-label="Visitors per day, last 30 days"></canvas>
+        <div class="chart-mount" style="height:210px"><canvas id="visitChart" aria-label="Visitors per day, last 30 days"></canvas></div>
         <div class="visit-lists">
           <div><h3>Most viewed pages</h3><ol id="visitPages" class="visit-list"></ol></div>
           <div><h3>Where visitors came from</h3><ol id="visitSources" class="visit-list"></ol></div>
@@ -239,7 +239,7 @@
           <p class="muted">Past and upcoming events over the year.</p>
           <div class="chart-box">
             <div class="chart-legend"><b>This year</b><span><i class="lg lg-up"></i>Upcoming</span><span><i class="lg lg-past"></i>Past</span></div>
-            <canvas id="chart" aria-label="Events per month chart"></canvas>
+            <div class="chart-mount" style="height:200px"><canvas id="chart" aria-label="Events per month chart"></canvas></div>
           </div>
           <div class="storage-card storage-nested" data-storage></div>
         </div>
@@ -525,7 +525,7 @@
           <div class="card">
             <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>Sales summary</h3>
             <div class="so-big" id="soRevenue">$0</div>
-            <canvas class="so-spark" id="soSpark" height="90" aria-label="Merch sales per month"></canvas>
+            <div class="chart-mount" style="height:90px"><canvas id="soSpark" aria-label="Merch sales per month"></canvas></div>
             <div class="so-minis"><span>Orders <b id="soOrders">0</b></span><span>Items sold <b id="soItemsSold">0</b></span></div>
           </div>
           <div class="card">
@@ -838,7 +838,7 @@
           <div class="fd-bx">
             <div class="fd-sp"><h3>Sales by month</h3><span class="fd-m" id="finChartNote">Last 12 months</span></div>
             <div class="fd-sp"><span class="fd-m">Paid sales</span><span><i class="fd-key tk"></i> Tickets &nbsp;<i class="fd-key mc"></i> Merch</span></div>
-            <canvas id="finCash" aria-label="Paid sales per month"></canvas>
+            <div class="chart-mount" style="height:190px"><canvas id="finCash" aria-label="Paid sales per month"></canvas></div>
           </div>
         </div>
 
@@ -875,7 +875,7 @@
           <div class="fd-bx">
             <div class="fd-sp"><h3>Revenue</h3><span class="fd-m" id="finShareNote">By month</span></div>
             <div class="fd-sp"><span class="fd-m">Paid sales</span><span><i class="fd-key tk"></i> Tickets &nbsp;<i class="fd-key mc"></i> Merch</span></div>
-            <canvas id="finRevChart" aria-label="Revenue per month"></canvas>
+            <div class="chart-mount" style="height:190px"><canvas id="finRevChart" aria-label="Revenue per month"></canvas></div>
             <div id="finShareList" class="fd-ln-list"></div>
           </div>
           <div class="fd-bx">
