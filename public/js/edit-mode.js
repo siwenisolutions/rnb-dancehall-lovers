@@ -27,6 +27,10 @@
     '[data-rnb-k]:not(.rnb-k-box):hover, .rnb-k-box:hover > *{outline-color:#c11fd6; outline-style:solid; background-color:rgba(193,31,214,.12);}',
     '.rnb-k-box{display:contents;}',
     '[data-rnb-k].rnb-active:not(.rnb-k-box), .rnb-k-box.rnb-active > *{outline:3px solid #c11fd6; background-color:rgba(193,31,214,.18);}',
+    // Picture spots and settings panels get a blue dashed outline.
+    '[data-rnb-slot],[data-rnb-set]{outline:2px dashed rgba(0,144,208,.8); outline-offset:2px; border-radius:6px; cursor:pointer; transition:outline-color .15s, background-color .15s;}',
+    '[data-rnb-slot]:hover,[data-rnb-set]:hover{outline-color:#0088cc; outline-style:solid; background-color:rgba(0,144,208,.10);}',
+    '[data-rnb-slot].rnb-active,[data-rnb-set].rnb-active{outline:3px solid #0088cc; background-color:rgba(0,144,208,.14);}',
     '[data-rnb-hide]{display:none !important;}',
     '.rnb-only header[data-site]{position:relative !important; top:auto !important;}',
     'html.rnb-only, .rnb-only body{min-height:0 !important;}',
@@ -123,17 +127,62 @@
       else if (m.type === 'characterData') fixText(m.target);
       else m.addedNodes.forEach(fixTree);
     });
+    tagAll();
     fixTitle();
     report();
   }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true });
 
+  // ---------- tappable pictures, panels and settings ----------
+  // Words are already marked by the server (data-rnb-k). This tags the rest:
+  // picture spots (data-rnb-slot → photo editor) and settings-backed panels
+  // like the footer contact, socials and ticket cards (data-rnb-set → form).
+  function mark(el, attr, val) {
+    if (el && !el.hasAttribute(attr)) el.setAttribute(attr, val);
+  }
+  function tagAll() {
+    // Picture spots (website slots in db.js).
+    mark(document.querySelector('.hero'), 'data-rnb-slot', 'hero');
+    mark(document.querySelector('[data-spot="intro1"]'), 'data-rnb-slot', 'intro1');
+    mark(document.querySelector('[data-spot="intro2"]'), 'data-rnb-slot', 'intro2');
+    [].slice.call(document.querySelectorAll('.exp-card')).slice(0, 3).forEach(function (c, i) {
+      mark(c, 'data-rnb-slot', 'exp' + (i + 1));
+    });
+    mark(document.querySelector('.promo-photo'), 'data-rnb-slot', 'promo');
+    [].slice.call(document.querySelectorAll('.join .join-panel')).slice(0, 2).forEach(function (c, i) {
+      mark(c, 'data-rnb-slot', 'join' + (i + 1));
+    });
+    mark(document.querySelector('#shopBanner') || document.querySelector('.shop-hero-img'), 'data-rnb-slot', 'shop');
+    // The two hand-made ticket cards (class tkc1/tkc2 added by home.js):
+    // the photo opens the picture editor, the rest opens the card's details.
+    [1, 2].forEach(function (n) {
+      var card = document.querySelector('.tkc' + n);
+      if (!card) return;
+      mark(card.querySelector('.ticket-photo') || card, 'data-rnb-slot', 'ticket' + n);
+      mark(card, 'data-rnb-set', 'ticket' + n);
+    });
+    // Settings panels.
+    mark(document.getElementById('heroText'), 'data-rnb-set', 'hero');
+    mark(document.querySelector('.footer-socials'), 'data-rnb-set', 'social');
+    mark(document.querySelector('.footer-grid .footer-col:last-child'), 'data-rnb-set', 'contact');
+    [].slice.call(document.querySelectorAll('.updates-link')).forEach(function (n) { mark(n, 'data-rnb-set', 'contact'); });
+  }
+  tagAll();
+  window.addEventListener('load', tagAll);
+
   // ---------- taps ----------
   document.addEventListener('click', function (e) {
-    var k = e.target.closest && e.target.closest('[data-rnb-k]');
-    if (k) {
+    // The deepest tagged thing under the tap wins: a word inside a picture
+    // spot edits the word, the picture itself edits the photos.
+    var cands = ['[data-rnb-k]', '[data-rnb-slot]', '[data-rnb-set]']
+      .map(function (s) { return e.target.closest && e.target.closest(s); })
+      .filter(Boolean);
+    if (cands.length) {
+      var n = cands.reduce(function (a, b) { return a.contains(b) ? b : a; });
       e.preventDefault();
       e.stopPropagation();
-      post({ rnb: 'edit', key: k.getAttribute('data-rnb-k') });
+      if (n.hasAttribute('data-rnb-k')) post({ rnb: 'edit', key: n.getAttribute('data-rnb-k') });
+      else if (n.hasAttribute('data-rnb-slot')) post({ rnb: 'slot', slot: n.getAttribute('data-rnb-slot') });
+      else post({ rnb: 'set', key: n.getAttribute('data-rnb-set') });
       return;
     }
     // Links would leave the preview; buttons (menu, tabs, photos) still work.

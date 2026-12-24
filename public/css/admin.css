@@ -608,6 +608,19 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .tx-share .body span{color:#4d5156; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
 .tx-share .body small{color:#4d5156;}
 .tx-mock-label{font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em;}
+/* live site preview (Website details): one real page in a frame */
+.site-stage{position:relative; border-radius:16px; overflow:hidden; background:#faf8f4; border:1px solid var(--line); min-height:340px;}
+.site-stage .tx-wait{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; background:#faf8f4; transition:opacity .3s; z-index:1;}
+.site-stage.ready .tx-wait{opacity:0; pointer-events:none;}
+.site-frame{display:block; border:0; transform-origin:0 0; background:#fff;}
+.tx-hint{margin:0; font-size:12.5px; color:var(--muted);}
+.tx-hint-t{color:#c11fd6;}
+.tx-hint-i{color:#0088cc;}
+/* fields that don't appear on the page (SEO text, Google code, about) */
+#siteExtra h3{margin:0; font-size:16px;}
+#siteExtra h3 + .hint, #siteExtra > p.hint{margin-top:4px;}
+#siteExtra label{display:block; font-size:13px; font-weight:700; margin:14px 0 4px;}
+#siteExtra .btn{margin-top:14px;}
 /* edit sheet */
 .tx-sheet{position:fixed; inset:0; z-index:80; display:flex; align-items:flex-end; justify-content:center;}
 .tx-sheet-bg{position:absolute; inset:0; background:rgba(20,18,16,.35);}
@@ -620,6 +633,7 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .tx-sheet-head h3{font-size:18px; margin-top:2px;}
 .tx-x{border:0; background:var(--soft); width:34px; height:34px; border-radius:50%; font-size:22px; line-height:1; cursor:pointer; flex:0 0 auto;}
 .tx-sheet textarea, .tx-sheet input{width:100%; font-size:16px;}
+.tx-sheet label{display:block; font-size:13px; font-weight:700; margin:12px 0 4px;}
 .tx-sheet .hint{margin-top:8px;}
 .tx-sheet .msg{margin-top:10px;}
 .tx-sheet-actions{display:flex; align-items:center; gap:8px; margin-top:16px; flex-wrap:wrap;}
@@ -906,7 +920,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .db-table td{vertical-align:middle;}
 .db-qrcell svg{width:36px; height:36px; display:block;}
 .db-barcell svg{width:110px; height:26px; display:block;}
-.db-event-sel{padding:9px 12px; border:1.5px solid var(--line); border-radius:10px; font:inherit; font-size:14px; max-width:340px;}
 .db-preview{position:fixed; inset:0; z-index:200; display:grid; place-items:center; padding:20px; background:rgba(20,18,16,.6); backdrop-filter:blur(4px);}
 .db-preview-card{position:relative; width:min(430px,100%); background:var(--bg,#fff); border-radius:20px; padding:26px 24px 20px; box-shadow:0 30px 80px rgba(0,0,0,.35); text-align:center;}
 .db-preview-card h3{margin:0 0 4px; font-size:22px;}
@@ -930,6 +943,11 @@ body[data-sales="codes"] .sales-merch{display:none;}
 /* ---------- Library layout: form on the left, live preview on the right ---------- */
 .lib-layout{display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:18px; align-items:start;}
 .lib-form{display:flex; flex-direction:column;}
+/* Photos page: the upload card stretches to the bottom of the storage card. */
+.lib-fill{align-items:stretch;}
+.lib-fill .lib-drop{flex:1; justify-content:center;}
+.check-row{display:flex; gap:20px; flex-wrap:wrap; margin:16px 0 4px;}
+.check-row .check{margin:0;}
 .col-side{display:flex; flex-direction:column; gap:18px; position:sticky; top:18px; min-width:0;}
 .col-side .lib-side{position:static;}
 .lib-side{position:sticky; top:18px;}
@@ -1008,10 +1026,31 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .flyer-drop input[type=file]{position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;}
 @media(max-width:640px){.flyer-drops{grid-template-columns:1fr;}}
 
-/* Side-by-side form fields (date/times, venue/ticket link) */
+/* Side-by-side form fields (date/times, venue/ticket link, merch name/price) */
 .form-row{display:grid; grid-template-columns:1fr 1fr; gap:0 16px;}
 .form-row-3{grid-template-columns:1.2fr 1fr 1fr;}
 @media(max-width:640px){.form-row,.form-row-3{grid-template-columns:1fr;}}
+
+/* ---------- Store overview (merch tab, v4 "Store overview" layout) ---------- */
+.so-stats{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); gap:16px; margin-top:18px;}
+.so-stats > .card > h3{margin:0 0 10px;}
+.so-bottom .card-row{margin-bottom:12px;}
+.so-big{font-size:30px; font-weight:800; letter-spacing:-.02em; margin:8px 0 4px;}
+.so-spark{height:56px; overflow:hidden; margin:2px 0 10px;}
+.so-spark svg{width:100%; height:56px; display:block;}
+.so-minis{display:flex; gap:22px; flex-wrap:wrap;}
+.so-minis span{font-size:13px; color:var(--muted);}
+.so-minis b{color:var(--text); font-weight:700;}
+.so-pipe{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px;}
+.so-pipe-tile{background:var(--soft); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:4px;}
+.so-pipe-tile.hot{background:#fdeee3;}
+.so-pipe-l{font-size:12px; font-weight:600; color:var(--muted);}
+.so-pipe-n{font-size:26px; font-weight:800; letter-spacing:-.02em;}
+.so-bottom{display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:16px; margin-top:18px; align-items:start;}
+.so-tbl-wrap{overflow-x:auto;}
+.so-tbl{min-width:520px;}
+#soActivity .fd-act{padding:10px 0;}
+@media(max-width:1000px){.so-stats,.so-bottom{grid-template-columns:1fr;}}
 
 /* ---------- Small fixes from feedback ---------- */
 /* Ticket codes use the same UI font as everything else (no monospace). */
@@ -1069,7 +1108,8 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .fd-ico-wait{background:#fff4e0; color:#a06b00;}
 .fd-ico-ord{background:#efe9ff; color:#5b21b6;}
 .fd-st{display:grid; grid-template-columns:1fr; gap:14px;}
-.fd-st .fd-bx{gap:8px;}
+.fd-st .fd-bx{gap:8px; align-items:flex-end; text-align:right;}
+.fd-st .fd-bx .fd-sp{align-self:stretch;}
 .fd-bank{background:linear-gradient(135deg,#1b1430 0%,#3d1f63 55%,#6b2ba0 100%); color:#fff; border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:12px;}
 .fd-bank-logo{display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#ff5c7e,#c11fd6); font-size:15px; font-weight:800;}
 .fd-bank-dots{color:rgba(255,255,255,.55); letter-spacing:2px; font-size:16px;}
@@ -1155,7 +1195,8 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .alb-tools .alb-sel{font-size:12.5px; color:var(--muted); font-weight:600;}
 
 /* ---------- Events extras (tickets + codes moved out of Sales) ---------- */
-.evm-extra{margin-top:26px; padding-top:22px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:14px;}
+.evm-extra{margin-top:26px; padding-top:22px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:16px;}
+.evm-extra .page-head{margin:0;}
 .evm-extra .page-head h2{margin:0 0 4px; font-size:20px;}
 .evm-extra .page-head .muted{margin:0;}
 

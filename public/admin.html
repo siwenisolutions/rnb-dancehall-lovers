@@ -426,56 +426,37 @@
 
         <div class="card">
           <div class="card-row wrap">
-            <div><h3>All ticket codes</h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code, or change its status.</p></div>
-            <div class="pill-tabs" role="radiogroup" id="tkSeg" aria-label="Filter ticket codes">
-              <button type="button" role="radio" aria-checked="true" data-val="">All</button>
-              <button type="button" role="radio" aria-checked="false" data-val="available">Available</button>
-              <button type="button" role="radio" aria-checked="false" data-val="reserved">Held</button>
-              <button type="button" role="radio" aria-checked="false" data-val="sold">Sold</button>
-              <button type="button" role="radio" aria-checked="false" data-val="used">Checked in</button>
-              <button type="button" role="radio" aria-checked="false" data-val="void">Void</button>
+            <div><h3>All ticket codes</h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code, or change its status. The last two tabs show the printable QR sheets.</p></div>
+            <div class="btn-row" style="margin-top:0">
+              <div class="pill-tabs" role="radiogroup" id="tkSeg" aria-label="Filter ticket codes">
+                <button type="button" role="radio" aria-checked="true" data-val="">All</button>
+                <button type="button" role="radio" aria-checked="false" data-val="available">Available</button>
+                <button type="button" role="radio" aria-checked="false" data-val="reserved">Held</button>
+                <button type="button" role="radio" aria-checked="false" data-val="sold">Sold</button>
+                <button type="button" role="radio" aria-checked="false" data-val="used">Checked in</button>
+                <button type="button" role="radio" aria-checked="false" data-val="void">Void</button>
+                <button type="button" role="radio" aria-checked="false" data-val="codes">Codes &amp; links</button>
+                <button type="button" role="radio" aria-checked="false" data-val="links">Ticket links</button>
+              </div>
+              <button class="btn btn-light btn-sm" type="button" id="dbRefresh" hidden>Refresh</button>
             </div>
           </div>
           <div id="tkList" class="tk-list"></div>
+          <div class="ct-table-wrap" id="tkDbWrap" hidden><table class="ct-table db-table"><thead id="dbHead"></thead><tbody id="dbBody"></tbody></table></div>
+          <p class="hint" id="dbNote" hidden style="margin:12px 0 0"></p>
+          <div class="crm-empty" id="dbEmpty" hidden><b>Nothing here yet</b><p id="dbEmptyText"></p></div>
         </div>
-      </div>
-
-      <!-- Codes & links moved here from the old Sales section -->
-      <div class="evm-extra" id="evCodes">
-        <div class="page-head row">
-          <div>
-            <h2>Codes &amp; links</h2>
-            <p class="muted">Real QR codes made from your merch orders and event ticket links. Point any phone camera at a QR code to open it, or download it for printing.</p>
-          </div>
-          <button class="btn btn-light" type="button" id="dbRefresh">Refresh</button>
-        </div>
-
-        <div class="db-seg seg" role="radiogroup" id="dbSeg" aria-label="What to make codes for">
-          <button type="button" role="radio" aria-checked="true" data-val="codes">Ticket codes</button>
-          <button type="button" role="radio" aria-checked="false" data-val="orders">Merch orders</button>
-          <button type="button" role="radio" aria-checked="false" data-val="events">Ticket links</button>
-        </div>
-
-        <div class="card" id="dbGenCard" style="margin-top:14px">
-          <div class="card-row wrap">
-            <div><h3>Print more ticket codes</h3><p class="hint" style="margin-top:4px">Adds new codes for the chosen event (max 100 per print). Set the ticket price above so buyers can pay for them.</p></div>
-          </div>
-          <div class="btn-row" style="margin-top:10px">
-            <select id="dbEventSel" class="db-event-sel" aria-label="Event to print codes for"></select>
-            <label class="qty-label" for="dbGenCount">How many</label>
-            <input type="number" id="dbGenCount" min="1" max="100" value="20" class="qty-input" aria-label="How many codes to print">
-            <button class="btn btn-dark btn-sm" type="button" id="dbGen">Print codes</button>
-            <span class="muted" id="dbGenMsg"></span>
-          </div>
-        </div>
-
-        <p class="hint" id="dbNote" style="margin:12px 0 0"></p>
-        <div class="ct-table-wrap"><table class="ct-table db-table"><thead id="dbHead"></thead><tbody id="dbBody"></tbody></table></div>
-        <div class="crm-empty" id="dbEmpty" hidden><b>Nothing here yet</b><p id="dbEmptyText"></p></div>
       </div>
       </div>
 
       <div data-evm-panel="merch" hidden>
+        <div class="page-head row">
+          <div>
+            <h1>Store overview</h1>
+            <p class="muted">Your shop's sales, orders and stock — what sells, what's still to send, and what needs restocking.</p>
+          </div>
+          <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="itemSearch" placeholder="Search products" aria-label="Search products"></label>
+        </div>
         <div class="lib-layout">
           <!-- Add / edit merch item -->
           <form class="card lib-form" id="productForm">
@@ -487,25 +468,29 @@
             <label>Photos <small>(the first one shows in the shop)</small></label>
             <div class="pf-photos" id="pfPhotos"></div>
             <label class="drop" for="pfFiles"><b id="pfFilesName">Choose photos</b><small>Up to 10.</small><input type="file" id="pfFiles" accept="image/*" multiple></label>
-            <label for="pfName">Item name</label>
-            <input type="text" id="pfName" maxlength="120" required placeholder="e.g. RnB Lovers Cap">
-            <label for="pfPrice">Price (US$)</label>
-            <input type="text" id="pfPrice" inputmode="decimal" placeholder="e.g. 25 - leave empty for “Price coming soon”">
-            <label for="pfCategory">Category <small>(for the shop filters)</small></label>
-            <select id="pfCategory">
-              <option value="">No category</option>
-              <option value="clothing">Clothing</option>
-              <option value="headwear">Caps &amp; hats</option>
-              <option value="accessories">Accessories</option>
-              <option value="drinkware">Cups &amp; bottles</option>
-            </select>
-            <label for="pfSizes">Sizes <small>(optional)</small></label>
-            <input type="text" id="pfSizes" placeholder="e.g. S, M, L, XL">
+            <div class="form-row">
+              <div><label for="pfName">Item name</label><input type="text" id="pfName" maxlength="120" required placeholder="e.g. RnB Lovers Cap"></div>
+              <div><label for="pfPrice">Price (US$)</label><input type="text" id="pfPrice" inputmode="decimal" placeholder="e.g. 25 - leave empty for “Price coming soon”"></div>
+            </div>
+            <div class="form-row">
+              <div><label for="pfCategory">Category <small>(for the shop filters)</small></label>
+              <select id="pfCategory">
+                <option value="">No category</option>
+                <option value="clothing">Clothing</option>
+                <option value="headwear">Caps &amp; hats</option>
+                <option value="accessories">Accessories</option>
+                <option value="drinkware">Cups &amp; bottles</option>
+              </select></div>
+              <div><label for="pfSizes">Sizes <small>(optional)</small></label>
+              <input type="text" id="pfSizes" placeholder="e.g. S, M, L, XL"></div>
+            </div>
             <p class="hint">Separate sizes with commas. Leave empty for one-size items like cups and caps.</p>
             <label for="pfDesc">About the item <small>(optional)</small></label>
             <textarea id="pfDesc" rows="3" maxlength="2000" placeholder="Material, colours, fit…"></textarea>
-            <label class="check"><input type="checkbox" id="pfActive" checked> Show in the shop</label>
-            <label class="check"><input type="checkbox" id="pfStock" checked> In stock <small>(untick when it sells out; it stays in the shop marked “Sold out”)</small></label>
+            <div class="check-row">
+              <label class="check"><input type="checkbox" id="pfActive" checked> Show in the shop</label>
+              <label class="check"><input type="checkbox" id="pfStock" checked> In stock <small>(untick when it sells out; it stays in the shop marked “Sold out”)</small></label>
+            </div>
             <button class="btn btn-dark btn-block" type="submit" id="pfSubmit">Add item</button>
             <div class="msg" id="pfMsg" hidden></div>
           </form>
@@ -518,13 +503,37 @@
           </div>
         </div>
 
+        <!-- Store overview: sales, pipeline, stock watch, recent orders -->
+        <div class="so-stats">
+          <div class="card">
+            <h3>Sales summary</h3>
+            <div class="so-big" id="soRevenue">$0</div>
+            <div class="so-spark" id="soSpark" role="img" aria-label="Merch sales per month"></div>
+            <div class="so-minis"><span>Orders <b id="soOrders">0</b></span><span>Items sold <b id="soItemsSold">0</b></span></div>
+          </div>
+          <div class="card">
+            <h3>Order pipeline</h3>
+            <div class="so-pipe" id="soPipe"></div>
+          </div>
+        </div>
+
         <div class="card" style="margin-top:18px">
           <div class="card-row wrap">
-            <div><h3>Items</h3><span class="chip" id="itemsCount">0</span></div>
-            <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="itemSearch" placeholder="Search items" aria-label="Search items"></label>
+            <div><h3>Inventory watch</h3><span class="chip" id="itemsCount">0</span></div>
           </div>
           <p class="hint" style="margin:-2px 0 12px">Tap Edit to change a price, photo or stock. Untick “Show in the shop” to hide an item without deleting it.</p>
           <div class="item-grid" id="productList"></div>
+        </div>
+
+        <div class="so-bottom">
+          <div class="card">
+            <div class="card-row"><h3>Recent orders</h3></div>
+            <div class="so-tbl-wrap"><table class="table so-tbl"><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Fulfilment</th></tr></thead><tbody id="soOrdersBody"></tbody></table></div>
+          </div>
+          <div class="card">
+            <div class="card-row"><h3>Recent activity</h3></div>
+            <div id="soActivity"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -535,7 +544,7 @@
         <h1>Photos</h1>
         <p class="muted">Drop in photos and they are added to your next event automatically — the website places them on the event page, in the gallery and in the picture spots under the header. Each event's photos are kept together as an album you can open, edit, download or send on.</p>
       </div>
-      <div class="lib-layout">
+      <div class="lib-layout lib-fill">
         <form class="card lib-form" id="photoForm">
           <h3>Add photos</h3>
           <p class="hint" id="upTargetHint" style="margin-top:0"></p>
@@ -545,7 +554,10 @@
             <small id="photoFilesName">Phone photos are fine, they're shrunk automatically</small>
             <input type="file" id="photoFiles" accept="image/*" multiple>
           </label>
-          <button class="btn btn-dark btn-block" type="submit" id="photoSubmit">Add photos</button>
+          <div class="btn-row">
+            <button class="btn btn-dark" type="submit" id="photoSubmit" style="flex:1">Add photos</button>
+            <button class="btn btn-light" type="button" data-action="drive">Add from Google Drive</button>
+          </div>
           <div class="msg" id="photoMsg" hidden></div>
         </form>
 
@@ -567,14 +579,17 @@
           </div>
           <div class="btn-row" style="margin-top:0;">
             <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="photoSearch" placeholder="Search photos" aria-label="Search photos"></label>
-            <button class="btn btn-dark btn-sm" type="button" data-action="drive">
-              <svg viewBox="0 0 24 24"><path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10M16 3 10 13M2 13h20"/></svg> Add from Google Drive
-            </button>
             <button class="btn btn-light btn-sm" type="button" id="exportAllBtn">Download all</button>
             <button class="btn btn-light btn-sm" type="button" id="driveSendBtn">Send to Google Drive</button>
           </div>
         </div>
-        <div class="alb-list" id="albumGrid" style="margin-top:16px"></div>
+        <div class="alb-sec">
+          <div class="alb-sec-head">
+            <h3>Events</h3>
+            <span class="muted" id="albumCount"></span>
+          </div>
+          <div class="alb-list" id="albumGrid"></div>
+        </div>
         <div class="alb-sec" id="massSec" hidden>
           <div class="alb-sec-head">
             <h3>Mass photos</h3>
@@ -587,123 +602,33 @@
 
     <!-- ===== DETAILS ===== -->
     <section data-panel="details" hidden>
-      <form id="settingsForm">
-        <div class="page-head row">
-          <div>
-            <h1>Website details</h1>
-            <p class="muted">The words, pictures, contact details and ticket cards people see on your website. Pictures save as soon as you add them; for words, press Save changes.</p>
-          </div>
-          <button class="btn btn-dark" type="submit" id="settingsSubmit">Save changes</button>
-        </div>
-        <div class="msg" id="settingsMsg" hidden style="margin:0 0 16px;"></div>
-
-        <div class="details-top">
-          <div class="card">
-            <div class="card-head"><span class="card-ic"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><h3>Home page text</h3></div>
-            <label for="s_hero_text">Tagline <small>shown under "Old Is the New Vibe"</small></label>
-            <textarea id="s_hero_text" name="hero_text" maxlength="2000" rows="3"></textarea>
-            <label for="s_about_text">About us <small>not shown on the home page at the moment</small></label>
-            <textarea id="s_about_text" name="about_text" maxlength="2000" rows="6"></textarea>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><span class="card-ic"><svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z"/><path d="m4 7 8 6 8-6"/></svg></span><h3>Contact</h3></div>
-            <label for="s_contact_email">Email</label>
-            <input type="email" id="s_contact_email" name="contact_email">
-            <label for="s_phone">Phone</label>
-            <input type="tel" id="s_phone" name="phone">
-            <label for="s_address">Address</label>
-            <textarea id="s_address" name="address" maxlength="300" rows="3"></textarea>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><span class="card-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><rect x="3" y="3" width="18" height="18" rx="5"/></svg></span><h3>Social media</h3></div>
-            <p class="hint">Paste the link to your page. Leave a box empty to hide that icon.</p>
-            <label for="s_instagram_url">Instagram</label><input type="text" inputmode="url" id="s_instagram_url" name="instagram_url" placeholder="e.g. instagram.com/rnbdancehalllovers">
-            <label for="s_facebook_url">Facebook</label><input type="text" inputmode="url" id="s_facebook_url" name="facebook_url" placeholder="e.g. facebook.com/yourpage">
-            <label for="s_tiktok_url">TikTok</label><input type="text" inputmode="url" id="s_tiktok_url" name="tiktok_url" placeholder="e.g. tiktok.com/@yourname">
-            <label for="s_whatsapp_url">WhatsApp channel</label><input type="text" inputmode="url" id="s_whatsapp_url" name="whatsapp_url" placeholder="e.g. whatsapp.com/channel/...">
-            <label for="s_youtube_url">YouTube</label><input type="text" inputmode="url" id="s_youtube_url" name="youtube_url" placeholder="e.g. youtube.com/@yourchannel">
-          </div>
-
-          <div class="card">
-            <div class="card-head"><span class="card-ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><h3>Google</h3></div>
-            <p class="hint">To show up on Google: open <a href="https://search.google.com/search-console" target="_blank" rel="noopener" style="text-decoration:underline">Google Search Console</a>, add <b>https://www.rnbdancehalllovers.co.zw/</b> as a "URL prefix" property and choose "HTML tag". Paste the tag (or just its code) here and save, then press Verify in Google. After that, add the sitemap: <b>sitemap.xml</b>.</p>
-            <label for="s_google_verification">Google verification code</label>
-            <input type="text" id="s_google_verification" name="google_verification" autocomplete="off" placeholder='Paste the meta tag from Google'>
-          </div>
-        </div>
-
-        <div class="section-head-admin">
-          <div>
-            <h2>Website pictures</h2>
-            <p class="muted">Each spot holds up to 5 photos that change on their own as a slideshow. The header can also play a short video.<br><b>The picture spots under the header now show photos from your most recent event automatically.</b> Add an event's photos (or import its Google Drive folder) and the home page updates on its own. The photos below are only used when no event has photos yet.</p>
-          </div>
-        </div>
-        <div class="slot-list slot-list-grid" data-slots="hero,exp1,exp2,exp3,promo,join1,join2"></div>
-
-        <div class="section-head-admin">
-          <div>
-            <h2>Tickets on sale</h2>
-            <p class="muted">Only tickets for events that haven't happened yet are shown, soonest first. Events you add on the Events page with a ticket link appear there by themselves and disappear after the event. Use these two cards for tickets that aren't an event on your Events page.</p>
-          </div>
-        </div>
-
-        <div class="ticket-cards-edit">
-          <div class="card ticket-card-edit">
-            <div class="slot-list slot-list-compact" data-slots="ticket1"></div>
-            <label for="s_ticket1_title">Event name</label>
-            <input type="text" id="s_ticket1_title" name="ticket1_title" maxlength="120">
-            <label for="s_ticket1_subtitle">Where</label>
-            <input type="text" id="s_ticket1_subtitle" name="ticket1_subtitle" maxlength="120" placeholder="e.g. Zimbabwe · Megaticket">
-            <label for="s_ticket1_label">Button text</label>
-            <input type="text" id="s_ticket1_label" name="ticket1_label" maxlength="60" placeholder="e.g. Get Tickets">
-            <label for="s_ticket1_url">Ticket website</label>
-            <input type="text" inputmode="url" id="s_ticket1_url" name="ticket1_url" placeholder="Paste the ticket page here">
-            <label for="s_ticket1_date">Event date</label>
-            <input type="date" id="s_ticket1_date" name="ticket1_date">
-            <p class="hint">The card shows until the end of this day, then hides by itself. With no date or no link, card 1 is hidden.</p>
-          </div>
-
-          <div class="card ticket-card-edit">
-            <div class="slot-list slot-list-compact" data-slots="ticket2"></div>
-            <label for="s_ticket2_title">Event name</label>
-            <input type="text" id="s_ticket2_title" name="ticket2_title" maxlength="120">
-            <label for="s_ticket2_subtitle">Where</label>
-            <input type="text" id="s_ticket2_subtitle" name="ticket2_subtitle" maxlength="120" placeholder="e.g. South Africa · Sahwigate">
-            <label for="s_ticket2_label">Button text</label>
-            <input type="text" id="s_ticket2_label" name="ticket2_label" maxlength="60" placeholder="e.g. Get Tickets">
-            <label for="s_ticket2_url">Ticket website</label>
-            <input type="text" inputmode="url" id="s_ticket2_url" name="ticket2_url" placeholder="Paste the ticket page here">
-            <label for="s_ticket2_date">Event date</label>
-            <input type="date" id="s_ticket2_date" name="ticket2_date">
-            <p class="hint">The card shows until the end of this day, then hides by itself. With no date or no link, card 2 is hidden.</p>
-          </div>
-        </div>
-      </form>
-
-      <!-- Website text (merged with Website details) -->
-      <div class="section-head-admin">
+      <div class="page-head row">
         <div>
-          <h2>Website text</h2>
-          <p class="muted">Your website, section by section. <b>Tap any words with a dotted purple line</b> to change them. Swipe sideways for the next section.</p>
+          <h1>Website details</h1>
+          <p class="muted">Your live website, right here in the admin. <b>Tap any words, picture, button or icon</b> with a coloured outline to change it — words, photos, ticket cards, links and contact details are all edited where you see them.</p>
         </div>
+        <button class="btn btn-ghost" type="button" id="siteReload">Reload preview</button>
       </div>
-      <div class="msg" id="textMsg" hidden style="margin:0 0 16px;"></div>
+
       <div class="tx-pages" id="txPages" role="tablist" aria-label="Choose a page"></div>
       <div class="tx-bar">
         <div class="tx-view" role="group" aria-label="Preview size">
           <button type="button" data-view="phone" aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>Phone</button>
           <button type="button" data-view="computer" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Computer</button>
         </div>
-        <div class="tx-nav">
-          <button type="button" class="tx-arrow" id="txPrev" aria-label="Previous section">‹</button>
-          <span id="txWhere" aria-live="polite"></span>
-          <button type="button" class="tx-arrow" id="txNext" aria-label="Next section">›</button>
+        <p class="tx-hint" id="siteHint">Tap a <b class="tx-hint-t">dotted purple</b> word for text, a <b class="tx-hint-i">dashed blue</b> picture or panel for photos and links.</p>
+      </div>
+      <div class="site-stage" id="siteStage">
+        <div class="tx-wait" id="siteWait">Loading the website…</div>
+      </div>
+
+      <div class="section-head-admin">
+        <div>
+          <h2>Not shown on the page</h2>
+          <p class="muted">Search-engine titles, the Google verification code and the about text — these don't appear on the website itself.</p>
         </div>
       </div>
-      <div class="tx-track" id="txTrack"></div>
-      <div class="tx-dots" id="txDots" aria-hidden="true"></div>
+      <div class="card" id="siteExtra"></div>
     </section>
 
     <!-- Edit one piece of text (opened by tapping words in the preview) -->
@@ -724,6 +649,25 @@
           <button type="submit" class="btn btn-dark" id="txSave">Save</button>
         </div>
       </form>
+    </div>
+
+    <!-- Edit a picture spot or a settings panel (opened by tapping the preview) -->
+    <div class="tx-sheet" id="edSheet" hidden>
+      <div class="tx-sheet-bg" data-close></div>
+      <div class="tx-sheet-box" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+        <div class="tx-grab" aria-hidden="true"></div>
+        <div class="tx-sheet-head">
+          <div><small id="edWhere"></small><h3 id="edTitle"></h3></div>
+          <button type="button" class="tx-x" data-close aria-label="Close">×</button>
+        </div>
+        <div id="edBody"></div>
+        <p class="hint" id="edHint" hidden></p>
+        <div class="msg" id="edMsg" hidden></div>
+        <div class="tx-sheet-actions" id="edActions">
+          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
+          <button type="button" class="btn btn-dark" id="edSave">Save</button>
+        </div>
+      </div>
     </div>
 
     <!-- ===== CONTACTS (CRM) ===== -->
@@ -1178,7 +1122,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="/js/admin.js?v=20261224a"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/js/admin.js?v=20261224b"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
 </body>

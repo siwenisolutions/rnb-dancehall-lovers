@@ -397,7 +397,6 @@
       renderStorage(r[1]);
       renderTable();
       renderEventGrid();
-      fillSettings();
       renderSlots();
       updatePhotoTargetHint();
     }).catch(function (err) { toast(err.message); });
@@ -1255,7 +1254,7 @@
   function slotByKey(key) { return slotData.slots.filter(function (s) { return s.key === key; })[0]; }
   function slotLabel(key) { var s = slotByKey(key); return s ? s.label : 'Website'; }
 
-  function afterSlotChange() { loadSlots().then(txFillPicsAll); refreshStats(); }
+  function afterSlotChange() { loadSlots().then(function () { if (tx.frame) txReloadFrame(); }); refreshStats(); }
 
   function slotCard(slot, opts) {
     opts = opts || {};
@@ -1378,6 +1377,8 @@
     if (!grid) return;
     grid.textContent = '';
     var shown = photoAlbums.filter(function (a) { return photoMatch(a.title); });
+    var count = $('albumCount');
+    if (count) count.textContent = plural(photoAlbums.length, 'event') + (photoQuery && shown.length !== photoAlbums.length ? ' · ' + shown.length + ' shown' : '');
     if (!shown.length) {
       grid.appendChild(el('p', { class: 'empty', text: photoAlbums.length ? 'No albums match that search.' : 'No events yet. Add an event and its photo grid appears here.' }));
     }
@@ -1812,26 +1813,8 @@
   });
 
   // ---------- website details ----------
-  var settingsForm = $('settingsForm');
-  function fillSettings() {
-    Array.prototype.forEach.call(settingsForm.elements, function (input) {
-      if (input.name && input.name in settings && document.activeElement !== input) input.value = settings[input.name];
-    });
-  }
-  settingsForm.addEventListener('submit', function (e) {
-    e.preventDefault();
-    var body = {};
-    Array.prototype.forEach.call(settingsForm.elements, function (input) { if (input.name) body[input.name] = input.value; });
-    var btn = $('settingsSubmit');
-    busy(btn, true);
-    call('PUT', '/api/admin/settings', body).then(function (s) {
-      settings = s;
-      say($('settingsMsg'), 'Saved. The website is updated.', true);
-      toast('Website details saved');
-      loadAll();
-    }).catch(function (err) { say($('settingsMsg'), err.message, false); })
-      .then(function () { busy(btn, false); });
-  });
+  // Contact, social, ticket-card and tagline edits now happen in the sheets
+  // opened from the live preview (edOpenSet); hidden fields live in #siteExtra.
 
   // ---------- Google Drive ----------
   var driveLook = null, driveMode = '', driveForEvent = null;
@@ -2138,39 +2121,41 @@
   // The real website, section by section, in frames (public/js/edit-mode.js
   // runs inside them). Tapping words opens the edit sheet; typing shows the
   // new words in the frame straight away; Save puts them live.
-  var tx = { fields: [], sections: [], page: '', view: 'phone', cards: [], key: null, observer: null };
-  var TX_W = { phone: 390, computer: 1280 };
-  var TX_H = { phone: 680, computer: 760 };       // first frame height (the header fills it)
-  var TX_MAX = { phone: 760, computer: 860 };     // taller sections scroll inside the frame
-  var TX_ICONS = {
-    'Every page': '<svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></svg>',
-    'Home page': '<svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>',
-    'Events page': '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
-    'Gallery page': '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>'
+  // ---------- Website details: the live site, everything tappable ----------
+  // One frame shows the real page (?rnbedit=1); edit-mode.js inside it marks
+  // words (purple), picture spots, ticket cards and settings panels (blue).
+  // Taps come back as postMessage and open the right editor.
+  var tx = { fields: [], sections: [], page: 'Home', view: 'phone', key: null, frame: null, h: 700 };
+  var TX_PAGES = [
+    { name: 'Home', url: '/', ic: '<svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>' },
+    { name: 'Events', url: '/events', ic: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>' },
+    { name: 'Event', url: '', dyn: true, ic: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg>' },
+    { name: 'Gallery', url: '/gallery', ic: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>' },
+    { name: 'Shop', url: '/shop', ic: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>' },
+    { name: 'Tickets', url: '/tickets', ic: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/></svg>' },
+    { name: 'Account', url: '/account', ic: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>' }
+  ];
+  // Which content.js pages each live page covers, for the "changed" counts.
+  var TX_PAGE_FIELDS = {
+    Home: ['Home page', 'Every page'], Events: ['Events page', 'Every page'],
+    Gallery: ['Gallery page', 'Every page'], Shop: ['Shop page', 'Every page'],
+    Tickets: ['Every page'], Account: ['Every page']
   };
-  var TX_HELP = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/></svg>';
+  var TX_W = { phone: 390, computer: 1280 };
 
   function txField(key) { return tx.fields.filter(function (f) { return f.key === key; })[0]; }
   function txValue(f) { return f.value !== '' ? f.value : f.default; }
-  function txPages() {
-    var out = [];
-    tx.sections.forEach(function (s) { if (out.indexOf(s.page) < 0) out.push(s.page); });
-    return out;
+  function txPage() { return TX_PAGES.filter(function (p) { return p.name === tx.page; })[0] || TX_PAGES[0]; }
+  // The Event tab previews the next upcoming event (or the most recent one).
+  function txPageUrl(p) {
+    if (!p.dyn) return p.url;
+    var list = events || [];
+    var e = list.filter(function (x) { return x.up; })[0] || list[0];
+    return e ? '/events/' + e.id : '/events';
   }
-  function txFieldsOf(sec) { return tx.fields.filter(function (f) { return f.page === sec.page && f.section === sec.section; }); }
 
   // Same layout as content.js on the server, so typing shows the real look.
   var TX_RECENT = ['p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11'];
-  // Background pictures that belong to each live-preview section, so the same
-  // spot can be changed where the client sees it on the site.
-  var TX_SLOTS = {
-    'Home page|Header': ['hero'],
-    'Home page|Intro cards': ['intro1', 'intro2'],
-    'Home page|The Experience': ['exp1', 'exp2', 'exp3', 'promo'],
-    'Home page|Tickets on sale': ['ticket1', 'ticket2'],
-    'Home page|Bottom panels': ['join1', 'join2'],
-    'Shop page|Top of the page': ['shop']
-  };
   function txEsc(v) { return String(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function txLines(v) { return String(v).split('\n').map(function (l) { return l.trim(); }).filter(Boolean); }
   function txRepeat(v) {
@@ -2201,8 +2186,7 @@
   function txSend(win, msg) { try { win.postMessage(msg, location.origin); } catch (e) { /* frame gone */ } }
   function txShowEverywhere(f, v) {
     var html = txRender(f, v);
-    tx.cards.forEach(function (c) { if (c.frame && c.frame.contentWindow) txSend(c.frame.contentWindow, { rnb: 'set', key: f.key, html: html, text: v }); });
-    tx.cards.forEach(function (c) { if (c.mock) c.mock(); });
+    if (tx.frame && tx.frame.contentWindow) txSend(tx.frame.contentWindow, { rnb: 'set', key: f.key, html: html, text: v });
   }
 
   function loadText() {
@@ -2210,33 +2194,33 @@
       var d = r[0];
       slotData = r[1];
       tx.fields = d.fields;
-      tx.sections = d.sections.filter(function (s) { return tx.fields.some(function (f) { return f.page === s.page && f.section === s.section; }); });
-      if (!tx.page) tx.page = tx.sections[0].page;
+      tx.sections = d.sections;
       if (!tx.view0) { tx.view0 = true; if (window.innerWidth >= 1100) tx.view = 'computer'; }
       txRenderPages();
-      txRenderCards();
-    }).catch(function (err) { say($('textMsg'), err.message, false); });
+      buildSiteExtra();
+      txLoadFrame();
+    }).catch(function (err) { toast(err.message); });
   }
 
   function txRenderPages() {
     var bar = $('txPages');
+    if (!bar) return;
     bar.textContent = '';
-    txPages().forEach(function (p) {
-      var secs = tx.sections.filter(function (s) { return s.page === p; }).length;
-      var changed = tx.fields.filter(function (f) { return f.page === p && f.value !== ''; }).length;
+    TX_PAGES.filter(function (p) { return !p.dyn || (events || []).length; }).forEach(function (p) {
+      var names = TX_PAGE_FIELDS[p.name] || [];
+      var changed = tx.fields.filter(function (f) { return names.indexOf(f.page) >= 0 && f.value !== ''; }).length;
       var ic = el('span', { class: 'ic' });
-      ic.innerHTML = TX_ICONS[p] || TX_HELP;
-      var b = el('button', { type: 'button', class: 'tx-page', role: 'tab', 'aria-selected': p === tx.page ? 'true' : 'false' }, [
+      ic.innerHTML = p.ic;
+      var b = el('button', { type: 'button', class: 'tx-page', role: 'tab', 'aria-selected': p.name === tx.page ? 'true' : 'false' }, [
         ic,
-        el('b', { text: p }),
-        el('small', { text: secs === 1 ? '1 section' : secs + ' sections' }),
+        el('b', { text: p.name }),
         changed ? el('span', { class: 'n', text: changed + ' changed' }) : null
       ]);
       b.addEventListener('click', function () {
-        if (tx.page === p) return;
-        tx.page = p;
+        if (tx.page === p.name) return;
+        tx.page = p.name;
         txRenderPages();
-        txRenderCards();
+        txLoadFrame();
       });
       bar.appendChild(b);
     });
@@ -2244,194 +2228,74 @@
     if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
-  function txRow(f, onScreen) {
-    var changed = f.value !== '';
-    var b = el('button', { type: 'button', class: 'tx-row', 'data-key': f.key }, [
-      el('span', { class: 'txt' }, [el('b', { text: f.label }), el('span', { text: txValue(f).replace(/\n/g, ' / ') })]),
-      changed ? el('span', { class: 'tag changed', text: 'Changed' }) : null,
-      onScreen === false ? el('span', { class: 'tag', text: 'Not showing now' }) : null,
-      (function () { var p = el('span', { class: 'pen', 'aria-hidden': 'true' }); p.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>'; return p; })()
-    ]);
-    b.addEventListener('click', function () { txOpen(f.key); });
-    return b;
+  // ---------- the live preview frame ----------
+  function txLoadFrame() {
+    var stage = $('siteStage');
+    if (!stage) return;
+    stage.textContent = '';
+    stage.classList.remove('ready');
+    stage.appendChild(el('div', { class: 'tx-wait', text: 'Loading the website…' }));
+    var frame = el('iframe', { title: 'Preview: ' + tx.page, scrolling: 'yes' });
+    frame.className = 'site-frame';
+    tx.frame = frame;
+    stage.appendChild(frame);
+    txScaleFrame();
+    frame.src = txPageUrl(txPage()) + '?rnbedit=1';
   }
-
-  function txRenderCards() {
-    var track = $('txTrack');
-    if (tx.observer) tx.observer.disconnect();
-    tx.cards.forEach(function (c) { if (c.frame) c.frame.src = 'about:blank'; });
-    tx.cards = [];
-    track.textContent = '';
-    track.classList.toggle('computer', tx.view === 'computer');
-    $$('.tx-view button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.view === tx.view ? 'true' : 'false'); });
-    var secs = tx.sections.filter(function (s) { return s.page === tx.page; });
-    secs.forEach(function (sec, i) {
-      var fields = txFieldsOf(sec);
-      var changed = fields.filter(function (f) { return f.value !== ''; }).length;
-      var card = el('article', { class: 'tx-card', 'aria-label': sec.section }, [
-        el('div', { class: 'tx-card-head' }, [
-          el('span', { class: 'num', text: String(i + 1) }),
-          el('h3', { text: sec.section }),
-          changed ? el('span', { class: 'n', text: changed + ' changed' }) : null
-        ])
-      ]);
-      var c = { sec: sec, el: card, fields: fields, frame: null, box: null, list: null, keys: null };
-      if (sec.url) {
-        c.box = el('div', { class: 'tx-frame' }, [el('div', { class: 'tx-wait', text: 'Loading the website…' })]);
-        card.appendChild(c.box);
-        card.appendChild(el('p', { class: 'tx-tip', text: 'Tap the words with a dotted line to change them.' }));
-      } else {
-        txMock(c);
-      }
-      var picKeys = TX_SLOTS[sec.page + '|' + sec.section] || [];
-      if (picKeys.length) {
-        card.appendChild(el('div', { class: 'tx-pics slot-list slot-list-grid', 'data-pics': picKeys.join(',') }));
-        card.appendChild(el('p', { class: 'tx-tip', text: 'Background pictures for this section. Photos save as soon as you add them.' }));
-      }
-      c.list = el('div', { class: 'tx-fields' });
-      card.appendChild(c.list);
-      txFillList(c);
-      txFillPics(c);
-      tx.cards.push(c);
-      track.appendChild(card);
-    });
-    var dots = $('txDots');
-    dots.textContent = '';
-    secs.forEach(function () { dots.appendChild(el('span')); });
-    track.scrollLeft = 0;
-    // Frames load as their card comes near, so a page with 11 sections
-    // doesn't open the website 11 times at once.
-    if ('IntersectionObserver' in window) {
-      tx.observer = new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (!e.isIntersecting) return;
-          var c = tx.cards.filter(function (x) { return x.el === e.target; })[0];
-          if (c) txLoadFrame(c);
-        });
-      }, { root: track, rootMargin: '0px 120% 0px 120%' });
-      tx.cards.forEach(function (c) { tx.observer.observe(c.el); });
-    } else tx.cards.forEach(txLoadFrame);
-    txWhere();
+  function txReloadFrame() {
+    if (!tx.frame) return;
+    tx.frame.src = txPageUrl(txPage()) + '?rnbedit=1&r=' + Date.now();
   }
-
-  // Picture slots inside the live-preview cards. Rebuilt from slotData so an
-  // upload or delete in one of them shows straight away.
-  function txFillPics(c) {
-    var box = c.el.querySelector('.tx-pics');
-    if (!box) return;
-    box.textContent = '';
-    (box.dataset.pics || '').split(',').forEach(function (key) {
-      var s = slotByKey(key);
-      if (s) box.appendChild(slotCard(s, { withWords: false }));
-    });
-  }
-  function txFillPicsAll() { tx.cards.forEach(txFillPics); }
-
-  function txFillList(c) {
-    c.list.textContent = '';
-    var label = c.sec.url ? 'All the words in this section' : 'Words in this section';
-    c.list.appendChild(el('p', { text: label }));
-    c.fields.forEach(function (f) { c.list.appendChild(txRow(f, c.keys ? c.keys.indexOf(f.key) >= 0 : undefined)); });
-  }
-
-  function txLoadFrame(c) {
-    if (c.frame || !c.sec.url) return;
+  function txScaleFrame() {
+    var frame = tx.frame, stage = $('siteStage');
+    if (!frame || !stage) return;
     var w = TX_W[tx.view];
-    var q = 'rnbedit=1&only=' + encodeURIComponent(c.sec.show || '') + (c.sec.hero ? '' : '&hero=0');
-    var frame = el('iframe', { title: 'Preview: ' + c.sec.section, loading: 'eager', scrolling: 'yes' });
     frame.style.width = w + 'px';
-    frame.style.height = TX_H[tx.view] + 'px';
-    c.frame = frame;
-    c.h = TX_H[tx.view];
-    c.box.insertBefore(frame, c.box.firstChild);
-    txScale(c);
-    frame.src = c.sec.url + (c.sec.url.indexOf('?') < 0 ? '?' : '&') + q;
+    frame.style.height = tx.h + 'px';
+    var s = stage.clientWidth / w || 1;
+    frame.style.transform = 'scale(' + s + ')';
+    stage.style.height = Math.round(tx.h * s) + 'px';
   }
-  function txScale(c) {
-    if (!c.frame) return;
-    var w = TX_W[tx.view];
-    var s = c.box.clientWidth / w || 1;
-    c.frame.style.transform = 'scale(' + s + ')';
-    c.box.style.height = Math.round(c.h * s) + 'px';
-  }
-  window.addEventListener('resize', function () { tx.cards.forEach(txScale); });
+  window.addEventListener('resize', txScaleFrame);
 
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || typeof e.data.rnb !== 'string') return;
-    var c = tx.cards.filter(function (x) { return x.frame && x.frame.contentWindow === e.source; })[0];
-    if (!c) return;
+    if (!tx.frame || e.source !== tx.frame.contentWindow) return;
     if (e.data.rnb === 'size') {
-      var h = Math.max(120, Math.min(TX_MAX[tx.view], e.data.h || 0));
-      if (Math.abs(h - c.h) > 2) { c.h = h; c.frame.style.height = h + 'px'; txScale(c); }
-      c.box.classList.add('ready');
-      var keys = (e.data.keys || []).slice().sort().join(',');
-      if (keys !== (c.keys || []).slice().sort().join(',')) { c.keys = e.data.keys || []; txFillList(c); }
+      tx.h = Math.max(200, Math.min(20000, e.data.h || 0));
+      tx.frame.style.height = tx.h + 'px';
+      $('siteStage').classList.add('ready');
+      txScaleFrame();
     } else if (e.data.rnb === 'edit') {
-      txOpen(e.data.key, c);
+      txOpen(e.data.key);
+    } else if (e.data.rnb === 'slot') {
+      edOpenSlot(e.data.slot);
+    } else if (e.data.rnb === 'set') {
+      edOpenSet(e.data.key);
     }
   });
 
-  // Browser tab and sharing: show what Google and a shared link look like.
-  function txMock(c) {
-    var g = el('div', { class: 'tx-google' });
-    var share = el('div', { class: 'tx-share' });
-    c.el.appendChild(el('p', { class: 'tx-mock-label', text: 'On Google' }));
-    c.el.appendChild(g);
-    c.el.appendChild(el('p', { class: 'tx-mock-label', text: 'When the link is shared on WhatsApp' }));
-    c.el.appendChild(share);
-    c.mock = function () {
-      var tf = c.fields.filter(function (f) { return /_title$/.test(f.key); })[0];
-      var df = c.fields.filter(function (f) { return /_description$/.test(f.key); })[0];
-      var title = txValue(tf || { value: '', default: '' });
-      var desc = df ? txValue(df) : 'Official merchandise: caps, tees, jackets, cups and more. Pay with EcoCash or InnBucks.';
-      var site = txValue(txField('site_name') || { value: '', default: '' });
-      g.textContent = '';
-      g.appendChild(el('div', { class: 'site' }, [el('img', { src: '/img/logo.png', alt: '' }), el('div', null, [el('span', { text: site }), el('small', { text: location.host + ' ›' })])]));
-      g.appendChild(el('div', { class: 't', text: title }));
-      g.appendChild(el('div', { class: 'd', text: desc }));
-      share.textContent = '';
-      share.appendChild(el('div', null, [el('div', { class: 'img' }), el('div', { class: 'body' }, [el('b', { text: title }), el('span', { text: desc }), el('small', { text: location.host })])]));
-    };
-    c.mock();
-  }
-
-  function txWhere() {
-    var track = $('txTrack');
-    var n = tx.cards.length;
-    if (!n) { $('txWhere').textContent = ''; return; }
-    var w = tx.cards[0].el.offsetWidth + 16;
-    var i = Math.max(0, Math.min(n - 1, Math.round(track.scrollLeft / w)));
-    $('txWhere').textContent = 'Section ' + (i + 1) + ' of ' + n + ' · ' + tx.cards[i].sec.section;
-    $('txPrev').disabled = i === 0;
-    $('txNext').disabled = i >= n - 1;
-    $$('#txDots span').forEach(function (d, j) { d.classList.toggle('on', j === i); });
-    tx.at = i;
-  }
-  $('txTrack').addEventListener('scroll', function () { window.requestAnimationFrame(txWhere); }, { passive: true });
-  function txGo(step) {
-    var c = tx.cards[(tx.at || 0) + step];
-    if (c) $('txTrack').scrollTo({ left: c.el.offsetLeft - $('txTrack').offsetLeft, behavior: 'smooth' });
-  }
-  $('txPrev').addEventListener('click', function () { txGo(-1); });
-  $('txNext').addEventListener('click', function () { txGo(1); });
   $$('.tx-view button').forEach(function (b) {
     b.addEventListener('click', function () {
       if (tx.view === b.dataset.view) return;
       tx.view = b.dataset.view;
-      txRenderCards();
+      $$('.tx-view button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.view === tx.view ? 'true' : 'false'); });
+      txScaleFrame();
     });
   });
+  var siteReloadBtn = $('siteReload');
+  if (siteReloadBtn) siteReloadBtn.addEventListener('click', txReloadFrame);
 
   // ---------- the edit sheet ----------
   function txInput() { return $('txInputBox').firstChild; }
   function txActive(key, scroll) {
-    tx.cards.forEach(function (c) { if (c.frame && c.frame.contentWindow) txSend(c.frame.contentWindow, { rnb: 'active', key: key, scroll: !!scroll && c === tx.from }); });
+    if (tx.frame && tx.frame.contentWindow) txSend(tx.frame.contentWindow, { rnb: 'active', key: key, scroll: !!scroll });
   }
-  function txOpen(key, fromCard) {
+  function txOpen(key) {
     var f = txField(key);
     if (!f) return;
     tx.key = key;
-    tx.from = fromCard || tx.cards.filter(function (c) { return c.fields.indexOf(f) >= 0; })[0] || null;
+    tx.from = tx.frame;
     tx.before = txValue(f);
     $('txWhereEdit').textContent = f.page + ' · ' + f.section;
     $('txLabel').textContent = f.label;
@@ -2464,9 +2328,6 @@
     var v = txInput().value;
     if (f.type === 'line') v = v.replace(/\s*\n\s*/g, ' ');
     txShowEverywhere(f, v.trim() === '' ? f.default : v);
-    if (/_title$|_description$/.test(f.key) || f.key === 'site_name') {
-      var keep = f.value; f.value = v; tx.cards.forEach(function (c) { if (c.mock) c.mock(); }); f.value = keep;
-    }
     txMarkReset();
   }
   function txClose(saved) {
@@ -2501,22 +2362,178 @@
       txShowEverywhere(f, txValue(f));
       txClose(true);
       toast('Saved. It’s live on the website now.');
-      // Update the "changed" counts and the word lists.
+      // Update the "changed" counts on the page tabs.
       txRenderPages();
-      tx.cards.forEach(function (c) {
-        txFillList(c);
-        var n = c.fields.filter(function (x) { return x.value !== ''; }).length;
-        var head = c.el.querySelector('.tx-card-head');
-        var tag = head.querySelector('.n');
-        if (n && !tag) head.appendChild(tag = el('span', { class: 'n' }));
-        if (tag) { if (n) tag.textContent = n + ' changed'; else tag.remove(); }
-      });
     }).catch(function (err) { say($('txMsg'), err.message, false); })
       .then(function () { busy(btn, false); });
   });
   window.addEventListener('beforeunload', function (e) {
     if (!$('txSheet').hidden && txInput() && txInput().value !== tx.before) { e.preventDefault(); e.returnValue = ''; }
   });
+
+  // ---------- editors opened by tapping pictures and panels in the preview ----------
+  var edGroup = null;
+  function edOpen(title, where, body, hint, showSave) {
+    $('edWhere').textContent = where || '';
+    $('edTitle').textContent = title;
+    $('edHint').textContent = hint || '';
+    $('edHint').hidden = !hint;
+    $('edMsg').hidden = true;
+    $('edActions').hidden = !showSave;
+    $('edBody').textContent = '';
+    $('edBody').appendChild(body);
+    $('edSheet').hidden = false;
+  }
+  $$('#edSheet [data-close]').forEach(function (b) { b.addEventListener('click', function () { $('edSheet').hidden = true; edGroup = null; }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('edSheet').hidden) { $('edSheet').hidden = true; edGroup = null; } });
+
+  function edOpenSlot(key) {
+    var s = slotByKey(key);
+    if (!s) return;
+    var card = slotCard(s, { withWords: /^exp[123]$/.test(key) });
+    var word = card.querySelector('.slot-word input');
+    if (word) word.addEventListener('change', function () {
+      var b = {}; b[key + '_label'] = word.value;
+      call('PUT', '/api/admin/settings', b).then(function (ns) { settings = ns; toast('Saved'); txReloadFrame(); }).catch(function (err) { alert(err.message); });
+    });
+    edOpen(s.label, tx.page + ' · picture spot', card, s.where + (s.video ? ' Photos, or one short video.' : ''), false);
+  }
+
+  // Settings-backed panels: contact, socials, the two manual ticket cards,
+  // the header tagline. Each opens a small form that saves straight away.
+  var SET_GROUPS = {
+    contact: { title: 'Contact details', hint: 'Shown in the footer of every page.', fields: [
+      { k: 'contact_email', label: 'Email', type: 'email' },
+      { k: 'phone', label: 'Phone', type: 'tel' },
+      { k: 'address', label: 'Address', type: 'textarea', rows: 3 }
+    ] },
+    social: { title: 'Social media links', hint: 'Paste the link to each page. Leave a box empty to hide that icon.', fields: [
+      { k: 'instagram_url', label: 'Instagram' }, { k: 'facebook_url', label: 'Facebook' },
+      { k: 'tiktok_url', label: 'TikTok' }, { k: 'whatsapp_url', label: 'WhatsApp channel' },
+      { k: 'youtube_url', label: 'YouTube' }
+    ] },
+    ticket1: { title: 'Ticket card 1', hint: 'The card shows until the end of its date, then hides by itself. With no date or no link, the card is hidden.', fields: [
+      { k: 'ticket1_title', label: 'Event name' }, { k: 'ticket1_subtitle', label: 'Where' },
+      { k: 'ticket1_label', label: 'Button text' }, { k: 'ticket1_url', label: 'Ticket website', url: true },
+      { k: 'ticket1_date', label: 'Event date', type: 'date' }
+    ] },
+    ticket2: { title: 'Ticket card 2', hint: 'The card shows until the end of its date, then hides by itself. With no date or no link, the card is hidden.', fields: [
+      { k: 'ticket2_title', label: 'Event name' }, { k: 'ticket2_subtitle', label: 'Where' },
+      { k: 'ticket2_label', label: 'Button text' }, { k: 'ticket2_url', label: 'Ticket website', url: true },
+      { k: 'ticket2_date', label: 'Event date', type: 'date' }
+    ] },
+    hero: { title: 'Header tagline', hint: 'The line under the big title at the top of the home page.', fields: [
+      { k: 'hero_text', label: 'Tagline', type: 'textarea', rows: 3 }
+    ] }
+  };
+  function edOpenSet(key) {
+    var g = SET_GROUPS[key];
+    if (!g) return;
+    var wrap = el('div');
+    g.fields.forEach(function (fd) {
+      wrap.appendChild(el('label', { text: fd.label, for: 'ed_' + fd.k }));
+      var input;
+      if (fd.type === 'textarea') input = el('textarea', { id: 'ed_' + fd.k, rows: String(fd.rows || 3), maxlength: '2000' });
+      else input = el('input', { id: 'ed_' + fd.k, type: fd.type === 'date' ? 'date' : 'text', maxlength: '300' });
+      if (fd.url) input.setAttribute('inputmode', 'url');
+      input.value = settings[fd.k] || '';
+      wrap.appendChild(input);
+    });
+    edGroup = g;
+    edOpen(g.title, tx.page, wrap, g.hint, true);
+  }
+  $('edSave').addEventListener('click', function () {
+    if (!edGroup) return;
+    var body = {}, btn = $('edSave');
+    edGroup.fields.forEach(function (fd) { var i = $('ed_' + fd.k); if (i) body[fd.k] = i.value; });
+    busy(btn, true);
+    call('PUT', '/api/admin/settings', body).then(function (s) {
+      settings = s;
+      $('edSheet').hidden = true;
+      edGroup = null;
+      toast('Saved. The website is updated.');
+      txReloadFrame();
+      fillSiteExtra();
+    }).catch(function (err) { say($('edMsg'), err.message, false); })
+      .then(function () { busy(btn, false); });
+  });
+
+  // ---------- "Not shown on the page": SEO text and hidden settings ----------
+  var extraBuilt = false;
+  function buildSiteExtra() {
+    var box = $('siteExtra');
+    if (!box) return;
+    if (extraBuilt) { fillSiteExtra(); return; }
+    extraBuilt = true;
+    box.textContent = '';
+    // content.js fields whose section has no page (browser tab / sharing).
+    var meta = tx.fields.filter(function (f) {
+      return (tx.sections || []).some(function (s) { return s.page === f.page && s.section === f.section && !s.url; });
+    });
+    if (meta.length) {
+      box.appendChild(el('h3', { text: 'Search engines & sharing' }));
+      box.appendChild(el('p', { class: 'hint', text: 'The title and description Google and shared links show.' }));
+      meta.forEach(function (f) {
+        box.appendChild(el('label', { text: f.label, for: 'x_' + f.key }));
+        var input = f.type === 'text'
+          ? el('textarea', { id: 'x_' + f.key, rows: '3', maxlength: '2000' })
+          : el('input', { id: 'x_' + f.key, type: 'text', maxlength: '200' });
+        input.dataset.kind = 'content';
+        input.dataset.key = f.key;
+        box.appendChild(input);
+      });
+    }
+    box.appendChild(el('h3', { text: 'Site settings', style: 'margin-top:20px;' }));
+    box.appendChild(el('p', { class: 'hint', text: 'To show up on Google: open Google Search Console, add https://www.rnbdancehalllovers.co.zw/ as a "URL prefix" property, choose "HTML tag", paste the tag (or just its code) here, save, then press Verify in Google. After that, add the sitemap: sitemap.xml.' }));
+    [{ k: 'about_text', label: 'About us', type: 'textarea', rows: 4 }, { k: 'google_verification', label: 'Google verification code' }].forEach(function (fd) {
+      box.appendChild(el('label', { text: fd.label, for: 'x_' + fd.k }));
+      var input = fd.type === 'textarea'
+        ? el('textarea', { id: 'x_' + fd.k, rows: String(fd.rows), maxlength: '2000' })
+        : el('input', { id: 'x_' + fd.k, type: 'text', maxlength: '200', autocomplete: 'off' });
+      input.dataset.kind = 'settings';
+      input.dataset.key = fd.k;
+      box.appendChild(input);
+    });
+    box.appendChild(el('button', { class: 'btn btn-dark', type: 'button', text: 'Save', style: 'margin-top:8px;', onclick: saveSiteExtra }));
+    fillSiteExtra();
+  }
+  function fillSiteExtra() {
+    var box = $('siteExtra');
+    if (!box) return;
+    box.querySelectorAll('[data-kind]').forEach(function (input) {
+      if (document.activeElement === input) return;
+      if (input.dataset.kind === 'content') {
+        var f = txField(input.dataset.key);
+        input.value = f ? txValue(f) : '';
+      } else input.value = settings[input.dataset.key] || '';
+    });
+  }
+  function saveSiteExtra() {
+    var box = $('siteExtra');
+    var contentBody = {}, settingsBody = {}, btn = box.querySelector('.btn');
+    box.querySelectorAll('[data-kind="content"]').forEach(function (i) { contentBody[i.dataset.key] = i.value; });
+    box.querySelectorAll('[data-kind="settings"]').forEach(function (i) { settingsBody[i.dataset.key] = i.value; });
+    busy(btn, true);
+    var jobs = [];
+    if (Object.keys(contentBody).length) {
+      jobs.push(call('PUT', '/api/admin/content', contentBody).then(function () {
+        Object.keys(contentBody).forEach(function (k) {
+          var f = txField(k);
+          if (f) f.value = contentBody[k].trim() === f.default.trim() ? '' : contentBody[k];
+        });
+        txRenderPages();
+      }));
+    }
+    if (Object.keys(settingsBody).length) {
+      jobs.push(call('PUT', '/api/admin/settings', settingsBody).then(function (s) { settings = s; }));
+    }
+    Promise.all(jobs).then(function () {
+      toast('Saved.');
+      txReloadFrame();
+      fillSiteExtra();
+    }).catch(function (err) { toast(err.message); })
+      .then(function () { busy(btn, false); });
+  }
 
   // ---------- Contacts ----------
   var ctState = { list: [], filter: '' };
@@ -2840,7 +2857,7 @@
       shopState.products = r[0].products;
       shopState.settings = r[0].settings;
       shopState.orders = r[1].orders;
-      renderOrders(); renderProducts(); renderPaySettings(); renderShopStats(); shopBadge();
+      renderOrders(); renderProducts(); renderPaySettings(); renderShopStats(); renderStoreOverview(); shopBadge();
     }).catch(function (err) { toast(err.message); });
   }
   function renderShopStats() {
@@ -2868,7 +2885,7 @@
     badge.textContent = String(n);
   }
   // The badge on the tab: paid orders waiting to be sent.
-  function checkOrders() { get('/api/admin/shop/orders').then(function (r) { shopState.orders = r.orders; shopBadge(); updateOverviewTiles(); var fp = document.querySelector('[data-panel="finance"]'); if (fp && !fp.hidden) renderOrders(); }).catch(function () {}); }
+  function checkOrders() { get('/api/admin/shop/orders').then(function (r) { shopState.orders = r.orders; shopBadge(); updateOverviewTiles(); var fp = document.querySelector('[data-panel="finance"]'); if (fp && !fp.hidden) renderOrders(); var mp = document.querySelector('[data-evm-panel="merch"]'); if (mp && !mp.hidden) renderStoreOverview(); }).catch(function () {}); }
   setInterval(function () { if (!$('appView').hidden) checkOrders(); }, 60000);
 
   segment('orderSeg', function (v) { shopState.filter = v; renderOrders(); });
@@ -3035,6 +3052,78 @@
   }
   var itemSearch = $('itemSearch');
   if (itemSearch) itemSearch.addEventListener('input', function () { itemQuery = this.value; renderProducts(); });
+
+  // ---------- store overview (the v4 "Store overview" layout) ----------
+  // Sales summary, order pipeline, recent orders and activity — all worked
+  // out from the same shop orders/products the rest of this tab uses.
+  var SO_PAID = ['paid', 'sent', 'delivered'];
+  function renderStoreOverview() {
+    var orders = (shopState.orders || []).filter(function (o) { return o.kind !== 'ticket'; });
+    var paid = orders.filter(function (o) { return SO_PAID.indexOf(o.status) >= 0; });
+    var revenue = paid.reduce(function (s, o) { return s + (o.total_cents || 0); }, 0);
+    var set = function (id, v) { var e = $(id); if (e) e.textContent = v; };
+    set('soRevenue', dollars(revenue));
+    set('soOrders', String(paid.length));
+    set('soItemsSold', String((shopState.products || []).reduce(function (n, p) { return n + (p.sold_qty || 0); }, 0)));
+
+    // Monthly merch sales as simple bars (reuses the finance chart drawer).
+    var byMonth = {};
+    paid.forEach(function (o) {
+      var m = String(o.created_at || '').slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(m)) return;
+      var k = byMonth[m] = byMonth[m] || { month: m, kind: 'merch', cents: 0, orders: 0 };
+      k.cents += o.total_cents || 0; k.orders += 1;
+    });
+    var sparkRows = Object.keys(byMonth).sort().map(function (m) { return byMonth[m]; });
+    var spark = $('soSpark');
+    if (spark) spark.innerHTML = sparkRows.length ? finCashflowSvg(sparkRows) : '<p class="empty" style="padding:14px 0">No sales yet.</p>';
+
+    // Pipeline tiles: what still needs doing, in order.
+    var pipe = $('soPipe');
+    if (pipe) {
+      pipe.textContent = '';
+      [['To send', 'paid', true], ['On the way', 'sent', false], ['Delivered', 'delivered', false]].forEach(function (t) {
+        pipe.appendChild(el('div', { class: 'so-pipe-tile' + (t[2] ? ' hot' : '') }, [
+          el('span', { class: 'so-pipe-l', text: t[0] }),
+          el('b', { class: 'so-pipe-n', text: String(orders.filter(function (o) { return o.status === t[1]; }).length) })
+        ]));
+      });
+    }
+
+    // Recent orders table (merch only — tickets live on the Tickets tab).
+    var tb = $('soOrdersBody');
+    if (tb) {
+      tb.textContent = '';
+      var recent = orders.slice(0, 8);
+      if (!recent.length) tb.appendChild(el('tr', null, [el('td', { colspan: '4', class: 'muted', text: 'No orders yet.' })]));
+      recent.forEach(function (o) {
+        tb.appendChild(el('tr', null, [
+          el('td', null, [el('b', { text: o.ref }), el('br'), el('small', { class: 'muted', text: fmtDate(o.created_at) + ' ' + fmtTime(o.created_at) })]),
+          el('td', { text: o.name }),
+          el('td', { text: dollars(o.total_cents || 0) }),
+          el('td', null, [el('span', { class: 'o-status ' + o.status, text: ORDER_WORDS[o.status] || o.status })])
+        ]));
+      });
+    }
+
+    // Recent activity feed: the latest orders, newest first.
+    var act = $('soActivity');
+    if (act) {
+      act.textContent = '';
+      var feed = orders.slice(0, 6);
+      if (!feed.length) act.appendChild(el('p', { class: 'empty', text: 'Nothing yet — orders show up here as they come in.' }));
+      feed.forEach(function (o) {
+        var who = String(o.name || 'Customer').trim().split(/\s+/);
+        act.appendChild(el('div', { class: 'fd-act' }, [
+          el('span', { class: 'fd-av', text: (who[0] || 'C').charAt(0).toUpperCase() }),
+          el('span', null, [
+            el('b', { text: o.name || 'Customer' }),
+            el('small', { text: o.ref + ' · ' + dollars(o.total_cents || 0) + ' · ' + (ORDER_WORDS[o.status] || o.status) + ' · ' + fmtDate(o.created_at) + ' ' + fmtTime(o.created_at) })
+          ])
+        ]));
+      });
+    }
+  }
 
   // payments
   function renderPaySettings() {
@@ -3292,46 +3381,12 @@
 
   // ---------- database: real QR codes ----------
   // The QR codes are made with qrcode-generator (MIT, see js/qrcode.js).
-  var dbState = { tab: 'codes', loaded: false, open: null, data: { orders: [], tickets: [], codes: [], code_events: [], accounts: [] } };
+  var dbState = { tab: 'codes', loaded: false, open: null, visible: false, data: { tickets: [], codes: [], code_events: [] } };
   function loadDatabase() {
-    return Promise.all([
-      get('/api/admin/database'),
-      get('/api/admin/accounts').catch(function () { return { accounts: [] }; })
-    ]).then(function (res) {
-      var d = res[0]; d.accounts = res[1].accounts || [];
-      dbState.loaded = true; dbState.data = d; renderDatabase(); fillDbEvents();
+    return get('/api/admin/database').then(function (d) {
+      dbState.loaded = true; dbState.data = d; renderDatabase();
     }).catch(function (err) { toast(err.message); });
   }
-  function fillDbEvents() {
-    var sel = $('dbEventSel');
-    if (!sel) return;
-    var evs = dbState.data.code_events || [];
-    sel.textContent = '';
-    var gen = $('dbGen');
-    if (!evs.length) {
-      sel.appendChild(el('option', { text: 'No upcoming events' }));
-      if (gen) gen.disabled = true;
-      return;
-    }
-    if (gen) gen.disabled = false;
-    evs.forEach(function (e) {
-      sel.appendChild(el('option', { value: String(e.id), text: e.title + ' — ' + fmtDate(e.starts_at) + ' (' + e.available + ' codes left)' }));
-    });
-  }
-  $('dbGen').addEventListener('click', function () {
-    var sel = $('dbEventSel'), msg = $('dbGenMsg');
-    var id = sel && sel.value;
-    if (!id) { if (msg) msg.textContent = 'Pick an event first.'; return; }
-    var btn = this;
-    busy(btn, true, 'Printing…');
-    if (msg) msg.textContent = '';
-    var n = Math.min(Math.max(parseInt(($('dbGenCount') || {}).value, 10) || 20, 1), 100);
-    call('POST', '/api/admin/tickets/events/' + id + '/generate', { count: n }).then(function (r) {
-      busy(btn, false);
-      toast(plural(r.added, 'ticket code') + ' printed');
-      loadDatabase(); loadTickets();
-    }).catch(function (err) { busy(btn, false); if (msg) msg.textContent = err.message; });
-  });
   function qrCell(text) {
     var svg = makeQr(text, 3, 4);
     var box = el('div', { class: 'db-qrcell' });
@@ -3394,31 +3449,11 @@
   function renderDatabase() {
     var d = dbState.data || {};
     var tab = dbState.tab;
-    var genCard = $('dbGenCard');
-    if (genCard) genCard.hidden = tab !== 'codes';
     var head = $('dbHead'), body = $('dbBody');
     head.textContent = ''; body.textContent = '';
     var note = $('dbNote'), empty = $('dbEmpty'), emptyText = $('dbEmptyText');
     var rows = [];
-    if (tab === 'accounts') {
-      head.appendChild(el('tr', null, ['Name', 'Email', 'Phone', 'City', 'Joined', 'Orders', 'Spent', 'Last login', 'Last order', ''].map(function (h) { return el('th', { text: h }); })));
-      (d.accounts || []).forEach(function (a) {
-        rows.push(dbRow([
-          el('td', { text: a.name || '—' }),
-          el('td', null, [el('a', { href: 'mailto:' + a.email, text: a.email })]),
-          el('td', { text: a.phone || '—' }),
-          el('td', { text: a.city || a.address ? [a.city, a.address].filter(Boolean).join(' · ') : '—' }),
-          el('td', { text: fmtDate(a.created_at) }),
-          el('td', { text: String(a.orders || 0) }),
-          el('td', { text: dollars(a.spent_cents || 0) }),
-          el('td', { text: a.last_login_at ? fmtDate(a.last_login_at) : '—' }),
-          el('td', { text: a.last_order_at ? fmtDate(a.last_order_at) : '—' }),
-          el('td', { text: '' })
-        ]));
-      });
-      note.textContent = 'People who created an account on the website — the details they gave us for orders and support. ' + plural((d.accounts || []).length, 'account') + '.';
-      emptyText.textContent = 'No accounts yet. They appear here when someone signs up on the website.';
-    } else if (tab === 'codes') {
+    if (tab === 'codes') {
       head.appendChild(el('tr', null, ['Code', 'QR', 'Event', 'Buyer', 'Status', ''].map(function (h) { return el('th', { text: h }); })));
       var words = d.ticket_words || {};
       (d.codes || []).forEach(function (t) {
@@ -3435,44 +3470,34 @@
         if (dbState.open === key) rows.push(dbDetail(r, 6));
       });
       note.textContent = 'Every on-site ticket code. The QR is what the buyer shows at the door. ' + plural((d.codes || []).length, 'code') + ' so far.';
-      emptyText.textContent = 'No ticket codes yet. Print some with the button above.';
+      emptyText.textContent = 'No ticket codes yet. Set a price and print some above.';
     } else {
-      var isEvents = tab === 'events';
-      head.appendChild(el('tr', null, [isEvents ? 'Event' : 'Order', 'QR', isEvents ? 'Ticket link' : 'Total · status', 'When', ''].map(function (h) { return el('th', { text: h }); })));
-      var list = isEvents ? (d.tickets || []) : (d.orders || []);
+      head.appendChild(el('tr', null, ['Event', 'QR', 'Ticket link', 'When', ''].map(function (h) { return el('th', { text: h }); })));
+      var list = d.tickets || [];
       list.forEach(function (r) {
-        var url, code, title, sub, when;
-        if (isEvents) {
-          url = r.ticket_url || (r.megaticket_slug ? 'https://megaticket.co.zw/' + r.megaticket_slug : '');
-          code = 'EVT-' + r.id; title = r.title; sub = ''; when = fmtDate(r.starts_at);
-        } else {
-          url = location.origin + '/shop?order=' + encodeURIComponent(r.ref);
-          code = r.ref; title = r.ref + ' · ' + r.name;
-          sub = dollars(r.total_cents || 0) + ' · ' + (ORDER_WORDS[r.status] || r.status); when = fmtDate(r.created_at);
-        }
+        var url = r.ticket_url || (r.megaticket_slug ? 'https://megaticket.co.zw/' + r.megaticket_slug : '');
         if (!url) return;
-        var key = (isEvents ? 'ev:' : 'order:') + code;
-        var pv = { title: title, sub: isEvents ? url : (r.name + ' · ' + sub), code: code, url: url };
+        var code = 'EVT-' + r.id;
+        var key = 'ev:' + code;
+        var pv = { title: r.title, sub: url, code: code, url: url };
         rows.push(dbRow([
-          el('td', null, [el('b', { text: title }), isEvents ? el('br') : null, isEvents ? null : el('small', { class: 'muted', text: r.name })].filter(Boolean)),
+          el('td', null, [el('b', { text: r.title }), el('br')]),
           el('td', null, [qrCell(url)]),
-          el('td', { text: isEvents ? url : sub }),
-          el('td', { text: when }),
+          el('td', { text: url }),
+          el('td', { text: fmtDate(r.starts_at) }),
           el('td', null, [dbPreviewBtn(key, pv, 5)])
         ]));
         if (dbState.open === key) rows.push(dbDetail(pv, 5));
       });
-      note.textContent = isEvents
-        ? 'Every event with a ticket link gets a QR code that opens the ticket page. ' + plural(rows.length, 'event') + '.'
-        : 'Every merch order gets a QR code that opens its order page. ' + plural(rows.length, 'order') + ' so far.';
-      emptyText.textContent = isEvents
-        ? 'No events have a ticket link yet. Add a ticket link to an event, then come back.'
-        : 'No merch orders yet. Codes appear here the moment someone orders.';
+      note.textContent = 'Every event with a ticket link gets a QR code that opens the ticket page. ' + plural(rows.length, 'event') + '.';
+      emptyText.textContent = 'No events have a ticket link yet. Add a ticket link to an event, then come back.';
     }
     rows.forEach(function (r) { body.appendChild(r); });
-    empty.hidden = rows.length > 0;
-    var wrap = body.closest('.ct-table-wrap');
-    if (wrap) wrap.hidden = rows.length === 0;
+    if (dbState.visible) {
+      empty.hidden = rows.length > 0;
+      var wrap = body.closest('.ct-table-wrap');
+      if (wrap) wrap.hidden = rows.length === 0;
+    }
   }
   function downloadSvg(svg, name) {
     var url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
@@ -3492,14 +3517,13 @@
     } catch (err) { return ''; }
   }
   $('dbRefresh').addEventListener('click', function () { loadDatabase().then(function () { toast('Codes rebuilt'); }); });
-  segment('dbSeg', function (v) { dbState.tab = v; dbState.open = null; if (dbState.loaded) renderDatabase(); });
   // ---------- tickets (sold on this site) ----------
   var tkState = { data: null, filter: '', open: {} };
   var TK_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
   function loadTickets() {
     return get('/api/admin/tickets').then(function (d) {
       tkState.data = d;
-      renderTicketStats(); renderTicketEvents(); renderTicketList();
+      renderTicketStats(); renderTicketEvents(); renderTicketView();
     }).catch(function (err) { toast(err.message); });
   }
   function renderTicketStats() {
@@ -3576,7 +3600,25 @@
       return img;
     } catch (e) { return el('code', { class: 'tk-code-text', text: code }); }
   }
-  segment('tkSeg', function (v) { tkState.filter = v; renderTicketList(); });
+  // The ticket-code tags: statuses filter the list; "Codes & links" and
+  // "Ticket links" swap it for the printable QR tables (one card, one table).
+  function renderTicketView() {
+    var f = tkState.filter;
+    var dbTab = f === 'codes' ? 'codes' : (f === 'links' ? 'events' : null);
+    dbState.visible = !!dbTab;
+    $('tkList').hidden = !!dbTab;
+    $('tkDbWrap').hidden = !dbTab;
+    $('dbNote').hidden = !dbTab;
+    $('dbEmpty').hidden = !dbTab;
+    $('dbRefresh').hidden = !dbTab;
+    if (dbTab) {
+      if (dbState.tab !== dbTab) { dbState.tab = dbTab; dbState.open = null; }
+      if (dbState.loaded) renderDatabase(); else loadDatabase();
+    } else {
+      renderTicketList();
+    }
+  }
+  segment('tkSeg', function (v) { tkState.filter = v; renderTicketView(); });
   function renderTicketList() {
     var d = tkState.data, box = $('tkList');
     box.textContent = '';
