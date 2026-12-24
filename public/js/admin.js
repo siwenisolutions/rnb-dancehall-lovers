@@ -144,11 +144,6 @@
   function fmtLong(iso) {
     return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso)) + ' · ' + fmtTime(iso);
   }
-  // ISO -> "YYYY-MM-DDTHH:MM" in Zimbabwe time for the date picker.
-  function toLocalInput(iso) {
-    var p = parts(iso);
-    return p.year + '-' + p.month + '-' + p.day + 'T' + p.hour + ':' + p.minute;
-  }
   function media(id, thumb) { return '/media/' + id + (thumb ? '?size=thumb' : ''); }
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
   function catLabel(c) { return c === 'experience' ? 'Experience' : c === 'event' ? 'Event' : 'Highlight'; }
@@ -304,7 +299,7 @@
 
   // ---------- tabs ----------
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', events: 'Events & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
+  var PAGE_TITLES = { overview: 'Overview', events: 'Events, tickets & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
 
   // Events & merch share one section: two sub-tabs, each lazy-loaded. The
   // tickets and codes blocks live at the bottom of the Events tab.
@@ -313,6 +308,7 @@
     $$('[data-evm-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.evmTab === v ? 'true' : 'false'); });
     $$('[data-evm-panel]').forEach(function (p) { p.hidden = p.dataset.evmPanel !== v; });
     if (v === 'merch' && !evmLoaded.merch) { evmLoaded.merch = true; loadShop(); }
+    if (v !== 'merch' && !evmLoaded.extra) loadEventExtras();
   }
   $$('[data-evm-tab]').forEach(function (b) { b.addEventListener('click', function () { setEvmTab(b.dataset.evmTab); }); });
   function loadEventExtras() {
@@ -320,15 +316,16 @@
     evmLoaded.extra = true;
     loadTickets(); loadDatabase();
   }
-  function goTo(name) {
+  function goTo(name, evm) {
     closeMenu();
-    if (name === 'tickets' || name === 'database' || name === 'shop') name = name === 'shop' ? 'finance' : 'events';
+    if (name === 'tickets' || name === 'database') { name = 'events'; evm = evm || 'tickets'; }
+    else if (name === 'shop') name = 'finance';
     var title = PAGE_TITLES[name] || name;
     var pt = $('pageTitle'), pc = $('pageCrumb');
     if (pt) pt.textContent = title;
     if (pc) pc.textContent = title;
     if (name === 'details' && !loadedText) { loadedText = true; loadText(); }
-    if (name === 'events') { loadMegaticket(); loadEventExtras(); }
+    if (name === 'events') { loadMegaticket(); loadEventExtras(); setEvmTab(evm || 'events'); }
     if (name === 'finance') { loadFinance(); loadShop(); }
     if (name === 'contacts') loadContacts();
     if (name === 'legal') loadLegal();
@@ -340,10 +337,10 @@
     window.scrollTo(0, 0);
   }
   $$('[data-tab]').forEach(function (t) { t.addEventListener('click', function () { goTo(t.dataset.tab); }); });
-  $$('[data-goto]').forEach(function (b) { b.addEventListener('click', function () { goTo(b.dataset.goto); }); });
+  $$('[data-goto]').forEach(function (b) { b.addEventListener('click', function () { goTo(b.dataset.goto, b.dataset.evm); }); });
   $$('[data-action="new-event"]').forEach(function (b) { b.addEventListener('click', function () { openEventForm(null); }); });
   $$('[data-action="upload-photos"]').forEach(function (b) {
-    b.addEventListener('click', function () { goTo('photos'); setTimeout(function () { $('upTarget').focus(); }, 100); });
+    b.addEventListener('click', function () { goTo('photos'); setTimeout(function () { $('photoFiles').click(); }, 100); });
   });
   $('refreshBtn').addEventListener('click', function () { loadAll().then(function () { toast('Up to date'); }); });
 
@@ -402,7 +399,7 @@
       renderEventGrid();
       fillSettings();
       renderSlots();
-      fillTargets();
+      updatePhotoTargetHint();
     }).catch(function (err) { toast(err.message); });
   }
 
@@ -790,12 +787,31 @@
     if (evPosterUrl && evPosterUrl.indexOf('blob:') === 0) URL.revokeObjectURL(evPosterUrl);
     evPosterUrl = u || '';
   }
+  // The form asks for a date and two times; the server wants full
+  // "YYYY-MM-DDTHH:MM" values. An end time earlier than the start counts as
+  // the next day (events that run past midnight).
+  function evTimes() {
+    var d = $('evDate').value, s = $('evStart').value, e = $('evEnd').value;
+    if (!d || !s) return { starts: '', ends: '' };
+    var starts = d + 'T' + s;
+    var ends = '';
+    if (e) {
+      var endDate = d;
+      if (e <= s) {
+        var dt = new Date(d + 'T' + s + ':00');
+        dt.setDate(dt.getDate() + 1);
+        endDate = dt.getFullYear() + '-' + pad(dt.getMonth() + 1) + '-' + pad(dt.getDate());
+      }
+      ends = endDate + 'T' + e;
+    }
+    return { starts: starts, ends: ends };
+  }
   function updateEvPreview() {
     var box = $('evPreview');
     if (!box) return;
     box.textContent = '';
     var title = $('evTitle').value.trim() || 'Event name';
-    var start = $('evStart').value;
+    var start = evTimes().starts;
     var venue = $('evVenue').value.trim();
     var ticket = $('evTicket').value.trim();
     box.appendChild(siteEventCard({
@@ -807,7 +823,7 @@
       primary: el('span', { class: 'mcard-btn', text: 'See details' })
     }));
   }
-  ['evTitle', 'evStart', 'evEnd', 'evVenue', 'evTicket', 'evTables', 'evDesc'].forEach(function (id) {
+  ['evTitle', 'evDate', 'evStart', 'evEnd', 'evVenue', 'evTicket', 'evTables', 'evDesc'].forEach(function (id) {
     $(id).addEventListener('input', updateEvPreview);
     $(id).addEventListener('change', updateEvPreview);
   });
@@ -882,8 +898,10 @@
       $('evSubmit').textContent = 'Save changes';
       $('evCancel').hidden = false;
       $('evTitle').value = ev.title;
-      $('evStart').value = toLocalInput(ev.starts_at);
-      $('evEnd').value = ev.ends_at ? toLocalInput(ev.ends_at) : '';
+      var sp = parts(ev.starts_at), ep = ev.ends_at ? parts(ev.ends_at) : null;
+      $('evDate').value = sp.year + '-' + sp.month + '-' + sp.day;
+      $('evStart').value = sp.hour + ':' + sp.minute;
+      $('evEnd').value = ep ? ep.hour + ':' + ep.minute : '';
       $('evVenue').value = ev.venue;
       $('evTicket').value = ev.ticket_url;
       $('evTables').value = ev.tables_url || '';
@@ -919,8 +937,9 @@
     e.preventDefault();
     var btn = $('evSubmit');
     var id = $('evId').value;
+    var times = evTimes();
     var body = {
-      title: $('evTitle').value, starts_at: $('evStart').value, ends_at: $('evEnd').value, venue: $('evVenue').value,
+      title: $('evTitle').value, starts_at: times.starts, ends_at: times.ends, venue: $('evVenue').value,
       ticket_url: $('evTicket').value, tables_url: $('evTables').value, description: $('evDesc').value
     };
     var flyerFiles = { tickets: $('evFlyerTickets').files[0], tables: $('evFlyerTables').files[0] };
@@ -1231,7 +1250,6 @@
     return get('/api/admin/slots').then(function (d) {
       slotData = d;
       renderSlots();
-      fillTargets();
     }).catch(function (err) { toast(err.message); });
   }
   function slotByKey(key) { return slotData.slots.filter(function (s) { return s.key === key; })[0]; }
@@ -1317,40 +1335,27 @@
     });
   }
 
-  // ---------- photos page: upload to a spot or an event ----------
-  function fillTargets() {
-    var sel = $('upTarget');
-    var current = sel.value;
-    sel.textContent = '';
-    var g1 = el('optgroup', { label: 'Website pictures' });
-    slotData.slots.forEach(function (s) {
-      var left = slotData.max - s.items.length;
-      g1.appendChild(el('option', { value: 'slot:' + s.key, text: s.label + (left <= 0 ? ' (full)' : ' (' + left + ' left)') }));
-    });
-    sel.appendChild(g1);
-    if (events.length) {
-      var g2 = el('optgroup', { label: 'An event' });
-      events.forEach(function (ev) { g2.appendChild(el('option', { value: 'event:' + ev.id, text: ev.title + ' (' + fmtDate(ev.starts_at) + ')' })); });
-      sel.appendChild(g2);
-    }
-    if (current && sel.querySelector('option[value="' + current + '"]')) sel.value = current;
-    updateTargetHint();
+  // ---------- photos page: uploads go to the next event by themselves ----------
+  // There is no "where should they go" picker any more: the website already
+  // knows how to place an event's photos (event page, gallery and the picture
+  // spots under the header), so uploads land on the next upcoming event — or
+  // the most recent one when nothing is coming up.
+  function photoTargetEvent() {
+    var up = events.filter(function (e) { return e.up; });
+    if (up.length) return up[0];
+    // No upcoming events: the albums list still knows every event (past ones
+    // included), most recent first, so photos can still find a home.
+    if (photoAlbums.length) return photoAlbums[0];
+    return null;
   }
-  function updateTargetHint() {
-    var v = $('upTarget').value || '';
-    var hint = $('upTargetHint');
-    var input = $('photoFiles');
-    if (v.indexOf('slot:') === 0) {
-      var s = slotByKey(v.slice(5));
-      var left = slotData.max - s.items.length;
-      hint.textContent = s.where + '. ' + (left <= 0 ? 'This spot is full: replace or delete a photo below first.' : 'Room for ' + plural(left, 'more photo') + '.') + (s.video ? ' You can also add one short video (MP4).' : '');
-      input.accept = s.video ? VIDEO_TYPES : 'image/*';
-    } else if (v.indexOf('event:') === 0) {
-      hint.textContent = 'Photos show on the event page and in the gallery. The first 5 also play on its card under Recent events.';
-      input.accept = 'image/*';
-    }
+  function updatePhotoTargetHint() {
+    var h = $('upTargetHint');
+    if (!h) return;
+    var ev = photoTargetEvent();
+    h.textContent = ev
+      ? 'These photos are added to ' + ev.title + ' (' + fmtDate(ev.starts_at) + '). The website places them for you.'
+      : 'Add an event first — its photos appear on the website by themselves.';
   }
-  $('upTarget').addEventListener('change', updateTargetHint);
 
   // ---------- photos page: all photos ----------
   // Event albums and mass photos (everything not tied to an event or product)
@@ -1374,21 +1379,27 @@
     grid.textContent = '';
     var shown = photoAlbums.filter(function (a) { return photoMatch(a.title); });
     if (!shown.length) {
-      grid.appendChild(el('p', { class: 'empty', text: photoAlbums.length ? 'No albums match that search.' : 'No event photos yet. Upload photos to an event and its album appears here.' }));
+      grid.appendChild(el('p', { class: 'empty', text: photoAlbums.length ? 'No albums match that search.' : 'No events yet. Add an event and its photo grid appears here.' }));
     }
     shown.forEach(function (a) { grid.appendChild(albumSection(a)); });
     renderMassGrid();
   }
 
-  // v4 layout: each album is a titled section with a grid of photo tiles.
+  // v4 layout: each event is a titled section with a grid of photo tiles —
+  // the first picture is big. Events with no photos yet show grey "Photo"
+  // placeholders, like the mockup, so it's clear where uploads will land.
   function albumSection(a) {
-    var ids = (a.thumb_ids && a.thumb_ids.length ? a.thumb_ids : (a.cover_media_id ? [a.cover_media_id] : [])).slice(0, 8);
+    var ids = (a.thumb_ids && a.thumb_ids.length ? a.thumb_ids : (a.cover_media_id ? [a.cover_media_id] : [])).slice(0, 14);
     var tiles = el('div', { class: 'alb-grid' });
-    ids.forEach(function (id) {
-      tiles.appendChild(el('span', { class: 'alb-tile', style: "background-image:url('" + media(id, true) + "')" }));
-    });
-    var extra = (a.photo_count || 0) - ids.length;
-    if (extra > 0) tiles.appendChild(el('span', { class: 'alb-tile alb-more', text: '+' + extra }));
+    if (!ids.length) {
+      for (var i = 0; i < 13; i++) tiles.appendChild(el('span', { class: 'alb-tile alb-ph', text: 'Photo' }));
+    } else {
+      ids.forEach(function (id) {
+        tiles.appendChild(el('span', { class: 'alb-tile', style: "background-image:url('" + media(id, true) + "')" }));
+      });
+      var extra = (a.photo_count || 0) - ids.length;
+      if (extra > 0) tiles.appendChild(el('span', { class: 'alb-tile alb-more', text: '+' + extra }));
+    }
     tiles.addEventListener('click', function () { openEventPhotos(a); });
     return el('div', { class: 'alb-sec' }, [
       el('div', { class: 'alb-sec-head' }, [
@@ -1604,27 +1615,20 @@
   $('photoForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var files = $('photoFiles').files;
-    var target = $('upTarget').value || '';
     var btn = $('photoSubmit');
     if (!files.length) { say($('photoMsg'), 'Choose photos first.', false); return; }
+    var target = photoTargetEvent();
+    if (!target) { say($('photoMsg'), 'Add an event first — its photos appear on the website by themselves.', false); return; }
     var done = function (n) {
-      say($('photoMsg'), plural(n, 'photo') + ' added.', true);
+      say($('photoMsg'), plural(n, 'photo') + ' added to ' + target.title + '.', true);
       $('photoFiles').value = '';
       $('photoFilesName').textContent = "Phone photos are fine, they're shrunk automatically";
       updatePhotoPreview();
       loadAll();
       loadAlbums();
     };
-    if (target.indexOf('event:') === 0) {
-      uploadInBatches(files, { category: 'event', event_id: target.slice(6) }, btn).then(done)
-        .catch(function (err) { say($('photoMsg'), err.message, false); });
-      return;
-    }
-    var fd = new FormData();
-    Array.prototype.forEach.call(files, function (f) { fd.append('files', f); });
-    busy(btn, true, 'Uploading…');
-    call('POST', '/api/admin/slots/' + target.slice(5), fd).then(function (r) { busy(btn, false); done(r.ids.length); })
-      .catch(function (err) { busy(btn, false); say($('photoMsg'), err.message, false); });
+    uploadInBatches(files, { category: 'event', event_id: target.id }, btn).then(done)
+      .catch(function (err) { say($('photoMsg'), err.message, false); });
   });
 
   // ---------- storage gauge ----------
@@ -1743,7 +1747,7 @@
     var r = parsePost(text);
     var found = [], missing = [];
     if (r.title) { $('evTitle').value = r.title; found.push('name'); } else missing.push('event name');
-    if (r.date) { $('evStart').value = r.date + 'T' + (r.time || '20:00'); found.push('date'); if (!r.time) missing.push('start time (we put 8pm)'); else found.push('time'); }
+    if (r.date) { $('evDate').value = r.date; $('evStart').value = r.time || '20:00'; found.push('date'); if (!r.time) missing.push('start time (we put 8pm)'); else found.push('time'); }
     else missing.push('date');
     if (r.venue) { $('evVenue').value = r.venue; found.push('venue'); } else missing.push('venue');
     if (r.ticket) { $('evTicket').value = r.ticket; found.push('ticket link'); }

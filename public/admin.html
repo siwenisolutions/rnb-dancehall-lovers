@@ -273,7 +273,7 @@
     <section data-panel="events" hidden>
       <div class="page-head row">
         <div>
-          <h1>Events &amp; merch</h1>
+          <h1>Events, tickets &amp; merch</h1>
           <p class="muted">Upcoming events show on the home page. After the date they move to "Recent events" for 30 days, then to the Event history page. Nothing is deleted. Merch items you add here go on sale in the shop.</p>
         </div>
         <button class="btn btn-light" type="button" data-action="drive">
@@ -281,8 +281,9 @@
         </button>
       </div>
 
-      <div class="sales-tabs evm-tabs" id="evmTabs" role="tablist" aria-label="Events and merch">
+      <div class="sales-tabs evm-tabs" id="evmTabs" role="tablist" aria-label="Events, tickets and merch">
         <button type="button" role="tab" data-evm-tab="events" aria-selected="true">Events</button>
+        <button type="button" role="tab" data-evm-tab="tickets" aria-selected="false">Tickets</button>
         <button type="button" role="tab" data-evm-tab="merch" aria-selected="false">Merch</button>
       </div>
 
@@ -314,38 +315,38 @@
           <div class="flyer-drops">
             <label class="flyer-drop flyer-drop-main" for="evPoster" data-drop="poster">
               <span class="poster-preview" id="posterPreview"></span>
-              <span class="flyer-drop-tag"><b>Main flyer</b><small id="evPosterName">Drop a photo here or click to choose</small></span>
+              <b>Main flyer</b>
+              <small id="evPosterName">Drop a photo here or click to choose</small>
               <input type="file" id="evPoster" accept="image/*">
             </label>
-            <div class="flyer-drop-row">
-              <label class="flyer-drop" for="evFlyerTickets" data-flyer="tickets" data-drop="tickets">
-                <span class="poster-preview"></span>
-                <b>Tickets flyer</b>
-                <small>Choose</small>
-                <input type="file" id="evFlyerTickets" accept="image/*">
-                <button type="button" class="flyer-x" hidden aria-label="Remove the tickets flyer">×</button>
-              </label>
-              <label class="flyer-drop" for="evFlyerTables" data-flyer="tables" data-drop="tables">
-                <span class="poster-preview"></span>
-                <b>Tables flyer</b>
-                <small>Choose</small>
-                <input type="file" id="evFlyerTables" accept="image/*">
-                <button type="button" class="flyer-x" hidden aria-label="Remove the tables flyer">×</button>
-              </label>
-            </div>
+            <label class="flyer-drop" for="evFlyerTickets" data-flyer="tickets" data-drop="tickets">
+              <span class="poster-preview"></span>
+              <b>Tickets flyer</b>
+              <small>Choose</small>
+              <input type="file" id="evFlyerTickets" accept="image/*">
+              <button type="button" class="flyer-x" hidden aria-label="Remove the tickets flyer">×</button>
+            </label>
+            <label class="flyer-drop" for="evFlyerTables" data-flyer="tables" data-drop="tables">
+              <span class="poster-preview"></span>
+              <b>Tables flyer</b>
+              <small>Choose</small>
+              <input type="file" id="evFlyerTables" accept="image/*">
+              <button type="button" class="flyer-x" hidden aria-label="Remove the tables flyer">×</button>
+            </label>
           </div>
           <span id="evPosterHint" hidden></span>
           <label for="evTitle">Event name</label>
           <input type="text" id="evTitle" maxlength="200" required placeholder="e.g. Old Is The New Vibe">
-          <label for="evStart">Date and start time</label>
-          <input type="datetime-local" id="evStart" required>
-          <label for="evEnd">End time <small>(optional)</small></label>
-          <input type="datetime-local" id="evEnd">
-          <p class="hint">The event comes off the website as soon as it ends. Leave this empty and it comes off 6 hours after it starts.</p>
-          <label for="evVenue">Venue</label>
-          <input type="text" id="evVenue" maxlength="200" placeholder="e.g. Bakerloo Bar, Harare">
-          <label for="evTicket">Where to buy tickets <small>(optional)</small></label>
-          <input type="text" id="evTicket" inputmode="url" autocomplete="off" placeholder="Paste the ticket page here">
+          <div class="form-row form-row-3">
+            <div><label for="evDate">Date</label><input type="date" id="evDate" required></div>
+            <div><label for="evStart">Start time</label><input type="time" id="evStart" required></div>
+            <div><label for="evEnd">End time <small>(optional)</small></label><input type="time" id="evEnd"></div>
+          </div>
+          <p class="hint">The event comes off the website as soon as it ends. Leave the end time empty and it comes off 6 hours after it starts. An end time earlier than the start counts as the next day.</p>
+          <div class="form-row">
+            <div><label for="evVenue">Venue</label><input type="text" id="evVenue" maxlength="200" placeholder="e.g. Bakerloo Bar, Harare"></div>
+            <div><label for="evTicket">Where to buy tickets <small>(optional)</small></label><input type="text" id="evTicket" inputmode="url" autocomplete="off" placeholder="Paste the ticket page here"></div>
+          </div>
           <p class="hint">Open your event on Megaticket (or any ticket site), copy the address from the top of your browser and paste it here. A "Get Tickets" button will appear on the event.</p>
           <label for="evTables">Where to book tables <small>(optional)</small></label>
           <input type="text" id="evTables" inputmode="url" autocomplete="off" placeholder="Paste the table booking page here">
@@ -385,8 +386,11 @@
           <div class="event-grid" id="eventGrid"></div>
         </div>
 
+      </div>
+
+      <div data-evm-panel="tickets" hidden>
       <!-- Tickets moved here from the old Sales section -->
-      <div class="evm-extra" id="evTickets">
+      <div class="evm-extra" id="evTickets" style="border-top:0; padding-top:0; margin-top:0;">
         <div class="page-head">
           <h2>Tickets</h2>
           <p class="muted">Tickets you sell on this website. Each one is a code with a QR code — print them, sell them at the door or online, and scan a code here to check it.</p>
@@ -529,31 +533,29 @@
     <section data-panel="photos" hidden>
       <div class="page-head">
         <h1>Photos</h1>
-        <p class="muted">Add photos to one of your events, or to a picture spot on your website. Each event's photos are kept together as an album you can open, edit, download or send on. The website's picture spots are managed on the Website details page.</p>
+        <p class="muted">Drop in photos and they are added to your next event automatically — the website places them on the event page, in the gallery and in the picture spots under the header. Each event's photos are kept together as an album you can open, edit, download or send on.</p>
       </div>
       <div class="lib-layout">
-        <div class="col-left">
-          <form class="card lib-form" id="photoForm">
-            <h3>Add photos</h3>
-            <label for="upTarget">Where should they go?</label>
-            <select id="upTarget"></select>
-            <p class="hint" id="upTargetHint"></p>
-            <label class="drop lib-drop" for="photoFiles">
-              <svg viewBox="0 0 24 24"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12M7 9l5-5 5 5"/></svg>
-              <b>Drop photos here or choose files</b>
-              <small id="photoFilesName">Phone photos are fine, they're shrunk automatically</small>
-              <input type="file" id="photoFiles" accept="image/*" multiple>
-            </label>
-            <button class="btn btn-dark btn-block" type="submit" id="photoSubmit">Add photos</button>
-            <div class="msg" id="photoMsg" hidden></div>
-          </form>
-          <div class="card storage-card" data-storage></div>
-        </div>
+        <form class="card lib-form" id="photoForm">
+          <h3>Add photos</h3>
+          <p class="hint" id="upTargetHint" style="margin-top:0"></p>
+          <label class="drop lib-drop" for="photoFiles">
+            <svg viewBox="0 0 24 24"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12M7 9l5-5 5 5"/></svg>
+            <b>Drop photos here or choose files</b>
+            <small id="photoFilesName">Phone photos are fine, they're shrunk automatically</small>
+            <input type="file" id="photoFiles" accept="image/*" multiple>
+          </label>
+          <button class="btn btn-dark btn-block" type="submit" id="photoSubmit">Add photos</button>
+          <div class="msg" id="photoMsg" hidden></div>
+        </form>
 
-        <div class="card lib-side">
-          <div class="lib-side-head"><strong>Preview</strong><button class="btn btn-light btn-sm" type="button" id="photoPickBtn">Choose photos</button></div>
-          <div class="lib-thumb-grid" id="photoPreview"><p class="empty">No photos chosen yet</p></div>
-          <p class="lib-preview-cap">Thumbnails of the photos you picked</p>
+        <div class="col-side">
+          <div class="card lib-side">
+            <div class="lib-side-head"><strong>Preview</strong><button class="btn btn-light btn-sm" type="button" id="photoPickBtn">Choose photos</button></div>
+            <div class="lib-thumb-grid" id="photoPreview"><p class="empty">No photos chosen yet</p></div>
+            <p class="lib-preview-cap">Thumbnails of the photos you picked</p>
+          </div>
+          <div class="card storage-card" data-storage></div>
         </div>
       </div>
 
@@ -561,7 +563,7 @@
         <div class="card-row wrap">
           <div>
             <h3>All photos</h3>
-            <p class="hint" style="margin-top:4px;">Event albums group each event's photos. Mass photos are everything else — website picture spots and bulk uploads.</p>
+            <p class="hint" style="margin-top:4px;">Each event has its own album — drop photos in above and they fill the grid under the event's name. Mass photos are everything else — website picture spots and bulk uploads.</p>
           </div>
           <div class="btn-row" style="margin-top:0;">
             <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="photoSearch" placeholder="Search photos" aria-label="Search photos"></label>
@@ -817,8 +819,8 @@
           </div>
           <div class="fd-qk">
             <a href="#finOrdersCard"><b>▤</b>Orders</a>
-            <button type="button" data-goto="events"><b>▦</b>Tickets</button>
-            <button type="button" data-goto="events"><b>▧</b>Codes</button>
+            <button type="button" data-goto="events" data-evm="tickets"><b>▦</b>Tickets</button>
+            <button type="button" data-goto="events" data-evm="tickets"><b>▧</b>Codes</button>
             <button type="button" id="finQuickRefresh"><b>↻</b>Refresh</button>
           </div>
           <div class="fd-bx">
@@ -863,10 +865,6 @@
             <div class="fd-sp"><h3>Recent orders</h3><a class="fd-link" href="#finOrdersCard">Manage orders ↓</a></div>
             <div class="fd-scroll"><table class="fd-tbl"><thead><tr><th>Order</th><th>What</th><th>Amount</th><th>Status</th></tr></thead><tbody id="finRecent"></tbody></table></div>
           </div>
-          <div class="fd-bx">
-            <div class="fd-sp"><h3>All payments</h3><span class="fd-m">Newest first</span></div>
-            <div class="fd-scroll"><table class="fd-tbl"><thead><tr><th>Order</th><th>What</th><th>Name</th><th>Via</th><th>Amount</th><th>When</th></tr></thead><tbody id="finPayBody"></tbody></table></div>
-          </div>
         </div>
 
         <!-- Right: revenue line graph, recent payments, Paynow -->
@@ -902,6 +900,10 @@
           </div>
           <p class="hint" style="margin:-2px 0 12px">Orders land here the moment someone buys. Open one to see the items, the address, and the buttons to mark it paid or sent.</p>
           <div id="orderList" class="order-list"></div>
+          <div class="fd-bx" style="margin-top:18px">
+            <div class="fd-sp"><h3>All payments</h3><span class="fd-m">Newest first</span></div>
+            <div class="fd-scroll"><table class="fd-tbl"><thead><tr><th>Order</th><th>What</th><th>Name</th><th>Via</th><th>Amount</th><th>When</th></tr></thead><tbody id="finPayBody"></tbody></table></div>
+          </div>
         </div>
         <form class="card" id="payForm">
           <div class="card-head"><h3>Payments</h3></div>
@@ -1176,7 +1178,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="/js/admin.js?v=20261220b"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/js/admin.js?v=20261224a"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
 </body>

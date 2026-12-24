@@ -1657,24 +1657,30 @@ admin.delete('/photos/:id', wrap(async (req, res) => {
 }));
 
 // ---------- photo albums (an event's collection of photos) ----------
-// An album is an event that has photos. Unlike the public event list, finished
-// events are included too: their photos are still here to manage. Photos in an
+// Every event gets a section in "All photos", even before it has pictures.
+// Unlike the public event list, finished events are included too: their
+// photos are still here to manage. Photos in an
 // album live in the database but the pictures themselves sit in storage; the
 // album list only needs the cover, the count and the date.
 const ALBUM_COLS = `e.id, e.title, e.starts_at,
   COALESCE(e.cover_media_id, (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster' ORDER BY m.created_at DESC, m.id DESC LIMIT 1)) AS cover_media_id,
   (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster') AS photo_count`;
-const HAS_PHOTOS = "EXISTS (SELECT 1 FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster')";
-
 admin.get('/albums', wrap(async (req, res) => {
+  // Every event gets a section in "All photos", coming-up events first
+  // (soonest first), then past events (most recent first). Empty events show
+  // an empty grid so it's obvious where the next uploads will land.
   const { rows } = await pool.query(
     `SELECT ${ALBUM_COLS},
        (SELECT array_agg(t.id ORDER BY t.ord DESC, t.id DESC) FROM (
           SELECT m.id, m.created_at AS ord FROM media m
           WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster' AND m.mime LIKE 'image/%'
-          ORDER BY m.created_at DESC, m.id DESC LIMIT 8
+          ORDER BY m.created_at DESC, m.id DESC LIMIT 14
         ) t) AS thumb_ids
-     FROM events e WHERE ${HAS_PHOTOS} ORDER BY e.starts_at DESC NULLS LAST, e.id DESC`
+     FROM events e
+     ORDER BY (e.starts_at IS NOT NULL AND e.starts_at >= now()) DESC,
+              CASE WHEN e.starts_at >= now() THEN e.starts_at END ASC NULLS LAST,
+              CASE WHEN e.starts_at IS NULL OR e.starts_at < now() THEN e.starts_at END DESC NULLS LAST,
+              e.id DESC`
   );
   res.json({ albums: rows });
 }));

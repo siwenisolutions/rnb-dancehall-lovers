@@ -117,7 +117,7 @@ input,textarea,select,button{font-family:var(--font)}
 label{font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:14px 0 6px}
 label small{text-transform:none; letter-spacing:0; font-weight:400}
 label.check{text-transform:none; letter-spacing:0; font-size:14px; font-weight:500; color:var(--text)}
-input[type=text],input[type=url],input[type=email],input[type=tel],input[type=password],input[type=search],input[type=datetime-local],input[type=date],input[type=number],textarea,select{border-radius:12px; padding:10px 12px; font-size:14px; border-color:var(--line)}
+input[type=text],input[type=url],input[type=email],input[type=tel],input[type=password],input[type=search],input[type=datetime-local],input[type=date],input[type=time],input[type=number],textarea,select{border-radius:12px; padding:10px 12px; font-size:14px; border-color:var(--line)}
 input:focus,textarea:focus,select:focus{outline:0; border-color:var(--n950); box-shadow:0 0 0 3px rgba(15,15,15,.08)}
 .btn:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--brand); outline-offset:2px}
 .msg{border-radius:12px; font-size:13px; border:1px solid var(--line)}
