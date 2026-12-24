@@ -964,3 +964,191 @@ body[data-sales="codes"] .sales-merch{display:none;}
 /* Tickets: sell + door check side by side */
 .tk-2col{display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start;}
 @media(max-width:960px){.tk-2col{grid-template-columns:1fr;}}
+
+/* ---------- Site-style cards (mcard): live previews and the events grid ---------- */
+/* Mirrors public/css/site.css so the admin shows the real card the site uses. */
+.mcard{position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:flex-end; aspect-ratio:4/5; border-radius:22px; overflow:hidden; background:#1a1420; color:#fff;}
+.mcard-img{position:absolute; inset:0; z-index:-2; background:#2a2030 center/cover no-repeat;}
+.mcard-img.empty{display:flex; align-items:flex-start; justify-content:center; padding-top:22%; background:radial-gradient(120% 80% at 30% 10%, #ff5c7e 0%, #c11fd6 38%, #5b266c 70%, #1a1420 100%);}
+.mcard-img.empty span{font-family:'Anton',sans-serif; font-size:30px; line-height:.95; text-transform:uppercase; text-align:center; padding:0 18px; opacity:.9;}
+.mcard::after{content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg, rgba(10,8,12,0) 34%, rgba(10,8,12,.55) 62%, rgba(10,8,12,.92) 100%);}
+.mcard-tags{position:absolute; top:14px; left:14px; right:14px; display:flex; gap:6px; z-index:2; pointer-events:none;}
+.mtag{font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:6px 10px; border-radius:999px; background:rgba(255,255,255,.92); color:var(--text);}
+.mtag.new{background:var(--yellow); color:#1a1a1a;}
+.mtag.sold{background:#141210; color:#fff;}
+.mcard-body{position:relative; z-index:2; padding:22px; display:grid; gap:12px; pointer-events:none;}
+.mcard-body h3{font-family:'Archivo',sans-serif; font-weight:800; font-size:21px; line-height:1.15; letter-spacing:-.01em;}
+.mcard-meta{display:flex; flex-wrap:wrap; gap:6px 14px; font-size:12.5px; color:rgba(255,255,255,.82);}
+.mcard-meta > span{display:inline-flex; align-items:center; gap:5px; white-space:nowrap;}
+.mcard-foot{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:4px;}
+.mcard-price{display:inline-flex; align-items:center; padding:10px 16px; border-radius:999px; background:rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.22); font-weight:800; font-size:16px; white-space:nowrap;}
+.mcard-price.soon{font-size:13px; font-weight:700;}
+.mcard-btn{pointer-events:auto; position:relative; z-index:3; border:0; border-radius:999px; padding:11px 18px; background:#fff; color:#141210; font:inherit; font-size:14px; font-weight:800; cursor:pointer; white-space:nowrap;}
+.mcard-chip{display:inline-flex; align-items:center; gap:6px; padding:8px 13px; border-radius:999px; border:1px solid rgba(255,255,255,.26); background:rgba(255,255,255,.12); color:#fff; font:inherit; font-size:13px; font-weight:700; cursor:pointer;}
+.mcard-chips{display:flex; flex-wrap:wrap; gap:8px; pointer-events:auto; position:relative; z-index:3;}
+.ecard .mcard-img{background-color:#2a2030; background-image:linear-gradient(135deg,#5b266c,#c11fd6);}
+.ecard .mcard-img[style*="url"]{background-color:#2a2030;}
+.ecard .mcard-img.empty span{display:none;}
+.event-grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:18px;}
+.event-grid .mcard{width:100%;}
+.lib-preview .mcard{width:100%; max-width:280px; margin:0 auto;}
+.lib-preview-merch .mcard{max-width:320px;}
+.mcard .mc-ic{display:inline-flex;}
+.mcard .mc-ic svg{width:15px; height:15px; display:block; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+
+/* ---------- Flyer drop zones (main flyer big, tickets/tables below) ---------- */
+.flyer-drops{display:flex; flex-direction:column; gap:10px; margin-bottom:8px;}
+.flyer-drop{position:relative; display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; border:1.5px dashed #d3d0c9; border-radius:16px; padding:10px 8px 12px; cursor:pointer; background:var(--soft);}
+.flyer-drop:hover,.flyer-drop.drag{border-color:var(--purple); background:#f4effb;}
+.flyer-drop .poster-preview{width:100%; height:auto; aspect-ratio:4/5; border-radius:10px;}
+.flyer-drop b{font-size:12px;}
+.flyer-drop small{font-size:11px; color:var(--muted); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.flyer-drop input[type=file]{position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;}
+.flyer-drop-main{width:100%; max-width:280px; margin:0 auto; aspect-ratio:4/5; max-height:360px; justify-content:flex-end; padding:0; overflow:hidden;}
+.flyer-drop-main .poster-preview{position:absolute; inset:0; width:auto; height:auto; aspect-ratio:auto; border-radius:16px;}
+.flyer-drop-main .flyer-drop-tag{position:relative; z-index:1; display:flex; flex-direction:column; gap:1px; background:rgba(255,255,255,.94); border-radius:12px; padding:8px 14px; margin:0 10px 10px; box-shadow:0 4px 14px rgba(0,0,0,.12);}
+.flyer-drop-main .flyer-drop-tag b{font-size:13px;}
+.flyer-drop-main .flyer-drop-tag small{font-size:11.5px;}
+.flyer-drop-row{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+@media(max-width:560px){.flyer-drop-row{grid-template-columns:1fr;}}
+
+/* ---------- Small fixes from feedback ---------- */
+/* Ticket codes use the same UI font as everything else (no monospace). */
+.tk-code-text{font-family:inherit; font-size:14px; font-weight:700; letter-spacing:.04em; background:var(--soft); border-radius:8px; padding:5px 10px;}
+/* Sell-tickets and door-check cards share the row evenly. */
+.tk-2col{align-items:stretch;}
+.tk-2col > .card{height:100%;}
+/* Pill tabs also light up on aria-selected (used by the Orders/Payments tabs). */
+.pill-tabs button[aria-selected="true"]{background:var(--purple); border-color:var(--purple); color:#fff;}
+/* Print-quantity input next to the generate buttons. */
+.qty-label{font-size:13px; font-weight:600; color:var(--muted); align-self:center;}
+.qty-input{width:74px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:14px;}
+/* Contacts: the broadcast message box can't be dragged bigger. */
+.ct-bc-grid textarea{resize:none;}
+/* Colourful source badges instead of plain black. */
+.crm-badge.src-order{background:#e3f0ff; color:#1d4ed8; border-color:#bcd6fb;}
+.crm-badge.src-tickets{background:#fce7f6; color:#a3127a; border-color:#f3b8e3;}
+.crm-badge.src-signup{background:#efe9ff; color:#5b21b6; border-color:#d9ccff;}
+.crm-badge.src-account{background:#e0f7f4; color:#0f766e; border-color:#b3e4dc;}
+/* Database preview expands under the row like the ticket list does. */
+.db-detail-row > td{background:var(--soft); padding:16px 18px;}
+.db-detail{display:flex; flex-direction:column; align-items:center; gap:12px;}
+.db-detail-qr svg{width:180px; height:180px; display:block; image-rendering:pixelated;}
+.db-detail-url{font-size:12px; color:var(--muted); word-break:break-all; text-align:center; max-width:420px;}
+.db-detail .tk-code-text{font-size:16px;}
+
+/* ---------- Follow-up polish ---------- */
+/* Merch items table: photo thumb sized for table cells. */
+.ct-table .p-img{display:inline-block; width:48px; height:48px; border-radius:10px; background:#e7e5e0 center/cover; vertical-align:middle;}
+.ct-table tr.p-off td{opacity:.55;}
+/* Event cards in the grid keep the editing outline. */
+.event-grid .ev-admin-card.editing{outline:2px solid var(--purple); outline-offset:2px;}
+/* The "more options" dots sit inside the card chips like the other buttons. */
+.mcard-chips .row-menu{display:inline-flex;}
+.mcard-chips .dots{width:auto; height:auto; padding:8px 13px; border-radius:999px; border:1px solid rgba(255,255,255,.26); background:rgba(255,255,255,.12); color:#fff; font:inherit; font-size:13px; font-weight:700; letter-spacing:0;}
+.mcard-chips .dots:hover{background:rgba(255,255,255,.24);}
+/* Broadcast composer: a roomier, fixed-size message box. */
+.ct-bc-grid #ctMsg{min-height:120px;}
+.ct-bc-actions .btn{flex:0 1 auto;}
+
+/* ---------- v3 finance dashboard (from rnb-admin-v3 mockup) ---------- */
+.fd-g{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; align-items:start;}
+.fd-c{display:flex; flex-direction:column; gap:14px; min-width:0;}
+.fd-bx{border:1px solid var(--line); border-radius:16px; padding:16px; display:flex; flex-direction:column; gap:10px; background:#fff;}
+.fd-sp{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+.fd-bx h3,.fd-sp h3{margin:0; font-size:15px;}
+.fd-v{font-size:24px; font-weight:800; letter-spacing:-.02em; margin-top:2px;}
+.fd-m{font-size:12px; color:var(--muted);}
+.fd-link{border:0; background:none; color:var(--purple); font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; padding:0;}
+.fd-link:hover{text-decoration:underline;}
+.fd-tag{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:#e8f7ef; color:#178a56;}
+.fd-tag.wait{background:#fff4e0; color:#a06b00;}
+.fd-ico{width:34px; height:34px; border-radius:11px; display:inline-flex; align-items:center; justify-content:center; font-size:16px; font-weight:800;}
+.fd-ico-in{background:#e8f7ef; color:#178a56;}
+.fd-ico-wait{background:#fff4e0; color:#a06b00;}
+.fd-ico-ord{background:#efe9ff; color:#5b21b6;}
+.fd-st{display:grid; grid-template-columns:1fr; gap:14px;}
+.fd-st .fd-bx{gap:8px;}
+.fd-bank{background:linear-gradient(135deg,#1b1430 0%,#3d1f63 55%,#6b2ba0 100%); color:#fff; border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:12px;}
+.fd-bank-logo{display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#ff5c7e,#c11fd6); font-size:15px; font-weight:800;}
+.fd-bank-dots{color:rgba(255,255,255,.55); letter-spacing:2px; font-size:16px;}
+.fd-bank h3{color:rgba(255,255,255,.85); font-size:15px; font-weight:600; margin:0;}
+.fd-bank-row{display:flex; align-items:flex-end; gap:18px; flex-wrap:wrap; margin-top:2px;}
+.fd-bank-row > div{display:flex; flex-direction:column;}
+.fd-bank-row small{font-size:11px; color:rgba(255,255,255,.6); text-transform:uppercase; letter-spacing:.06em; line-height:1.5;}
+.fd-bank-row b{font-size:16px;}
+.fd-qk{display:grid; grid-template-columns:repeat(4,1fr); gap:10px;}
+.fd-qk button{border:1px solid var(--line); background:#fff; border-radius:14px; padding:12px 6px; font:inherit; font-size:12px; font-weight:700; color:var(--text); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px;}
+.fd-qk button b{font-size:18px; font-weight:800;}
+.fd-qk button:hover{border-color:var(--purple); color:var(--purple);}
+.fd-pb{height:8px; border-radius:99px; background:var(--soft); overflow:hidden;}
+.fd-pb i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#ff5c7e,#c11fd6); transition:width .4s;}
+.fd-plans{display:flex; flex-direction:column; gap:10px;}
+.fd-plan{display:flex; flex-direction:column; gap:6px; font-size:13px;}
+.fd-plan .fd-sp{align-items:baseline;}
+.fd-cash svg{width:100%; height:auto; display:block;}
+.fd-key{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px;}
+.fd-key.tk{background:#c11fd6;}
+.fd-key.mc{background:#0e9f6e;}
+.fd-scroll{max-height:320px; overflow:auto;}
+.fd-tbl{width:100%; border-collapse:collapse; font-size:13px;}
+.fd-tbl th{text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); padding:0 8px 8px 0; border-bottom:1px solid var(--line); white-space:nowrap;}
+.fd-tbl td{padding:9px 8px 9px 0; border-bottom:1px solid var(--line); vertical-align:middle;}
+.fd-tbl tr:last-child td{border-bottom:0;}
+.fd-stat{display:flex; flex-direction:column; gap:14px;}
+.fd-pie{width:170px; height:170px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto; position:relative;}
+.fd-pie > div{position:absolute; inset:34px; background:#fff; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+.fd-pie b{font-size:20px;}
+.fd-ln-list{display:flex; flex-direction:column; gap:8px;}
+.fd-ln{display:flex; align-items:center; gap:10px; font-size:13px;}
+.fd-ln i{width:11px; height:11px; border-radius:3px; flex:none;}
+.fd-ln span{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.fd-ln b{font-weight:700;}
+.fd-acts{display:flex; flex-direction:column; gap:4px;}
+.fd-act{display:flex; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:12.5px;}
+.fd-act:last-child{border-bottom:0;}
+.fd-av{width:30px; height:30px; border-radius:50%; background:linear-gradient(135deg,#ff5c7e,#c11fd6); color:#fff; font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none;}
+.fd-act b{display:block; font-size:13px;}
+.fd-act small{color:var(--muted);}
+.fn-paynow{margin-top:0;}
+@media(max-width:1180px){.fd-g{grid-template-columns:1fr 1fr;}.fd-c:last-child{grid-column:1/-1;}}
+@media(max-width:760px){.fd-g{grid-template-columns:1fr;}.fd-qk{grid-template-columns:repeat(2,1fr);}}
+
+/* ---------- Merch upload form: photos above the name + item cards ---------- */
+.pf-photos{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; min-height:0;}
+.pf-thumb{position:relative; width:74px; height:74px; border-radius:12px; background:#e7e5e0 center/cover; border:2px solid transparent; cursor:pointer;}
+.pf-thumb.on{border-color:var(--purple);}
+.pf-thumb-x{position:absolute; top:-7px; right:-7px; width:20px; height:20px; border-radius:50%; border:0; background:#141210; color:#fff; font-size:11px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center;}
+.pf-add{width:74px; height:74px; border-radius:12px; border:1.5px dashed #cfcabd; background:var(--soft); color:var(--muted); font-size:22px; cursor:pointer; display:flex; align-items:center; justify-content:center;}
+.pf-add:hover{border-color:var(--purple); color:var(--purple);}
+.pitem-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px;}
+.pitem{border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; display:flex; flex-direction:column;}
+.pitem-img{aspect-ratio:1; background:#f0eee9 center/cover; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12px; position:relative;}
+.pitem-body{padding:12px 14px; display:flex; flex-direction:column; gap:6px; flex:1;}
+.pitem-body h4{margin:0; font-size:14.5px; line-height:1.25;}
+.pitem-meta{font-size:12px; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap;}
+.pitem-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto;}
+.pitem-price{font-weight:800; font-size:14px;}
+.pitem-stock{font-size:11.5px; font-weight:700; padding:4px 9px; border-radius:999px; background:#e8f7ef; color:#178a56;}
+.pitem-stock.out{background:#fdeeec; color:#c0392b;}
+.pitem.off{opacity:.55;}
+.pitem .row-menu{margin-left:auto;}
+
+/* ---------- Photo library: album rows + mass grid ---------- */
+.alb-list{display:flex; flex-direction:column; gap:14px;}
+.alb-head{display:flex; align-items:baseline; gap:10px;}
+.alb-head h3{margin:0; font-size:15px;}
+.alb-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px;}
+.alb-item{border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; cursor:pointer;}
+.alb-cover{aspect-ratio:1; background:#f0eee9 center/cover; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12px;}
+.alb-body{padding:10px 12px; display:flex; flex-direction:column; gap:2px;}
+.alb-body b{font-size:13px;}
+.alb-body small{color:var(--muted); font-size:11.5px;}
+.alb-item:hover{border-color:var(--purple);}
+#massGrid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));}
+#massGrid .alb-item .alb-cover{aspect-ratio:1;}
+.mass-cell{position:relative;}
+.mass-check{position:absolute; top:6px; left:6px; width:20px; height:20px; border-radius:6px; border:1.5px solid rgba(255,255,255,.9); background:rgba(20,18,16,.45); display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; z-index:2;}
+.mass-cell.picked .alb-cover{outline:3px solid var(--purple); outline-offset:-3px;}
+.alb-tools{display:flex; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap;}
+.alb-tools .alb-sel{font-size:12.5px; color:var(--muted); font-weight:600;}

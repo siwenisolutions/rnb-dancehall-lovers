@@ -996,12 +996,12 @@ admin.get('/finance', wrap(async (req, res) => {
      FROM orders`)).rows[0];
   // Revenue per month for the last 12 months (empty months come back as 0).
   const months = (await pool.query(
-    `SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS month,
+    `SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS month, kind,
             COALESCE(sum(total_cents) FILTER (WHERE ${PAID_SQL}), 0)::bigint AS cents,
             count(*) FILTER (WHERE ${PAID_SQL})::int AS orders
        FROM orders
       WHERE created_at >= date_trunc('month', now()) - interval '11 months'
-      GROUP BY 1 ORDER BY 1`)).rows;
+      GROUP BY 1, 2 ORDER BY 1`)).rows;
   // Best sellers: units and money per item, read out of the saved order lines.
   const top = (await pool.query(
     `SELECT it->>'name' AS name,
@@ -1668,9 +1668,26 @@ const HAS_PHOTOS = "EXISTS (SELECT 1 FROM media m WHERE m.event_id = e.id AND m.
 
 admin.get('/albums', wrap(async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT ${ALBUM_COLS} FROM events e WHERE ${HAS_PHOTOS} ORDER BY e.starts_at DESC NULLS LAST, e.id DESC`
+    `SELECT ${ALBUM_COLS},
+       (SELECT array_agg(t.id ORDER BY t.ord DESC, t.id DESC) FROM (
+          SELECT m.id, m.created_at AS ord FROM media m
+          WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster' AND m.mime LIKE 'image/%'
+          ORDER BY m.created_at DESC, m.id DESC LIMIT 8
+        ) t) AS thumb_ids
+     FROM events e WHERE ${HAS_PHOTOS} ORDER BY e.starts_at DESC NULLS LAST, e.id DESC`
   );
   res.json({ albums: rows });
+}));
+
+// Mass photos: every picture that isn't part of an event album or a product —
+// website picture spots, gallery uploads and anything else uploaded in bulk.
+admin.get('/photos/mass', wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT m.id, m.caption, m.category, m.slot, m.width, m.height, m.created_at
+       FROM media m
+      WHERE m.event_id IS NULL AND m.product_id IS NULL AND m.category <> 'flyer' AND m.mime LIKE 'image/%'
+      ORDER BY m.created_at DESC, m.id DESC LIMIT 300`);
+  res.json({ photos: rows });
 }));
 
 admin.get('/albums/:id', wrap(async (req, res) => {

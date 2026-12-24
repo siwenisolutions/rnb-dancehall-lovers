@@ -561,6 +561,71 @@
     return s;
   }
 
+  // ---------- site-style cards (mcard) ----------
+  // The same card markup the public site uses (see common.js photoCard /
+  // merchCard and site.css .mcard), so previews and the events grid show the
+  // real design instead of an admin approximation.
+  var IC_CLOCK = 'M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5';
+  var IC_PIN = 'M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 10h.01';
+  var IC_TAG = 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01';
+  var IC_SIZE = 'M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9h.01M15 9h.01M9 15h.01M15 15h.01';
+  var MC_CATS = { clothing: 'Clothing', headwear: 'Caps & hats', accessories: 'Accessories', drinkware: 'Cups & bottles' };
+  function mcIcon(d) {
+    var s = el('span', { class: 'mc-ic', 'aria-hidden': 'true' });
+    s.appendChild(svgIcon(d));
+    return s;
+  }
+  function mcMeta(icon, text) { return el('span', null, [mcIcon(icon), text]); }
+  function evPill(iso) {
+    var p = parts(iso);
+    return p.day + ' ' + (MONTHS[Number(p.month) - 1] || '');
+  }
+  // An event card exactly like the site's: flyer fills it, date pill, meta,
+  // "Tickets on sale" tag and action buttons.
+  function siteEventCard(o) {
+    var bg = o.img
+      ? el('div', { class: 'mcard-img', style: "background-image:url('" + o.img + "')" })
+      : el('div', { class: 'mcard-img empty', 'aria-hidden': 'true' }, [el('span', { text: o.title })]);
+    var meta = [];
+    if (o.when) meta.push(mcMeta(IC_CLOCK, fmtTime(o.when)));
+    if (o.venue) meta.push(mcMeta(IC_PIN, o.venue));
+    var foot = [];
+    if (o.pill !== false && o.when) foot.push(el('span', { class: 'mcard-price', text: evPill(o.when) }));
+    if (o.primary) foot.push(o.primary);
+    return el('article', { class: 'mcard ecard' }, [
+      bg,
+      el('div', { class: 'mcard-tags' }, o.ticket && o.up !== false ? [el('span', { class: 'mtag new', text: 'Tickets on sale' })] : []),
+      el('div', { class: 'mcard-body' }, [
+        el('h3', { text: o.title }),
+        meta.length ? el('div', { class: 'mcard-meta' }, meta) : null,
+        el('div', { class: 'mcard-foot' }, foot),
+        o.chips && o.chips.length ? el('div', { class: 'mcard-chips' }, o.chips) : null
+      ])
+    ]);
+  }
+  // A merch card exactly like the shop's: photo or gradient, tags, name,
+  // category/sizes and the price pill.
+  function siteMerchCard(o) {
+    var sold = o.inStock === false;
+    var priced = o.priceCents > 0;
+    var priceTxt = priced ? '$' + (o.priceCents / 100).toFixed(2).replace(/\.00$/, '') : 'Price coming soon';
+    var meta = [];
+    if (o.category && MC_CATS[o.category]) meta.push(mcMeta(IC_TAG, MC_CATS[o.category]));
+    meta.push(mcMeta(IC_SIZE, o.sizes && o.sizes.length ? o.sizes.join(' · ') : 'One size'));
+    return el('article', { class: 'mcard' + (sold ? ' is-sold' : '') }, [
+      o.img ? el('div', { class: 'mcard-img', style: "background-image:url('" + o.img + "')" })
+        : el('div', { class: 'mcard-img empty', 'aria-hidden': 'true' }, [el('span', { text: o.name })]),
+      el('div', { class: 'mcard-tags' }, sold ? [el('span', { class: 'mtag sold', text: 'Sold out' })] : []),
+      el('div', { class: 'mcard-body' }, [
+        el('h3', { text: o.name }),
+        el('div', { class: 'mcard-meta' }, meta),
+        el('div', { class: 'mcard-foot' }, [
+          el('span', { class: 'mcard-price' + (priced ? '' : ' soon') }, [el('span', { text: priceTxt })])
+        ])
+      ])
+    ]);
+  }
+
   function matches(e, q, f) {
     if (f === 'up' && !e.up) return false;
     if (f === 'past' && e.up) return false;
@@ -624,25 +689,19 @@
     }
     list.forEach(function (ev) {
       var editing = $('evId').value === String(ev.id);
-      grid.appendChild(el('article', { class: 'ev-card' + (editing ? ' editing' : '') }, [
-        el('div', { class: 'ev-poster', style: ev.cover_media_id ? "background-image:url('" + media(ev.cover_media_id, true) + "')" : '' }, [
-          el('span', { class: 'ev-date' }, [el('b', { text: parts(ev.starts_at).day }), el('small', { text: MONTHS[Number(parts(ev.starts_at).month) - 1] })]),
-          el('span', { class: 'ev-status ' + (ev.up ? 'up' : 'past'), text: ev.up ? 'Upcoming' : 'Past' }),
-          ev.ticket_url && ev.up ? el('span', { class: 'ev-tag', text: 'Tickets on sale' }) : null,
-          ev.cover_media_id ? null : el('span', { class: 'ev-noposter', text: ev.title })
-        ]),
-        el('div', { class: 'ev-body' }, [
-          el('div', { class: 'ev-head' }, [el('h3', { class: 'ev-title', text: ev.title }), eventMenu(ev)]),
-          el('div', { class: 'ev-meta' }, [
-            el('span', { class: 'ev-meta-i' }, [svgIcon('M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5'), fmtDate(ev.starts_at)]),
-            ev.venue ? el('span', { class: 'ev-meta-i' }, [svgIcon('M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 10h.01'), ev.venue]) : null
-          ]),
-          el('div', { class: 'ev-actions' }, [
-            el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Edit', onclick: function () { openEventForm(ev); } }),
-            el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Photos (' + ev.photo_count + ')', onclick: function () { openEventPhotos(ev); } })
-          ])
-        ])
-      ]));
+      var card = siteEventCard({
+        title: ev.title, when: ev.starts_at, venue: ev.venue,
+        img: ev.cover_media_id ? media(ev.cover_media_id, true) : '',
+        ticket: !!ev.ticket_url, up: ev.up,
+        primary: el('button', { class: 'mcard-btn', type: 'button', text: 'Edit', onclick: function () { openEventForm(ev); } }),
+        chips: [
+          el('button', { class: 'mcard-chip', type: 'button', text: 'Photos (' + ev.photo_count + ')', onclick: function () { openEventPhotos(ev); } }),
+          eventMenu(ev)
+        ]
+      });
+      card.classList.add('ev-admin-card');
+      if (editing) card.classList.add('editing');
+      grid.appendChild(card);
     });
   }
 
@@ -685,11 +744,11 @@
     $('eventFormTitle').textContent = 'Add an event';
     $('evSubmit').textContent = 'Add event';
     $('evCancel').hidden = true;
-    $('evPosterName').textContent = 'Choose';
+    $('evPosterName').textContent = 'Drop a photo here or click to choose';
     $('posterPreview').style.backgroundImage = '';
     setEvPosterUrl('');
     flyerState = { tickets: null, tables: null };
-    $$('.flyer-pick[data-flyer]').forEach(function (box) { showFlyer(box, null); });
+    $$('.flyer-drop[data-flyer]').forEach(function (box) { showFlyer(box, null); });
     updateEvPreview();
     renderEventGrid();
   }
@@ -700,7 +759,7 @@
     box.querySelector('small').textContent = name || (src ? 'Change' : 'Choose');
     box.querySelector('.flyer-x').hidden = !src;
   }
-  $$('.flyer-pick[data-flyer]').forEach(function (box) {
+  $$('.flyer-drop[data-flyer]').forEach(function (box) {
     var kind = box.dataset.flyer, input = box.querySelector('input');
     input.addEventListener('change', function () {
       var f = input.files[0];
@@ -713,6 +772,29 @@
       input.value = '';
       flyerRemove[kind] = !!flyerState[kind];
       showFlyer(box, null);
+    });
+  });
+  // Drag a photo straight onto a flyer box: it lands in that flyer's picker.
+  function dropFilesOn(input, files) {
+    if (!files || !files.length) return;
+    try {
+      var dt = new DataTransfer();
+      Array.prototype.forEach.call(files, function (f) { if (/^image\//.test(f.type)) dt.items.add(f); });
+      if (dt.files.length) input.files = dt.files;
+    } catch (e) { /* older browsers: fall back to the file picker */ }
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  $$('.flyer-drop[data-drop]').forEach(function (box) {
+    var input = box.querySelector('input[type=file]');
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      box.addEventListener(ev, function (e) { e.preventDefault(); box.classList.add('drag'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      box.addEventListener(ev, function (e) { e.preventDefault(); box.classList.remove('drag'); });
+    });
+    box.addEventListener('drop', function (e) {
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) dropFilesOn(input, files);
     });
   });
   $('evCancel').addEventListener('click', resetEventForm);
@@ -731,23 +813,14 @@
     var start = $('evStart').value;
     var venue = $('evVenue').value.trim();
     var ticket = $('evTicket').value.trim();
-    var d = start ? parts(start) : null;
-    var poster = el('div', { class: 'ev-poster' + (evPosterUrl ? '' : ' noposter'), style: evPosterUrl ? "background-image:url('" + evPosterUrl + "')" : '' }, [
-      d ? el('span', { class: 'ev-date' }, [el('b', { text: d.day }), el('small', { text: MONTHS[Number(d.month) - 1] || '' })]) : null,
-      el('span', { class: 'ev-status up', text: 'Upcoming' }),
-      evPosterUrl ? null : el('span', { class: 'ev-noposter', text: title })
-    ]);
-    var meta = [];
-    if (d) meta.push(el('span', { class: 'ev-meta-i' }, [svgIcon('M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5'), fmtDate(start) + (start.length > 10 ? ' · ' + fmtTime(start) : '')]));
-    if (venue) meta.push(el('span', { class: 'ev-meta-i' }, [svgIcon('M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 10h.01'), venue]));
-    box.appendChild(el('article', { class: 'ev-card lib-evcard' }, [
-      poster,
-      el('div', { class: 'ev-body' }, [
-        el('h3', { class: 'ev-title', text: title }),
-        meta.length ? el('div', { class: 'ev-meta' }, meta) : null,
-        ticket ? el('span', { class: 'ev-tag', text: 'Tickets on sale' }) : null
-      ])
-    ]));
+    box.appendChild(siteEventCard({
+      title: title,
+      when: start ? start + ':00+02:00' : null,
+      venue: venue,
+      img: evPosterUrl || '',
+      ticket: !!ticket,
+      primary: el('span', { class: 'mcard-btn', text: 'See details' })
+    }));
   }
   ['evTitle', 'evStart', 'evEnd', 'evVenue', 'evTicket', 'evTables', 'evDesc'].forEach(function (id) {
     $(id).addEventListener('input', updateEvPreview);
@@ -756,7 +829,42 @@
   updateEvPreview();
 
   // Merch preview: the item as it will look in the shop grid.
-  var pfPhotoUrls = [], pfEditPhoto = '';
+  var pfPhotoUrls = [], pfEditPhoto = '', pfSavedPhotos = [], pfThumbUrls = [];
+  function pfThumb(url, label, onRemove) {
+    return el('span', { class: 'pf-thumb', title: label || '', style: "background-image:url('" + url + "')" }, [
+      el('button', { type: 'button', class: 'pf-thumb-x', 'aria-label': 'Remove photo', text: '×', onclick: function (e) { e.stopPropagation(); onRemove(); } })
+    ]);
+  }
+  // The photo strip above the item name: saved photos first (with delete),
+  // then the files picked for upload, then a "+" tile that opens the picker.
+  function renderPfPhotos() {
+    var box = $('pfPhotos');
+    if (!box) return;
+    pfThumbUrls.forEach(function (u) { if (u.indexOf('blob:') === 0) URL.revokeObjectURL(u); });
+    pfThumbUrls = [];
+    box.textContent = '';
+    pfSavedPhotos.forEach(function (mid) {
+      box.appendChild(pfThumb(media(mid, true), 'Saved photo', function () {
+        if (!confirm('Remove this photo?')) return;
+        call('DELETE', '/api/admin/shop/products/' + $('pfId').value + '/photos/' + mid)
+          .then(function () { pfSavedPhotos.splice(pfSavedPhotos.indexOf(mid), 1); renderPfPhotos(); loadShop(); })
+          .catch(function (err) { toast(err.message); });
+      }));
+    });
+    Array.prototype.forEach.call($('pfFiles').files || [], function (f, i) {
+      var u = URL.createObjectURL(f);
+      pfThumbUrls.push(u);
+      box.appendChild(pfThumb(u, f.name, function () {
+        var dt = new DataTransfer(), files = $('pfFiles').files;
+        Array.prototype.forEach.call(files, function (ff, j) { if (j !== i) dt.items.add(ff); });
+        $('pfFiles').files = dt.files;
+        $('pfFiles').dispatchEvent(new Event('change', { bubbles: true }));
+      }));
+    });
+    var add = el('button', { type: 'button', class: 'pf-add', 'aria-label': 'Add photos', text: '+' });
+    add.addEventListener('click', function () { $('pfFiles').click(); });
+    box.appendChild(add);
+  }
   function setPfPhotoUrls(files) {
     pfPhotoUrls.forEach(function (u) { if (u.indexOf('blob:') === 0) URL.revokeObjectURL(u); });
     pfPhotoUrls = Array.prototype.map.call(files || [], function (f) { return URL.createObjectURL(f); });
@@ -767,26 +875,17 @@
     box.textContent = '';
     var name = $('pfName').value.trim() || 'Item name';
     var price = $('pfPrice').value.trim();
-    var cents = Math.round(parseFloat(price) * 100);
+    var cents = Math.round(parseFloat(price) * 100) || 0;
     var sizes = $('pfSizes').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
-    var cat = $('pfCategory').value;
-    var catName = { clothing: 'Clothing', headwear: 'Caps & hats', accessories: 'Accessories', drinkware: 'Cups & bottles' }[cat] || '';
     var img = pfPhotoUrls[0] || pfEditPhoto;
-    box.appendChild(el('article', { class: 'pf-preview-card' }, [
-      el('div', { class: 'pf-preview-img', style: img ? "background-image:url('" + img + "')" : '' }, img ? null : [el('span', { text: name })]),
-      el('div', { class: 'pf-preview-body' }, [
-        el('div', { class: 'pf-preview-name', text: name }),
-        el('div', { class: 'pf-preview-meta' }, [catName ? el('span', null, [catName]) : null, el('span', null, [sizes.length ? sizes.join(' · ') : 'One size'])]),
-        el('div', { class: 'pf-preview-foot' }, [
-          el('span', { class: 'pf-preview-price' + (cents > 0 ? '' : ' soon'), text: cents > 0 ? '$' + (cents / 100).toFixed(2).replace(/\.00$/, '') : 'Price coming soon' }),
-          el('span', { class: 'pf-preview-btn', text: 'Add to bag' })
-        ])
-      ])
-    ]));
+    box.appendChild(siteMerchCard({
+      name: name, img: img, category: $('pfCategory').value, sizes: sizes,
+      priceCents: cents, inStock: $('pfStock').checked
+    }));
   }
   $('productForm').addEventListener('input', updatePfPreview);
   $('productForm').addEventListener('change', updatePfPreview);
-  $('pfFiles').addEventListener('change', function () { setPfPhotoUrls(this.files); updatePfPreview(); });
+  $('pfFiles').addEventListener('change', function () { setPfPhotoUrls(this.files); updatePfPreview(); renderPfPhotos(); });
   updatePfPreview();
 
   function openEventForm(ev) {
@@ -811,7 +910,7 @@
       } else setEvPosterUrl('');
       flyerState = { tickets: ev.tickets_flyer_id || null, tables: ev.tables_flyer_id || null };
       flyerRemove = {};
-      $$('.flyer-pick[data-flyer]').forEach(function (box) {
+      $$('.flyer-drop[data-flyer]').forEach(function (box) {
         var fid = flyerState[box.dataset.flyer];
         showFlyer(box, fid ? media(fid, true) : null);
       });
@@ -1286,10 +1385,52 @@
     }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
   }
 
+  // Event albums / Mass photos tabs in the photo library. Mass photos are
+  // everything that isn't tied to an event or a product (picture spots,
+  // gallery uploads, bulk uploads).
+  var massLoaded = false;
+  function setPhotoLib(tab) {
+    $$('#photoLibTabs [data-photolib]').forEach(function (b) {
+      var on = b.getAttribute('data-photolib') === tab;
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    $$('[data-photolib-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-photolib-panel') !== tab; });
+    if (tab === 'mass' && !massLoaded) loadMassPhotos();
+  }
+  function loadMassPhotos() {
+    var grid = $('massGrid');
+    if (!grid) return;
+    massLoaded = true;
+    grid.textContent = '';
+    grid.appendChild(el('p', { class: 'empty', text: 'Loading photos…' }));
+    get('/api/admin/photos/mass').then(function (d) {
+      grid.textContent = '';
+      var count = $('massCount');
+      if (count) count.textContent = plural((d.photos || []).length, 'photo');
+      if (!d.photos || !d.photos.length) {
+        grid.appendChild(el('p', { class: 'empty', text: 'No mass photos yet. Photos uploaded without an event or product show here.' }));
+        return;
+      }
+      d.photos.forEach(function (p) {
+        grid.appendChild(el('div', { class: 'alb-item mass-cell', title: p.caption || 'Photo' }, [
+          el('span', { class: 'alb-cover', style: "background-image:url('" + media(p.id, true) + "')" }),
+          el('span', { class: 'alb-body' }, [
+            el('b', { text: p.caption || 'Photo' }),
+            el('small', { text: fmtDate(p.created_at) })
+          ])
+        ]));
+      });
+    }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
+  }
+  $$('#photoLibTabs [data-photolib]').forEach(function (b) {
+    b.addEventListener('click', function () { setPhotoLib(b.getAttribute('data-photolib')); });
+  });
+
   function albumCard(a) {
-    var card = el('button', { class: 'album-card', type: 'button', 'aria-label': 'Open the album ' + a.title }, [
-      el('span', { class: 'album-cover' + (a.cover_media_id ? '' : ' empty'), style: a.cover_media_id ? "background-image:url('" + media(a.cover_media_id, true) + "')" : '' }),
-      el('span', { class: 'album-info' }, [
+    var cover = a.cover_media_id || (a.thumb_ids && a.thumb_ids[0]);
+    var card = el('button', { class: 'alb-item', type: 'button', 'aria-label': 'Open the album ' + a.title }, [
+      el('span', { class: 'alb-cover' + (cover ? '' : ' empty'), style: cover ? "background-image:url('" + media(cover, true) + "')" : '' }),
+      el('span', { class: 'alb-body' }, [
         el('b', { text: a.title }),
         el('small', { text: (a.starts_at ? fmtDate(a.starts_at) + ' · ' : '') + plural(a.photo_count, 'photo') })
       ])
@@ -2424,7 +2565,7 @@
         a.target = '_blank'; a.rel = 'noopener'; a.textContent = c.phone;
         wa.appendChild(a);
       }
-      cell().appendChild(badge(SRC[c.source] || 'Website', c.source === 'tickets' ? 'dark' : ''));
+      cell().appendChild(badge(SRC[c.source] || 'Website', 'src-' + (c.source || 'signup')));
       var it = cell(); it.className = 'crm-int';
       (c.interests || []).forEach(function (i) { it.appendChild(badge(i)); });
       if (c.source === 'account') {
@@ -2807,8 +2948,10 @@
     $('productForm').reset();
     $('pfId').value = '';
     pfEditPhoto = '';
+    pfSavedPhotos = [];
     setPfPhotoUrls([]);
     updatePfPreview();
+    renderPfPhotos();
     $('pfActive').checked = true;
     $('pfStock').checked = true;
     $('pfCategory').value = '';
@@ -2816,7 +2959,6 @@
     $('pfSubmit').textContent = 'Add item';
     $('pfCancel').hidden = true;
     $('pfFilesName').textContent = 'Choose photos';
-    $('pfPhotos').textContent = '';
     $('pfMsg').hidden = true;
   }
   $('pfCancel').addEventListener('click', resetProductForm);
@@ -2832,19 +2974,12 @@
     $('pfStock').checked = p.in_stock !== false;
     $('pfCategory').value = p.category || '';
     pfEditPhoto = p.photo_ids.length ? media(p.photo_ids[0], true) : '';
+    pfSavedPhotos = p.photo_ids.slice();
     updatePfPreview();
+    renderPfPhotos();
     $('productFormTitle').textContent = 'Edit item';
     $('pfSubmit').textContent = 'Save item';
     $('pfCancel').hidden = false;
-    p.photo_ids.forEach(function (mid) {
-      $('pfPhotos').appendChild(el('span', { class: 'pf-photo', style: "background-image:url('" + media(mid, true) + "')" }, [
-        el('button', { type: 'button', 'aria-label': 'Remove photo', text: '×', onclick: function (e) {
-          var tile = e.currentTarget.parentNode;
-          if (!confirm('Remove this photo?')) return;
-          call('DELETE', '/api/admin/shop/products/' + p.id + '/photos/' + mid).then(function () { tile.remove(); loadShop(); }).catch(function (err) { toast(err.message); });
-        } })
-      ]));
-    });
     $('productForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   $('productForm').addEventListener('submit', function (e) {
@@ -2868,17 +3003,37 @@
   function renderProducts() {
     var box = $('productList');
     box.textContent = '';
-    if (!shopState.products.length) { box.appendChild(el('p', { class: 'empty', text: 'No items yet. Add your caps, tees and cups on the left.' })); return; }
+    var count = $('itemsCount');
+    if (count) count.textContent = String(shopState.products.length);
+    if (!shopState.products.length) {
+      box.appendChild(el('p', { class: 'empty', text: 'No items yet. Add your caps, tees and cups on the left.' }));
+      return;
+    }
     shopState.products.forEach(function (p) {
-      box.appendChild(el('div', { class: 'p-row' + (p.active ? '' : ' off') }, [
-        el('span', { class: 'p-img', style: p.photo_ids.length ? "background-image:url('" + media(p.photo_ids[0], true) + "')" : '' }),
-        el('span', { class: 'p-txt' }, [el('b', { text: p.name }), el('small', { text: (p.price_cents > 0 ? dollars(p.price_cents) : 'Price coming soon') + (p.sizes.length ? ' · ' + p.sizes.join(', ') : '') + (p.in_stock === false ? ' · sold out' : '') + (p.active ? '' : ' · hidden') })]),
-        el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Edit', onclick: function () { editProduct(p); } }),
-        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Delete', onclick: function () {
-          if (!confirm('Delete ' + p.name + ' from the shop? Past orders keep their details.')) return;
-          call('DELETE', '/api/admin/shop/products/' + p.id).then(function () { toast('Item deleted'); loadShop(); }).catch(function (err) { toast(err.message); });
-        } })
-      ]));
+      var soldOut = p.in_stock === false, hidden = !p.active;
+      var meta = [MC_CATS[p.category] || 'No category', p.sizes.length ? p.sizes.join(', ') : 'One size'];
+      if (p.sold_qty) meta.push(plural(p.sold_qty, 'sold'));
+      var card = el('div', { class: 'pitem' + (hidden ? ' off' : '') }, [
+        el('div', { class: 'pitem-img', style: p.photo_ids.length ? "background-image:url('" + media(p.photo_ids[0], true) + "')" : '' }, [
+          p.photo_ids.length ? null : el('span', { text: 'No photo yet' })
+        ].filter(Boolean)),
+        el('div', { class: 'pitem-body' }, [
+          el('h4', { text: p.name }),
+          el('div', { class: 'pitem-meta' }, meta.map(function (m) { return el('span', { text: m }); })),
+          el('div', { class: 'pitem-foot' }, [
+            el('span', { class: 'pitem-price', text: p.price_cents > 0 ? dollars(p.price_cents) : 'Coming soon' }),
+            el('span', { class: 'pitem-stock' + (soldOut ? ' out' : ''), text: soldOut ? 'Sold out' : (hidden ? 'Hidden' : 'In stock') })
+          ]),
+          el('div', { class: 'btn-row', style: 'margin-top:8px;flex-wrap:wrap' }, [
+            el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Edit', onclick: function () { editProduct(p); } }),
+            el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Delete', onclick: function () {
+              if (!confirm('Delete ' + p.name + ' from the shop? Past orders keep their details.')) return;
+              call('DELETE', '/api/admin/shop/products/' + p.id).then(function () { toast('Item deleted'); loadShop(); }).catch(function (err) { toast(err.message); });
+            } })
+          ])
+        ])
+      ]);
+      box.appendChild(card);
     });
   }
 
@@ -2919,147 +3074,161 @@
     return get('/api/admin/finance').then(renderFinance).catch(function (err) { toast(err.message); });
   }
   function finBox(id, value) { var e = $(id); if (e) e.textContent = value; }
-  var finCharts = [];
   var FN_KIND = { ticket: 'Tickets', merch: 'Merch' };
   var FN_COLORS = { ticket: '#c11fd6', merch: '#0e9f6e' };
   function finKindName(k) { return FN_KIND[k] || (k ? String(k).charAt(0).toUpperCase() + String(k).slice(1) : 'Other'); }
   function finKindColor(k) { return FN_COLORS[k] || '#8a8a8a'; }
+  var MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function finMonthLabel(m) { var p = String(m).split('-'); return MONTH_SHORT[Number(p[1]) - 1] || m; }
+  function finMoneyShort(c) { var d = Number(c) / 100; return d >= 1000 ? '$' + Math.round(d / 1000) + 'k' : '$' + Math.round(d); }
+
+  // Grouped bar chart (tickets vs merch) drawn as inline SVG — no chart
+  // library needed. rows are {month:'YYYY-MM', kind, cents, orders}.
+  function finCashflowSvg(rows) {
+    var by = {};
+    (rows || []).forEach(function (m) {
+      var k = (by[m.month] = by[m.month] || { ticket: 0, merch: 0, other: 0, orders: 0 });
+      var kind = m.kind === 'ticket' ? 'ticket' : (m.kind === 'merch' ? 'merch' : 'other');
+      k[kind] += Number(m.cents) || 0;
+      k.orders += m.orders || 0;
+    });
+    var months = Object.keys(by).sort();
+    if (!months.length) return '<p class="empty" style="padding:20px 0">No sales yet. Paid orders show here month by month.</p>';
+    var W = 480, H = 190, base = 148, top = 16, x0 = 42, plotW = W - x0 - 10;
+    var max = months.reduce(function (n, m) { return Math.max(n, by[m].ticket + by[m].merch + by[m].other); }, 0) || 1;
+    var slot = plotW / months.length, barW = Math.min(15, slot * 0.36);
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">';
+    [0, 0.5, 1].forEach(function (f) {
+      var y = base - f * (base - top);
+      s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + (W - 8) + '" y2="' + y + '" stroke="#eceae6"/>';
+      if (f) s += '<text x="' + (x0 - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="9" fill="#a09c94">' + finMoneyShort(max * f) + '</text>';
+    });
+    months.forEach(function (m, i) {
+      var cx = x0 + slot * i + slot / 2, k = by[m];
+      [['ticket', '#c11fd6'], ['merch', '#0e9f6e'], ['other', '#9a8f80']].forEach(function (pair) {
+        var v = k[pair[0]];
+        if (!v) return;
+        var h = Math.max(2, v / max * (base - top));
+        var x = pair[0] === 'ticket' ? cx - barW - 1 : (pair[0] === 'merch' ? cx + 1 : cx - barW / 2);
+        s += '<rect x="' + x.toFixed(1) + '" y="' + (base - h).toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" rx="3" fill="' + pair[1] + '"><title>' + finKindName(pair[0]) + ' · ' + dollars(v) + ' · ' + plural(k.orders, 'order') + '</title></rect>';
+      });
+      s += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="9.5" fill="#8a857c">' + finMonthLabel(m) + '</text>';
+    });
+    return s + '</svg>';
+  }
+
   function renderFinance(d) {
     var t = d.totals || {};
+    finBox('finBankBal', dollars(Number(t.paid_cents) || 0));
+    finBox('finBankOrders', String(t.orders || 0));
+    finBox('finBankPaid', String(t.paid_orders || 0));
+
     finBox('finPaid', dollars(Number(t.paid_cents) || 0));
     finBox('finPaidNote', plural(t.paid_orders || 0, 'paid order') + ' all time');
-    finBox('finMonth', dollars(Number(t.month_cents) || 0));
-    finBox('finMonthNote', plural(t.month_orders || 0, 'order') + ' this month');
     finBox('finPending', dollars(Number(t.pending_cents) || 0));
     finBox('finPendingNote', plural(t.pending_orders || 0, 'order') + ' waiting');
     finBox('finOrders', String(t.orders || 0));
     finBox('finOrdersNote', (t.failed_orders || 0) + ' failed · ' + (t.cancelled_orders || 0) + ' cancelled');
+    var orderTotal = (t.orders || 0) || 1;
+    finBox('finTagIn', Math.round((t.paid_orders || 0) / orderTotal * 100) + '% paid');
+    finBox('finTagWait', String(t.pending_orders || 0) + ' waiting');
+    finBox('finTagOrders', plural(t.orders || 0, 'order'));
 
-    // Sales by month, oldest to newest.
-    var months = (d.months || []).map(function (m) { return { month: m.month, cents: Number(m.cents) || 0, orders: m.orders || 0 }; });
-    var max = months.reduce(function (n, m) { return Math.max(n, m.cents); }, 0) || 1;
-    var chart = $('finChart');
-    chart.textContent = '';
-    $('finChartNote').textContent = months.length ? plural(months.length, 'month') : 'Last 12 months';
-    if (!months.length) chart.appendChild(el('p', { class: 'empty', text: 'No sales yet. Orders show here as soon as they are paid.' }));
-    months.forEach(function (m) {
-      chart.appendChild(el('div', { class: 'fin-bar', title: dollars(m.cents) + ' · ' + plural(m.orders, 'order') }, [
-        el('span', { class: 'fin-bar-fill', style: 'height:' + Math.round(m.cents / max * 100) + '%' }),
-        el('small', { text: m.month.slice(5) + '/' + m.month.slice(2, 4) })
-      ]));
-    });
+    // This month as a share of all-time sales.
+    var monthC = Number(t.month_cents) || 0, allC = Number(t.paid_cents) || 0;
+    finBox('finMonth', dollars(monthC));
+    finBox('finMonthNote', plural(t.month_orders || 0, 'order') + ' this month');
+    finBox('finMonthPct', allC ? Math.round(monthC / allC * 100) + '%' : '—');
+    var mbar = $('finMonthBar');
+    if (mbar) mbar.style.width = allC ? Math.min(100, Math.round(monthC / allC * 100)) + '%' : '0%';
 
-    // Best sellers.
+    // Best sellers as plan-style progress rows.
     var top = d.top || [];
     var topBox = $('finTop');
     topBox.textContent = '';
-    $('finTopCount').textContent = String(top.length);
+    finBox('finTopCount', plural(top.length, 'item'));
     if (!top.length) topBox.appendChild(el('p', { class: 'empty', text: 'No paid orders yet.' }));
     var topMax = top.reduce(function (n, x) { return Math.max(n, x.qty || 0); }, 0) || 1;
     top.forEach(function (x) {
-      topBox.appendChild(el('div', { class: 'fin-bar-row' }, [
-        el('span', { class: 'fin-bar-name', text: x.name || 'Item' }),
-        el('span', { class: 'fin-bar-track' }, [el('span', { class: 'fin-bar-track-fill', style: 'width:' + Math.round((x.qty || 0) / topMax * 100) + '%' })]),
-        el('b', { text: String(x.qty || 0) }),
-        el('small', { text: dollars(Number(x.cents) || 0) })
+      topBox.appendChild(el('div', { class: 'fd-plan' }, [
+        el('div', { class: 'fd-sp' }, [
+          el('span', { text: x.name || 'Item' }),
+          el('b', { class: 'fd-m', text: dollars(Number(x.cents) || 0) })
+        ]),
+        el('div', { class: 'fd-pb' }, [el('i', { style: 'width:' + Math.round((x.qty || 0) / topMax * 100) + '%;background:#0e9f6e' })]),
+        el('small', { class: 'fd-m', text: plural(x.qty || 0, 'sold') })
       ]));
     });
 
-    // How each order was paid.
-    var METHOD_WORDS = { ecocash: 'EcoCash', innbucks: 'InnBucks', manual: 'Own instructions', reserve: 'Reservation' };
-    var byMethod = d.by_method || [];
-    var mb = $('finMethods');
-    mb.textContent = '';
-    if (!byMethod.length) mb.appendChild(el('p', { class: 'empty', text: 'No orders yet.' }));
-    byMethod.forEach(function (m) {
-      mb.appendChild(el('div', { class: 'fin-line' }, [
-        el('b', { text: METHOD_WORDS[m.pay_method] || m.pay_method || 'Unknown' }),
-        el('span', { text: plural(m.n || 0, 'order') }),
-        el('b', { class: 'fin-line-amt', text: dollars(Number(m.cents) || 0) })
-      ]));
-    });
+    // Sales by month, tickets vs merch, as grouped SVG bars.
+    var months = d.months || [];
+    finBox('finChartNote', months.length ? plural(months.length, 'month') : 'Last 12 months');
+    $('finCash').innerHTML = finCashflowSvg(months);
 
-    // Recent orders.
+    // Recent orders table.
     var recent = d.recent || [];
     var rb = $('finRecent');
     rb.textContent = '';
-    if (!recent.length) rb.appendChild(el('p', { class: 'empty', text: 'No orders yet.' }));
-    recent.forEach(function (o) {
-      rb.appendChild(el('div', { class: 'fin-line' }, [
-        el('b', { text: o.ref }),
-        el('span', { text: o.name + ' · ' + fmtDate(o.created_at) }),
-        el('span', { class: 'fin-line-status ' + o.status, text: ORDER_WORDS[o.status] || o.status }),
-        el('b', { class: 'fin-line-amt', text: dollars(o.total_cents || 0) })
+    if (!recent.length) rb.appendChild(el('tr', null, [el('td', { colspan: '4', class: 'muted', text: 'No orders yet.' })]));
+    recent.slice(0, 8).forEach(function (o) {
+      rb.appendChild(el('tr', null, [
+        el('td', null, [el('b', { text: o.ref }), o.name ? el('br') : null, o.name ? el('small', { class: 'muted', text: o.name }) : null].filter(Boolean)),
+        el('td', { text: finKindName(o.kind) + ' · ' + fmtDate(o.created_at) }),
+        el('td', { text: dollars(o.total_cents || 0) }),
+        el('td', null, [el('span', { class: 'fin-line-status ' + o.status, text: ORDER_WORDS[o.status] || o.status })])
       ]));
     });
 
-    // Inventory.
-    var inv = d.inventory || [];
-    finBox('finInvNote', plural(inv.length, 'item'));
-    var ib = $('finInventory');
-    ib.textContent = '';
-    if (!inv.length) ib.appendChild(el('p', { class: 'empty', text: 'No items in the shop yet.' }));
-    inv.forEach(function (p) {
-      var inStock = p.in_stock !== false && p.active;
-      ib.appendChild(el('div', { class: 'fin-line' }, [
-        el('b', { text: p.name }),
-        el('span', { text: (p.price_cents > 0 ? dollars(p.price_cents) : 'Price coming soon') + ' · ' + plural(p.sold_qty || 0, 'sold') }),
-        el('span', { class: 'fin-line-status ' + (inStock ? 'paid' : 'failed'), text: p.in_stock === false ? 'Sold out' : (p.active ? 'In stock' : 'Hidden') }),
-        el('b', { class: 'fin-line-amt', text: dollars(Number(p.sold_cents) || 0) })
-      ]));
-    });
-
-    finDrawCharts(d);
-    finDrawPaynow(d);
-  }
-  // Chart.js graphs: paid sales per day split tickets vs merch, and the
-  // revenue share between the two. Drawn only when the library is loaded.
-  function finDrawCharts(d) {
-    finCharts.forEach(function (c) { try { c.destroy(); } catch (e) { /* ignore */ } });
-    finCharts = [];
-    if (!window.Chart) return;
-    var days = {};
-    (d.daily || []).forEach(function (r) { (days[r.day] = days[r.day] || {})[r.kind || 'merch'] = Number(r.cents) || 0; });
-    var labels = Object.keys(days).sort();
-    function series(kind) { return labels.map(function (day) { return (days[day][kind] || 0) / 100; }); }
-    var kinds = ['ticket', 'merch'].filter(function (k) { return labels.some(function (day) { return days[day][k]; }); });
-    if (labels.length) {
-      finCharts.push(new Chart($('finDailyChart'), {
-        type: 'line',
-        data: {
-          labels: labels.map(function (day) { return fmtDate(day + 'T12:00:00'); }),
-          datasets: kinds.map(function (k) {
-            return { label: finKindName(k), data: series(k), borderColor: finKindColor(k), backgroundColor: finKindColor(k) + '33', fill: true, tension: 0.35, pointRadius: 2 };
-          })
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { boxWidth: 12 } } }, scales: { y: { beginAtZero: true, ticks: { callback: function (v) { return '$' + v; } } } } }
-      }));
-      finBox('finDailyNote', 'Paid orders per day (Zimbabwe time). Cash and manual orders count once you mark them paid.');
-    } else {
-      finBox('finDailyNote', 'No paid orders in the last 5 weeks yet.');
-    }
+    // Revenue split: donut + legend rows.
     var split = (d.by_kind || []).filter(function (r) { return Number(r.cents) > 0; });
+    var sumC = split.reduce(function (n, r) { return n + (Number(r.cents) || 0); }, 0);
+    var pie = $('finPie');
+    if (pie) {
+      if (!sumC) { pie.style.background = '#eceae6'; }
+      else {
+        var acc = 0, stops = [];
+        split.forEach(function (r) {
+          var a0 = acc / sumC * 360; acc += Number(r.cents) || 0;
+          stops.push(finKindColor(r.kind) + ' ' + a0.toFixed(1) + 'deg ' + (acc / sumC * 360).toFixed(1) + 'deg');
+        });
+        pie.style.background = 'conic-gradient(' + stops.join(',') + ')';
+      }
+    }
+    finBox('finPieTotal', dollars(sumC));
+    finBox('finShareNote', 'All time');
     var sl = $('finShareList');
     sl.textContent = '';
     if (d.tickets) sl.appendChild(el('p', { class: 'hint', text: 'Tickets: ' + d.tickets.sold + ' sold of ' + d.tickets.issued + ' printed, ' + d.tickets.used + ' checked in.' }));
-    if (!split.length) { sl.appendChild(el('p', { class: 'empty', text: 'No paid sales yet.' })); }
+    if (!split.length) sl.appendChild(el('p', { class: 'empty', text: 'No paid sales yet.' }));
     split.forEach(function (r) {
-      sl.appendChild(el('div', { class: 'fn-split-row' }, [
+      var cents = Number(r.cents) || 0;
+      sl.appendChild(el('div', { class: 'fd-ln' }, [
         el('i', { style: 'background:' + finKindColor(r.kind) }),
         el('span', { text: finKindName(r.kind) + ' — ' + r.orders + ' order' + (r.orders === 1 ? '' : 's') }),
-        el('b', { text: dollars(Number(r.cents) || 0) })
+        el('b', { class: 'fd-m', text: Math.round(cents / sumC * 100) + '%' }),
+        el('b', { text: dollars(cents) })
       ]));
     });
-    if (split.length) {
-      finCharts.push(new Chart($('finShareChart'), {
-        type: 'doughnut',
-        data: {
-          labels: split.map(function (r) { return finKindName(r.kind); }),
-          datasets: [{ data: split.map(function (r) { return Number(r.cents) / 100; }), backgroundColor: split.map(function (r) { return finKindColor(r.kind); }), borderWidth: 2, borderColor: '#fff' }]
-        },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
-      }));
-    }
+
+    // Recent payments feed.
+    var pays = (d.payments || []).slice(0, 6);
+    finBox('finPayNote', plural((d.payments || []).length, 'payment'));
+    var pl = $('finPayList');
+    pl.textContent = '';
+    if (!pays.length) pl.appendChild(el('p', { class: 'empty', text: 'No payments yet.' }));
+    var methodName = function (m) { return (d.methods && d.methods[m]) || m || '—'; };
+    pays.forEach(function (o) {
+      var who = (o.name || 'Customer').trim().split(/\s+/);
+      pl.appendChild(el('div', { class: 'fd-act' }, [
+        el('span', { class: 'fd-av', text: (who[0] || 'C').charAt(0).toUpperCase() }),
+        el('span', null, [
+          el('b', { text: o.name || 'Customer' }),
+          el('small', { text: o.ref + ' · ' + dollars(Number(o.total_cents) || 0) + ' · ' + methodName(o.pay_method) + ' · ' + fmtDate(o.paid_at || o.created_at) })
+        ])
+      ]));
+    });
+
+    finDrawPaynow(d);
   }
   // The Paynow merchant card and the recent payments table.
   function finDrawPaynow(d) {
@@ -3089,11 +3258,12 @@
     });
   }
   $('financeRefresh').addEventListener('click', function () { loadFinance().then(function () { toast('Finance up to date'); }); });
+  var finQuick = $('finQuickRefresh');
+  if (finQuick) finQuick.addEventListener('click', function () { loadFinance().then(function () { toast('Finance up to date'); }); });
 
-  // ---------- database: real QR codes and Code 128 barcodes ----------
-  // The QR codes are made with qrcode-generator (MIT, see js/qrcode.js) and the
-  // barcodes with a real Code 128 encoder, so both scan with any phone.
-  var dbState = { tab: 'codes', loaded: false, data: { orders: [], tickets: [], codes: [], code_events: [], accounts: [] } };
+  // ---------- database: real QR codes ----------
+  // The QR codes are made with qrcode-generator (MIT, see js/qrcode.js).
+  var dbState = { tab: 'codes', loaded: false, open: null, data: { orders: [], tickets: [], codes: [], code_events: [], accounts: [] } };
   function loadDatabase() {
     return Promise.all([
       get('/api/admin/database'),
@@ -3126,7 +3296,8 @@
     var btn = this;
     busy(btn, true, 'Printing…');
     if (msg) msg.textContent = '';
-    call('POST', '/api/admin/tickets/events/' + id + '/generate', { count: 20 }).then(function (r) {
+    var n = Math.min(Math.max(parseInt(($('dbGenCount') || {}).value, 10) || 20, 1), 100);
+    call('POST', '/api/admin/tickets/events/' + id + '/generate', { count: n }).then(function (r) {
       busy(btn, false);
       toast(plural(r.added, 'ticket code') + ' printed');
       loadDatabase(); loadTickets();
@@ -3138,69 +3309,53 @@
     if (svg) box.innerHTML = svg; else box.textContent = '—';
     return box;
   }
-  function barCell(code) {
-    var box = el('div', { class: 'db-barcell' });
-    box.innerHTML = code128Svg(code, { height: 26, module: 1.4, quiet: 6 });
-    return box;
-  }
-  function dbActions(r) {
-    return el('td', null, [el('div', { class: 'btn-row', style: 'margin-top:0;flex-wrap:nowrap' }, [
-      el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Preview', onclick: function () { dbPreview(r); } }),
-      r.qrSvg ? el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'QR', onclick: function () { downloadSvg(r.qrSvg, 'qr-' + r.code); } }) : null,
-      el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Barcode', onclick: function () { downloadSvg(r.barSvg, 'barcode-' + r.code); } }),
-      r.url ? el('a', { class: 'btn btn-light btn-sm', href: r.url, target: '_blank', rel: 'noopener', text: 'Open' }) : null
-    ])]);
-  }
+  // Preview: tapping Preview opens a detail row under the code (same idea as
+  // the ticket list) with a big QR, the link and print/download buttons.
   function dbHtml(svg) {
     if (!svg) return null;
     var s = el('span');
     s.innerHTML = svg;
     return s;
   }
-  // A large preview of one code set - QR, barcode, the link and print/download.
-  function dbPreview(r) {
-    var old = document.querySelector('.db-preview');
-    if (old) old.remove();
+  function dbPrint(r) {
     var qrSvg = makeQr(r.url || r.code, 6, 8);
-    var barSvg = code128Svg(r.code, { height: 72, module: 2.2, quiet: 12 });
-    function close() { ov.remove(); document.removeEventListener('keydown', onKey); }
-    function onKey(e) { if (e.key === 'Escape') close(); }
-    function printIt() {
-      var w = window.open('', '_blank');
-      if (!w) { toast('Allow pop-ups to print.'); return; }
-      w.document.write('<!doctype html><title>' + String(r.title || 'Code').replace(/[<>&]/g, '') + '</title>' +
-        '<body style="font-family:sans-serif;text-align:center;padding:40px">' +
-        '<h2>' + String(r.title || '').replace(/[<>&]/g, '') + '</h2>' +
-        (r.sub ? '<p>' + String(r.sub).replace(/[<>&]/g, '') + '</p>' : '') +
-        (qrSvg || '') + '<br>' + (barSvg || '') +
-        '<p style="font-family:monospace;font-size:18px;letter-spacing:.1em">' + String(r.code || '').replace(/[<>&]/g, '') + '</p>' +
-        (r.url ? '<p style="word-break:break-all;font-size:12px;color:#555">' + String(r.url).replace(/[<>&]/g, '') + '</p>' : '') +
-        '</body>');
-      w.document.close();
-      w.focus();
-      setTimeout(function () { w.print(); }, 300);
-    }
-    var ov = el('div', { class: 'db-preview' }, [
-      el('div', { class: 'db-preview-card' }, [
-        el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }),
-        el('h3', { text: r.title || 'Code preview' }),
-        r.sub ? el('p', { class: 'muted', text: r.sub }) : null,
-        el('div', { class: 'db-preview-codes' }, [
-          el('div', { class: 'db-pv-qr' }, [dbHtml(qrSvg) || el('span', { text: 'QR unavailable' })]),
-          el('div', { class: 'db-pv-bar' }, [dbHtml(barSvg)])
-        ]),
-        r.url ? el('p', { class: 'db-url', text: r.url }) : null,
-        el('div', { class: 'btn-row', style: 'justify-content:center;margin-top:14px' }, [
-          qrSvg ? el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Download QR', onclick: function () { downloadSvg(qrSvg, 'qr-' + r.code); } }) : null,
-          el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Download barcode', onclick: function () { downloadSvg(barSvg, 'barcode-' + r.code); } }),
-          el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Print', onclick: printIt }),
-          r.url ? el('a', { class: 'btn btn-light btn-sm', href: r.url, target: '_blank', rel: 'noopener', text: 'Open link' }) : null
+    var w = window.open('', '_blank');
+    if (!w) { toast('Allow pop-ups to print.'); return; }
+    w.document.write('<!doctype html><title>' + String(r.title || 'Code').replace(/[<>&]/g, '') + '</title>' +
+      '<body style="font-family:sans-serif;text-align:center;padding:40px">' +
+      '<h2>' + String(r.title || '').replace(/[<>&]/g, '') + '</h2>' +
+      (r.sub ? '<p>' + String(r.sub).replace(/[<>&]/g, '') + '</p>' : '') +
+      (qrSvg || '') +
+      '<p style="font-size:18px;letter-spacing:.1em">' + String(r.code || '').replace(/[<>&]/g, '') + '</p>' +
+      (r.url ? '<p style="word-break:break-all;font-size:12px;color:#555">' + String(r.url).replace(/[<>&]/g, '') + '</p>' : '') +
+      '</body>');
+    w.document.close();
+    w.focus();
+    setTimeout(function () { w.print(); }, 300);
+  }
+  function dbDetail(r, colCount) {
+    var qrSvg = makeQr(r.url || r.code, 6, 8);
+    return el('tr', { class: 'db-detail-row' }, [
+      el('td', { colspan: String(colCount) }, [
+        el('div', { class: 'db-detail' }, [
+          el('div', { class: 'db-detail-qr' }, [dbHtml(qrSvg) || el('span', { text: 'QR unavailable' })]),
+          r.code ? el('code', { class: 'tk-code-text', text: r.code }) : null,
+          r.url ? el('p', { class: 'db-detail-url', text: r.url }) : null,
+          el('div', { class: 'btn-row', style: 'justify-content:center;margin-top:4px' }, [
+            qrSvg ? el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Download QR', onclick: function () { downloadSvg(qrSvg, 'qr-' + r.code); } }) : null,
+            el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Print', onclick: function () { dbPrint(r); } }),
+            r.url ? el('a', { class: 'btn btn-light btn-sm', href: r.url, target: '_blank', rel: 'noopener', text: 'Open link' }) : null
+          ])
         ])
       ])
     ]);
-    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
-    document.body.appendChild(ov);
-    document.addEventListener('keydown', onKey);
+  }
+  // The Preview button: toggles the detail row for this code.
+  function dbPreviewBtn(key, r, colCount) {
+    return el('button', { class: 'btn btn-light btn-sm', type: 'button', text: dbState.open === key ? 'Close' : 'Preview', 'aria-expanded': dbState.open === key ? 'true' : 'false', onclick: function () {
+      dbState.open = dbState.open === key ? null : key;
+      renderDatabase();
+    } });
   }
   function dbRow(cells) {
     var tr = el('tr');
@@ -3235,26 +3390,26 @@
       note.textContent = 'People who created an account on the website — the details they gave us for orders and support. ' + plural((d.accounts || []).length, 'account') + '.';
       emptyText.textContent = 'No accounts yet. They appear here when someone signs up on the website.';
     } else if (tab === 'codes') {
-      head.appendChild(el('tr', null, ['Code', 'QR', 'Barcode', 'Event', 'Buyer', 'Status', ''].map(function (h) { return el('th', { text: h }); })));
+      head.appendChild(el('tr', null, ['Code', 'QR', 'Event', 'Buyer', 'Status', ''].map(function (h) { return el('th', { text: h }); })));
       var words = d.ticket_words || {};
       (d.codes || []).forEach(function (t) {
+        var key = 'code:' + t.code;
+        var r = { title: t.code, sub: (t.event_title || '') + ' · ' + (words[t.status] || t.status) + (t.buyer_name ? ' · ' + t.buyer_name : ''), code: t.code, url: ticketCheckUrl(t.code) };
         rows.push(dbRow([
           el('td', null, [el('code', { class: 'tk-code-text', text: t.code })]),
           el('td', null, [qrCell(ticketCheckUrl(t.code))]),
-          el('td', null, [barCell(t.code)]),
           el('td', { text: (t.event_title || '') + (t.order_ref ? ' · ' + t.order_ref : '') }),
           el('td', { text: t.buyer_name || '—' }),
           el('td', null, [el('span', { class: 'tk-status ' + t.status, text: words[t.status] || t.status })]),
-          el('td', null, [el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Preview', onclick: function () {
-            dbPreview({ title: t.code, sub: (t.event_title || '') + ' · ' + (words[t.status] || t.status) + (t.buyer_name ? ' · ' + t.buyer_name : ''), code: t.code, url: ticketCheckUrl(t.code) });
-          } })])
+          el('td', null, [dbPreviewBtn(key, r, 6)])
         ]));
+        if (dbState.open === key) rows.push(dbDetail(r, 6));
       });
-      note.textContent = 'Every on-site ticket code. The QR and barcode are what the buyer shows at the door. ' + plural((d.codes || []).length, 'code') + ' so far.';
+      note.textContent = 'Every on-site ticket code. The QR is what the buyer shows at the door. ' + plural((d.codes || []).length, 'code') + ' so far.';
       emptyText.textContent = 'No ticket codes yet. Print some with the button above.';
     } else {
       var isEvents = tab === 'events';
-      head.appendChild(el('tr', null, [isEvents ? 'Event' : 'Order', 'QR', 'Barcode', isEvents ? 'Ticket link' : 'Total · status', 'When', ''].map(function (h) { return el('th', { text: h }); })));
+      head.appendChild(el('tr', null, [isEvents ? 'Event' : 'Order', 'QR', isEvents ? 'Ticket link' : 'Total · status', 'When', ''].map(function (h) { return el('th', { text: h }); })));
       var list = isEvents ? (d.tickets || []) : (d.orders || []);
       list.forEach(function (r) {
         var url, code, title, sub, when;
@@ -3267,19 +3422,20 @@
           sub = dollars(r.total_cents || 0) + ' · ' + (ORDER_WORDS[r.status] || r.status); when = fmtDate(r.created_at);
         }
         if (!url) return;
-        var qrSvg = makeQr(url, 3, 4), barSvg = code128Svg(code, { height: 26, module: 1.4, quiet: 6 });
+        var key = (isEvents ? 'ev:' : 'order:') + code;
+        var pv = { title: title, sub: isEvents ? url : (r.name + ' · ' + sub), code: code, url: url };
         rows.push(dbRow([
           el('td', null, [el('b', { text: title }), isEvents ? el('br') : null, isEvents ? null : el('small', { class: 'muted', text: r.name })].filter(Boolean)),
           el('td', null, [qrCell(url)]),
-          el('td', null, [barCell(code)]),
           el('td', { text: isEvents ? url : sub }),
           el('td', { text: when }),
-          dbActions({ url: url, code: code, qrSvg: qrSvg, barSvg: barSvg, title: title, sub: isEvents ? url : (r.name + ' · ' + sub) })
+          el('td', null, [dbPreviewBtn(key, pv, 5)])
         ]));
+        if (dbState.open === key) rows.push(dbDetail(pv, 5));
       });
       note.textContent = isEvents
-        ? 'Every event with a ticket link gets a QR code that opens the ticket page, and a barcode of its event number. ' + plural(rows.length, 'event') + '.'
-        : 'Every merch order gets a QR code that opens its order page, and a barcode of its reference. ' + plural(rows.length, 'order') + ' so far.';
+        ? 'Every event with a ticket link gets a QR code that opens the ticket page. ' + plural(rows.length, 'event') + '.'
+        : 'Every merch order gets a QR code that opens its order page. ' + plural(rows.length, 'order') + ' so far.';
       emptyText.textContent = isEvents
         ? 'No events have a ticket link yet. Add a ticket link to an event, then come back.'
         : 'No merch orders yet. Codes appear here the moment someone orders.';
@@ -3295,8 +3451,7 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
   }
-  // A ticket code's QR opens its public check page so scanning it shows the
-  // status; the barcode stays the raw code for door scanners.
+  // A ticket code's QR opens its public check page so scanning it shows the status.
   function ticketCheckUrl(code) { return location.origin + '/ticket/' + encodeURIComponent(code); }
   function makeQr(text, cellSize, margin) {
     if (typeof qrcode !== 'function') return '';
@@ -3307,43 +3462,8 @@
       return q.createSvgTag({ cellSize: cellSize || 4, margin: margin == null ? 8 : margin, scalable: true, alt: 'QR code' });
     } catch (err) { return ''; }
   }
-  // Code 128 (subset B) patterns. Each code is a row of bar/space widths in
-  // modules, starting with a bar. 104 is "start B" and 106 is the stop code.
-  var C128 = [
-    '212222', '222122', '222221', '121223', '121322', '131222', '122213', '122312', '132212', '221213',
-    '221312', '231212', '112232', '122132', '122231', '113222', '123122', '123221', '223211', '221132',
-    '221231', '213212', '223112', '312131', '311222', '321122', '321221', '312212', '322112', '322211',
-    '212123', '212321', '232121', '111323', '131123', '131321', '112313', '132113', '132311', '211313',
-    '231113', '231311', '112133', '112331', '132131', '113123', '113321', '133121', '313121', '211331',
-    '231131', '213113', '213311', '213131', '311123', '311321', '331121', '312113', '312311', '332111',
-    '314111', '221411', '431111', '111224', '111422', '121124', '121421', '141122', '141221', '112214',
-    '112412', '122114', '122411', '142112', '142211', '241211', '221114', '413111', '241112', '134111',
-    '111242', '121142', '121241', '114212', '124112', '124211', '411212', '421112', '421211', '212141',
-    '214121', '412121', '111143', '111341', '131141', '114113', '114311', '411113', '411311', '113141',
-    '114131', '311141', '411131', '211412', '211214', '211232', '2331112'
-  ];
-  function code128Svg(text, opts) {
-    opts = opts || {};
-    var h = opts.height || 64, module = opts.module || 2, quiet = opts.quiet || 10;
-    var s = String(text || '').replace(/[^\x20-\x7E]/g, '').slice(0, 40) || 'RNB';
-    var codes = [104], sum = 104, i;
-    for (i = 0; i < s.length; i += 1) { var v = s.charCodeAt(i) - 32; codes.push(v); sum += v * (i + 1); }
-    codes.push(sum % 103, 106);
-    var mods = '';
-    for (i = 0; i < codes.length; i += 1) mods += C128[codes[i]];
-    var total = 0;
-    for (i = 0; i < mods.length; i += 1) total += Number(mods[i]);
-    var w = (total + quiet * 2) * module, x = quiet * module, bars = '';
-    for (i = 0; i < mods.length; i += 1) {
-      var bw = Number(mods[i]) * module;
-      if (i % 2 === 0) bars += '<rect x="' + x + '" y="0" width="' + bw + '" height="' + h + '"/>';
-      x += bw;
-    }
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Barcode">' +
-      '<rect width="' + w + '" height="' + h + '" fill="#fff"/><g fill="#111">' + bars + '</g></svg>';
-  }
   $('dbRefresh').addEventListener('click', function () { loadDatabase().then(function () { toast('Codes rebuilt'); }); });
-  segment('dbSeg', function (v) { dbState.tab = v; if (dbState.loaded) renderDatabase(); });
+  segment('dbSeg', function (v) { dbState.tab = v; dbState.open = null; if (dbState.loaded) renderDatabase(); });
   // ---------- tickets (sold on this site) ----------
   var tkState = { data: null, filter: '', open: {} };
   var TK_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
@@ -3379,10 +3499,12 @@
           busy(btn, false); toast('Ticket price saved'); loadTickets();
         }).catch(function (err) { busy(btn, false); msg.textContent = err.message; });
       }
-      var gen = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: '+ ' + d.batch + ' codes' });
+      var qty = el('input', { type: 'number', class: 'qty-input', min: '1', max: '100', value: String(d.batch || 20), 'aria-label': 'How many codes to print for ' + ev.title });
+      var gen = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Print codes' });
       gen.addEventListener('click', function () {
+        var n = Math.min(Math.max(parseInt(qty.value, 10) || d.batch || 20, 1), 100);
         busy(gen, true, 'Printing…');
-        call('POST', '/api/admin/tickets/events/' + ev.id + '/generate', { count: d.batch }).then(function (r) {
+        call('POST', '/api/admin/tickets/events/' + ev.id + '/generate', { count: n }).then(function (r) {
           busy(gen, false); toast(plural(r.added, 'ticket code') + ' printed for ' + ev.title); loadTickets();
         }).catch(function (err) { busy(gen, false); toast(err.message); });
       });
@@ -3400,11 +3522,22 @@
         el('div', { class: 'tk-event-price' }, [
           el('label', { class: 'tk-price-label', text: 'Price $' }), priceIn,
           el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Save', onclick: function (e) { savePrice(e.currentTarget); } }),
-          gen, msg
+          qty, gen, msg
         ])
       ]));
     });
   }
+  // Carry-over: unsold codes from events that already ended move to the next
+  // upcoming event instead of sitting dead in the system.
+  $('tkHousekeep').addEventListener('click', function () {
+    var btn = this;
+    busy(btn, true, 'Moving…');
+    call('POST', '/api/admin/tickets/housekeep', {}).then(function (r) {
+      busy(btn, false);
+      toast(r.moved ? plural(r.moved, 'unsold code') + ' moved to ' + (r.to || 'the next event') : 'No unsold codes to move');
+      loadTickets();
+    }).catch(function (err) { busy(btn, false); toast(err.message); });
+  });
   function tkQR(code) {
     try {
       if (!window.qrcode) return el('code', { class: 'tk-code-text', text: code });
@@ -3413,12 +3546,6 @@
       img.src = q.createDataURL(6, 2);
       return img;
     } catch (e) { return el('code', { class: 'tk-code-text', text: code }); }
-  }
-  function tkBar(code) {
-    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'tk-barcode'); svg.setAttribute('aria-label', 'Barcode for ' + code);
-    try { if (window.JsBarcode) window.JsBarcode(svg, code, { format: 'CODE128', displayValue: false, margin: 0, height: 44, width: 1.7 }); } catch (e) { /* ignore */ }
-    return svg;
   }
   segment('tkSeg', function (v) { tkState.filter = v; renderTicketList(); });
   function renderTicketList() {
@@ -3453,7 +3580,7 @@
         if (tk.status !== 'void') st('Void', 'void', 'btn-ghost', 'Void ticket ' + tk.code + '? It will stop working at the door.');
         if (tk.status === 'void') st('Restore', 'available', 'btn-light');
         row.appendChild(el('div', { class: 'tk-detail' }, [
-          el('div', { class: 'tk-pass' }, [tkQR(tk.code), tkBar(tk.code)]),
+          el('div', { class: 'tk-pass' }, [tkQR(tk.code)]),
           el('div', null, [
             el('div', null, [el('b', { text: 'Code: ' }), tk.code]),
             el('div', null, [el('b', { text: 'Event: ' }), tk.event_title + (tk.order_ref ? ' · order ' + tk.order_ref : '')]),

@@ -420,9 +420,22 @@ module.exports = function shop(app, admin, d) {
   }
   admin.get('/shop', wrap(async (req, res) => {
     const s = await shopSettings();
-    const p = await pool.query(`SELECT ${productCols} FROM products p ORDER BY p.sort, p.id`);
+    const p = await pool.query(
+      `SELECT ${productCols},
+              COALESCE(sold.qty, 0)::int AS sold_qty,
+              COALESCE(sold.cents, 0)::bigint AS sold_cents
+         FROM products p
+         LEFT JOIN (
+           SELECT (it->>'product_id')::int AS pid,
+                  sum((it->>'qty')::int)::int AS qty,
+                  sum((it->>'qty')::int * COALESCE((it->>'price_cents')::int, 0))::bigint AS cents
+             FROM orders o, jsonb_array_elements(o.items) it
+            WHERE o.status IN ('paid', 'sent', 'delivered')
+            GROUP BY 1
+         ) sold ON sold.pid = p.id
+        ORDER BY p.sort, p.id`);
     res.json({
-      products: p.rows.map((r) => ({ ...publicProduct(r), active: r.active, sizes_text: r.sizes })),
+      products: p.rows.map((r) => ({ ...publicProduct(r), active: r.active, sizes_text: r.sizes, sold_qty: r.sold_qty, sold_cents: Number(r.sold_cents) || 0 })),
       settings: {
         paynow_id: s.paynowId, paynow_key_set: !!s.paynowKey, paynow_email: s.paynowEmail,
         manual: s.manual, methods: s.methods, open: s.open, online: paynowOn(s),

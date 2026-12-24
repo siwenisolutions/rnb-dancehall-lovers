@@ -361,6 +361,23 @@ module.exports = function tickets(app, admin, d) {
     res.status(201).json({ ok: true, added: codes.length, codes });
   }));
 
+  // Carry-over: unsold codes printed for events that already ended move to the
+  // next upcoming event, so stock isn't wasted when an event is over.
+  admin.post('/tickets/housekeep', wrap(async (req, res) => {
+    const nxt = await pool.query(
+      `SELECT id, title FROM events WHERE starts_at > now() ORDER BY starts_at LIMIT 1`);
+    if (!nxt.rowCount) return res.json({ ok: true, moved: 0, to: null });
+    const target = nxt.rows[0];
+    const r = await pool.query(
+      `UPDATE tickets t SET event_id = $1
+        WHERE t.status = 'available'
+          AND t.event_id IN (SELECT id FROM events WHERE starts_at <= now())`,
+      [target.id]);
+    security.log('tickets_housekeep', { moved: r.rowCount, to: target.title, admin: req.admin && req.admin.id });
+    clearPublicCache();
+    res.json({ ok: true, moved: r.rowCount, to: target.title });
+  }));
+
   // Door check: is this code valid right now?
   admin.get('/tickets/check/:code', wrap(async (req, res) => {
     const code = String(req.params.code || '').trim().toUpperCase().slice(0, 40);

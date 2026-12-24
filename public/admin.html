@@ -9,7 +9,7 @@
 <link rel="icon" href="/img/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Anton&family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/admin.css">
 <link rel="stylesheet" href="/css/admin-cavalry.css">
 </head>
@@ -310,6 +310,32 @@
               <button class="btn btn-light btn-block" type="button" id="qaFill">Fill in the form from this text</button>
             </div>
           </div>
+          <label>Flyers <small>(optional)</small></label>
+          <p class="hint" style="margin-top:0">Drag a picture onto a box, or click the box to choose. The big box is the main flyer; the two below are the tickets and tables flyers people swipe to. Tapping the tickets flyer opens the ticket site; the tables flyer opens the table booking page.</p>
+          <div class="flyer-drops">
+            <label class="flyer-drop flyer-drop-main" for="evPoster" data-drop="poster">
+              <span class="poster-preview" id="posterPreview"></span>
+              <span class="flyer-drop-tag"><b>Main flyer</b><small id="evPosterName">Drop a photo here or click to choose</small></span>
+              <input type="file" id="evPoster" accept="image/*">
+            </label>
+            <div class="flyer-drop-row">
+              <label class="flyer-drop" for="evFlyerTickets" data-flyer="tickets" data-drop="tickets">
+                <span class="poster-preview"></span>
+                <b>Tickets flyer</b>
+                <small>Choose</small>
+                <input type="file" id="evFlyerTickets" accept="image/*">
+                <button type="button" class="flyer-x" hidden aria-label="Remove the tickets flyer">×</button>
+              </label>
+              <label class="flyer-drop" for="evFlyerTables" data-flyer="tables" data-drop="tables">
+                <span class="poster-preview"></span>
+                <b>Tables flyer</b>
+                <small>Choose</small>
+                <input type="file" id="evFlyerTables" accept="image/*">
+                <button type="button" class="flyer-x" hidden aria-label="Remove the tables flyer">×</button>
+              </label>
+            </div>
+          </div>
+          <span id="evPosterHint" hidden></span>
           <label for="evTitle">Event name</label>
           <input type="text" id="evTitle" maxlength="200" required placeholder="e.g. Old Is The New Vibe">
           <label for="evStart">Date and start time</label>
@@ -327,31 +353,6 @@
           <p class="hint">A "Buy Tables" button appears next to "Get Tickets" and takes people to this page. A WhatsApp link works too, e.g. wa.me/263771674200</p>
           <label for="evDesc">About the event <small>(optional)</small></label>
           <textarea id="evDesc" maxlength="5000" rows="4" placeholder="Line-up, dress code, prices…"></textarea>
-          <label>Flyers <small>(optional)</small></label>
-          <p class="hint" style="margin-top:0">People swipe through them on the event. Tapping the tickets flyer opens the ticket site; tapping the tables flyer opens the table booking page.</p>
-          <div class="flyer-picks">
-            <label class="flyer-pick" for="evPoster">
-              <span class="poster-preview" id="posterPreview"></span>
-              <b>Main flyer</b>
-              <small id="evPosterName">Choose</small>
-              <input type="file" id="evPoster" accept="image/*">
-            </label>
-            <label class="flyer-pick" for="evFlyerTickets" data-flyer="tickets">
-              <span class="poster-preview"></span>
-              <b>Tickets flyer</b>
-              <small>Choose</small>
-              <input type="file" id="evFlyerTickets" accept="image/*">
-              <button type="button" class="flyer-x" hidden aria-label="Remove the tickets flyer">×</button>
-            </label>
-            <label class="flyer-pick" for="evFlyerTables" data-flyer="tables">
-              <span class="poster-preview"></span>
-              <b>Tables flyer</b>
-              <small>Choose</small>
-              <input type="file" id="evFlyerTables" accept="image/*">
-              <button type="button" class="flyer-x" hidden aria-label="Remove the tables flyer">×</button>
-            </label>
-          </div>
-          <span id="evPosterHint" hidden></span>
           <button class="btn btn-dark btn-block" type="submit" id="evSubmit">Add event</button>
           <div class="msg" id="evMsg" hidden></div>
         </form>
@@ -395,6 +396,9 @@
               <button class="btn btn-ghost btn-sm" type="button" id="pfCancel" hidden>Cancel</button>
             </div>
             <input type="hidden" id="pfId">
+            <label>Photos <small>(the first one shows in the shop)</small></label>
+            <div class="pf-photos" id="pfPhotos"></div>
+            <label class="drop" for="pfFiles"><b id="pfFilesName">Choose photos</b><small>Up to 10.</small><input type="file" id="pfFiles" accept="image/*" multiple></label>
             <label for="pfName">Item name</label>
             <input type="text" id="pfName" maxlength="120" required placeholder="e.g. RnB Lovers Cap">
             <label for="pfPrice">Price (US$)</label>
@@ -412,9 +416,6 @@
             <p class="hint">Separate sizes with commas. Leave empty for one-size items like cups and caps.</p>
             <label for="pfDesc">About the item <small>(optional)</small></label>
             <textarea id="pfDesc" rows="3" maxlength="2000" placeholder="Material, colours, fit…"></textarea>
-            <label>Photos</label>
-            <div class="pf-photos" id="pfPhotos"></div>
-            <label class="drop" for="pfFiles"><b id="pfFilesName">Choose photos</b><small>Up to 10. The first one shows in the shop.</small><input type="file" id="pfFiles" accept="image/*" multiple></label>
             <label class="check"><input type="checkbox" id="pfActive" checked> Show in the shop</label>
             <label class="check"><input type="checkbox" id="pfStock" checked> In stock <small>(untick when it sells out; it stays in the shop marked “Sold out”)</small></label>
             <button class="btn btn-dark btn-block" type="submit" id="pfSubmit">Add item</button>
@@ -432,9 +433,8 @@
         <div class="card" style="margin-top:18px">
           <div class="card-row"><h3>Items</h3><span class="chip" id="itemsCount">0</span></div>
           <p class="hint" style="margin:-2px 0 12px">Tap Edit to change a price, photo or stock. Untick “Show in the shop” to hide an item without deleting it.</p>
-          <div id="productList" class="product-list"></div>
+          <div class="item-grid" id="productList"></div>
         </div>
-      </div>
       </div>
     </section>
 
@@ -473,8 +473,8 @@
       <div class="card" style="margin-top:18px">
         <div class="card-row wrap">
           <div>
-            <h3>Event albums</h3>
-            <p class="hint" style="margin-top:4px;">Each event with photos is an album. Open one to edit captions, choose a cover, or tick several photos to move, delete or download them. <b>Download all</b> gives you every photo in one ZIP file.</p>
+            <h3>Photo library</h3>
+            <p class="hint" style="margin-top:4px;">Event albums group each event's photos. Mass photos are everything else — website picture spots and bulk uploads.</p>
           </div>
           <div class="btn-row" style="margin-top:0;">
             <button class="btn btn-dark btn-sm" type="button" data-action="drive">
@@ -484,7 +484,19 @@
             <button class="btn btn-light btn-sm" type="button" id="driveSendBtn">Send to Google Drive</button>
           </div>
         </div>
-        <div class="album-grid" id="albumGrid"></div>
+        <div class="pill-tabs" role="tablist" id="photoLibTabs" aria-label="Photo collections" style="margin:12px 0 16px">
+          <button type="button" role="tab" data-photolib="albums" aria-selected="true">Event albums</button>
+          <button type="button" role="tab" data-photolib="mass" aria-selected="false">Mass photos</button>
+        </div>
+        <div data-photolib-panel="albums">
+          <div class="alb-list" id="albumGrid"></div>
+        </div>
+        <div data-photolib-panel="mass" hidden>
+          <div class="alb-list">
+            <div class="alb-head"><h3>All photos</h3><span class="muted" id="massCount"></span></div>
+            <div class="alb-grid" id="massGrid"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -651,7 +663,7 @@
         <div class="shop-stat"><small>Items live</small><b id="shopItems">0</b><span id="shopItemsNote">In the shop</span></div>
       </div>
 
-      <div class="shop-tabs" role="tablist" id="shopTabs" aria-label="Shop sections">
+      <div class="pill-tabs" role="tablist" id="shopTabs" aria-label="Shop sections">
         <button type="button" role="tab" data-shop="orders" aria-selected="true">Orders</button>
         <button type="button" role="tab" data-shop="payments" aria-selected="false">Payments</button>
       </div>
@@ -660,7 +672,7 @@
         <div class="card shop-card-admin">
           <div class="card-row wrap">
             <h3>Orders</h3>
-            <div class="seg seg-sm" role="radiogroup" id="orderSeg">
+            <div class="pill-tabs" role="radiogroup" id="orderSeg">
               <button type="button" role="radio" aria-checked="true" data-val="todo">To send</button>
               <button type="button" role="radio" aria-checked="false" data-val="pending">Waiting for payment</button>
               <button type="button" role="radio" aria-checked="false" data-val="done">Done</button>
@@ -706,7 +718,7 @@
     <section data-panel="shop" class="sales-sub" data-sales-panel="tickets" hidden>
       <div class="page-head">
         <h1>Tickets</h1>
-        <p class="muted">Tickets you sell on this website. Each one is a code with a QR code and a barcode — print them, sell them at the door or online, and scan a code here to check it.</p>
+        <p class="muted">Tickets you sell on this website. Each one is a code with a QR code — print them, sell them at the door or online, and scan a code here to check it.</p>
       </div>
 
       <div class="shop-stats">
@@ -719,7 +731,8 @@
       <div class="tk-2col">
       <div class="card">
         <div class="card-row wrap">
-          <div><h3>Sell tickets for an event</h3><p class="hint" style="margin-top:4px">Set a price and print codes. Buyers pay on the site (EcoCash, InnBucks or cash) and get their QR code and barcode straight away. Leave the price empty to stop selling tickets here.</p></div>
+          <div><h3>Sell tickets for an event</h3><p class="hint" style="margin-top:4px">Set a price and print codes. Buyers pay on the site (EcoCash, InnBucks or cash) and get their QR code straight away. Leave the price empty to stop selling tickets here.</p></div>
+          <button class="btn btn-light btn-sm" type="button" id="tkHousekeep" title="Move unsold codes from events that already ended to the next upcoming event">Move unsold codes to next event</button>
         </div>
         <div id="tkEvents" class="tk-events"></div>
       </div>
@@ -738,7 +751,7 @@
 
       <div class="card">
         <div class="card-row wrap">
-          <div><h3>All ticket codes</h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code and barcode, or change its status.</p></div>
+          <div><h3>All ticket codes</h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code, or change its status.</p></div>
           <div class="pill-tabs" role="radiogroup" id="tkSeg" aria-label="Filter ticket codes">
             <button type="button" role="radio" aria-checked="true" data-val="">All</button>
             <button type="button" role="radio" aria-checked="false" data-val="available">Available</button>
@@ -824,68 +837,93 @@
         <button class="btn btn-light" type="button" id="financeRefresh">Refresh</button>
       </div>
 
-      <div class="fin-stats">
-        <div class="fin-stat"><small>Money in</small><b id="finPaid">$0</b><span id="finPaidNote">Paid orders, all time</span></div>
-        <div class="fin-stat"><small>This month</small><b id="finMonth">$0</b><span id="finMonthNote">0 orders</span></div>
-        <div class="fin-stat"><small>Waiting for payment</small><b id="finPending">$0</b><span id="finPendingNote">0 orders</span></div>
-        <div class="fin-stat"><small>Orders</small><b id="finOrders">0</b><span id="finOrdersNote">-</span></div>
-      </div>
+      <div class="fd-g">
+        <!-- Left: balance card, quick actions, month progress, best sellers -->
+        <div class="fd-c">
+          <div class="fd-bank">
+            <div class="fd-sp"><b class="fd-bank-logo">RnB</b><span class="fd-bank-dots">•••</span></div>
+            <h3>RnB Dancehall Lovers</h3>
+            <div class="fd-bank-row">
+              <div><small>Balance</small><div class="fd-v" id="finBankBal">$0</div></div>
+              <small>Orders<br><b id="finBankOrders">0</b></small>
+              <small>Paid orders<br><b id="finBankPaid">0</b></small>
+            </div>
+          </div>
+          <div class="fd-qk">
+            <button type="button" data-goto="shop"><b>▤</b>Orders</button>
+            <button type="button" data-goto="tickets"><b>▦</b>Tickets</button>
+            <button type="button" data-goto="database"><b>▧</b>Codes</button>
+            <button type="button" id="finQuickRefresh"><b>↻</b>Refresh</button>
+          </div>
+          <div class="fd-bx">
+            <div class="fd-sp"><h3>This month</h3><span class="fd-m">of all-time sales</span></div>
+            <div class="fd-sp"><span><b id="finMonth">$0</b> <span class="fd-m" id="finMonthNote"></span></span><b id="finMonthPct"></b></div>
+            <div class="fd-pb"><i id="finMonthBar" style="width:0%"></i></div>
+          </div>
+          <div class="fd-bx">
+            <div class="fd-sp"><h3>Best sellers</h3><span class="fd-m" id="finTopCount"></span></div>
+            <div id="finTop" class="fd-plans"></div>
+          </div>
+        </div>
 
-      <div class="fin-grid">
-        <div class="card">
-          <div class="card-row"><h3>Sales by month</h3><span class="muted" id="finChartNote">Last 12 months</span></div>
-          <div class="fin-chart" id="finChart" aria-label="Sales per month chart"></div>
+        <!-- Middle: stat cards, monthly chart, recent orders -->
+        <div class="fd-c">
+          <div class="fd-st">
+            <div class="fd-bx">
+              <div class="fd-sp"><span class="fd-ico fd-ico-in">$</span><span class="fd-m">⋮</span></div>
+              <span class="fd-tag" id="finTagIn"></span>
+              <div class="fd-v" id="finPaid">$0</div>
+              <span class="fd-m" id="finPaidNote"></span>
+            </div>
+            <div class="fd-bx">
+              <div class="fd-sp"><span class="fd-ico fd-ico-wait">◷</span><span class="fd-m">⋮</span></div>
+              <span class="fd-tag wait" id="finTagWait"></span>
+              <div class="fd-v" id="finPending">$0</div>
+              <span class="fd-m" id="finPendingNote"></span>
+            </div>
+            <div class="fd-bx">
+              <div class="fd-sp"><span class="fd-ico fd-ico-ord">▦</span><span class="fd-m">⋮</span></div>
+              <span class="fd-tag" id="finTagOrders"></span>
+              <div class="fd-v" id="finOrders">0</div>
+              <span class="fd-m" id="finOrdersNote"></span>
+            </div>
+          </div>
+          <div class="fd-bx">
+            <div class="fd-sp"><h3>Sales by month</h3><span class="fd-m" id="finChartNote">Last 12 months</span></div>
+            <div class="fd-sp"><span class="fd-m">Paid sales</span><span><i class="fd-key tk"></i> Tickets &nbsp;<i class="fd-key mc"></i> Merch</span></div>
+            <div class="fd-cash" id="finCash" role="img" aria-label="Paid sales per month"></div>
+          </div>
+          <div class="fd-bx">
+            <div class="fd-sp"><h3>Recent orders</h3><button type="button" class="fd-link" data-goto="shop">Open shop ↗</button></div>
+            <div class="fd-scroll"><table class="fd-tbl"><thead><tr><th>Order</th><th>What</th><th>Amount</th><th>Status</th></tr></thead><tbody id="finRecent"></tbody></table></div>
+          </div>
         </div>
-        <div class="card">
-          <div class="card-row"><h3>Best sellers</h3><span class="chip" id="finTopCount">0</span></div>
-          <div class="fin-bars" id="finTop"></div>
-        </div>
-      </div>
 
-      <div class="fin-grid">
-        <div class="card">
-          <div class="card-row"><h3>How customers paid</h3></div>
-          <p class="hint" style="margin:-2px 0 10px">Every order, grouped by payment method.</p>
-          <div class="fin-table" id="finMethods"></div>
-        </div>
-        <div class="card">
-          <div class="card-row"><h3>Recent orders</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="shop">Open shop</button></div>
-          <div class="fin-table" id="finRecent"></div>
-        </div>
-      </div>
-
-      <div class="fin-grid">
-        <div class="card">
-          <div class="card-row"><h3>Sales per day — tickets vs merch</h3><span class="muted">Last 5 weeks</span></div>
-          <div class="fn-chart"><canvas id="finDailyChart"></canvas></div>
-          <p class="hint" id="finDailyNote"></p>
-        </div>
-        <div class="card">
-          <div class="card-row"><h3>Revenue split</h3></div>
-          <div class="fn-split">
-            <div class="fn-doughnut"><canvas id="finShareChart"></canvas></div>
-            <div id="finShareList" class="fn-split-list"></div>
+        <!-- Right: revenue split, recent payments, Paynow -->
+        <div class="fd-c">
+          <div class="fd-bx">
+            <div class="fd-sp"><h3>Revenue split</h3><span class="fd-m" id="finShareNote">All time</span></div>
+            <div class="fd-stat">
+              <div class="fd-pie" id="finPie"><div><small class="fd-m">Total</small><b id="finPieTotal">$0</b></div></div>
+              <div id="finShareList" class="fd-ln-list"></div>
+            </div>
+          </div>
+          <div class="fd-bx">
+            <div class="fd-sp"><h3>Recent payments</h3><span class="fd-m" id="finPayNote"></span></div>
+            <div id="finPayList" class="fd-acts"></div>
+          </div>
+          <div class="fd-bx">
+            <div class="fd-sp"><h3>Paynow</h3><a class="fd-link" href="https://www.paynow.co.zw" target="_blank" rel="noopener">Open ↗</a></div>
+            <div id="finPaynowBox" class="fn-paynow"></div>
           </div>
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" style="margin-top:14px">
         <div class="card-row wrap">
-          <div><h3>Paynow monitor</h3><p class="hint" style="margin-top:4px">Your merchant account as this site sees it. Change the details under Shop → Payments.</p></div>
-          <a class="btn btn-light btn-sm" href="https://www.paynow.co.zw" target="_blank" rel="noopener">Open Paynow ↗</a>
+          <div><h3>All payments</h3><p class="hint" style="margin-top:4px">Every paid order, newest first. Change the Paynow details under Shop → Payments.</p></div>
         </div>
-        <div id="finPaynowBox" class="fn-paynow"></div>
-        <h4 class="fn-sub">Recent payments</h4>
         <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Order</th><th>What</th><th>Name</th><th>Paid via</th><th>Amount</th><th>When</th></tr></thead><tbody id="finPayBody"></tbody></table></div>
-      </div>
-
-      <div class="card">
-        <div class="card-row wrap">
-          <h3>Inventory</h3>
-          <span class="muted" id="finInvNote"></span>
-        </div>
-        <p class="hint" style="margin:-2px 0 10px">Every item you sell, its price, how many have sold, and whether it is in stock. Change items in the Shop.</p>
-        <div class="fin-table" id="finInventory"></div>
       </div>
     </section>
 
@@ -894,7 +932,7 @@
       <div class="page-head row">
         <div>
           <h1>Database</h1>
-          <p class="muted">Real QR codes and barcodes made from your merch orders and event ticket links. Point any phone camera at a QR code to open it, or download either code for printing.</p>
+          <p class="muted">Real QR codes made from your merch orders and event ticket links. Point any phone camera at a QR code to open it, or download it for printing.</p>
         </div>
         <button class="btn btn-light" type="button" id="dbRefresh">Refresh</button>
       </div>
@@ -907,11 +945,13 @@
 
       <div class="card" id="dbGenCard" style="margin-top:14px">
         <div class="card-row wrap">
-          <div><h3>Print more ticket codes</h3><p class="hint" style="margin-top:4px">Adds 20 new codes for the chosen event (max 100 per print). Set the ticket price under Tickets first so buyers can pay for them.</p></div>
+          <div><h3>Print more ticket codes</h3><p class="hint" style="margin-top:4px">Adds new codes for the chosen event (max 100 per print). Set the ticket price under Tickets first so buyers can pay for them.</p></div>
         </div>
         <div class="btn-row" style="margin-top:10px">
           <select id="dbEventSel" class="db-event-sel" aria-label="Event to print codes for"></select>
-          <button class="btn btn-dark btn-sm" type="button" id="dbGen">Print 20 codes</button>
+          <label class="qty-label" for="dbGenCount">How many</label>
+          <input type="number" id="dbGenCount" min="1" max="100" value="20" class="qty-input" aria-label="How many codes to print">
+          <button class="btn btn-dark btn-sm" type="button" id="dbGen">Print codes</button>
           <span class="muted" id="dbGenMsg"></span>
         </div>
       </div>
@@ -1165,10 +1205,8 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="/js/vendor/chart.umd.min.js"></script>
-<script src="/js/vendor/JsBarcode.all.min.js"></script>
+<script src="/js/admin.js?v=20261220b"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
-<script src="/js/qrcode.js"></script><!-- QR codes for the Database page (qrcode-generator, MIT) -->
-<script src="/js/admin.js"></script>
 </body>
 </html>
