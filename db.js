@@ -104,6 +104,7 @@ const SLOTS = {
   intro1: { label: 'Old is the new vibe card', where: 'First card under the header, behind "Old is the new vibe"' },
   intro2: { label: 'More than music card', where: 'Second card under the header, behind "More than music"' },
   shop: { label: 'Merch shop banner', where: 'Behind the title at the top of the merch shop page (a crowd photo from an event is used until you add one)' },
+  help: { label: 'Need help card', where: 'Background of the "Need help?" card in the shop filters' },
 };
 
 const SCHEMA = `

@@ -157,6 +157,7 @@
       mark(c, 'data-rnb-slot', 'join' + (i + 1));
     });
     mark(document.querySelector('#shopBanner') || document.querySelector('.shop-hero-img'), 'data-rnb-slot', 'shop');
+    mark(document.querySelector('.sf-help'), 'data-rnb-slot', 'help');
     // The two hand-made ticket cards (class tkc1/tkc2 added by home.js):
     // the photo opens the picture editor, the rest opens the card's details.
     [1, 2].forEach(function (n) {

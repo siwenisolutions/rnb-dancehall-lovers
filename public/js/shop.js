@@ -228,7 +228,10 @@
         el('i', { 'aria-hidden': 'true' })
       ])]));
     }
-    filtersBox.appendChild(el('div', { class: 'sf-help' }, [
+    var helpBg = (shop.slots && shop.slots.help && shop.slots.help.length)
+      ? "background-image:linear-gradient(rgba(10,8,16,.72),rgba(10,8,16,.72)),url('" + R.mediaUrl(shop.slots.help[0].id) + "');background-size:cover;background-position:center;"
+      : '';
+    filtersBox.appendChild(el('div', { class: 'sf-help', style: helpBg }, [
       el('b', { text: 'Need help?' }),
       el('p', { text: 'Sizes, bulk orders for your crew, or something you want back in stock. Message us on WhatsApp.' }),
       el('a', { href: enquireUrl({ name: 'merch' }).replace(/text=.*/, 'text=' + encodeURIComponent('Hi! I have a question about your merch.')), target: '_blank', rel: 'noopener', text: 'Chat on WhatsApp →' })

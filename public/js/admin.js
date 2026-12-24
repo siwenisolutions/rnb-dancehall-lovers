@@ -3745,8 +3745,12 @@
     var list = d.tickets.filter(function (t) { return !tkState.filter || t.status === tkState.filter; });
     if (!list.length) { box.appendChild(el('p', { class: 'empty', text: 'No ticket codes yet. Set a price and print some above.' })); return; }
     list.slice(0, 200).forEach(function (tk) {
+      var evThumb = null;
+      var evRow = (d.events || []).filter(function (e) { return e.id === tk.event_id; })[0];
+      if (evRow && evRow.cover_media_id) evThumb = el('span', { class: 'tk-row-thumb', style: "background-image:url('" + media(evRow.cover_media_id, true) + "')" });
       var row = el('div', { class: 'tk-row' + (tkState.open[tk.id] ? ' open' : '') });
       var head = el('button', { type: 'button', class: 'tk-row-head', 'aria-expanded': tkState.open[tk.id] ? 'true' : 'false' }, [
+        evThumb,
         el('code', { class: 'tk-code-text', text: tk.code }),
         el('span', { class: 'tk-row-ev', text: tk.event_title }),
         tk.buyer_name ? el('span', { class: 'tk-row-who', text: tk.buyer_name }) : null,

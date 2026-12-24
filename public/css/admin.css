@@ -1233,3 +1233,15 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .ev-photo-drop.over,.ev-photo-drop:hover{border-color:var(--purple,#7b2ff7); background:rgba(123,47,247,.05);}
 .mt-box{display:flex; align-items:center; gap:14px; background:var(--card,#fff); border:1px solid var(--line,#eee); border-radius:16px; padding:14px 18px; margin-bottom:16px; box-shadow:0 1px 2px rgba(28,21,48,.05);}
 @media (max-width:720px){.tk-ev-codes{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));}.grid-bottom .ov-details{grid-column:1 / 13;}.grid-bottom .ov-events,.grid-bottom .ov-photos{grid-column:1 / 13;}}
+
+/* Radley batch 2: payments row, ticket thumbs, one-line overview table,
+   contacts filters as pills, event action buttons in one line */
+.qa-row{display:flex; gap:10px; margin-bottom:10px;}
+.qa-row input{flex:1; min-width:0;}
+.tk-row-thumb{width:34px; height:34px; border-radius:9px; background:#2a2030 center/cover no-repeat; flex:none; display:inline-block;}
+[data-table="overview"] td,[data-table="overview"] th{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:220px;}
+.crm-seg{display:inline-flex; gap:6px; flex-wrap:wrap; border:0; overflow:visible;}
+.crm-seg button{border:1px solid var(--c-line); border-radius:999px; padding:7px 14px; font-size:12.5px;}
+.crm-seg button[aria-checked="true"]{background:var(--c-ink); color:#fff; border-color:var(--c-ink);}
+.ticket-actions,.evm-actions,.ecard-actions{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;}
+.ticket-actions::-webkit-scrollbar,.evm-actions::-webkit-scrollbar,.ecard-actions::-webkit-scrollbar{display:none;}

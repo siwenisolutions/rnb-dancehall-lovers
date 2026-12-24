@@ -306,8 +306,10 @@
               <span class="qa-ic"><svg viewBox="0 0 24 24"><path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></span>
               <div><b>Quick add from your social media post</b><small>On your Instagram, TikTok or Facebook post, tap Share, then Copy link, and paste it here. We'll fill in the form and use the post's picture as the poster.</small></div>
             </div>
-            <input type="text" id="qaLink" inputmode="url" autocomplete="off" placeholder="Paste the link to your post">
-            <button class="btn btn-green btn-block" type="button" id="qaFetch">Fill in the form for me</button>
+            <div class="qa-row">
+              <input type="text" id="qaLink" inputmode="url" autocomplete="off" placeholder="Paste the link to your post">
+              <button class="btn btn-green" type="button" id="qaFetch">Fill in the form for me</button>
+            </div>
             <div class="msg" id="qaMsg" hidden></div>
             <button class="qa-toggle" type="button" id="qaToggle" aria-expanded="false" aria-controls="qaPaste">Story, or the link didn't work? Paste the text instead</button>
             <div id="qaPaste" hidden>
@@ -862,10 +864,10 @@
           <label class="check"><input type="checkbox" id="payOpen"> The shop is open</label>
           <p class="shop-label-admin">Online payments with Paynow (EcoCash, InnBucks)</p>
           <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Copy the Integration ID and Integration Key here. Ask Paynow to switch on EcoCash and InnBucks for it.</p>
-          <label for="payId">Integration ID</label>
-          <input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345">
-          <label for="payKey">Integration key</label>
-          <input type="password" id="payKey" autocomplete="off" placeholder="Paste the key">
+          <div class="form-row">
+            <div><label for="payId">Integration ID</label><input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345"></div>
+            <div><label for="payKey">Integration key</label><input type="password" id="payKey" autocomplete="off" placeholder="Paste the key"></div>
+          </div>
           <label for="payEmail">Email of your Paynow account</label>
           <input type="email" id="payEmail" autocomplete="off" placeholder="e.g. payments@rnbdancehalllovers.co.zw">
           <p class="shop-label-admin">Ways to pay</p>

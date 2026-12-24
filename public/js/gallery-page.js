@@ -20,7 +20,7 @@
   var LOGO = '/img/logo.png';
   var TZ = 'Africa/Harare';
   var PER_POST = 15;   // photos per post (a carousel), like the mobile app
-  var PAGE = 60;       // photos per /api/photos request, like the old page
+  var PAGE = 90;       // photos per /api/photos request (~6 posts), infinite scroll loads more
 
   // Persisted state (mirrors how the app persists its own state).
   var K_LIKES = 'rdl_g_likes', K_SAVES = 'rdl_g_saves', K_COMMENTS = 'rdl_g_comments';
@@ -39,6 +39,7 @@
   var query = '';
   var request = 0;
   var hasMore = false;
+  var loading = false;
   var loaded = false;
   var totals = null;        // site-wide counts from the API (not just what is loaded)
 
@@ -653,6 +654,16 @@
     document.getElementById('bell').addEventListener('click', function () { toast('You are all caught up'); });
     document.getElementById('create').addEventListener('click', function () { toast('Posting from the website is coming soon'); });
     moreBtn.addEventListener('click', function () { load(false); });
+    // Infinite scroll: when the load-more row scrolls into view, fetch the
+    // next page automatically (the button stays as a fallback).
+    if ('IntersectionObserver' in window && moreBtn.parentElement) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting && hasMore && !moreBtn.hidden && !loading) { loading = true; load(false).then(function () { loading = false; }); }
+        });
+      }, { rootMargin: '600px 0px' });
+      io.observe(moreBtn.parentElement);
+    }
     searchEl.addEventListener('input', function () { query = searchEl.value.trim().toLowerCase(); renderView(); });
     // Re-render when the viewport crosses the mobile breakpoint (resize/rotate).
     var resizeT;
