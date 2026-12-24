@@ -1500,7 +1500,7 @@
       sh.box.appendChild(sh.x());
       sh.box.appendChild(el('h3', { class: 'display', text: ev.title || o.title || 'Buy tickets' }));
       sh.box.appendChild(el('p', { class: 'pw-price', text: [when, ev.venue || o.venue].filter(Boolean).join(' · ') }));
-      sh.box.appendChild(el('p', { class: 'pw-note', text: 'Sold out on Megaticket? These tickets are sold exclusively by ' + t('site_name') + ' — no third-party queues.' }));
+      sh.box.appendChild(el('p', { class: 'pw-note', text: 'Sold out on Megaticket? These tickets are sold exclusively by ' + t('site_name') + ', with no third-party queues.' }));
       sh.box.appendChild(form);
       setTimeout(function () { name.focus({ preventScroll: true }); }, 40);
     }
@@ -1535,7 +1535,7 @@
       shell(ord.cash ? 'Your tickets' : 'Thank you!',
         ord.cash
           ? 'Pay ' + tkDollars(ord.total_cents) + ' in cash at the door. Show these codes to get in.'
-          : 'Payment confirmed — ' + tkDollars(ord.total_cents) + '. Show these codes at the door.');
+          : 'Payment confirmed. ' + tkDollars(ord.total_cents) + '. Show these codes at the door.');
       var passes = el('div', { class: 'tk-passes' });
       sh.box.appendChild(passes);
       ticketLibs().then(function () {
@@ -1546,12 +1546,12 @@
     }
     function waitingView() {
       shell('Almost there',
-        'We sent a payment request for ' + tkDollars(ord.total_cents) + (ord.pay_method ? ' by ' + (ord.method_name || ord.pay_method) : '') + '. Approve it on your phone — this page updates by itself once Paynow confirms.' +
+        'We sent a payment request for ' + tkDollars(ord.total_cents) + (ord.pay_method ? ' by ' + (ord.method_name || ord.pay_method) : '') + '. Approve it on your phone. This page updates by itself once Paynow confirms.' +
         (ord.auth_code ? ' Payment code: ' + ord.auth_code : ''));
       var marker = el('span');
       sh.box.appendChild(marker);
       sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Order ' + ord.ref }));
-      closeBtn('Close — I’ll check later');
+      closeBtn('Close, I’ll check later');
       var tries = 0;
       function tick() {
         if (!marker.isConnected || ++tries > 90) return;

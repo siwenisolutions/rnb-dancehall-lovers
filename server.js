@@ -1143,12 +1143,12 @@ admin.get('/app', wrap(async (req, res) => {
   let mtLast = null;
   try { mtLast = integSet._megaticket_last ? JSON.parse(integSet._megaticket_last) : null; } catch { mtLast = null; }
   const integrations = [
-    { name: 'Cloudflare', status: 'ok', detail: 'Hosting, database and photos — always on' },
-    { name: 'Turnstile bot check', status: security.turnstileOn() ? 'ok' : 'wait', detail: security.turnstileOn() ? 'Checking forms for bots' : 'Not configured — forms run unchecked' },
+    { name: 'Cloudflare', status: 'ok', detail: 'Hosting, database and photos. Always on' },
+    { name: 'Turnstile bot check', status: security.turnstileOn() ? 'ok' : 'wait', detail: security.turnstileOn() ? 'Checking forms for bots' : 'Not configured. Forms run unchecked' },
     { name: 'PayNow payments', status: integSet.shop_paynow_id && integSet.shop_paynow_key ? 'ok' : 'wait', detail: integSet.shop_paynow_id && integSet.shop_paynow_key ? 'Integration ID and key saved' : 'Waiting for PayNow details' },
     { name: 'MegaTicket sync', status: mtLast && !mtLast.error ? 'ok' : 'wait', detail: mtLast ? (mtLast.error ? 'Last check failed' : 'Events sync automatically') : 'No check yet' },
     { name: 'Google verification', status: integSet.google_verification ? 'ok' : 'wait', detail: integSet.google_verification ? 'Code saved for Search Console' : 'Not set' },
-    { name: 'PostHog / Sentry', status: 'wait', detail: 'Not connected — ask Siweni to add them' },
+    { name: 'PostHog / Sentry', status: 'wait', detail: 'Not connected. Ask Siweni to add them' },
   ];
   res.json({
     stats: {

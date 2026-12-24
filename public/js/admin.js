@@ -392,9 +392,16 @@
   function loadVisits() {
     get('/api/admin/visits').then(function (v) {
       $('vNow').textContent = '● ' + n(v.now) + ' on the site now';
-      [['vToday', 'vTodayViews', v.today], ['vYesterday', 'vYesterdayViews', v.yesterday], ['v7', 'v7Views', v.last7], ['v30', 'v30Views', v.last30]].forEach(function (r) {
+      [['vToday', 'vTodayViews', v.today, 1, 0], ['vYesterday', 'vYesterdayViews', v.yesterday, 1, 1], ['v7', 'v7Views', v.last7, 7, 0], ['v30', 'v30Views', v.last30, 30, 0]].forEach(function (r) {
         $(r[0]).textContent = n(r[2].visitors);
         $(r[1]).textContent = n(r[2].views) + ' page views';
+        var spark = el('div', { class: 'visit-spark', 'aria-hidden': 'true' });
+        var days = v.daily.slice(-(r[3] + r[4]), r[4] ? -r[4] : undefined);
+        var smax = Math.max.apply(null, days.map(function (d) { return d.visitors; }).concat([1]));
+        days.forEach(function (d) {
+          spark.appendChild(el('i', { style: 'height:' + Math.max(8, d.visitors / smax * 100) + '%' }));
+        });
+        $(r[0]).parentNode.appendChild(spark);
       });
       var hasVisits = v.daily.some(function (d) { return d.visitors > 0 || d.views > 0; });
       // Where visitors came from: one stacked area per top source, plus a
@@ -756,7 +763,7 @@
         ticket: !!ev.ticket_url, up: ev.up,
         primary: el('button', { class: 'mcard-btn', type: 'button', text: 'Edit', onclick: function () { openEventForm(ev); } }),
         chips: [
-          el('button', { class: 'mcard-chip', type: 'button', text: 'Photos (' + ev.photo_count + ')', onclick: function () { openEventPhotos(ev); } }),
+          el('button', { class: 'mcard-chip', type: 'button', text: 'Photos', onclick: function () { openEventPhotos(ev); } }),
           eventMenu(ev, true)
         ]
       });
@@ -1457,7 +1464,7 @@
     var ev = photoTargetEvent();
     h.textContent = ev
       ? 'These photos are added to ' + ev.title + ' (' + fmtDate(ev.starts_at) + '). The website places them for you.'
-      : 'Add an event first — its photos appear on the website by themselves.';
+      : 'Add an event first. Its photos appear on the website by themselves.';
   }
 
   // ---------- photos page: all photos ----------
@@ -1725,7 +1732,7 @@
     var btn = $('photoSubmit');
     if (!files.length) { say($('photoMsg'), 'Choose photos first.', false); return; }
     var target = photoTargetEvent();
-    if (!target) { say($('photoMsg'), 'Add an event first — its photos appear on the website by themselves.', false); return; }
+    if (!target) { say($('photoMsg'), 'Add an event first. Its photos appear on the website by themselves.', false); return; }
     var done = function (n) {
       say($('photoMsg'), plural(n, 'photo') + ' added to ' + target.title + '.', true);
       $('photoFiles').value = '';
@@ -2252,6 +2259,21 @@
   function txField(key) { return tx.fields.filter(function (f) { return f.key === key; })[0]; }
   function txValue(f) { return f.value !== '' ? f.value : f.default; }
   function txPage() { return TX_PAGES.filter(function (p) { return p.name === tx.page; })[0] || TX_PAGES[0]; }
+  // Small preview image for each page tab: the page's real hero/cover art.
+  function txPageThumb(p) {
+    function slotImg(key) {
+      var s = slotByKey(key);
+      return s && s.items.length ? media(s.items[0].id, true) : '';
+    }
+    var evCover = '';
+    var list = events || [];
+    var e = list.filter(function (x) { return x.up; })[0] || list[0];
+    if (e && e.cover_media_id) evCover = media(e.cover_media_id, true);
+    var map = { Home: 'hero', Shop: 'shop', Gallery: 'promo', Account: 'join1' };
+    if (p.name === 'Events' || p.name === 'Event') return evCover || slotImg('promo');
+    if (p.name === 'Tickets') return slotImg('ticket1') || slotImg('ticket2');
+    return slotImg(map[p.name] || '');
+  }
   // The Event tab previews the next upcoming event (or the most recent one).
   function txPageUrl(p) {
     if (!p.dyn) return p.url;
@@ -2315,7 +2337,9 @@
     TX_PAGES.filter(function (p) { return !p.dyn || (events || []).length; }).forEach(function (p) {
       var names = TX_PAGE_FIELDS[p.name] || [];
       var changed = tx.fields.filter(function (f) { return names.indexOf(f.page) >= 0 && f.value !== ''; }).length;
-      var ic = el('span', { class: 'ic' });
+      var img = txPageThumb(p);
+      var ic = el('span', { class: 'ic' + (img ? ' has-img' : '') });
+      if (img) ic.style.backgroundImage = "url('" + img + "')";
       ic.innerHTML = p.ic;
       var b = el('button', { type: 'button', class: 'tx-page', role: 'tab', 'aria-selected': p.name === tx.page ? 'true' : 'false' }, [
         ic,
@@ -2898,7 +2922,7 @@
     $('lgOwner').value = d.owner || '';
     $('lgLink').value = d.link || '';
     $('lgFileId').value = d.file_id || '';
-    $('lgDropName').textContent = d.file_id ? 'File attached — drop another to replace' : 'Drop the file here, or click to choose';
+    $('lgDropName').textContent = d.file_id ? 'File attached, drop another to replace' : 'Drop the file here, or click to choose';
     $('legalFormTitle').textContent = 'Edit document';
     $('lgSubmit').textContent = 'Save changes';
     $('lgCancel').hidden = false;
@@ -2956,7 +2980,7 @@
     fd.append('file', file);
     call('POST', '/api/admin/legal/upload', fd).then(function (r) {
       $('lgFileId').value = r.id;
-      $('lgDropName').textContent = file.name + ' — attached';
+      $('lgDropName').textContent = file.name + ' · attached';
       say($('lgMsg'), 'File uploaded.', true);
     }).catch(function (err) { $('lgDropName').textContent = 'Drop the file here, or click to choose'; say($('lgMsg'), err.message, false); });
   }
@@ -3072,8 +3096,8 @@
       $('appAccEmpty').hidden = d.accounts.length > 0;
       d.accounts.forEach(function (a) {
         acc.appendChild(el('tr', null, [
-          el('td', null, [el('b', { text: a.name || '—' }), a.email ? el('span', { class: 'muted', text: ' ' + a.email, style: 'font-size:12px' }) : null]),
-          el('td', { text: a.phone || '—' }),
+          el('td', null, [el('b', { text: a.name || 'None' }), a.email ? el('span', { class: 'muted', text: ' ' + a.email, style: 'font-size:12px' }) : null]),
+          el('td', { text: a.phone || 'None' }),
           el('td', { text: String(a.orders) }),
           el('td', { text: dollars(a.spent_cents) }),
           el('td', { class: 'crm-date', text: fmtDate(a.created_at) })
@@ -3096,7 +3120,7 @@
       var hh = $('appHealth'); hh.textContent = '';
       var healthRows = [
         ['Database', h.database === 'ok' ? 'Connected' : 'Problem'],
-        ['Media storage', h.storage_used != null ? Math.round(h.storage_used / 1048576) + ' MB of ' + Math.round((h.storage_limit || 0) / 1048576) + ' MB' : '—'],
+        ['Media storage', h.storage_used != null ? Math.round(h.storage_used / 1048576) + ' MB of ' + Math.round((h.storage_limit || 0) / 1048576) + ' MB' ': 'None'],
         ['Bot check (Turnstile)', h.turnstile === 'on' ? 'On' : 'Off'],
         ['Session secret', h.session_secret === 'set' ? 'Set' : 'Missing'],
         ['Last app event', h.last_event ? fmtDate(h.last_event) + ' ' + fmtTime(h.last_event) : 'None yet'],
@@ -3434,7 +3458,7 @@
     if (act) {
       act.textContent = '';
       var feed = orders.slice(0, 6);
-      if (!feed.length) act.appendChild(el('p', { class: 'empty', text: 'Nothing yet — orders show up here as they come in.' }));
+      if (!feed.length) act.appendChild(el('p', { class: 'empty', text: 'Nothing yet. Orders show up here as they come in.' }));
       feed.forEach(function (o) {
         var who = String(o.name || 'Customer').trim().split(/\s+/);
         act.appendChild(el('div', { class: 'fd-act' }, [
@@ -3552,7 +3576,7 @@
     var monthC = Number(t.month_cents) || 0, allC = Number(t.paid_cents) || 0;
     finBox('finMonth', dollars(monthC));
     finBox('finMonthNote', plural(t.month_orders || 0, 'order') + ' this month');
-    finBox('finMonthPct', allC ? Math.round(monthC / allC * 100) + '%' : '—');
+    finBox('finMonthPct', allC ? Math.round(monthC / allC * 100) + '%' : '0%');
     var mbar = $('finMonthBar');
     if (mbar) mbar.style.width = allC ? Math.min(100, Math.round(monthC / allC * 100)) + '%' : '0%';
 
@@ -3617,7 +3641,7 @@
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + dollars(c.parsed.y); } } } },
         scales: finChartScales()
       }
-    }, revHas, 'Not enough months yet — the line draws itself as sales come in.');
+    }, revHas, 'Not enough months yet. The line draws itself as sales come in.');
     var split = (d.by_kind || []).filter(function (r) { return Number(r.cents) > 0; });
     var sumC = split.reduce(function (n, r) { return n + (Number(r.cents) || 0); }, 0);
     finBox('finShareNote', 'Share of paid sales');
@@ -3629,7 +3653,7 @@
       var cents = Number(r.cents) || 0;
       sl.appendChild(el('div', { class: 'fd-ln' }, [
         el('i', { style: 'background:' + finKindColor(r.kind) }),
-        el('span', { text: finKindName(r.kind) + ' — ' + r.orders + ' order' + (r.orders === 1 ? '' : 's') }),
+        el('span', { text: finKindName(r.kind) + ' · ' + r.orders + ' order' + (r.orders === 1 ? '' : 's') }),
         el('b', { class: 'fd-m', text: Math.round(cents / sumC * 100) + '%' }),
         el('b', { text: dollars(cents) })
       ]));
@@ -3641,7 +3665,7 @@
     var pl = $('finPayList');
     pl.textContent = '';
     if (!pays.length) pl.appendChild(el('p', { class: 'empty', text: 'No payments yet.' }));
-    var methodName = function (m) { return (d.methods && d.methods[m]) || m || '—'; };
+    var methodName = function (m) { return (d.methods && d.methods[m]) || m || 'Other'; };
     pays.forEach(function (o) {
       var who = (o.name || 'Customer').trim().split(/\s+/);
       pl.appendChild(el('div', { class: 'fd-act' }, [
@@ -3661,16 +3685,16 @@
     var pb = $('finPaynowBox');
     pb.textContent = '';
     pb.appendChild(el('div', { class: 'fn-paynow-grid' }, [
-      el('div', null, [el('small', { text: 'Status' }), el('b', { text: pm.online ? 'Online — ' + (pm.methods || []).join(' + ') : 'Offline' })]),
-      el('div', null, [el('small', { text: 'Integration ID' }), el('b', { text: pm.id || '—' })]),
-      el('div', null, [el('small', { text: 'Paynow email' }), el('b', { text: pm.email || '—' })]),
+      el('div', null, [el('small', { text: 'Status' }), el('b', { text: pm.online ? 'Online: ' + (pm.methods || []).join(' + ') : 'Offline' })]),
+      el('div', null, [el('small', { text: 'Integration ID' }), el('b', { text: pm.id || 'None' })]),
+      el('div', null, [el('small', { text: 'Paynow email' }), el('b', { text: pm.email || 'None' })]),
       el('div', null, [el('small', { text: 'Manual payments' }), el('b', { text: pm.manual ? 'Instructions set' : 'Not set' })])
     ]));
     var tb = $('finPayBody');
     tb.textContent = '';
     var pays = d.payments || [];
     if (!pays.length) tb.appendChild(el('tr', null, [el('td', { colspan: '6', class: 'muted', text: 'No paid orders yet.' })]));
-    var methodName = function (m) { return (d.methods && d.methods[m]) || m || '—'; };
+    var methodName = function (m) { return (d.methods && d.methods[m]) || m || 'Other'; };
     pays.forEach(function (o) {
       tb.appendChild(el('tr', null, [
         el('td', null, [el('b', { text: o.ref }), o.paynow_ref ? el('br') : null, o.paynow_ref ? el('small', { class: 'muted', text: o.paynow_ref }) : null]),
@@ -3697,7 +3721,7 @@
   function qrCell(text) {
     var svg = makeQr(text, 3, 4);
     var box = el('div', { class: 'db-qrcell' });
-    if (svg) box.innerHTML = svg; else box.textContent = '—';
+    if (svg) box.innerHTML = svg; else box.textContent = 'No data';
     return box;
   }
   // Preview: tapping Preview opens a detail row under the code (same idea as
@@ -3770,7 +3794,7 @@
           el('td', null, [el('code', { class: 'tk-code-text', text: t.code })]),
           el('td', null, [qrCell(ticketCheckUrl(t.code))]),
           el('td', { text: (t.event_title || '') + (t.order_ref ? ' · ' + t.order_ref : '') }),
-          el('td', { text: t.buyer_name || '—' }),
+          el('td', { text: t.buyer_name || 'Guest' }),
           el('td', null, [el('span', { class: 'tk-status ' + t.status, text: words[t.status] || t.status })]),
           el('td', null, [dbPreviewBtn(key, r, 6)])
         ]));
@@ -4031,10 +4055,10 @@
     out.textContent = 'Checking…';
     get('/api/admin/tickets/check/' + encodeURIComponent(code)).then(function (r) {
       out.textContent = '';
-      if (!r.found) { out.appendChild(el('p', { class: 'tk-check-bad', text: 'No ticket with that code — it was never printed here.' })); return; }
+      if (!r.found) { out.appendChild(el('p', { class: 'tk-check-bad', text: 'No ticket with that code. It was never printed here.' })); return; }
       var ok = r.valid;
       out.appendChild(el('div', { class: 'tk-check ' + (ok ? 'ok' : 'bad') }, [
-        el('b', { text: ok ? 'Valid — let them in' : 'Not valid — ' + (r.words || r.status) }),
+        el('b', { text: ok ? 'Valid, let them in' : 'Not valid: ' + (r.words || r.status) }),
         el('span', { text: r.event.title + (r.event.venue ? ' · ' + r.event.venue : '') + ' · ' + fmtDate(r.event.starts_at) }),
         r.buyer ? el('span', { text: 'Buyer: ' + r.buyer + (r.phone ? ' · ' + r.phone : '') }) : null,
         r.order_ref ? el('span', { text: 'Order ' + r.order_ref }) : null,
@@ -4100,7 +4124,7 @@
       }, 250);
     }).catch(function () {
       stopScan();
-      toast('Camera not available — type the code instead.');
+      toast('Camera not available. Type the code instead.');
     });
   });
   $('tkScanStop').addEventListener('click', stopScan);

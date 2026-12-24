@@ -47,7 +47,7 @@
       case 'valid':
         card('valid', 'Valid ticket', eventLines(ev).concat([
           'Show this page or your ticket pass at the door.',
-          'One scan per person — the ticket is marked as used once you are checked in.'
+          'One scan per person. The ticket is marked as used once you are checked in.'
         ]), viewBtn);
         break;
       case 'used':
@@ -70,7 +70,7 @@
       case 'being_purchased':
         card('being_purchased', 'Being purchased', eventLines(ev).concat([
           'Someone is buying this ticket right now.',
-          'Check back in a minute — it will show as valid once payment is confirmed.'
+          'Check back in a minute. It will show as valid once payment is confirmed.'
         ]));
         break;
       case 'not_bought':

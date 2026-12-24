@@ -29,7 +29,7 @@ const PAY_METHODS = [
   { id: 'omari', name: "O'mari", kind: 'mobile', hint: 'Approve the prompt on your phone' },
   { id: 'zimswitch', name: 'ZimSwitch', kind: 'card', hint: 'Enter your card details' },
   { id: 'card', name: 'Visa / Mastercard', kind: 'card', hint: 'Enter your card details' },
-  { id: 'cash', name: 'Cash', kind: 'other', hint: 'Pay in cash — at the door for tickets, on delivery for merch' },
+  { id: 'cash', name: 'Cash', kind: 'other', hint: 'Pay in cash: at the door for tickets, on delivery for merch' },
   { id: 'manual', name: 'Pay another way', kind: 'other', hint: 'We send you the payment details' },
 ];
 const STATUSES = ['pending', 'paid', 'failed', 'cancelled', 'sent', 'delivered'];

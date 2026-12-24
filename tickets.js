@@ -194,7 +194,7 @@ module.exports = function tickets(app, admin, d) {
       `INSERT INTO orders (ref, kind, event_id, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id, channel)
        VALUES ($1, 'ticket', $2, $3, $4, $5, '', '', '', $6, $7, $8, $9, $10, $11) RETURNING *`,
       [ref, e.id, name, phone, email,
-        JSON.stringify([{ name: `Ticket — ${e.title}`, qty, price_cents: e.ticket_price_cents }]),
+        JSON.stringify([{ name: `Ticket · ${e.title}`, qty, price_cents: e.ticket_price_cents }]),
         total, cash ? 'cash' : method, payPhone, buyer ? buyer.id : null, app ? 'app' : 'web']);
     const order = ins.rows[0];
 
@@ -331,7 +331,7 @@ module.exports = function tickets(app, admin, d) {
     let cents = null;
     if (raw) {
       cents = Math.round(parseFloat(raw.replace(/[^0-9.]/g, '')) * 100);
-      if (!(cents > 0) || cents >= 100000000) throw httpError(400, 'Type a price in US dollars, e.g. 5 or 12.50 — or leave it empty to stop selling here.');
+      if (!(cents > 0) || cents >= 100000000) throw httpError(400, 'Type a price in US dollars, e.g. 5 or 12.50, or leave it empty to stop selling here.');
     }
     const r = await pool.query('UPDATE events SET ticket_price_cents = $2 WHERE id = $1', [id, cents]);
     if (!r.rowCount) throw httpError(404, 'Event not found.');

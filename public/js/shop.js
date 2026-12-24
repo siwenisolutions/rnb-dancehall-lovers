@@ -609,7 +609,7 @@
     }
     if (o.cash) {
       bag = []; saveBag();
-      nodes = [el('div', { class: 'order-big ok' }, [icon('check')]), el('p', { class: 'shop-desc', text: 'Your order is in. Pay ' + money(o.total_cents) + ' in cash when your order arrives — no payment needed now.' }), ref, summary(o),
+      nodes = [el('div', { class: 'order-big ok' }, [icon('check')]), el('p', { class: 'shop-desc', text: 'Your order is in. Pay ' + money(o.total_cents) + ' in cash when your order arrives, no payment needed now.' }), ref, summary(o),
         deliveryNote(),
         el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: function () { close(); history.replaceState(null, '', '/shop'); } })];
       open(nodes, 'Order received');

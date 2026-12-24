@@ -13,7 +13,7 @@
     if (!evs.length) {
       list.appendChild(R.el('div', { class: 'empty-state', style: 'grid-column:1/-1;margin-top:0' }, [
         R.el('b', { text: 'No events on sale here right now' }),
-        R.el('p', { text: 'Check the events page — when tickets for an event are sold here instead of Megaticket, they will appear here.' })
+        R.el('p', { text: 'Check the events page. When tickets for an event are sold here instead of Megaticket, they will appear here.' })
       ]));
       return;
     }
