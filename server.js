@@ -1095,7 +1095,7 @@ admin.get('/accounts', wrap(async (req, res) => {
 // Everything the app does that the website doesn't: app accounts, app orders.
 // channel is 'app'/'web' on rows created after tracking started.
 admin.get('/app', wrap(async (req, res) => {
-  const [accounts, orders, stats] = await Promise.all([
+  const [accounts, orders, stats, events, lastApp] = await Promise.all([
     pool.query(
       `SELECT b.id, b.name, b.email, b.phone, b.city, b.created_at, b.last_login_at,
               (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders,
@@ -1114,7 +1114,15 @@ admin.get('/app', wrap(async (req, res) => {
               (SELECT count(*)::int FROM orders WHERE channel = 'app') AS orders,
               (SELECT COALESCE(sum(total_cents), 0)::bigint FROM orders WHERE channel = 'app' AND status IN ('paid', 'sent', 'delivered')) AS revenue_cents,
               (SELECT count(*)::int FROM orders WHERE channel = 'app' AND status IN ('paid', 'sent', 'delivered')) AS paid_orders`),
+    pool.query(
+      `SELECT kind, detail, created_at FROM app_events ORDER BY created_at DESC LIMIT 60`),
+    pool.query(
+      `SELECT max(created_at) AS last_event,
+              (SELECT max(last_login_at) FROM buyers WHERE channel = 'app') AS last_login,
+              (SELECT max(created_at) FROM orders WHERE channel = 'app') AS last_order
+         FROM app_events`),
   ]);
+  const used = await storageUsed().catch(() => 0);
   res.json({
     stats: {
       accounts: stats.rows[0].accounts,
@@ -1124,6 +1132,21 @@ admin.get('/app', wrap(async (req, res) => {
     },
     accounts: accounts.rows.map((r) => ({ ...r, spent_cents: Number(r.spent_cents) })),
     orders: orders.rows.map((r) => ({ ...r, total_cents: Number(r.total_cents) })),
+    // Dev side: what the app's backend looks like right now.
+    activity: events.rows,
+    health: {
+      database: 'ok',
+      storage_used: used,
+      storage_limit: STORAGE_LIMIT_BYTES,
+      turnstile: security.turnstileOn() ? 'on' : 'off',
+      session_secret: (process.env.SESSION_SECRET || '').length >= 32 ? 'set' : 'missing',
+      last_event: lastApp.rows[0] && lastApp.rows[0].last_event,
+      last_login: lastApp.rows[0] && lastApp.rows[0].last_login,
+      last_order: lastApp.rows[0] && lastApp.rows[0].last_order,
+    },
+    limits: Object.keys(security.RULES).map((k) => ({
+      name: k, max: security.RULES[k].max, per: Math.round(security.RULES[k].ms / 1000) + 's',
+    })),
   });
 }));
 

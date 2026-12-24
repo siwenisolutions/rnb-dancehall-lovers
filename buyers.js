@@ -94,6 +94,13 @@ module.exports = function buyers(app, d) {
     return /(?:^|;\s*)rnb_buyer=1(?:;|$)/.test(req.headers.cookie || '');
   }
 
+  // One row per app event for Admin → App (the dev feed: sign-ups, log-ins,
+  // rate limits, failures). Fire-and-forget; a lost row never breaks a request.
+  function appEvent(kind, detail = '') {
+    pool.query('INSERT INTO app_events (kind, detail) VALUES ($1, $2)', [kind, String(detail).slice(0, 200)])
+      .catch(() => {});
+  }
+
   // ---------- sign in / out ----------
   const body = express.json({ limit: '10kb' });
   const failed = new Map(); // ip -> { count, reset }
@@ -320,6 +327,7 @@ module.exports = function buyers(app, d) {
   async function appLimited(ip) {
     if (tooMany(ip) || await security.limited('account', ip)) {
       security.log('app_account_rate_limited', { ip });
+      appEvent('rate_limited', ip);
       throw httpError(429, 'Too many attempts. Please try again in a few minutes.');
     }
   }
@@ -353,6 +361,7 @@ module.exports = function buyers(app, d) {
     }
     await logContact({ name, phone, email, consent: b.news === true });
     security.log('app_register', { ip, buyer: buyer.id, news: b.news === true });
+    appEvent('register', name || email);
     res.status(201).json({ ok: true, token: makeToken(buyer), account: accountView(buyer) });
   }));
 
@@ -367,6 +376,7 @@ module.exports = function buyers(app, d) {
     const buyer = rows[0];
     if (buyer && buyer.locked_until && new Date(buyer.locked_until) > new Date()) {
       security.log('app_login_locked', { ip, buyer: buyer.id });
+      appEvent('login_locked', buyer.name || email);
       throw httpError(429, 'Too many wrong passwords. Please try again in a few minutes.');
     }
     const ok = await auth.verifyPassword(password, buyer && buyer.password_hash);
@@ -381,12 +391,14 @@ module.exports = function buyers(app, d) {
            WHERE id = $1`, [buyer.id, lock]);
       }
       security.log('app_login_failed', { ip, known: !!buyer });
+      appEvent('login_failed', buyer ? (buyer.name || email) : 'unknown account');
       throw httpError(401, 'Wrong email or password.');
     }
     failed.delete(ip);
     await pool.query('UPDATE buyers SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [buyer.id]);
     await logContact({ name: buyer.name, phone: buyer.phone, email: buyer.email, consent: false });
     security.log('app_login_ok', { ip, buyer: buyer.id });
+    appEvent('login', buyer.name || email);
     res.json({ ok: true, token: makeToken(buyer), account: accountView(buyer) });
   }));
 
@@ -444,6 +456,7 @@ module.exports = function buyers(app, d) {
     if (!phone && !email) return res.json({ ok: true });
     await logContact({ name, phone, email, consent: b.news === true });
     security.log('app_contact', { ip, news: b.news === true });
+    appEvent('contact', name);
     res.json({ ok: true });
   }));
 

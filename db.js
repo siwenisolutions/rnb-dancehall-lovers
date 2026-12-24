@@ -327,6 +327,16 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_id integer REFERENCES buyers(i
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS channel text;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel text;
 CREATE INDEX IF NOT EXISTS orders_buyer_idx ON orders (buyer_id, created_at DESC) WHERE buyer_id IS NOT NULL;
+
+-- App activity feed for Admin → App (dev side: health, limits, errors).
+-- Written by the /api/app/* routes in buyers.js; never stores secrets.
+CREATE TABLE IF NOT EXISTS app_events (
+  id         bigserial PRIMARY KEY,
+  kind       text NOT NULL,
+  detail     text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS app_events_created_idx ON app_events (created_at DESC);
 CREATE TABLE IF NOT EXISTS megaticket_seen (
   slug       text PRIMARY KEY,
   event_id   integer,

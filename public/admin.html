@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Anton&family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=20261224d">
+<link rel="stylesheet" href="/css/admin.css?v=20261224e">
 <link rel="stylesheet" href="/css/admin-cavalry.css">
 </head>
 <body data-sales="merch">
@@ -164,7 +164,7 @@
           <div><small>Last 7 days</small><b id="v7">0</b><span id="v7Views">0 page views</span></div>
           <div><small>Last 30 days</small><b id="v30">0</b><span id="v30Views">0 page views</span></div>
         </div>
-        <div class="visit-chart" id="visitChart" aria-label="Visitors per day, last 30 days"></div>
+        <canvas class="visit-chart" id="visitChart" height="200" aria-label="Visitors per day, last 30 days"></canvas>
         <div class="visit-lists">
           <div><h3>Most viewed pages</h3><ol id="visitPages" class="visit-list"></ol></div>
           <div><h3>Where visitors came from</h3><ol id="visitSources" class="visit-list"></ol></div>
@@ -239,7 +239,7 @@
           <p class="muted">Past and upcoming events over the year.</p>
           <div class="chart-box">
             <div class="chart-legend"><b>This year</b><span><i class="lg lg-up"></i>Upcoming</span><span><i class="lg lg-past"></i>Past</span></div>
-            <div class="chart" id="chart" aria-label="Events per month chart"></div>
+            <canvas id="chart" aria-label="Events per month chart"></canvas>
           </div>
           <div class="storage-card storage-nested" data-storage></div>
         </div>
@@ -251,6 +251,11 @@
           <div class="latest" id="latestPhotos"></div>
         </div>
 
+        <div class="card ov-details">
+          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.4 2.5 3.6 5.6 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.6-3.6-9S9.6 5.5 12 3z"/></svg>Website details</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="details">Edit</button></div>
+          <dl class="facts" id="facts"></dl>
+        </div>
+
         <div class="card table-card ov-events">
           <div class="card-row wrap">
             <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Your events</h3>
@@ -260,11 +265,6 @@
             </div>
           </div>
           <div class="table-wrap"><table class="table" data-table="overview"></table></div>
-        </div>
-
-        <div class="card ov-details">
-          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.4 2.5 3.6 5.6 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.6-3.6-9S9.6 5.5 12 3z"/></svg>Website details</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="details">Edit</button></div>
-          <dl class="facts" id="facts"></dl>
         </div>
       </div>
     </section>
@@ -382,7 +382,7 @@
       </div>
 
         <!-- All events -->
-        <div class="card" style="margin-top:18px">
+        <div class="card card-plain" style="margin-top:18px">
           <div class="card-row wrap">
             <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>All events</h3>
             <div class="table-tools">
@@ -430,8 +430,15 @@
           <form class="tk-check" id="tkCheckForm">
             <input type="text" id="tkCheckInput" placeholder="e.g. RNB-1A2B-3C4D" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn btn-dark" type="submit">Check</button>
+            <button class="btn btn-light" type="button" id="tkScanBtn">Scan with camera</button>
           </form>
           <div id="tkCheckResult"></div>
+          <div class="tk-scanner" id="tkScanner" hidden>
+            <video id="tkScanVideo" playsinline muted></video>
+            <canvas id="tkScanCanvas" hidden></canvas>
+            <p class="hint" style="margin:10px 0 0">Point the camera at the QR code on the buyer's phone.</p>
+            <button class="btn btn-ghost btn-sm" type="button" id="tkScanStop">Stop camera</button>
+          </div>
         </div>
         </div>
 
@@ -518,7 +525,7 @@
           <div class="card">
             <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>Sales summary</h3>
             <div class="so-big" id="soRevenue">$0</div>
-            <div class="so-spark" id="soSpark" role="img" aria-label="Merch sales per month"></div>
+            <canvas class="so-spark" id="soSpark" height="90" aria-label="Merch sales per month"></canvas>
             <div class="so-minis"><span>Orders <b id="soOrders">0</b></span><span>Items sold <b id="soItemsSold">0</b></span></div>
           </div>
           <div class="card">
@@ -768,6 +775,19 @@
           <div class="crm-empty" id="appOrdEmpty" hidden><b>No app orders yet</b><p>Orders placed in the app show up here.</p></div>
         </div>
       </div>
+      <div class="grid-bottom" style="margin-top:18px">
+        <div class="card">
+          <div class="card-row"><div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6.5L14 18l2-6h5"/></svg>App activity</h3><p class="hint" style="margin-top:4px">Sign-ups, log-ins, rate limits and failures from the app — newest first.</p></div></div>
+          <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Event</th><th>Detail</th><th>When</th></tr></thead><tbody id="appActBody"></tbody></table></div>
+          <div class="crm-empty" id="appActEmpty" hidden><b>No app activity yet</b><p>App sign-ups and log-ins show up here.</p></div>
+        </div>
+        <div class="card">
+          <div class="card-row"><div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 8v4l3 2"/></svg>App health &amp; limits</h3><p class="hint" style="margin-top:4px">The backend the app talks to — the same server as this website.</p></div></div>
+          <dl class="facts" id="appHealth"></dl>
+          <h3 style="margin-top:16px">Rate limits</h3>
+          <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Rule</th><th>Limit</th></tr></thead><tbody id="appLimits"></tbody></table></div>
+        </div>
+      </div>
       <p class="hint" style="margin-top:14px">Tracking started recently — accounts and orders from before then aren't marked as app or web.</p>
     </section>
 
@@ -818,7 +838,7 @@
           <div class="fd-bx">
             <div class="fd-sp"><h3>Sales by month</h3><span class="fd-m" id="finChartNote">Last 12 months</span></div>
             <div class="fd-sp"><span class="fd-m">Paid sales</span><span><i class="fd-key tk"></i> Tickets &nbsp;<i class="fd-key mc"></i> Merch</span></div>
-            <div class="fd-cash" id="finCash" role="img" aria-label="Paid sales per month"></div>
+            <canvas id="finCash" aria-label="Paid sales per month"></canvas>
           </div>
         </div>
 
@@ -855,7 +875,7 @@
           <div class="fd-bx">
             <div class="fd-sp"><h3>Revenue</h3><span class="fd-m" id="finShareNote">By month</span></div>
             <div class="fd-sp"><span class="fd-m">Paid sales</span><span><i class="fd-key tk"></i> Tickets &nbsp;<i class="fd-key mc"></i> Merch</span></div>
-            <div class="fd-cash" id="finRevChart" role="img" aria-label="Revenue per month"></div>
+            <canvas id="finRevChart" aria-label="Revenue per month"></canvas>
             <div id="finShareList" class="fd-ln-list"></div>
           </div>
           <div class="fd-bx">
@@ -1173,7 +1193,9 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="/js/admin.js?v=20261224d"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/vendor/chart.umd.min.js"></script>
+<script src="/vendor/jsQR.js"></script>
+<script src="/js/admin.js?v=20261224e"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
 </body>

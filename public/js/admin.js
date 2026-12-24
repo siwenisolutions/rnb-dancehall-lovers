@@ -25,6 +25,41 @@
     return node;
   }
 
+  // ---------- charts (Chart.js) ----------
+  // Every chart on the site draws through here so empty data shows a friendly
+  // placeholder instead of a blank box, and re-renders replace the old chart.
+  var charts = {};
+  function mkChart(id, config, hasData, emptyMsg) {
+    var c = $(id);
+    if (!c || !c.getContext) return;
+    var holder = c.parentNode;
+    var note = holder.querySelector('.chart-empty[data-for="' + id + '"]');
+    if (!note) {
+      note = el('p', { class: 'chart-empty', 'data-for': id, text: emptyMsg || 'Nothing to show yet.' });
+      holder.insertBefore(note, c.nextSibling);
+    }
+    if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+    if (!hasData || !window.Chart) {
+      c.hidden = true;
+      note.hidden = false;
+      note.textContent = hasData ? 'Charts could not load.' : (emptyMsg || 'Nothing to show yet.');
+      return;
+    }
+    c.hidden = false;
+    note.hidden = true;
+    charts[id] = new Chart(c.getContext('2d'), config);
+  }
+  function chartBase() {
+    if (!window.Chart) return;
+    Chart.defaults.font.family = "'Plus Jakarta Sans', system-ui, sans-serif";
+    Chart.defaults.color = '#6b6660';
+    Chart.defaults.borderColor = '#eceae6';
+    Chart.defaults.plugins.legend.labels.boxWidth = 12;
+    Chart.defaults.plugins.legend.labels.boxHeight = 12;
+    Chart.defaults.plugins.tooltip.backgroundColor = '#221f1c';
+  }
+  chartBase();
+
   // ---------- photos are made smaller here, before uploading ----------
   // The website runs on Cloudflare's free plan, which has no time for image
   // work, so the phone or computer does it: a large copy (1600 px) and a
@@ -359,15 +394,27 @@
         $(r[0]).textContent = n(r[2].visitors);
         $(r[1]).textContent = n(r[2].views) + ' page views';
       });
-      var max = Math.max.apply(null, v.daily.map(function (d) { return d.visitors; }).concat([1]));
-      var chart = $('visitChart');
-      chart.textContent = '';
-      v.daily.forEach(function (d, i) {
-        var label = fmtDate(d.day);
-        var bar = el('div', { class: 'bar' + (i === v.daily.length - 1 ? ' today' : ''), style: 'height:' + Math.max(1.5, d.visitors / max * 100) + '%', title: label + ': ' + n(d.visitors) + ' visitors, ' + n(d.views) + ' page views' });
-        if (i % 5 === 4 || i === v.daily.length - 1) bar.appendChild(el('i', { text: i === v.daily.length - 1 ? 'Today' : label.replace(/\s\d{4}$/, '') }));
-        chart.appendChild(bar);
-      });
+      var hasVisits = v.daily.some(function (d) { return d.visitors > 0 || d.views > 0; });
+      mkChart('visitChart', {
+        type: 'line',
+        data: {
+          labels: v.daily.map(function (d) { return fmtDate(d.day); }),
+          datasets: [
+            { label: 'Visitors', data: v.daily.map(function (d) { return d.visitors; }), borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.10)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, yAxisID: 'y' },
+            { label: 'Page views', data: v.daily.map(function (d) { return d.views; }), borderColor: '#ff5c7e', backgroundColor: 'rgba(255,92,126,.07)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, yAxisID: 'y1' }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { position: 'bottom' } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Visitors' } },
+            y1: { beginAtZero: true, position: 'right', ticks: { precision: 0 }, grid: { drawOnChartArea: false }, title: { display: true, text: 'Page views' } }
+          }
+        }
+      }, hasVisits, 'No visits in the last 30 days yet.');
       function list(box, rows, name, key) {
         box.textContent = '';
         if (!rows.length) { box.appendChild(el('li', null, [el('span', { class: 'muted', text: 'No visits yet' })])); return; }
@@ -491,24 +538,26 @@
       if (p.year !== year) return;
       counts[Number(p.month) - 1][e.up ? 'up' : 'past'] += 1;
     });
-    var max = Math.max.apply(null, counts.map(function (c) { return c.up + c.past; }).concat([1]));
-    var top = max <= 4 ? 4 : Math.ceil(max / 4) * 4;
-
-    var chart = $('chart');
-    chart.textContent = '';
-    var y = el('div', { class: 'chart-y' });
-    [top, top * 0.75, top * 0.5, top * 0.25, 0].forEach(function (v) { y.appendChild(el('span', { text: String(Math.round(v * 10) / 10) })); });
-    var plot = el('div', { class: 'chart-plot' });
-    counts.forEach(function (c, i) {
-      var stack = el('div', { class: 'bar-stack' });
-      if (c.up) stack.appendChild(el('div', { class: 'bar bar-up', style: 'height:' + (c.up / top * 100) + '%' }));
-      if (c.past) stack.appendChild(el('div', { class: 'bar bar-past', style: 'height:' + (c.past / top * 100) + '%' }));
-      if (!c.up && !c.past) stack.appendChild(el('div', { class: 'bar-empty' }));
-      var title = MONTHS[i] + ': ' + plural(c.up, 'upcoming event') + ', ' + plural(c.past, 'past event');
-      plot.appendChild(el('div', { class: 'bar-col' + (i === Number(now.month) - 1 ? ' now' : ''), title: title }, [stack, el('small', { text: MONTHS[i] })]));
-    });
-    chart.appendChild(y);
-    chart.appendChild(plot);
+    var nowIdx = Number(now.month) - 1;
+    var hasEvents = counts.some(function (c) { return c.up + c.past > 0; });
+    mkChart('chart', {
+      type: 'bar',
+      data: {
+        labels: MONTHS,
+        datasets: [
+          { label: 'Upcoming', data: counts.map(function (c) { return c.up; }), backgroundColor: '#ff5c7e', stack: 'events', borderRadius: 5, maxBarThickness: 26 },
+          { label: 'Past', data: counts.map(function (c) { return c.past; }), backgroundColor: '#3a3733', stack: 'events', borderRadius: 5, maxBarThickness: 26 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { stacked: true, grid: { display: false }, ticks: { font: { size: 10 } } },
+          y: { stacked: true, beginAtZero: true, ticks: { precision: 0, stepSize: 1 } }
+        }
+      }
+    }, hasEvents, 'No events this year yet.');
   }
 
   // ---------- shared event actions ----------
@@ -2950,6 +2999,44 @@
           el('td', { class: 'crm-date', text: fmtDate(o.created_at) })
         ]));
       });
+
+      // Dev side: activity feed, health and rate limits.
+      var KIND = {
+        register: 'Sign-up', login: 'Log-in', login_failed: 'Failed log-in',
+        login_locked: 'Locked account', rate_limited: 'Rate limited', contact: 'Contact form'
+      };
+      var act = $('appActBody'); act.textContent = '';
+      $('appActEmpty').hidden = (d.activity || []).length > 0;
+      (d.activity || []).forEach(function (e) {
+        act.appendChild(el('tr', null, [
+          el('td', null, [el('span', { class: 'crm-badge' + (e.kind === 'login_failed' || e.kind === 'login_locked' || e.kind === 'rate_limited' ? ' src-ticket' : ' src-account'), text: KIND[e.kind] || e.kind })]),
+          el('td', { text: e.detail || '—' }),
+          el('td', { class: 'crm-date', text: fmtDate(e.created_at) + ' ' + fmtTime(e.created_at) })
+        ]));
+      });
+
+      var h = d.health || {};
+      var hh = $('appHealth'); hh.textContent = '';
+      var healthRows = [
+        ['Database', h.database === 'ok' ? 'Connected' : 'Problem'],
+        ['Media storage', h.storage_used != null ? Math.round(h.storage_used / 1048576) + ' MB of ' + Math.round((h.storage_limit || 0) / 1048576) + ' MB' : '—'],
+        ['Bot check (Turnstile)', h.turnstile === 'on' ? 'On' : 'Off'],
+        ['Session secret', h.session_secret === 'set' ? 'Set' : 'Missing'],
+        ['Last app event', h.last_event ? fmtDate(h.last_event) : 'None yet'],
+        ['Last app log-in', h.last_login ? fmtDate(h.last_login) : 'None yet'],
+        ['Last app order', h.last_order ? fmtDate(h.last_order) : 'None yet']
+      ];
+      healthRows.forEach(function (r) {
+        hh.appendChild(el('dt', { text: r[0] }));
+        hh.appendChild(el('dd', { text: r[1] }));
+      });
+      var lb = $('appLimits'); lb.textContent = '';
+      (d.limits || []).forEach(function (l) {
+        lb.appendChild(el('tr', null, [
+          el('td', null, [el('b', { text: l.name })]),
+          el('td', { text: l.max + ' requests per ' + l.per })
+        ]));
+      });
     }).catch(function (err) { toast(err.message); });
   }
 
@@ -3210,7 +3297,7 @@
     set('soOrders', String(paid.length));
     set('soItemsSold', String((shopState.products || []).reduce(function (n, p) { return n + (p.sold_qty || 0); }, 0)));
 
-    // Monthly merch sales as simple bars (reuses the finance chart drawer).
+    // Monthly merch sales as a line (Chart.js, same drawer as Finance).
     var byMonth = {};
     paid.forEach(function (o) {
       var m = String(o.created_at || '').slice(0, 7);
@@ -3219,8 +3306,19 @@
       k.cents += o.total_cents || 0; k.orders += 1;
     });
     var sparkRows = Object.keys(byMonth).sort().map(function (m) { return byMonth[m]; });
-    var spark = $('soSpark');
-    if (spark) spark.innerHTML = sparkRows.length ? finCashflowSvg(sparkRows) : '<p class="empty" style="padding:14px 0">No sales yet.</p>';
+    var sparkSeries = finMonthSeries(sparkRows);
+    mkChart('soSpark', {
+      type: 'line',
+      data: { labels: sparkSeries.labels, datasets: finDatasets(sparkSeries).map(function (ds) { ds.pointRadius = 2; ds.pointHoverRadius = 4; return ds; }) },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + dollars(c.parsed.y); } } } },
+        scales: {
+          x: { display: false },
+          y: { display: false, beginAtZero: true }
+        }
+      }
+    }, sparkSeries.months.length > 0, 'No sales yet.');
 
     // Pipeline tiles: what still needs doing, in order.
     var pipe = $('soPipe');
@@ -3315,9 +3413,9 @@
   function finMonthLabel(m) { var p = String(m).split('-'); return MONTH_SHORT[Number(p[1]) - 1] || m; }
   function finMoneyShort(c) { var d = Number(c) / 100; return d >= 1000 ? '$' + Math.round(d / 1000) + 'k' : '$' + Math.round(d); }
 
-  // Grouped bar chart (tickets vs merch) drawn as inline SVG — no chart
-  // library needed. rows are {month:'YYYY-MM', kind, cents, orders}.
-  function finCashflowSvg(rows) {
+  // Monthly sales series shared by the finance charts. rows are
+  // {month:'YYYY-MM', kind, cents, orders}.
+  function finMonthSeries(rows) {
     var by = {};
     (rows || []).forEach(function (m) {
       var k = (by[m.month] = by[m.month] || { ticket: 0, merch: 0, other: 0, orders: 0 });
@@ -3326,70 +3424,30 @@
       k.orders += m.orders || 0;
     });
     var months = Object.keys(by).sort();
-    if (!months.length) return '<p class="empty" style="padding:20px 0">No sales yet. Paid orders show here month by month.</p>';
-    var W = 480, H = 190, base = 148, top = 16, x0 = 42, plotW = W - x0 - 10;
-    var max = months.reduce(function (n, m) { return Math.max(n, by[m].ticket + by[m].merch + by[m].other); }, 0) || 1;
-    var slot = plotW / months.length, barW = Math.min(15, slot * 0.36);
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">';
-    [0, 0.5, 1].forEach(function (f) {
-      var y = base - f * (base - top);
-      s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + (W - 8) + '" y2="' + y + '" stroke="#eceae6"/>';
-      if (f) s += '<text x="' + (x0 - 5) + '" y="' + (y + 3) + '" text-anchor="end" font-size="9" fill="#a09c94">' + finMoneyShort(max * f) + '</text>';
-    });
-    months.forEach(function (m, i) {
-      var cx = x0 + slot * i + slot / 2, k = by[m];
-      [['ticket', '#c11fd6'], ['merch', '#0e9f6e'], ['other', '#9a8f80']].forEach(function (pair) {
-        var v = k[pair[0]];
-        if (!v) return;
-        var h = Math.max(2, v / max * (base - top));
-        var x = pair[0] === 'ticket' ? cx - barW - 1 : (pair[0] === 'merch' ? cx + 1 : cx - barW / 2);
-        s += '<rect x="' + x.toFixed(1) + '" y="' + (base - h).toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" rx="3" fill="' + pair[1] + '"><title>' + finKindName(pair[0]) + ' · ' + dollars(v) + ' · ' + plural(k.orders, 'order') + '</title></rect>';
-      });
-      s += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="9.5" fill="#8a857c">' + finMonthLabel(m) + '</text>';
-    });
-    return s + '</svg>';
-  }
-
-  // Revenue line graph: one line per kind across the months. Same rows shape
-  // as finCashflowSvg ({month, kind, cents, orders}).
-  function finLineSvg(rows) {
-    var by = {};
-    (rows || []).forEach(function (m) {
-      var k = (by[m.month] = by[m.month] || { ticket: 0, merch: 0, other: 0 });
-      var kind = m.kind === 'ticket' ? 'ticket' : (m.kind === 'merch' ? 'merch' : 'other');
-      k[kind] += Number(m.cents) || 0;
-    });
-    var months = Object.keys(by).sort();
-    if (months.length < 2) return '<p class="empty" style="padding:20px 0">Not enough months yet — the line draws itself as sales come in.</p>';
     var kinds = [['ticket', '#c11fd6'], ['merch', '#0e9f6e'], ['other', '#9a8f80']].filter(function (p) {
       return months.some(function (m) { return by[m][p[0]] > 0; });
     });
-    var W = 460, H = 180, base = 150, top = 14, x0 = 8, plotW = W - x0 * 2;
-    var max = months.reduce(function (n, m) {
-      return Math.max(n, kinds.reduce(function (s, p) { return s + by[m][p[0]]; }, 0));
-    }, 0) || 1;
-    function px(i) { return x0 + (months.length === 1 ? plotW / 2 : plotW * i / (months.length - 1)); }
-    function py(v) { return base - (v / max) * (base - top); }
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">';
-    [0, 0.5, 1].forEach(function (f) {
-      var y = base - f * (base - top);
-      s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + (W - x0) + '" y2="' + y + '" stroke="#eceae6"/>';
-      if (f) s += '<text x="' + (x0 - 2) + '" y="' + (y + 3) + '" font-size="9" fill="#a09c94">' + finMoneyShort(max * f) + '</text>';
+    return {
+      labels: months.map(finMonthLabel),
+      kinds: kinds,
+      values: kinds.map(function (p) { return months.map(function (m) { return by[m][p[0]]; }); }),
+      months: months
+    };
+  }
+  function finMoneyTicks(v) { return finMoneyShort(v); }
+  function finChartScales() {
+    return {
+      x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+      y: { beginAtZero: true, ticks: { callback: finMoneyTicks, font: { size: 10 } } }
+    };
+  }
+  function finDatasets(s) {
+    return s.kinds.map(function (p, i) {
+      return {
+        label: finKindName(p[0]), data: s.values[i], borderColor: p[1],
+        backgroundColor: p[1], fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5
+      };
     });
-    kinds.forEach(function (p) {
-      var pts = months.map(function (m, i) { return px(i).toFixed(1) + ',' + py(by[m][p[0]]).toFixed(1); });
-      s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + p[1] + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
-      months.forEach(function (m, i) {
-        if (!by[m][p[0]]) return;
-        s += '<circle cx="' + px(i).toFixed(1) + '" cy="' + py(by[m][p[0]]).toFixed(1) + '" r="3" fill="' + p[1] + '"><title>' + finMonthLabel(m) + ' · ' + finKindName(p[0]) + ' · ' + dollars(by[m][p[0]]) + '</title></circle>';
-      });
-    });
-    var step = Math.ceil(months.length / 6);
-    months.forEach(function (m, i) {
-      if (i % step && i !== months.length - 1) return;
-      s += '<text x="' + px(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="9.5" fill="#8a857c">' + finMonthLabel(m) + '</text>';
-    });
-    return s + '</svg>';
   }
 
   function renderFinance(d) {
@@ -3435,10 +3493,24 @@
       ]));
     });
 
-    // Sales by month, tickets vs merch, as grouped SVG bars.
-    var months = d.months || [];
-    finBox('finChartNote', months.length ? plural(months.length, 'month') : 'Last 12 months');
-    $('finCash').innerHTML = finCashflowSvg(months);
+    // Sales by month, tickets vs merch, as grouped bars (Chart.js).
+    var series = finMonthSeries(d.months || []);
+    finBox('finChartNote', series.months.length ? plural(series.months.length, 'month') : 'Last 12 months');
+    var cashHas = series.months.length > 0;
+    mkChart('finCash', {
+      type: 'bar',
+      data: {
+        labels: series.labels,
+        datasets: series.kinds.map(function (p, i) {
+          return { label: finKindName(p[0]), data: series.values[i], backgroundColor: p[1], stack: false, borderRadius: 4, maxBarThickness: 22 };
+        })
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + dollars(c.parsed.y); } } } },
+        scales: finChartScales()
+      }
+    }, cashHas, 'No sales yet. Paid orders show here month by month.');
 
     // Recent orders table.
     var recent = d.recent || [];
@@ -3455,7 +3527,16 @@
     });
 
     // Revenue: line graph per month (tickets vs merch) + share legend.
-    $('finRevChart').innerHTML = finLineSvg(d.months || []);
+    var revHas = series.months.length >= 2;
+    mkChart('finRevChart', {
+      type: 'line',
+      data: { labels: series.labels, datasets: finDatasets(series) },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + dollars(c.parsed.y); } } } },
+        scales: finChartScales()
+      }
+    }, revHas, 'Not enough months yet — the line draws itself as sales come in.');
     var split = (d.by_kind || []).filter(function (r) { return Number(r.cents) > 0; });
     var sumC = split.reduce(function (n, r) { return n + (Number(r.cents) || 0); }, 0);
     finBox('finShareNote', 'Share of paid sales');
@@ -3881,6 +3962,67 @@
       if (ok) { var b = $('tkCheckInput'); b.select(); }
     }).catch(function (err) { out.textContent = err.message; });
   });
+
+  // ---------- QR scanner at the door ----------
+  // Camera scan fills the same code box and runs the same check. Uses the
+  // browser's built-in BarcodeDetector where it exists (Android/Chrome) and
+  // falls back to jsQR (vendored) everywhere else.
+  var scanStream = null, scanTimer = null;
+  function stopScan() {
+    if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+    if (scanStream) { scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; }
+    var v = $('tkScanVideo'); if (v) v.srcObject = null;
+    $('tkScanner').hidden = true;
+    $('tkScanBtn').hidden = false;
+  }
+  function scanFrame(detector, canvas, ctx, video) {
+    if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+    canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    var code = detector
+      ? null // BarcodeDetector path is promise-based, handled below
+      : (window.jsQR ? window.jsQR(img.data, img.width, img.height) : null);
+    if (code && code.data) {
+      var raw = String(code.data).trim();
+      var m = raw.match(/([A-Za-z0-9][A-Za-z0-9-]{3,40})/);
+      if (m) {
+        $('tkCheckInput').value = m[1].toUpperCase();
+        stopScan();
+        $('tkCheckForm').requestSubmit();
+        return;
+      }
+    }
+  }
+  $('tkScanBtn').addEventListener('click', function () {
+    var video = $('tkScanVideo'), canvas = $('tkScanCanvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+    $('tkScanner').hidden = false;
+    this.hidden = true;
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (stream) {
+      scanStream = stream;
+      video.srcObject = stream;
+      video.play();
+      var detector = ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+      scanTimer = setInterval(function () {
+        if (detector) {
+          detector.detect(video).then(function (codes) {
+            if (codes && codes.length && codes[0].rawValue) {
+              var raw = String(codes[0].rawValue).trim();
+              var m = raw.match(/([A-Za-z0-9][A-Za-z0-9-]{3,40})/);
+              if (m) { $('tkCheckInput').value = m[1].toUpperCase(); stopScan(); $('tkCheckForm').requestSubmit(); }
+            }
+          }).catch(function () {});
+        } else {
+          scanFrame(null, canvas, ctx, video);
+        }
+      }, 250);
+    }).catch(function () {
+      $('tkScanner').hidden = true;
+      $('tkScanBtn').hidden = false;
+      toast('Camera not available — type the code instead.');
+    });
+  });
+  $('tkScanStop').addEventListener('click', stopScan);
 
 
   // ---------- start ----------
