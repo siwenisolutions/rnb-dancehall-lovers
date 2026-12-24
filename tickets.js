@@ -414,6 +414,20 @@ module.exports = function tickets(app, admin, d) {
     res.json({ ok: true });
   }));
 
+  // Delete a printed code for good. Sold and checked-in tickets are records of
+  // a payment/entry, so they can't be deleted — void them instead.
+  admin.delete('/tickets/:id', wrap(async (req, res) => {
+    const id = parseId(req.params.id);
+    const t = await pool.query('SELECT code, status FROM tickets WHERE id = $1', [id]);
+    if (!t.rowCount) throw httpError(404, 'Ticket not found.');
+    if (['sold', 'used'].includes(t.rows[0].status)) {
+      throw httpError(400, 'That ticket was sold or checked in, so it is kept as a record. Void it instead.');
+    }
+    await pool.query('DELETE FROM tickets WHERE id = $1', [id]);
+    security.log('ticket_deleted', { ticket: t.rows[0].code, admin: req.admin && req.admin.id });
+    res.json({ ok: true });
+  }));
+
   // Finance lives in server.js (/api/admin/finance) so merch and tickets are
   // counted in one place; this module only owns the ticket codes.
 

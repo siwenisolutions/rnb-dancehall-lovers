@@ -3773,6 +3773,11 @@
         if (tk.status !== 'available') st('Back to available', 'available', 'btn-light');
         if (tk.status !== 'void') st('Void', 'void', 'btn-ghost', 'Void ticket ' + tk.code + '? It will stop working at the door.');
         if (tk.status === 'void') st('Restore', 'available', 'btn-light');
+        if (tk.status !== 'sold' && tk.status !== 'used') acts.push(el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Delete', onclick: function () {
+          if (!confirm('Delete ticket ' + tk.code + ' for good? This cannot be undone.')) return;
+          call('DELETE', '/api/admin/tickets/' + tk.id).then(function () { toast('Ticket ' + tk.code + ' deleted'); loadTickets(); loadDatabase(); })
+            .catch(function (err) { toast(err.message); });
+        } }));
         row.appendChild(el('div', { class: 'tk-detail' }, [
           el('div', { class: 'tk-pass' }, [tkQR(tk.code)]),
           el('div', null, [
