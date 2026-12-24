@@ -630,14 +630,14 @@
     var foot = [];
     if (o.pill !== false && o.when) foot.push(el('span', { class: 'mcard-price', text: evPill(o.when) }));
     if (o.primary) foot.push(o.primary);
+    var actions = [].concat(foot, o.chips || []);
     return el('article', { class: 'mcard ecard' }, [
       bg,
       el('div', { class: 'mcard-tags' }, o.ticket && o.up !== false ? [el('span', { class: 'mtag new', text: 'Tickets on sale' })] : []),
       el('div', { class: 'mcard-body' }, [
         el('h3', { text: o.title }),
         meta.length ? el('div', { class: 'mcard-meta' }, meta) : null,
-        el('div', { class: 'mcard-foot' }, foot),
-        o.chips && o.chips.length ? el('div', { class: 'mcard-chips' }, o.chips) : null
+        actions.length ? el('div', { class: 'mcard-chips mcard-actions' }, actions) : null
       ])
     ]);
   }
@@ -2971,13 +2971,80 @@
       .then(function () { busy(btn, false); });
   });
 
-  // ---------- App (mobile app accounts and orders) ----------
+  // ---------- App (mobile app accounts, orders, activity and health) ----------
+  var APP_KIND = {
+    register: 'Sign-up', login: 'Log-in', login_failed: 'Failed log-in',
+    login_locked: 'Locked account', rate_limited: 'Rate limited', contact: 'Contact form'
+  };
   function loadApp() {
     get('/api/admin/app').then(function (d) {
       $('appAccounts').textContent = String(d.stats.accounts);
       $('appOrders').textContent = String(d.stats.orders);
       $('appRevenue').textContent = dollars(d.stats.revenue_cents);
       $('appPaid').textContent = String(d.stats.paid_orders);
+      var h = d.health || {};
+      $('appNow').textContent = h.last_event ? 'Last event ' + fmtDate(h.last_event) + ' ' + fmtTime(h.last_event) : 'No activity yet';
+      $('appNote').textContent = 'Sign-ups, log-ins, orders and errors from the app, last 30 days.' +
+        (h.last_login ? ' Last log-in ' + fmtDate(h.last_login) + '.' : '');
+
+      // Events per day, last 30 days (same shape as the Visitors chart).
+      var byDay = {};
+      (d.daily || []).forEach(function (r) { byDay[r.day] = r.n; });
+      var labels = [], values = [], today = new Date();
+      for (var i = 29; i >= 0; i--) {
+        var t = new Date(today.getTime() - i * 86400000);
+        var key = t.toISOString().slice(0, 10);
+        labels.push(t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }));
+        values.push(byDay[key] || 0);
+      }
+      var hasDaily = values.some(function (v) { return v > 0; });
+      mkChart('appChart', {
+        type: 'line',
+        data: { labels: labels, datasets: [{ label: 'App events', data: values, borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.10)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      }, hasDaily, 'No app activity in the last 30 days yet.');
+
+      // Paid app revenue by month.
+      var ms = (d.months || []);
+      var hasMonths = ms.length >= 1;
+      mkChart('appMonthChart', {
+        type: 'bar',
+        data: {
+          labels: ms.map(function (m) { return finMonthLabel(m.month); }),
+          datasets: [{ label: 'Revenue', data: ms.map(function (m) { return m.cents; }), backgroundColor: '#c11fd6', borderRadius: 6, maxBarThickness: 34 }]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return dollars(c.parsed.y); } } } },
+          scales: finChartScales()
+        }
+      }, hasMonths, 'No paid app orders yet.');
+
+      // Latest activity + where app users are (same list style as Visitors).
+      var actList = $('appActList'); actList.textContent = '';
+      var acts = (d.activity || []).slice(0, 12);
+      if (!acts.length) actList.appendChild(el('li', null, [el('span', { class: 'muted', text: 'No app activity yet' })]));
+      acts.forEach(function (e) {
+        actList.appendChild(el('li', null, [
+          el('span', { text: (APP_KIND[e.kind] || e.kind) + (e.detail ? ' · ' + e.detail : '') }),
+          el('b', { text: fmtDate(e.created_at) })
+        ]));
+      });
+      var cityList = $('appCities'); cityList.textContent = '';
+      var cities = d.cities || [];
+      if (!cities.length) cityList.appendChild(el('li', null, [el('span', { class: 'muted', text: 'No cities yet' })]));
+      cities.forEach(function (c) {
+        cityList.appendChild(el('li', null, [el('span', { text: c.city }), el('b', { text: String(c.n) })]));
+      });
+
       var acc = $('appAccBody'); acc.textContent = '';
       $('appAccEmpty').hidden = d.accounts.length > 0;
       d.accounts.forEach(function (a) {
@@ -3002,29 +3069,14 @@
         ]));
       });
 
-      // Dev side: activity feed, health and rate limits.
-      var KIND = {
-        register: 'Sign-up', login: 'Log-in', login_failed: 'Failed log-in',
-        login_locked: 'Locked account', rate_limited: 'Rate limited', contact: 'Contact form'
-      };
-      var act = $('appActBody'); act.textContent = '';
-      $('appActEmpty').hidden = (d.activity || []).length > 0;
-      (d.activity || []).forEach(function (e) {
-        act.appendChild(el('tr', null, [
-          el('td', null, [el('span', { class: 'crm-badge' + (e.kind === 'login_failed' || e.kind === 'login_locked' || e.kind === 'rate_limited' ? ' src-ticket' : ' src-account'), text: KIND[e.kind] || e.kind })]),
-          el('td', { text: e.detail || '—' }),
-          el('td', { class: 'crm-date', text: fmtDate(e.created_at) + ' ' + fmtTime(e.created_at) })
-        ]));
-      });
-
-      var h = d.health || {};
+      // Dev side: health facts + rate limits.
       var hh = $('appHealth'); hh.textContent = '';
       var healthRows = [
         ['Database', h.database === 'ok' ? 'Connected' : 'Problem'],
         ['Media storage', h.storage_used != null ? Math.round(h.storage_used / 1048576) + ' MB of ' + Math.round((h.storage_limit || 0) / 1048576) + ' MB' : '—'],
         ['Bot check (Turnstile)', h.turnstile === 'on' ? 'On' : 'Off'],
         ['Session secret', h.session_secret === 'set' ? 'Set' : 'Missing'],
-        ['Last app event', h.last_event ? fmtDate(h.last_event) : 'None yet'],
+        ['Last app event', h.last_event ? fmtDate(h.last_event) + ' ' + fmtTime(h.last_event) : 'None yet'],
         ['Last app log-in', h.last_login ? fmtDate(h.last_login) : 'None yet'],
         ['Last app order', h.last_order ? fmtDate(h.last_order) : 'None yet']
       ];
@@ -3973,9 +4025,9 @@
   function stopScan() {
     if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
     if (scanStream) { scanStream.getTracks().forEach(function (t) { t.stop(); }); scanStream = null; }
-    var v = $('tkScanVideo'); if (v) v.srcObject = null;
-    $('tkScanner').hidden = true;
-    $('tkScanBtn').hidden = false;
+    var v = $('tkScanVideo'); if (v) { v.srcObject = null; v.hidden = true; }
+    $('tkScanIdle').hidden = false;
+    $('tkScanLive').hidden = true;
   }
   function scanFrame(detector, canvas, ctx, video) {
     if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
@@ -3998,12 +4050,13 @@
   }
   $('tkScanBtn').addEventListener('click', function () {
     var video = $('tkScanVideo'), canvas = $('tkScanCanvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
-    $('tkScanner').hidden = false;
-    this.hidden = true;
+    $('tkScanIdle').hidden = true;
+    video.hidden = false;
+    $('tkScanLive').hidden = false;
     navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (stream) {
       scanStream = stream;
       video.srcObject = stream;
-      video.play();
+      video.play().catch(function () {});
       var detector = ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
       scanTimer = setInterval(function () {
         if (detector) {
@@ -4019,8 +4072,7 @@
         }
       }, 250);
     }).catch(function () {
-      $('tkScanner').hidden = true;
-      $('tkScanBtn').hidden = false;
+      stopScan();
       toast('Camera not available — type the code instead.');
     });
   });

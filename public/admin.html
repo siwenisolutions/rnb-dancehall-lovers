@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Anton&family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=20261224e">
+<link rel="stylesheet" href="/css/admin.css?v=20261224f">
 <link rel="stylesheet" href="/css/admin-cavalry.css">
 </head>
 <body data-sales="merch">
@@ -427,18 +427,25 @@
           <div class="card-row wrap">
             <div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>Check a code at the door</h3><p class="hint" style="margin-top:4px">Type or scan the code on the buyer's phone. Green means let them in; anything else means don't.</p></div>
           </div>
-          <form class="tk-check" id="tkCheckForm">
+          <div class="tk-scanner" id="tkScanner">
+            <div class="tk-scan-idle" id="tkScanIdle">
+              <svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>
+              <b>Scan a ticket QR code</b>
+              <span>Point the camera at the code on the buyer's phone.</span>
+              <button class="btn btn-dark btn-sm" type="button" id="tkScanBtn">Start camera</button>
+            </div>
+            <video id="tkScanVideo" playsinline muted hidden></video>
+            <canvas id="tkScanCanvas" hidden></canvas>
+            <div class="tk-scan-live" id="tkScanLive" hidden>
+              <p class="hint" style="margin:0">Point the camera at the QR code — it checks itself.</p>
+              <button class="btn btn-ghost btn-sm" type="button" id="tkScanStop">Stop camera</button>
+            </div>
+          </div>
+          <form class="tk-check" id="tkCheckForm" style="margin-top:14px">
             <input type="text" id="tkCheckInput" placeholder="e.g. RNB-1A2B-3C4D" autocomplete="off" autocapitalize="characters" spellcheck="false">
             <button class="btn btn-dark" type="submit">Check</button>
-            <button class="btn btn-light" type="button" id="tkScanBtn">Scan with camera</button>
           </form>
           <div id="tkCheckResult"></div>
-          <div class="tk-scanner" id="tkScanner" hidden>
-            <video id="tkScanVideo" playsinline muted></video>
-            <canvas id="tkScanCanvas" hidden></canvas>
-            <p class="hint" style="margin:10px 0 0">Point the camera at the QR code on the buyer's phone.</p>
-            <button class="btn btn-ghost btn-sm" type="button" id="tkScanStop">Stop camera</button>
-          </div>
         </div>
         </div>
 
@@ -753,36 +760,55 @@
     <section data-panel="app" class="crm" hidden>
       <div class="page-head">
         <h1>App</h1>
-        <p class="muted">Everything that comes from the RNB mobile app — accounts made in the app and orders placed there. Website activity lives under Contacts and Finance.</p>
+        <p class="muted">Everything the RNB app does — accounts, orders, activity and the health of the backend it talks to. Works the same for Android, iOS and the web build.</p>
       </div>
 
-      <div class="crm-stats">
-        <div class="crm-stat"><span><svg viewBox="0 0 24 24"><path d="M10 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 20a6 6 0 0 1 12 0M18.5 8v6M15.5 11h6"/></svg>App accounts</span><b id="appAccounts">0</b><small>Registered in the app</small></div>
-        <div class="crm-stat"><span><svg viewBox="0 0 24 24"><path d="M6 7h12l.8 13H5.2zM9 7V5.5A3 3 0 0 1 15 5.5V7"/></svg>App orders</span><b id="appOrders">0</b><small>All time</small></div>
-        <div class="crm-stat"><span><svg viewBox="0 0 24 24"><path d="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>App revenue</span><b id="appRevenue">$0</b><small>Paid orders</small></div>
-        <div class="crm-stat"><span><svg viewBox="0 0 24 24"><path d="M20 7L10 17l-5-5"/></svg>Paid app orders</span><b id="appPaid">0</b><small>Confirmed payments</small></div>
+      <!-- App activity (mirrors Visitors) -->
+      <div class="card visits-card">
+        <div class="card-row">
+          <div><h2><svg class="h-ic" viewBox="0 0 24 24"><path="M3 12h4l2.5-6.5L14 18l2-6h5"/></svg>App activity</h2><p class="muted" id="appNote">Sign-ups, log-ins, orders and errors from the app, last 30 days.</p></div>
+          <span class="chip live-chip" id="appNow" title="Most recent app event">No activity yet</span>
+        </div>
+        <div class="visit-stats">
+          <div><small>App accounts</small><b id="appAccounts">0</b><span id="appAccountsNote">Registered in the app</span></div>
+          <div><small>App orders</small><b id="appOrders">0</b><span id="appOrdersNote">All time</span></div>
+          <div><small>App revenue</small><b id="appRevenue">$0</b><span>Paid orders</span></div>
+          <div><small>Paid app orders</small><b id="appPaid">0</b><span>Confirmed payments</span></div>
+        </div>
+        <div class="chart-mount" style="height:200px"><canvas id="appChart" aria-label="App events per day, last 30 days"></canvas></div>
+        <div class="visit-lists">
+          <div><h3>Latest activity</h3><ol id="appActList" class="visit-list"></ol></div>
+          <div><h3>Where app users are</h3><ol id="appCities" class="visit-list"></ol></div>
+        </div>
       </div>
 
-      <div class="ct-2col">
-        <div class="card">
-          <div class="card-row"><div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M10 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 20a6 6 0 0 1 12 0M18.5 8v6M15.5 11h6"/></svg>App accounts</h3><p class="hint" style="margin-top:4px">People who registered inside the RNB app.</p></div></div>
+      <!-- App orders by month (mirrors Events by month) -->
+      <div class="card chart-card">
+        <h2><svg class="h-ic" viewBox="0 0 24 24"><path="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>App revenue by month</h2>
+        <p class="muted">Paid app sales, month by month.</p>
+        <div class="chart-box">
+          <div class="chart-legend"><b>All time</b><span><i class="lg lg-up"></i>Revenue</span></div>
+          <div class="chart-mount" style="height:200px"><canvas id="appMonthChart" aria-label="App revenue by month"></canvas></div>
+        </div>
+      </div>
+
+      <div class="grid-bottom">
+        <div class="card ov-photos">
+          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path="M10 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 20a6 6 0 0 1 12 0M18.5 8v6M15.5 11h6"/></svg>Latest app accounts</h3></div>
           <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Name</th><th>Phone</th><th>Orders</th><th>Spent</th><th>Joined</th></tr></thead><tbody id="appAccBody"></tbody></table></div>
           <div class="crm-empty" id="appAccEmpty" hidden><b>No app accounts yet</b><p>Accounts made in the app show up here.</p></div>
         </div>
-        <div class="card">
-          <div class="card-row"><div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M6 7h12l.8 13H5.2zM9 7V5.5A3 3 0 0 1 15 5.5V7"/></svg>App orders</h3><p class="hint" style="margin-top:4px">Tickets and merch bought through the app.</p></div></div>
-          <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Order</th><th>What</th><th>Total</th><th>Status</th><th>When</th></tr></thead><tbody id="appOrdBody"></tbody></table></div>
-          <div class="crm-empty" id="appOrdEmpty" hidden><b>No app orders yet</b><p>Orders placed in the app show up here.</p></div>
+
+        <div class="card table-card ov-events">
+          <div class="card-row wrap">
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path="M6 7h12l.8 13H5.2zM9 7V5.5A3 3 0 0 1 15 5.5V7"/></svg>App orders</h3>
+          </div>
+          <div class="table-wrap"><table class="table" data-table="appOrders"><thead><tr><th>Order</th><th>What</th><th>Total</th><th>Status</th><th>When</th></tr></thead><tbody id="appOrdBody"></tbody></table></div>
+          <div class="crm-empty" id="appOrdEmpty" hidden style="padding:20px"><b>No app orders yet</b><p>Orders placed in the app show up here.</p></div>
         </div>
-      </div>
-      <div class="grid-bottom" style="margin-top:18px">
-        <div class="card">
-          <div class="card-row"><div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6.5L14 18l2-6h5"/></svg>App activity</h3><p class="hint" style="margin-top:4px">Sign-ups, log-ins, rate limits and failures from the app — newest first.</p></div></div>
-          <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Event</th><th>Detail</th><th>When</th></tr></thead><tbody id="appActBody"></tbody></table></div>
-          <div class="crm-empty" id="appActEmpty" hidden><b>No app activity yet</b><p>App sign-ups and log-ins show up here.</p></div>
-        </div>
-        <div class="card">
-          <div class="card-row"><div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 8v4l3 2"/></svg>App health &amp; limits</h3><p class="hint" style="margin-top:4px">The backend the app talks to — the same server as this website.</p></div></div>
+
+        <div class="card ov-details">
+          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 8v4l3 2"/></svg>App health &amp; limits</h3></div>
           <dl class="facts" id="appHealth"></dl>
           <h3 style="margin-top:16px">Rate limits</h3>
           <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Rule</th><th>Limit</th></tr></thead><tbody id="appLimits"></tbody></table></div>
@@ -966,38 +992,38 @@
             <button class="btn btn-ghost btn-sm" type="button" id="lgCancel" hidden>Cancel</button>
           </div>
           <input type="hidden" id="lgId">
-          <label for="lgName">Document name</label>
-          <input type="text" id="lgName" maxlength="160" required placeholder="e.g. Cyber &amp; Data Protection registration">
-          <label for="lgCategory">Category</label>
-          <select id="lgCategory">
-            <option value="Registration">Registration</option>
-            <option value="Licence">Licence</option>
-            <option value="Permit">Permit</option>
-            <option value="Compliance">Compliance</option>
-            <option value="Insurance">Insurance</option>
-            <option value="Policy">Policy</option>
-            <option value="Other">Other</option>
-          </select>
-          <label for="lgRef">Reference or number <small>(optional)</small></label>
-          <input type="text" id="lgRef" maxlength="120" placeholder="e.g. ZW-DPA-2026-0417">
-          <label for="lgAuthority">Issuing authority <small>(who gave it to you)</small></label>
-          <input type="text" id="lgAuthority" maxlength="160" placeholder="e.g. POTRAZ, Harare City Council">
-          <label for="lgIssue">Issue date <small>(optional)</small></label>
-          <input type="date" id="lgIssue">
-          <label for="lgExpiry">Expiry or renewal date <small>(optional)</small></label>
-          <input type="date" id="lgExpiry">
-          <label for="lgOwner">Responsible person <small>(who keeps it up to date)</small></label>
-          <input type="text" id="lgOwner" maxlength="120" placeholder="e.g. Tendai Moyo">
-          <label for="lgLink">Link to the document <small>(optional)</small></label>
-          <input type="text" inputmode="url" id="lgLink" placeholder="Paste a Google Drive or cloud link">
-          <label>File <small>(optional — or drag it here)</small></label>
-          <div class="ev-photo-drop" id="lgDrop" role="button" tabindex="0" aria-label="Attach the document file">
+          <label class="lg-file-label">File <small>(optional — or drag it here)</small></label>
+          <div class="ev-photo-drop lg-drop" id="lgDrop" role="button" tabindex="0" aria-label="Attach the document file">
             <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
             <b id="lgDropName">Drop the file here, or click to choose</b>
             <small>PDF, Word, Excel, images or text — up to 15 MB. Stored on your site so the link never dies.</small>
             <input type="file" id="lgFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.webp" hidden>
           </div>
           <input type="hidden" id="lgFileId">
+          <div class="form-2col">
+            <div><label for="lgName">Document name</label><input type="text" id="lgName" maxlength="160" required placeholder="e.g. Cyber &amp; Data Protection registration"></div>
+            <div><label for="lgCategory">Category</label><select id="lgCategory">
+              <option value="Registration">Registration</option>
+              <option value="Licence">Licence</option>
+              <option value="Permit">Permit</option>
+              <option value="Compliance">Compliance</option>
+              <option value="Insurance">Insurance</option>
+              <option value="Policy">Policy</option>
+              <option value="Other">Other</option>
+            </select></div>
+          </div>
+          <div class="form-2col">
+            <div><label for="lgRef">Reference or number <small>(optional)</small></label><input type="text" id="lgRef" maxlength="120" placeholder="e.g. ZW-DPA-2026-0417"></div>
+            <div><label for="lgAuthority">Issuing authority <small>(who gave it to you)</small></label><input type="text" id="lgAuthority" maxlength="160" placeholder="e.g. POTRAZ, Harare City Council"></div>
+          </div>
+          <div class="form-2col">
+            <div><label for="lgIssue">Issue date <small>(optional)</small></label><input type="date" id="lgIssue"></div>
+            <div><label for="lgExpiry">Expiry or renewal date <small>(optional)</small></label><input type="date" id="lgExpiry"></div>
+          </div>
+          <div class="form-2col">
+            <div><label for="lgOwner">Responsible person <small>(who keeps it up to date)</small></label><input type="text" id="lgOwner" maxlength="120" placeholder="e.g. Tendai Moyo"></div>
+            <div><label for="lgLink">Link to the document <small>(optional)</small></label><input type="text" inputmode="url" id="lgLink" placeholder="Paste a Google Drive or cloud link"></div>
+          </div>
           <p class="hint">Attach the file itself, or paste a Google Drive / cloud link. One of the two is enough.</p>
           <button class="btn btn-dark btn-block" type="submit" id="lgSubmit">Add document</button>
           <div class="msg" id="lgMsg" hidden></div>
@@ -1195,7 +1221,7 @@
 
 <script src="/vendor/chart.umd.min.js"></script>
 <script src="/vendor/jsQR.js"></script>
-<script src="/js/admin.js?v=20261224e"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/js/admin.js?v=20261224f"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
 </body>

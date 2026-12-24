@@ -1095,7 +1095,7 @@ admin.get('/accounts', wrap(async (req, res) => {
 // Everything the app does that the website doesn't: app accounts, app orders.
 // channel is 'app'/'web' on rows created after tracking started.
 admin.get('/app', wrap(async (req, res) => {
-  const [accounts, orders, stats, events, lastApp] = await Promise.all([
+  const [accounts, orders, stats, events, lastApp, daily, cities, months] = await Promise.all([
     pool.query(
       `SELECT b.id, b.name, b.email, b.phone, b.city, b.created_at, b.last_login_at,
               (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders,
@@ -1121,6 +1121,19 @@ admin.get('/app', wrap(async (req, res) => {
               (SELECT max(last_login_at) FROM buyers WHERE channel = 'app') AS last_login,
               (SELECT max(created_at) FROM orders WHERE channel = 'app') AS last_order
          FROM app_events`),
+    pool.query(
+      `SELECT to_char(date_trunc('day', created_at), 'YYYY-MM-DD') AS day, count(*)::int AS n
+         FROM app_events WHERE created_at > now() - interval '31 days'
+        GROUP BY 1 ORDER BY 1`),
+    pool.query(
+      `SELECT city, count(*)::int AS n FROM buyers
+        WHERE channel = 'app' AND city IS NOT NULL AND city <> ''
+        GROUP BY city ORDER BY n DESC, city LIMIT 6`),
+    pool.query(
+      `SELECT to_char(date_trunc('month', created_at), 'YYYY-MM') AS month,
+              COALESCE(sum(total_cents), 0)::bigint AS cents, count(*)::int AS orders
+         FROM orders WHERE channel = 'app' AND status IN ('paid', 'sent', 'delivered')
+        GROUP BY 1 ORDER BY 1`),
   ]);
   const used = await storageUsed().catch(() => 0);
   res.json({
@@ -1134,6 +1147,9 @@ admin.get('/app', wrap(async (req, res) => {
     orders: orders.rows.map((r) => ({ ...r, total_cents: Number(r.total_cents) })),
     // Dev side: what the app's backend looks like right now.
     activity: events.rows,
+    daily: daily.rows,
+    cities: cities.rows,
+    months: months.rows.map((r) => ({ ...r, cents: Number(r.cents) })),
     health: {
       database: 'ok',
       storage_used: used,
