@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/css/admin.css">
 <link rel="stylesheet" href="/css/admin-cavalry.css">
 </head>
-<body>
+<body data-sales="merch">
 
 <!-- ============ LOGIN ============ -->
 <div class="login" id="loginView" hidden>
@@ -94,14 +94,12 @@
         <button role="tab" data-tab="photos" aria-selected="false">Photos</button>
         <button role="tab" data-tab="details" aria-selected="false" title="Website details: words, pictures, contact, tickets">Details</button>
 
-        <div class="nav-group">Shop</div>
-        <button role="tab" data-tab="shop" aria-selected="false" title="Merch shop: orders, items and payments">Shop <span class="tab-n" id="shopBadge" hidden></span></button>
-        <button role="tab" data-tab="tickets" aria-selected="false" title="Tickets sold on this site: codes, QR and barcode, door check">Tickets</button>
-        <button role="tab" data-tab="contacts" aria-selected="false" title="People who asked for event updates, and shop customers">Contacts <span class="tab-n" id="contactsBadge" hidden></span></button>
+        <div class="nav-group">Sales</div>
+        <button role="tab" data-tab="shop" aria-selected="false" title="Sales: merch orders, tickets and printable codes">Sales <span class="tab-n" id="shopBadge" hidden></span></button>
+        <button role="tab" data-tab="contacts" aria-selected="false" title="People who asked for event updates, bought tickets or ordered merch">Contacts <span class="tab-n" id="contactsBadge" hidden></span></button>
 
         <div class="nav-group">Business</div>
         <button role="tab" data-tab="finance" aria-selected="false" title="Finance: sales, inventory and payments">Finance</button>
-        <button role="tab" data-tab="database" aria-selected="false" title="Database: QR codes and barcodes for orders and tickets">Database</button>
 
         <div class="nav-group">Governance</div>
         <button role="tab" data-tab="legal" aria-selected="false" title="Legal &amp; compliance: keep your documents and permits in one place">Legal &amp; Compliance</button>
@@ -560,9 +558,15 @@
     <section data-panel="shop" hidden>
       <div class="page-head row">
         <div>
-          <h1>Merch shop</h1>
-          <p class="muted">Track orders, manage your items and set how customers pay. <a href="/shop" target="_blank" rel="noopener" style="text-decoration:underline">Open the shop ↗</a></p>
+          <h1>Sales</h1>
+          <p class="muted">Merch orders, tickets and printable codes in one place. <a href="/shop" target="_blank" rel="noopener" style="text-decoration:underline">Open the shop ↗</a></p>
         </div>
+      </div>
+
+      <div class="sales-tabs" id="salesTabs" role="tablist" aria-label="Sales sections">
+        <button type="button" role="tab" data-sales-tab="merch" aria-selected="true">Merch &amp; orders</button>
+        <button type="button" role="tab" data-sales-tab="tickets" aria-selected="false">Tickets</button>
+        <button type="button" role="tab" data-sales-tab="codes" aria-selected="false">Codes &amp; links</button>
       </div>
 
       <div class="shop-stats">
@@ -667,7 +671,7 @@
     </section>
 
     <!-- ===== TICKETS (sold on this site) ===== -->
-    <section data-panel="tickets" hidden>
+    <section data-panel="shop" class="sales-sub" data-sales-panel="tickets" hidden>
       <div class="page-head">
         <h1>Tickets</h1>
         <p class="muted">Tickets you sell on this website. Each one is a code with a QR code and a barcode — print them, sell them at the door or online, and scan a code here to check it.</p>
@@ -762,6 +766,7 @@
               <button type="button" role="radio" aria-checked="false" data-val="signup">Signups</button>
               <button type="button" role="radio" aria-checked="false" data-val="tickets">Ticket buyers</button>
               <button type="button" role="radio" aria-checked="false" data-val="order">Shop</button>
+              <button type="button" role="radio" aria-checked="false" data-val="account">Accounts</button>
             </div>
           </div>
         </div>
@@ -851,7 +856,7 @@
     </section>
 
     <!-- ===== DATABASE (QR CODES & BARCODES) ===== -->
-    <section data-panel="database" hidden>
+    <section data-panel="shop" class="sales-sub" data-sales-panel="codes" hidden>
       <div class="page-head row">
         <div>
           <h1>Database</h1>
@@ -864,7 +869,6 @@
         <button type="button" role="radio" aria-checked="true" data-val="codes">Ticket codes</button>
         <button type="button" role="radio" aria-checked="false" data-val="orders">Merch orders</button>
         <button type="button" role="radio" aria-checked="false" data-val="events">Ticket links</button>
-        <button type="button" role="radio" aria-checked="false" data-val="accounts">Accounts</button>
       </div>
 
       <div class="card" id="dbGenCard" style="margin-top:14px">

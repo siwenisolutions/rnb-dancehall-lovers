@@ -23,9 +23,22 @@ const MAX_BATCH = 100;
 const TICKET_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
 
 module.exports = function tickets(app, admin, d) {
-  const { pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer, shop } = d;
+  const { pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer, currentAppBuyer, shop } = d;
   const METHODS = shop.METHODS;
   const paynowOn = (s) => !!(s.paynowId && s.paynowKey);
+  // The app is a separate site: it sends the buyer's signed token as a Bearer
+  // header, so these answers need CORS but never cookies.
+  function appCors(req, res, next) {
+    res.set({
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Max-Age': '86400',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    });
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    next();
+  }
 
   // ---------- shared ----------
   function upcomingSql(alias) {
@@ -152,15 +165,7 @@ module.exports = function tickets(app, admin, d) {
     };
   }
 
-  app.post('/api/ticket-orders', orderBody, wrap(async (req, res) => {
-    const ip = clientIp(req);
-    if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
-    if (limit(ip) || await security.limited('orders', ip)) {
-      security.log('ticket_orders_rate_limited', { ip });
-      throw httpError(429, 'Too many ticket orders from this connection. Please try again later.');
-    }
-    if (!await security.turnstile(req, 'tickets', { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
-    const b = req.body || {};
+  async function createTicketOrder(b, { buyer = null, ip = '', app = false } = {}) {
     const eid = parseInt(b.event_id, 10);
     if (!Number.isFinite(eid) || eid < 1) throw httpError(400, 'Choose an event.');
     const e = await eventForSale(eid);
@@ -175,16 +180,15 @@ module.exports = function tickets(app, admin, d) {
     const method = String(b.method || 'cash');
     const cash = method === 'cash';
     if (!cash && !(online && s.methods.includes(method))) throw httpError(400, 'Choose how you want to pay.');
-    const name = cleanText(b.name, 120, 'Name');
+    const name = cleanText(b.name, 120, 'Name') || (buyer && buyer.name) || '';
     if (!name) throw httpError(400, 'Please type your name.');
-    const phone = cleanPhone(b.phone, 'Phone');
-    const email = cleanText(b.email, 200, 'Email');
+    const phone = cleanPhone(cleanText(b.phone, 30, 'Phone') || (buyer && buyer.phone) || '', 'Phone');
+    const email = cleanText(b.email, 200, 'Email') || (buyer && buyer.email) || '';
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'That email address looks wrong.');
     const payPhone = online && !cash && method !== 'innbucks' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
     if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const total = e.ticket_price_cents * qty;
-    const buyer = currentBuyer ? await currentBuyer(req) : null;
     const ref = `RDL${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const ins = await pool.query(
       `INSERT INTO orders (ref, kind, event_id, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id)
@@ -215,7 +219,7 @@ module.exports = function tickets(app, admin, d) {
     }
     // The buyer becomes a contact (ticket buyer), same as the old ticket step.
     await upsertBuyerContact({ name, phone, email, page: `/events/${e.id}` }).catch(() => {});
-    security.log('ticket_order_created', { order: ref, event: e.id, qty, cents: total, method: order.pay_method, ip });
+    security.log('ticket_order_created', { order: ref, event: e.id, qty, cents: total, method: order.pay_method, ip, app });
 
     if (!cash && online) {
       try {
@@ -226,7 +230,51 @@ module.exports = function tickets(app, admin, d) {
         throw err;
       }
     }
-    res.status(201).json(await ticketOrderView(ref));
+    return ticketOrderView(ref);
+  }
+
+  app.post('/api/ticket-orders', orderBody, wrap(async (req, res) => {
+    const ip = clientIp(req);
+    if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
+    if (limit(ip) || await security.limited('orders', ip)) {
+      security.log('ticket_orders_rate_limited', { ip });
+      throw httpError(429, 'Too many ticket orders from this connection. Please try again later.');
+    }
+    if (!await security.turnstile(req, 'tickets', { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
+    const buyer = currentBuyer ? await currentBuyer(req) : null;
+    res.status(201).json(await createTicketOrder(req.body || {}, { buyer, ip }));
+  }));
+
+  // The app's ticket checkout: same order, but signed in with the account token
+  // (no cookie, no Turnstile widget) so the codes land in the same account's
+  // My tickets on every device.
+  app.options('/api/app/ticket-orders', appCors);
+  app.options('/api/app/ticket-orders/:ref', appCors);
+  app.post('/api/app/ticket-orders', appCors, orderBody, wrap(async (req, res) => {
+    const ip = clientIp(req);
+    const buyer = currentAppBuyer ? await currentAppBuyer(req) : null;
+    if (!buyer) throw httpError(401, 'Please log in to buy tickets in the app.');
+    if (limit(ip) || await security.limited('orders', ip)) {
+      security.log('app_ticket_orders_rate_limited', { ip, buyer: buyer.id });
+      throw httpError(429, 'Too many ticket orders from this connection. Please try again later.');
+    }
+    security.log('app_ticket_order_started', { buyer: buyer.id, event: parseInt((req.body || {}).event_id, 10) || 0, ip });
+    res.status(201).json(await createTicketOrder(req.body || {}, { buyer, ip, app: true }));
+  }));
+  app.get('/api/app/ticket-orders/:ref', appCors, wrap(async (req, res) => {
+    const ip = clientIp(req);
+    const buyer = currentAppBuyer ? await currentAppBuyer(req) : null;
+    if (!buyer) throw httpError(401, 'Please log in.');
+    if (await security.limited('lookup', `${ip}:app-tix`)) {
+      security.log('app_ticket_lookup_rate_limited', { ip, buyer: buyer.id });
+      throw httpError(429, 'Too many requests. Please wait a minute and refresh.');
+    }
+    const ref = String(req.params.ref || '');
+    if (!/^RDL[0-9A-F]{8}$/.test(ref)) throw httpError(404, 'Order not found.');
+    const o = await fetchOrder(ref);
+    if (!o || o.buyer_id !== buyer.id) throw httpError(404, 'Order not found.');
+    res.set('Cache-Control', 'no-store');
+    res.json(await ticketOrderView(ref));
   }));
 
   app.get('/api/ticket-orders/:ref', wrap(async (req, res) => {

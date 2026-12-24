@@ -554,10 +554,11 @@ function appCors(req, res, next) {
   next();
 }
 app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
-  const [settings, events, gallery, products] = await Promise.all([
+  const [settings, events, gallery, products, slots] = await Promise.all([
     getSettings(),
-    pool.query(`SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.description, e.ticket_url, e.tables_url,
+    pool.query(`SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.description, e.ticket_url, e.tables_url, e.ticket_price_cents,
         (${UPCOMING}) AS upcoming,
+        (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'available') AS ticket_left,
         ARRAY(SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.mime LIKE 'image/%' ORDER BY m.id) AS flyer_ids,
         ARRAY(SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.mime LIKE 'image/%' AND m.in_bucket
               ORDER BY (m.id = e.cover_media_id) DESC, m.created_at, m.id LIMIT ${APP_PHOTOS}) AS photo_ids,
@@ -569,10 +570,13 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
     pool.query(`SELECT p.id, p.name, p.description, p.price_cents, p.sizes, p.category, p.in_stock,
         ARRAY(SELECT m.id FROM media m WHERE m.product_id = p.id ORDER BY m.created_at, m.id) AS photo_ids
        FROM products p WHERE p.active ORDER BY p.sort, p.id`),
+    getSlots(),
   ]);
   const out = events.rows.map((e) => ({
     id: e.id, title: e.title, venue: e.venue, starts_at: e.starts_at, ends_at: e.ends_at, upcoming: e.upcoming,
     description: String(e.description || '').slice(0, 1500), ticket_url: e.upcoming ? e.ticket_url : '', tables_url: e.upcoming ? e.tables_url : '',
+    ticket_price_cents: e.upcoming ? e.ticket_price_cents : 0, ticket_left: e.ticket_left || 0,
+    own_tiers: e.upcoming && e.ticket_price_cents > 0 ? [{ name: 'R&B Dancehall Lovers ticket', price_cents: e.ticket_price_cents, left: e.ticket_left || 0, sold_out: !(e.ticket_left > 0) }] : [],
     flyer_ids: e.flyer_ids, photo_ids: e.photo_ids, photo_count: e.photo_count, flyers_at: e.flyers_at, photos_at: e.photos_at,
     ...placeOf(e.venue, e.title, e.description),
   }));
@@ -588,6 +592,7 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
     },
     events: out,
     gallery: gallery.rows.map((r) => ({ id: r.id, at: r.created_at })),
+    slots,
     products: products.rows.map((p) => ({
       id: p.id, name: p.name, description: p.description, price_cents: p.price_cents, category: p.category, in_stock: p.in_stock !== false,
       sizes: String(p.sizes || '').split(/\n|,/).map((x) => x.trim()).filter(Boolean), photo_ids: p.photo_ids,
@@ -1460,12 +1465,12 @@ const buyers = require('./buyers')(app, { pool, httpError, wrap, cleanText, clie
 // Merchandise shop and its payments (shop.js).
 const shopApi = require('./shop')(app, admin, {
   pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor: (n) => assertRoomFor(n), httpError, wrap, cleanText, parseId,
-  upload, clientIp, clearPublicCache, siteUrl: () => SITE_URL, currentBuyer: buyers.currentBuyer,
+  upload, clientIp, clearPublicCache, siteUrl: () => SITE_URL, currentBuyer: buyers.currentBuyer, currentAppBuyer: buyers.currentAppBuyer,
 });
 
 // Tickets sold on this site: codes, QR/barcode, door check, finance (tickets.js).
 require('./tickets')(app, admin, {
-  pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer: buyers.currentBuyer, shop: shopApi,
+  pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer: buyers.currentBuyer, currentAppBuyer: buyers.currentAppBuyer, shop: shopApi,
 });
 
 // Visitor contacts: "Get event updates" signups and shop customers (contacts.js).

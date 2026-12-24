@@ -17,7 +17,7 @@
       ]));
       return;
     }
-    evs.forEach(function (e) { list.appendChild(R.eventCard(e)); });
+    evs.forEach(function (ev) { list.appendChild(R.eventCard(ev)); });
   }, function () {
     list.textContent = '';
     list.appendChild(R.el('p', { class: 'status-msg', text: 'Could not load events just now. Please refresh.' }));

@@ -304,20 +304,39 @@
 
   // ---------- tabs ----------
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', shop: 'Shop', tickets: 'Tickets', finance: 'Finance', database: 'Database', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
+  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', shop: 'Sales', tickets: 'Sales', database: 'Sales', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
+  function setSalesTab(v) {
+    document.body.dataset.sales = v;
+    $$('#salesTabs [data-sales-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.salesTab === v ? 'true' : 'false'); });
+  }
+  $$('[data-sales-tab]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.dataset.salesTab;
+      setSalesTab(v);
+      if (v === 'tickets') loadTickets(); else if (v === 'codes') loadDatabase(); else loadShop();
+      history.replaceState(null, '', '#shop');
+    });
+  });
+  // Sales is one section now: merch orders/items/payments, tickets and printable codes.
+  $$('[data-panel="shop"]:not(.sales-sub) > *').forEach(function (elx) {
+    if (!elx.classList.contains('page-head') && !elx.classList.contains('sales-tabs') && !elx.classList.contains('msg')) elx.classList.add('sales-merch');
+  });
   function goTo(name) {
     closeMenu();
+    if (name === 'tickets') { setSalesTab('tickets'); name = 'shop'; }
+    if (name === 'database') { setSalesTab('codes'); name = 'shop'; }
     var title = PAGE_TITLES[name] || name;
     var pt = $('pageTitle'), pc = $('pageCrumb');
     if (pt) pt.textContent = title;
     if (pc) pc.textContent = title;
     if (name === 'details' && !loadedText) { loadedText = true; loadText(); }
     if (name === 'events') loadMegaticket();
-    if (name === 'shop') loadShop();
-    if (name === 'tickets') loadTickets();
+    if (name === 'shop') {
+      var sales = document.body.dataset.sales || 'merch';
+      if (sales === 'tickets') loadTickets(); else if (sales === 'codes') loadDatabase(); else loadShop();
+    }
     if (name === 'finance') loadFinance();
     if (name === 'contacts') loadContacts();
-    if (name === 'database') loadDatabase();
     if (name === 'legal') loadLegal();
     if (name === 'account') loadAccount();
     $$('[data-tab]').forEach(function (t) { t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false'); });
@@ -1046,7 +1065,7 @@
   function slotByKey(key) { return slotData.slots.filter(function (s) { return s.key === key; })[0]; }
   function slotLabel(key) { var s = slotByKey(key); return s ? s.label : 'Website'; }
 
-  function afterSlotChange() { loadSlots(); refreshStats(); }
+  function afterSlotChange() { loadSlots().then(txFillPicsAll); refreshStats(); }
 
   function slotCard(slot, opts) {
     opts = opts || {};
@@ -1900,6 +1919,16 @@
 
   // Same layout as content.js on the server, so typing shows the real look.
   var TX_RECENT = ['p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10', 'p11'];
+  // Background pictures that belong to each live-preview section, so the same
+  // spot can be changed where the client sees it on the site.
+  var TX_SLOTS = {
+    'Home page|Header': ['hero'],
+    'Home page|Intro cards': ['intro1', 'intro2'],
+    'Home page|The Experience': ['exp1', 'exp2', 'exp3', 'promo'],
+    'Home page|Tickets on sale': ['ticket1', 'ticket2'],
+    'Home page|Bottom panels': ['join1', 'join2'],
+    'Shop page|Top of the page': ['shop']
+  };
   function txEsc(v) { return String(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function txLines(v) { return String(v).split('\n').map(function (l) { return l.trim(); }).filter(Boolean); }
   function txRepeat(v) {
@@ -1935,7 +1964,9 @@
   }
 
   function loadText() {
-    return get('/api/admin/content').then(function (d) {
+    return Promise.all([get('/api/admin/content'), get('/api/admin/slots')]).then(function (r) {
+      var d = r[0];
+      slotData = r[1];
       tx.fields = d.fields;
       tx.sections = d.sections.filter(function (s) { return tx.fields.some(function (f) { return f.page === s.page && f.section === s.section; }); });
       if (!tx.page) tx.page = tx.sections[0].page;
@@ -2010,9 +2041,15 @@
       } else {
         txMock(c);
       }
+      var picKeys = TX_SLOTS[sec.page + '|' + sec.section] || [];
+      if (picKeys.length) {
+        card.appendChild(el('div', { class: 'tx-pics slot-list slot-list-grid', 'data-pics': picKeys.join(',') }));
+        card.appendChild(el('p', { class: 'tx-tip', text: 'Background pictures for this section. Photos save as soon as you add them.' }));
+      }
       c.list = el('div', { class: 'tx-fields' });
       card.appendChild(c.list);
       txFillList(c);
+      txFillPics(c);
       tx.cards.push(c);
       track.appendChild(card);
     });
@@ -2034,6 +2071,19 @@
     } else tx.cards.forEach(txLoadFrame);
     txWhere();
   }
+
+  // Picture slots inside the live-preview cards. Rebuilt from slotData so an
+  // upload or delete in one of them shows straight away.
+  function txFillPics(c) {
+    var box = c.el.querySelector('.tx-pics');
+    if (!box) return;
+    box.textContent = '';
+    (box.dataset.pics || '').split(',').forEach(function (key) {
+      var s = slotByKey(key);
+      if (s) box.appendChild(slotCard(s, { withWords: false }));
+    });
+  }
+  function txFillPicsAll() { tx.cards.forEach(txFillPics); }
 
   function txFillList(c) {
     c.list.textContent = '';
@@ -2245,7 +2295,7 @@
     });
     var body = $('ctBody');
     body.textContent = '';
-    var SRC = { order: 'Shop order', tickets: 'Ticket buyer', signup: 'Website signup' };
+    var SRC = { order: 'Shop order', tickets: 'Ticket buyer', signup: 'Website signup', account: 'Account' };
     rows.forEach(function (c) {
       var tr = document.createElement('tr');
       if (c.source !== 'order' && !c.seen) tr.className = 'ct-new';
@@ -2256,6 +2306,9 @@
       nm.className = 'crm-nm'; var b1 = document.createElement('b'); b1.textContent = c.name || '';
       nm.appendChild(b1);
       if (c.email) { var m = document.createElement('a'); m.href = 'mailto:' + c.email; m.textContent = c.email; nm.appendChild(m); }
+      if (c.source === 'account' && (c.city || c.address)) {
+        var place = document.createElement('small'); place.textContent = [c.city, c.address].filter(Boolean).join(' · '); nm.appendChild(place);
+      }
       box.appendChild(av); box.appendChild(nm); who.appendChild(box);
       var wa = cell();
       if (c.phone) {
@@ -2267,6 +2320,12 @@
       cell().appendChild(badge(SRC[c.source] || 'Website', c.source === 'tickets' ? 'dark' : ''));
       var it = cell(); it.className = 'crm-int';
       (c.interests || []).forEach(function (i) { it.appendChild(badge(i)); });
+      if (c.source === 'account') {
+        if (c.orders) it.appendChild(badge(c.orders + ' order' + (c.orders === 1 ? '' : 's')));
+        if (c.spent_cents) it.appendChild(badge(dollars(Number(c.spent_cents) || 0) + ' spent'));
+        if (c.last_login_at) it.appendChild(badge('Last login ' + fmtDate(c.last_login_at)));
+        if (c.last_order_at) it.appendChild(badge('Last order ' + fmtDate(c.last_order_at)));
+      }
       cell().appendChild(badge(c.consent ? 'Agreed' : 'Not agreed', c.consent ? 'ok' : 'off'));
       var added = cell(); added.textContent = fmtDate(c.created_at); added.className = 'crm-date';
       var act = cell(); act.className = 'crm-act';
@@ -2292,7 +2351,7 @@
     function count(src) { return all.filter(function (c) { return c.source === src; }).length; }
     var agreed = all.filter(function (c) { return c.consent; }).length;
     $('stAll').textContent = String(all.length);
-    $('stAllNote').textContent = count('signup') + ' signups · ' + count('order') + ' shop';
+    $('stAllNote').textContent = count('signup') + ' signups · ' + count('account') + ' accounts · ' + count('order') + ' shop';
     $('stTix').textContent = String(count('tickets'));
     $('stAgree').textContent = String(agreed);
     $('stAgreeNote').textContent = all.length ? Math.round(agreed / all.length * 100) + '% of everyone' : '';

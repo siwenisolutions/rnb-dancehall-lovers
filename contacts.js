@@ -125,20 +125,36 @@ module.exports = function contacts(app, admin, d) {
 
   app.get('/api/contacts/consent', (req, res) => res.json({ text: CONSENT_TEXT, interests: INTERESTS }));
 
-  // Signups and shop customers together. Shop customers are listed once per phone.
+  // Signups, account holders, ticket buyers and shop customers together. Shop
+  // customers are listed once per phone; account holders keep the order and
+  // login details a shop legitimately needs for support.
   async function everyone() {
     const { rows } = await pool.query(
-      `SELECT 'c' || id AS key, id, name, phone, email, source, interests, consent, consent_at, page, seen, created_at, updated_at
+      `SELECT 'c' || id AS key, id, name, phone, email, source, interests, consent, consent_at, page, seen, created_at, updated_at,
+              NULL::int AS orders, NULL::bigint AS spent_cents, NULL::timestamptz AS last_login_at, NULL::timestamptz AS last_order_at,
+              '' AS city, '' AS address
          FROM contacts
        UNION ALL
        SELECT * FROM (
          SELECT DISTINCT ON (o.phone) 'o' || o.id AS key, NULL::int AS id, o.name, o.phone, o.email, 'order' AS source,
                 ARRAY[]::text[] AS interests, false AS consent, NULL::timestamptz AS consent_at, '' AS page, true AS seen,
-                o.created_at, o.created_at AS updated_at
+                o.created_at, o.created_at AS updated_at,
+                NULL::int AS orders, NULL::bigint AS spent_cents, NULL::timestamptz AS last_login_at, NULL::timestamptz AS last_order_at,
+                '' AS city, '' AS address
            FROM orders o
           WHERE o.kind = 'merch' AND NOT EXISTS (SELECT 1 FROM contacts c WHERE c.phone <> '' AND c.phone = o.phone)
           ORDER BY o.phone, o.created_at DESC
-       ) shop_customers`);
+       ) shop_customers
+       UNION ALL
+       SELECT 'b' || b.id AS key, NULL::int AS id, b.name, b.phone, b.email, 'account' AS source,
+              ARRAY[]::text[] AS interests, false AS consent, NULL::timestamptz AS consent_at, '' AS page, true AS seen,
+              b.created_at, COALESCE(b.last_login_at, b.created_at) AS updated_at,
+              (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders,
+              (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
+                WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) AS spent_cents,
+              b.last_login_at, (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) AS last_order_at,
+              b.city, b.address
+         FROM buyers b`);
     return rows.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
   }
 

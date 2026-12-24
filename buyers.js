@@ -79,6 +79,15 @@ module.exports = function buyers(app, d) {
     const b = rows[0];
     return b && b.session_version === sess.version ? b : null;
   }
+  // The app sends the same signed token as "Authorization: Bearer ..." instead
+  // of the website cookie, so one account works on both.
+  async function currentAppBuyer(req) {
+    const sess = readToken(readBearer(req));
+    if (!sess) return null;
+    const { rows } = await pool.query(`SELECT ${FIELDS} FROM buyers WHERE id = $1`, [sess.id]);
+    const b = rows[0];
+    return b && b.session_version === sess.version ? b : null;
+  }
   // True when this browser gave its details before: either through the legacy
   // "known" cookie (contacts.js) or by being logged in.
   function knownBrowser(req) {
@@ -314,7 +323,7 @@ module.exports = function buyers(app, d) {
       throw httpError(429, 'Too many attempts. Please try again in a few minutes.');
     }
   }
-  for (const p of ['/api/app/register', '/api/app/login', '/api/app/me', '/api/app/contact']) {
+  for (const p of ['/api/app/register', '/api/app/login', '/api/app/me', '/api/app/contact', '/api/app/orders']) {
     app.options(p, appCors);
   }
 
@@ -393,6 +402,34 @@ module.exports = function buyers(app, d) {
     res.json({ loggedIn: true, account: accountView(buyer) });
   }));
 
+  // The app's "My tickets" and order history: the same orders the website
+  // account page shows, with ticket codes once they are the buyer's to use.
+  app.get('/api/app/orders', appCors, wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const buyer = await currentAppBuyer(req);
+    if (!buyer) throw httpError(401, 'Please log in.');
+    const { rows } = await pool.query(
+      `SELECT o.ref, o.kind, o.status, o.total_cents, o.pay_method, o.created_at, o.paid_at, o.event_id, o.items,
+              e.title AS event_title
+         FROM orders o LEFT JOIN events e ON e.id = o.event_id
+        WHERE o.buyer_id = $1 ORDER BY o.created_at DESC LIMIT 50`, [buyer.id]);
+    const orders = await Promise.all(rows.map(async (o) => {
+      const showCodes = (o.status === 'paid' || o.pay_method === 'cash') && o.status !== 'failed' && o.status !== 'cancelled';
+      let tickets = [];
+      if (o.kind === 'ticket') {
+        const { rows: tix } = await pool.query(
+          `SELECT code, status FROM tickets WHERE order_id = (SELECT id FROM orders WHERE ref = $1) ORDER BY id`, [o.ref]);
+        tickets = showCodes ? tix : [];
+      }
+      return {
+        ref: o.ref, kind: o.kind, status: o.status, total_cents: o.total_cents, pay_method: o.pay_method,
+        created_at: o.created_at, paid_at: o.paid_at, event_id: o.event_id, event_title: o.event_title,
+        items: o.items, tickets, ticket_codes: tickets.map((t) => t.code),
+      };
+    }));
+    res.json({ orders });
+  }));
+
   // Phone and social sign-ins have no password to check, but their details still
   // belong in the same Contacts list the website writes to.
   app.post('/api/app/contact', appCors, body, wrap(async (req, res) => {
@@ -410,5 +447,5 @@ module.exports = function buyers(app, d) {
     res.json({ ok: true });
   }));
 
-  return { currentBuyer, knownBrowser };
+  return { currentBuyer, currentAppBuyer, knownBrowser };
 };

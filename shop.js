@@ -37,7 +37,7 @@ const MAX_LINES = 10;
 const MAX_QTY = 20;
 
 module.exports = function shop(app, admin, d) {
-  const { pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor, httpError, wrap, cleanText, parseId, upload, siteUrl, clearPublicCache, currentBuyer } = d;
+  const { pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor, httpError, wrap, cleanText, parseId, upload, siteUrl, clearPublicCache, currentBuyer, currentAppBuyer } = d;
 
   // ---------- settings ----------
   const SETTINGS = ['shop_paynow_id', 'shop_paynow_key', 'shop_paynow_email', 'shop_manual_pay', 'shop_methods', 'shop_open'];
@@ -58,6 +58,19 @@ module.exports = function shop(app, admin, d) {
     };
   }
   const paynowOn = (s) => !!(s.paynowId && s.paynowKey);
+  // The app sends the buyer's signed token as a Bearer header (same account as
+  // the website cookie), so app orders can attach to buyer_id without Turnstile.
+  function appCors(req, res, next) {
+    res.set({
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Max-Age': '86400',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    });
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    next();
+  }
 
   // ---------- Paynow ----------
   function hash(values, key) {
@@ -250,14 +263,18 @@ module.exports = function shop(app, admin, d) {
     return p;
   }
 
-  app.post('/api/orders', ordersBody, wrap(async (req, res) => {
+  app.options('/api/orders', appCors);
+  app.post('/api/orders', appCors, ordersBody, wrap(async (req, res) => {
     const ip = d.clientIp(req);
-    if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
+    const bearer = /^Bearer\s+\S+/i.test(req.get('authorization') || '');
+    const appBuyer = bearer && currentAppBuyer ? await currentAppBuyer(req) : null;
+    if (bearer && !appBuyer) throw httpError(401, 'Please log in.');
+    if (!bearer && security.crossSite(req)) throw httpError(403, 'Request blocked.');
     if (limitOrders(ip) || await security.limited('orders', ip)) {
       security.log('orders_rate_limited', { ip });
       throw httpError(429, 'Too many orders from this phone. Please try again later.');
     }
-    if (!await security.turnstile(req, 'checkout', { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
+    if (!bearer && !await security.turnstile(req, 'checkout', { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
     const b = req.body || {};
     // A reservation: the buyer wants items that have no price yet (POA). It is
     // saved like an order, but nothing is charged now — we confirm the amount
@@ -303,7 +320,7 @@ module.exports = function shop(app, admin, d) {
     const payPhone = online && !cash && method !== 'innbucks' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
     if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
-    const buyer = currentBuyer ? await currentBuyer(req) : null;
+    const buyer = appBuyer || (currentBuyer ? await currentBuyer(req) : null);
     const ref = `RDL${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const payMethod = reserve ? 'reserve' : cash ? 'cash' : online ? method : 'manual';
     const ins = await pool.query(
