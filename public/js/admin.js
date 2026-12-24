@@ -384,7 +384,7 @@
   function loadAll() {
     loadVisits();
     return Promise.all([
-      get('/api/events'),
+      get('/api/events?past=all'),
       get('/api/admin/stats'),
       get('/api/settings'),
       get('/api/photos?limit=6'),
@@ -694,6 +694,30 @@
       if ($('evId').value === String(ev.id)) resetEventForm();
       loadAll();
     }).catch(function (err) { alert(err.message); });
+  }
+
+  // ---------- event photos drop zone (in the event form) ----------
+  // Big drag-and-drop area above the flyer boxes: drops pictures straight into
+  // the event's album. Needs a saved event first — a new one has no id yet.
+  var evPhotoDrop = $('evPhotoDrop'), evPhotoInput = $('evPhotoInput'), evPhotoMsg = $('evPhotoMsg');
+  function evPhotoFiles(files) {
+    var id = $('evId').value;
+    if (!id) { say(evPhotoMsg, 'Save the event first, then drop its photos here.', false); return; }
+    var ev = events.filter(function (e) { return String(e.id) === String(id); })[0];
+    if (!ev) { say(evPhotoMsg, 'Save the event first, then drop its photos here.', false); return; }
+    say(evPhotoMsg, '');
+    uploadInBatches(files, { category: 'event', event_id: id }, evPhotoDrop).then(function (n) {
+      say(evPhotoMsg, n + (n === 1 ? ' photo' : ' photos') + ' added to "' + ev.title + '".', true);
+      toast(plural(n, 'photo') + ' added to ' + ev.title);
+      loadAll();
+    }).catch(function (err) { say(evPhotoMsg, err.message, false); });
+  }
+  if (evPhotoDrop && evPhotoInput) {
+    evPhotoDrop.addEventListener('click', function () { if ($('evId').value) evPhotoInput.click(); });
+    evPhotoInput.addEventListener('change', function () { evPhotoFiles(this.files); this.value = ''; });
+    ['dragover', 'dragenter'].forEach(function (t) { evPhotoDrop.addEventListener(t, function (e) { e.preventDefault(); evPhotoDrop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { evPhotoDrop.addEventListener(t, function (e) { e.preventDefault(); evPhotoDrop.classList.remove('over'); }); });
+    evPhotoDrop.addEventListener('drop', function (e) { evPhotoFiles(e.dataTransfer.files); });
   }
 
   // ---------- drawer (event photos) ----------
@@ -1390,7 +1414,9 @@
   // the first picture is big. Events with no photos yet show grey "Photo"
   // placeholders, like the mockup, so it's clear where uploads will land.
   function albumSection(a) {
-    var ids = (a.thumb_ids && a.thumb_ids.length ? a.thumb_ids : (a.cover_media_id ? [a.cover_media_id] : [])).slice(0, 14);
+    // Only real album photos: the cover fallback used to leak the event's
+    // flyer (posters/flyers aren't album photos).
+    var ids = (a.thumb_ids || []).slice(0, 14);
     var tiles = el('div', { class: 'alb-grid' });
     if (!ids.length) {
       for (var i = 0; i < 13; i++) tiles.appendChild(el('span', { class: 'alb-tile alb-ph', text: 'Photo' }));
@@ -2195,7 +2221,7 @@
       slotData = r[1];
       tx.fields = d.fields;
       tx.sections = d.sections;
-      if (!tx.view0) { tx.view0 = true; if (window.innerWidth >= 1100) tx.view = 'computer'; }
+      if (!tx.view0) { tx.view0 = true; if (window.innerWidth >= 1100) tx.view = 'computer'; txSyncView(); }
       txRenderPages();
       buildSiteExtra();
       txLoadFrame();
@@ -2272,14 +2298,19 @@
       edOpenSlot(e.data.slot);
     } else if (e.data.rnb === 'set') {
       edOpenSet(e.data.key);
+    } else if (e.data.rnb === 'link') {
+      edOpenLink(e.data.key);
     }
   });
 
+  function txSyncView() {
+    $$('.tx-view button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.view === tx.view ? 'true' : 'false'); });
+  }
   $$('.tx-view button').forEach(function (b) {
     b.addEventListener('click', function () {
       if (tx.view === b.dataset.view) return;
       tx.view = b.dataset.view;
-      $$('.tx-view button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.view === tx.view ? 'true' : 'false'); });
+      txSyncView();
       txScaleFrame();
     });
   });
@@ -2442,8 +2473,50 @@
     edGroup = g;
     edOpen(g.title, tx.page, wrap, g.hint, true);
   }
+  // Links marked data-link on the public pages: tap one in the preview and
+  // type a new address. Saved into the link_overrides setting as JSON.
+  var LINK_LABELS = {
+    lnk_home_hero1: 'Home · big button 1', lnk_home_hero2: 'Home · big button 2',
+    lnk_home_intro1a: 'Home · intro card button 1', lnk_home_intro1b: 'Home · intro card button 2',
+    lnk_home_upcoming: 'Home · "view all events" link', lnk_home_experience: 'Home · experience "view all" link',
+    lnk_home_merch: 'Home · shop button', lnk_home_recent: 'Home · recent events "view all" link',
+    lnk_home_join1: 'Home · "book your night" panel', lnk_home_join2: 'Home · "see the photos" panel',
+    lnk_footer_terms: 'Footer · Terms of Use', lnk_footer_privacy: 'Footer · Privacy & Cookies',
+    lnk_footer_returns: 'Footer · Tickets, Returns & Refunds'
+  };
+  function linkMap() {
+    try { return JSON.parse(settings.link_overrides || '{}') || {}; } catch (e) { return {}; }
+  }
+  function edOpenLink(key) {
+    var map = linkMap();
+    var wrap = el('div');
+    wrap.appendChild(el('label', { text: 'Link address', for: 'ed_link_url' }));
+    var input = el('input', { id: 'ed_link_url', type: 'text', inputmode: 'url', maxlength: '500', placeholder: 'https://… or /events' });
+    input.value = map[key] || '';
+    wrap.appendChild(input);
+    wrap.appendChild(el('p', { class: 'hint', text: 'Leave empty to use the address the page came with. Relative addresses like /events or #tickets work too.' }));
+    edGroup = { fields: [{ k: '__link__', label: 'Link' }] };
+    edGroup.__save = function () {
+      var v = input.value.trim();
+      if (v && !/^(https?:\/\/|\/|#)/i.test(v)) { say($('edMsg'), 'That does not look like a web address. Use https://…, /page or #section.', false); return false; }
+      var next = linkMap();
+      if (v) next[key] = v; else delete next[key];
+      var body = { link_overrides: JSON.stringify(next) };
+      return call('PUT', '/api/admin/settings', body).then(function (s) {
+        settings = s;
+        $('edSheet').hidden = true;
+        edGroup = null;
+        toast('Link saved. The website is updated.');
+        txReloadFrame();
+        fillSiteExtra();
+      }).catch(function (err) { say($('edMsg'), err.message, false); });
+    };
+    edOpen(LINK_LABELS[key] || 'Link', tx.page, wrap, 'Where this link takes people when they tap it.', true);
+  }
+
   $('edSave').addEventListener('click', function () {
     if (!edGroup) return;
+    if (edGroup.__save) { busy($('edSave'), true); edGroup.__save().then(function () { busy($('edSave'), false); }); return; }
     var body = {}, btn = $('edSave');
     edGroup.fields.forEach(function (fd) { var i = $('ed_' + fd.k); if (i) body[fd.k] = i.value; });
     busy(btn, true);
@@ -3028,16 +3101,21 @@
         (p.sold_qty ? ' · ' + plural(p.sold_qty, 'sold') : '') +
         (p.sold_cents ? ' · ' + dollars(Number(p.sold_cents)) : '');
       var card = el('div', { class: 'pitem' + (hidden ? ' off' : '') }, [
-        el('div', { class: 'pitem-img', style: p.photo_ids.length ? "background-image:url('" + media(p.photo_ids[0], true) + "')" : '' }, [
-          p.photo_ids.length ? null : el('span', { text: 'Photo' })
+        el('div', { class: 'pitem-img' + (p.photo_ids.length ? '' : ' empty'), style: p.photo_ids.length ? "background-image:url('" + media(p.photo_ids[0], true) + "')" : '' }, [
+          p.photo_ids.length ? null : el('span', { text: p.name })
         ].filter(Boolean)),
+        el('div', { class: 'pitem-tags' }, [
+          soldOut ? el('span', { class: 'pitem-tag sold', text: 'Sold out' }) : null,
+          hidden ? el('span', { class: 'pitem-tag off', text: 'Hidden' }) : null
+        ]),
         el('div', { class: 'pitem-body' }, [
           el('h4', { text: p.name }),
           el('div', { class: 'pitem-meta' }, [
             el('span', { text: MC_CATS[p.category] || 'No category' }),
             el('span', { text: p.sizes.length ? p.sizes.join(', ') : 'One size' })
           ]),
-          el('p', { class: 'pitem-stockline', text: p.price_cents > 0 ? dollars(p.price_cents) + ' — ' + stockLine : 'Price coming soon — ' + stockLine }),
+          el('span', { class: 'pitem-price', text: p.price_cents > 0 ? dollars(p.price_cents) : 'Price soon' }),
+          el('p', { class: 'pitem-stockline', text: stockLine }),
           el('div', { class: 'btn-row', style: 'margin-top:8px;flex-wrap:wrap' }, [
             el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Edit', onclick: function () { editProduct(p); } }),
             el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Delete', onclick: function () {
@@ -3126,6 +3204,7 @@
   }
 
   // payments
+  var PAY_LABELS = { ecocash: 'EcoCash', onemoney: 'OneMoney', innbucks: 'InnBucks', omari: "O'mari", zimswitch: 'ZimSwitch', card: 'Visa / Mastercard', cash: 'Cash' };
   function renderPaySettings() {
     var st = shopState.settings;
     $('payOpen').checked = st.open;
@@ -3137,7 +3216,7 @@
     $$('[name=payMethod]').forEach(function (c) { c.checked = st.methods.indexOf(c.value) >= 0; });
     $('payClear').hidden = !st.online;
     $('payState').textContent = st.online
-      ? 'Online payments are on. Customers pay with ' + st.methods.join(' or ').replace('ecocash', 'EcoCash').replace('innbucks', 'InnBucks') + ' and orders turn "Paid" by themselves.'
+      ? 'Online payments are on. Customers pay with ' + st.methods.map(function (m) { return PAY_LABELS[m] || m; }).join(' or ') + ' and orders turn "Paid" by themselves.'
       : 'Online payments are off. Orders are saved and customers see your own payment instructions below; mark orders paid by hand.';
   }
   $('payForm').addEventListener('submit', function (e) {
@@ -3516,7 +3595,12 @@
       return q.createSvgTag({ cellSize: cellSize || 4, margin: margin == null ? 8 : margin, scalable: true, alt: 'QR code' });
     } catch (err) { return ''; }
   }
-  $('dbRefresh').addEventListener('click', function () { loadDatabase().then(function () { toast('Codes rebuilt'); }); });
+  var tkRefreshBtn = $('tkRefresh');
+  if (tkRefreshBtn) tkRefreshBtn.addEventListener('click', function () {
+    busy(tkRefreshBtn, true, 'Refreshing…');
+    Promise.all([loadTickets(), loadDatabase()]).then(function () { busy(tkRefreshBtn, false); toast('Ticket codes refreshed'); })
+      .catch(function (err) { busy(tkRefreshBtn, false); toast(err.message); });
+  });
   // ---------- tickets (sold on this site) ----------
   var tkState = { data: null, filter: '', open: {} };
   var TK_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
@@ -3538,6 +3622,12 @@
     set('tkUsed', String(sum('used')));
     set('tkUsedNote', sum('void') + ' void');
     set('tkRevenue', dollars(d.revenue_cents || 0));
+  }
+  var tkOpen = {};
+  function tkCopy(text, btn) {
+    var done = function () { var t = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 1500); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this:', text); });
+    else window.prompt('Copy this:', text);
   }
   function renderTicketEvents() {
     var d = tkState.data, box = $('tkEvents');
@@ -3561,11 +3651,39 @@
           busy(gen, false); toast(plural(r.added, 'ticket code') + ' printed for ' + ev.title); loadTickets();
         }).catch(function (err) { busy(gen, false); toast(err.message); });
       });
-      box.appendChild(el('div', { class: 'tk-event' }, [
-        el('div', { class: 'tk-event-main' }, [
-          el('b', { text: ev.title }),
-          el('small', { text: fmtDate(ev.starts_at) + (ev.venue ? ' · ' + ev.venue : '') })
-        ]),
+      // Expandable part: the event's QR codes and links, like the codes table.
+      var open = !!tkOpen[ev.id];
+      var head = el('button', { type: 'button', class: 'tk-ev-toggle', 'aria-expanded': open ? 'true' : 'false' }, [
+        el('span', { class: 'tk-ev-caret', 'aria-hidden': 'true', text: '▸' }),
+        el('b', { text: ev.title }),
+        el('small', { text: fmtDate(ev.starts_at) + (ev.venue ? ' · ' + ev.venue : '') })
+      ]);
+      head.addEventListener('click', function () { tkOpen[ev.id] = !tkOpen[ev.id]; renderTicketEvents(); });
+      var detail = null;
+      if (open) {
+        var codes = (d.tickets || []).filter(function (t) { return t.event_id === ev.id; }).slice(0, 60);
+        var links = [];
+        var siteUrl = location.origin + '/events/' + ev.id;
+        links.push(el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Copy event link', onclick: function (e) { tkCopy(siteUrl, e.currentTarget); } }));
+        if (ev.ticket_url) links.push(el('a', { class: 'btn btn-ghost btn-sm', href: ev.ticket_url, target: '_blank', rel: 'noopener', text: 'Ticket site ↗' }));
+        if (ev.tables_url) links.push(el('a', { class: 'btn btn-ghost btn-sm', href: ev.tables_url, target: '_blank', rel: 'noopener', text: 'Tables ↗' }));
+        var codeWrap = el('div', { class: 'tk-ev-codes' });
+        if (!codes.length) codeWrap.appendChild(el('p', { class: 'hint', text: 'No codes printed for this event yet.' }));
+        codes.forEach(function (t) {
+          var c = el('button', { type: 'button', class: 'tk-ev-code', title: 'Tap to copy ' + t.code }, [
+            tkQR(t.code), el('code', { class: 'tk-code-text', text: t.code }),
+            el('span', { class: 'tk-status ' + t.status, text: (d.words || TK_WORDS)[t.status] || t.status })
+          ]);
+          c.addEventListener('click', function () { tkCopy(t.code, c); });
+          codeWrap.appendChild(c);
+        });
+        detail = el('div', { class: 'tk-ev-detail' }, [
+          el('div', { class: 'btn-row', style: 'margin:0 0 10px' }, links),
+          codeWrap
+        ]);
+      }
+      var evRow = el('div', { class: 'tk-event' + (open ? ' open' : '') }, [
+        el('div', { class: 'tk-event-main' }, [head]),
         el('div', { class: 'tk-event-stats' }, [
           el('span', { class: 'chip', text: ev.available + ' available' }),
           el('span', { class: 'chip', text: ev.sold + ' sold' }),
@@ -3577,7 +3695,9 @@
           el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Save', onclick: function (e) { savePrice(e.currentTarget); } }),
           qty, gen, msg
         ])
-      ]));
+      ]);
+      if (detail) evRow.appendChild(detail);
+      box.appendChild(evRow);
     });
   }
   // Carry-over: unsold codes from events that already ended move to the next
@@ -3610,7 +3730,6 @@
     $('tkDbWrap').hidden = !dbTab;
     $('dbNote').hidden = !dbTab;
     $('dbEmpty').hidden = !dbTab;
-    $('dbRefresh').hidden = !dbTab;
     if (dbTab) {
       if (dbState.tab !== dbTab) { dbState.tab = dbTab; dbState.open = null; }
       if (dbState.loaded) renderDatabase(); else loadDatabase();

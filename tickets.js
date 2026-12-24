@@ -307,7 +307,7 @@ module.exports = function tickets(app, admin, d) {
   // ---------- admin: events on sale + ticket batches ----------
   admin.get('/tickets', wrap(async (req, res) => {
     const { rows: events } = await pool.query(
-      `SELECT e.id, e.title, e.venue, e.starts_at, e.ticket_price_cents, ${upcomingSql('e')} AS upcoming,
+      `SELECT e.id, e.title, e.venue, e.starts_at, e.ticket_price_cents, e.ticket_url, e.tables_url, ${upcomingSql('e')} AS upcoming,
               (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'available') AS available,
               (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status IN ('reserved', 'sold')) AS sold,
               (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'used') AS used,

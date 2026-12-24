@@ -28,9 +28,14 @@
     '.rnb-k-box{display:contents;}',
     '[data-rnb-k].rnb-active:not(.rnb-k-box), .rnb-k-box.rnb-active > *{outline:3px solid #c11fd6; background-color:rgba(193,31,214,.18);}',
     // Picture spots and settings panels get a blue dashed outline.
-    '[data-rnb-slot],[data-rnb-set]{outline:2px dashed rgba(0,144,208,.8); outline-offset:2px; border-radius:6px; cursor:pointer; transition:outline-color .15s, background-color .15s;}',
-    '[data-rnb-slot]:hover,[data-rnb-set]:hover{outline-color:#0088cc; outline-style:solid; background-color:rgba(0,144,208,.10);}',
-    '[data-rnb-slot].rnb-active,[data-rnb-set].rnb-active{outline:3px solid #0088cc; background-color:rgba(0,144,208,.14);}',
+    '[data-rnb-slot],[data-rnb-set],[data-rnb-link]{outline:2px dashed rgba(0,144,208,.8); outline-offset:2px; border-radius:6px; cursor:pointer; transition:outline-color .15s, background-color .15s;}',
+    '[data-rnb-slot]:hover,[data-rnb-set]:hover,[data-rnb-link]:hover{outline-color:#0088cc; outline-style:solid; background-color:rgba(0,144,208,.10);}',
+    '[data-rnb-slot].rnb-active,[data-rnb-set].rnb-active,[data-rnb-link].rnb-active{outline:3px solid #0088cc; background-color:rgba(0,144,208,.14);}',
+    // Links marked data-link open the address editor (green, so they don't
+    // look like picture spots).
+    '[data-rnb-link]{outline-color:rgba(15,118,110,.85);}',
+    '[data-rnb-link]:hover{outline-color:#0f766e; background-color:rgba(15,118,110,.10);}',
+    '[data-rnb-link].rnb-active{outline-color:#0f766e; background-color:rgba(15,118,110,.16);}',
     '[data-rnb-hide]{display:none !important;}',
     '.rnb-only header[data-site]{position:relative !important; top:auto !important;}',
     'html.rnb-only, .rnb-only body{min-height:0 !important;}',
@@ -165,6 +170,10 @@
     mark(document.querySelector('.footer-socials'), 'data-rnb-set', 'social');
     mark(document.querySelector('.footer-grid .footer-col:last-child'), 'data-rnb-set', 'contact');
     [].slice.call(document.querySelectorAll('.updates-link')).forEach(function (n) { mark(n, 'data-rnb-set', 'contact'); });
+    // Links whose address can be changed (data-link on the page markup).
+    [].slice.call(document.querySelectorAll('[data-link]')).forEach(function (a) {
+      if (!a.hasAttribute('data-rnb-link')) a.setAttribute('data-rnb-link', a.getAttribute('data-link'));
+    });
   }
   tagAll();
   window.addEventListener('load', tagAll);
@@ -173,7 +182,7 @@
   document.addEventListener('click', function (e) {
     // The deepest tagged thing under the tap wins: a word inside a picture
     // spot edits the word, the picture itself edits the photos.
-    var cands = ['[data-rnb-k]', '[data-rnb-slot]', '[data-rnb-set]']
+    var cands = ['[data-rnb-k]', '[data-rnb-slot]', '[data-rnb-set]', '[data-rnb-link]']
       .map(function (s) { return e.target.closest && e.target.closest(s); })
       .filter(Boolean);
     if (cands.length) {
@@ -182,6 +191,7 @@
       e.stopPropagation();
       if (n.hasAttribute('data-rnb-k')) post({ rnb: 'edit', key: n.getAttribute('data-rnb-k') });
       else if (n.hasAttribute('data-rnb-slot')) post({ rnb: 'slot', slot: n.getAttribute('data-rnb-slot') });
+      else if (n.hasAttribute('data-rnb-link')) post({ rnb: 'link', key: n.getAttribute('data-rnb-link') });
       else post({ rnb: 'set', key: n.getAttribute('data-rnb-set') });
       return;
     }

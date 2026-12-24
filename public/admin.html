@@ -151,6 +151,25 @@
         <p class="muted">Keep the website fresh: add upcoming events, upload photos and check what's live.</p>
       </div>
 
+      <!-- Visitors -->
+      <div class="card visits-card ov-visitors">
+        <div class="card-row">
+          <div><h2>Visitors</h2><p class="muted" id="visitsNote">People who opened your website. Counted without cookies; you, logged in here, aren't counted.</p></div>
+          <span class="chip live-chip" id="vNow" title="Visitors in the last 5 minutes">● 0 on the site now</span>
+        </div>
+        <div class="visit-stats">
+          <div><small>Today</small><b id="vToday">0</b><span id="vTodayViews">0 page views</span></div>
+          <div><small>Yesterday</small><b id="vYesterday">0</b><span id="vYesterdayViews">0 page views</span></div>
+          <div><small>Last 7 days</small><b id="v7">0</b><span id="v7Views">0 page views</span></div>
+          <div><small>Last 30 days</small><b id="v30">0</b><span id="v30Views">0 page views</span></div>
+        </div>
+        <div class="visit-chart" id="visitChart" aria-label="Visitors per day, last 30 days"></div>
+        <div class="visit-lists">
+          <div><h3>Most viewed pages</h3><ol id="visitPages" class="visit-list"></ol></div>
+          <div><h3>Where visitors came from</h3><ol id="visitSources" class="visit-list"></ol></div>
+        </div>
+      </div>
+
       <div class="grid-top">
         <!-- Next event -->
         <div class="card next-card">
@@ -221,6 +240,7 @@
             <div class="chart-legend"><b>This year</b><span><i class="lg lg-up"></i>Upcoming</span><span><i class="lg lg-past"></i>Past</span></div>
             <div class="chart" id="chart" aria-label="Events per month chart"></div>
           </div>
+          <div class="storage-card storage-nested" data-storage></div>
         </div>
       </div>
 
@@ -228,11 +248,6 @@
         <div class="card ov-photos">
           <div class="card-row"><h3>Latest photos</h3><button class="btn btn-ghost btn-sm" type="button" data-action="upload-photos">+ Add new</button></div>
           <div class="latest" id="latestPhotos"></div>
-        </div>
-
-        <div class="card ov-details">
-          <div class="card-row"><h3>Website details</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="details">Edit</button></div>
-          <dl class="facts" id="facts"></dl>
         </div>
 
         <div class="card table-card ov-events">
@@ -246,25 +261,9 @@
           <div class="table-wrap"><table class="table" data-table="overview"></table></div>
         </div>
 
-        <div class="card storage-card ov-storage" data-storage></div>
-      </div>
-
-      <!-- Visitors -->
-      <div class="card visits-card">
-        <div class="card-row">
-          <div><h2>Visitors</h2><p class="muted" id="visitsNote">People who opened your website. Counted without cookies; you, logged in here, aren't counted.</p></div>
-          <span class="chip live-chip" id="vNow" title="Visitors in the last 5 minutes">● 0 on the site now</span>
-        </div>
-        <div class="visit-stats">
-          <div><small>Today</small><b id="vToday">0</b><span id="vTodayViews">0 page views</span></div>
-          <div><small>Yesterday</small><b id="vYesterday">0</b><span id="vYesterdayViews">0 page views</span></div>
-          <div><small>Last 7 days</small><b id="v7">0</b><span id="v7Views">0 page views</span></div>
-          <div><small>Last 30 days</small><b id="v30">0</b><span id="v30Views">0 page views</span></div>
-        </div>
-        <div class="visit-chart" id="visitChart" aria-label="Visitors per day, last 30 days"></div>
-        <div class="visit-lists">
-          <div><h3>Most viewed pages</h3><ol id="visitPages" class="visit-list"></ol></div>
-          <div><h3>Where visitors came from</h3><ol id="visitSources" class="visit-list"></ol></div>
+        <div class="card ov-details">
+          <div class="card-row"><h3>Website details</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="details">Edit</button></div>
+          <dl class="facts" id="facts"></dl>
         </div>
       </div>
     </section>
@@ -279,6 +278,12 @@
         <button class="btn btn-light" type="button" data-action="drive">
           <svg viewBox="0 0 24 24"><path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10M16 3 10 13M2 13h20"/></svg> Add from Google Drive
         </button>
+      </div>
+
+      <div class="mt-box" id="mtBox">
+        <span class="mt-ic"><svg viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 7v12" stroke-dasharray="2 2"/></svg></span>
+        <div class="mt-txt"><b>Megaticket events add themselves</b><small id="mtStatus">Checks every 3 hours, and follows date and venue changes.</small></div>
+        <button class="btn btn-light btn-sm" type="button" id="mtCheck">Check now</button>
       </div>
 
       <div class="sales-tabs evm-tabs" id="evmTabs" role="tablist" aria-label="Events, tickets and merch">
@@ -310,6 +315,14 @@
               <button class="btn btn-light btn-block" type="button" id="qaFill">Fill in the form from this text</button>
             </div>
           </div>
+          <label>Photos <small>(optional)</small></label>
+          <div class="ev-photo-drop" id="evPhotoDrop" role="button" tabindex="0" aria-label="Add photos to this event">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <b>Event photos</b>
+            <small>Drag pictures here, or click to choose. They land in this event's album on the Photos page.</small>
+            <input type="file" id="evPhotoInput" accept="image/*" multiple hidden>
+          </div>
+          <p class="hint" id="evPhotoMsg" hidden></p>
           <label>Flyers <small>(optional)</small></label>
           <p class="hint" style="margin-top:0">Drag a picture onto a box, or click the box to choose. The big box is the main flyer; the two below are the tickets and tables flyers people swipe to. Tapping the tickets flyer opens the ticket site; the tables flyer opens the table booking page.</p>
           <div class="flyer-drops">
@@ -367,11 +380,6 @@
 
         <!-- All events -->
         <div class="card" style="margin-top:18px">
-          <div class="mt-box" id="mtBox">
-            <span class="mt-ic"><svg viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 7v12" stroke-dasharray="2 2"/></svg></span>
-            <div class="mt-txt"><b>Megaticket events add themselves</b><small id="mtStatus">Checks every 3 hours, and follows date and venue changes.</small></div>
-            <button class="btn btn-light btn-sm" type="button" id="mtCheck">Check now</button>
-          </div>
           <div class="card-row wrap">
             <h3>All events</h3>
             <div class="table-tools">
@@ -426,7 +434,7 @@
 
         <div class="card">
           <div class="card-row wrap">
-            <div><h3>All ticket codes</h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code, or change its status. The last two tabs show the printable QR sheets.</p></div>
+            <div><h3>All ticket codes <button class="btn btn-ghost btn-sm" type="button" id="tkRefresh" title="Reload ticket codes">↻ Refresh</button></h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code, or change its status. The last two tabs show the printable QR sheets.</p></div>
             <div class="btn-row" style="margin-top:0">
               <div class="pill-tabs" role="radiogroup" id="tkSeg" aria-label="Filter ticket codes">
                 <button type="button" role="radio" aria-checked="true" data-val="">All</button>
@@ -438,7 +446,6 @@
                 <button type="button" role="radio" aria-checked="false" data-val="codes">Codes &amp; links</button>
                 <button type="button" role="radio" aria-checked="false" data-val="links">Ticket links</button>
               </div>
-              <button class="btn btn-light btn-sm" type="button" id="dbRefresh" hidden>Refresh</button>
             </div>
           </div>
           <div id="tkList" class="tk-list"></div>
@@ -864,7 +871,11 @@
           <p class="shop-label-admin">Ways to pay</p>
           <div class="pay-methods">
             <label class="check"><input type="checkbox" value="ecocash" name="payMethod"> EcoCash</label>
+            <label class="check"><input type="checkbox" value="onemoney" name="payMethod"> OneMoney</label>
             <label class="check"><input type="checkbox" value="innbucks" name="payMethod"> InnBucks</label>
+            <label class="check"><input type="checkbox" value="omari" name="payMethod"> O'mari</label>
+            <label class="check"><input type="checkbox" value="zimswitch" name="payMethod"> ZimSwitch</label>
+            <label class="check"><input type="checkbox" value="card" name="payMethod"> Visa / Mastercard</label>
           </div>
           <p class="shop-label-admin">Until Paynow is set up</p>
           <label for="payManual">How to pay (shown after someone orders)</label>
@@ -1122,7 +1133,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="/js/admin.js?v=20261224b"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/js/admin.js?v=20261224c"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
 </body>

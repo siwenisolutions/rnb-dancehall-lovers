@@ -286,12 +286,28 @@
       el('div', { class: 'footer-bottom' }, [
         el('span', { text: '© ' + new Date().getFullYear() + ' ' + t('site_name') + '. All rights reserved.' + (t('footer_place') ? ' · ' + t('footer_place') : '') }),
         el('nav', { class: 'footer-legal', 'aria-label': 'Policies' }, [
-          el('a', { href: '/terms', text: 'Terms of Use' }),
-          el('a', { href: '/privacy', text: 'Privacy & Cookies' }),
-          el('a', { href: '/returns', text: 'Tickets, Returns & Refunds' })
+          el('a', { href: '/terms', 'data-link': 'lnk_footer_terms', text: 'Terms of Use' }),
+          el('a', { href: '/privacy', 'data-link': 'lnk_footer_privacy', text: 'Privacy & Cookies' }),
+          el('a', { href: '/returns', 'data-link': 'lnk_footer_returns', text: 'Tickets, Returns & Refunds' })
         ])
       ])
     ]));
+    applyLinkOverrides(s);
+  }
+
+  // Admin → Details: tapping a link on the live page and typing a new address
+  // stores it under link_overrides ({"lnk_home_hero1": "https://…"}); every
+  // element marked data-link picks its address up from here.
+  function applyLinkOverrides(s) {
+    var raw = s && s.link_overrides;
+    if (!raw) return;
+    var map;
+    try { map = JSON.parse(raw); } catch (e) { return; }
+    if (!map || typeof map !== 'object') return;
+    document.querySelectorAll('[data-link]').forEach(function (a) {
+      var k = a.getAttribute('data-link');
+      if (map[k]) a.setAttribute('href', String(map[k]));
+    });
   }
 
   // The event's flyers: its poster, plus the tickets and tables flyers when

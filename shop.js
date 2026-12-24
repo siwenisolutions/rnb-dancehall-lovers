@@ -16,7 +16,7 @@ const express = require('express');
 const security = require('./security');
 
 const PAYNOW_INIT = process.env.PAYNOW_INIT_URL || 'https://www.paynow.co.zw/interface/remotetransaction';
-const METHODS = { ecocash: 'EcoCash', innbucks: 'InnBucks', cash: 'Cash' };
+const METHODS = { ecocash: 'EcoCash', onemoney: 'OneMoney', innbucks: 'InnBucks', omari: "O'mari", zimswitch: 'ZimSwitch', card: 'Visa / Mastercard', cash: 'Cash' };
 // The ways a ticket buyer can pay on the site's own checkout. This list mirrors
 // the app (RNB-App public/js/pay.js) so both show the same choices; METHODS
 // above is only about what Paynow collects for the merch shop. 'cash' and

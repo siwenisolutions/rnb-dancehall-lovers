@@ -79,6 +79,9 @@ const SETTING_DEFAULTS = {
   // the end of that day; a card with no date isn't shown.
   ticket1_date: '',
   ticket2_date: '',
+  // Admin → Details → tap a link on the page and type a new address. Stored as
+  // JSON {"lnk_home_hero1": "https://…"}; public/js/common.js applies them.
+  link_overrides: '{}',
   // Words on the three Experience cards.
   exp1_label: 'Personal',
   exp2_label: 'Captivating',

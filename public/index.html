@@ -35,8 +35,8 @@
         <h1 class="display">{{hero_title}}</h1>
         <p id="heroText">Our R&B and dancehall events transform every night into an unforgettable experience for artists, dancers, and fans.</p>
         <div class="hero-ctas">
-          <a class="btn btn-primary" href="#tickets" id="heroTickets">{{hero_btn1}}</a>
-          <a class="btn btn-outline" href="#upcoming">{{hero_btn2}}</a>
+          <a class="btn btn-primary" href="#tickets" id="heroTickets" data-link="lnk_home_hero1">{{hero_btn1}}</a>
+          <a class="btn btn-outline" href="#upcoming" data-link="lnk_home_hero2">{{hero_btn2}}</a>
         </div>
       </div>
     </div>
@@ -52,8 +52,8 @@
       <h2 class="intro-title">{{intro1_title}}</h2>
       <p class="intro-sub">{{intro1_sub}}</p>
       <div class="intro-ctas">
-        <a class="btn btn-primary" href="#tickets">{{intro1_btn1}}</a>
-        <a class="btn btn-outline" href="#upcoming">{{intro1_btn2}}</a>
+        <a class="btn btn-primary" href="#tickets" data-link="lnk_home_intro1a">{{intro1_btn1}}</a>
+        <a class="btn btn-outline" href="#upcoming" data-link="lnk_home_intro1b">{{intro1_btn2}}</a>
       </div>
     </div>
     <div class="intro-card intro-card-dark" data-spot="intro2">
@@ -104,7 +104,7 @@
         <div class="display">{{upcoming_title1}}</div>
         <div class="display filled">{{upcoming_title2}}</div>
       </div>
-      <a class="view-all" href="/events#upcoming">{{upcoming_link}}</a>
+      <a class="view-all" href="/events#upcoming" data-link="lnk_home_upcoming">{{upcoming_link}}</a>
     </div>
     <div id="upcomingList" class="event-grid" aria-live="polite"></div>
   </section>
@@ -128,7 +128,7 @@
         <div class="display">{{exp_title1}}</div>
         <div class="display filled">{{exp_title2}}</div>
       </div>
-      <a class="view-all" href="/gallery?category=experience">{{exp_link}}</a>
+      <a class="view-all" href="/gallery?category=experience" data-link="lnk_home_experience">{{exp_link}}</a>
     </div>
 
     <div class="exp-row" id="expRow">
@@ -151,7 +151,7 @@
     <div>
       <h2 class="display">{{merch_title}}</h2>
       <p>{{merch_text}}</p>
-      <a class="btn btn-outline" href="/shop">{{merch_btn}}</a>
+      <a class="btn btn-outline" href="/shop" data-link="lnk_home_merch">{{merch_btn}}</a>
     </div>
     <div class="pills pills-merch">{{merch_items}}</div>
     <div class="merch-products" id="merchProducts" hidden></div>
@@ -164,7 +164,7 @@
         <div class="display">{{recent_title1}}</div>
         <div class="display filled">{{recent_title2}}</div>
       </div>
-      <a class="view-all" href="/events#past">{{recent_link}}</a>
+      <a class="view-all" href="/events#past" data-link="lnk_home_recent">{{recent_link}}</a>
     </div>
     <!-- Shown until the client adds past events in the admin panel. -->
     <div class="cases-grid" id="recentGrid">{{recent_cards}}</div>
@@ -183,11 +183,11 @@
 
   <!-- JOIN STRIP -->
   <div class="join" data-float-group="join">
-    <a class="join-panel ph p1" data-tag="" href="#tickets" aria-label="Join us: book your night (get tickets)">
+    <a class="join-panel ph p1" data-tag="" href="#tickets" data-link="lnk_home_join1" aria-label="Join us: book your night (get tickets)">
       <div class="ribbon" aria-hidden="true"><div class="ribbon-track">{{join1_words}}</div></div>
       <span class="join-cta">{{join1_btn}}</span>
     </a>
-    <a class="join-panel right ph p13" data-tag="" href="/gallery" aria-label="Our events: see the photos">
+    <a class="join-panel right ph p13" data-tag="" href="/gallery" data-link="lnk_home_join2" aria-label="Our events: see the photos">
       <div class="ribbon" aria-hidden="true"><div class="ribbon-track">{{join2_words}}</div></div>
       <span class="join-cta">{{join2_btn}}</span>
     </a>

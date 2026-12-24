@@ -655,7 +655,11 @@ app.get('/api/settings', wrap(async (req, res) => {
 app.get('/api/events', wrap(async (req, res) => {
   const [upcoming, past] = await Promise.all([
     pool.query(`SELECT ${eventColumns} FROM events e WHERE ${UPCOMING} ORDER BY e.starts_at ASC`),
-    Promise.resolve({ rows: [] }), // finished events are no longer listed (see UPCOMING)
+    // finished events are no longer listed publicly; the admin panel asks for
+    // them with ?past=all so every old event stays on record there.
+    req.query.past === 'all'
+      ? pool.query(`SELECT ${eventColumns} FROM events e WHERE NOT (${UPCOMING}) ORDER BY e.starts_at DESC LIMIT 500`)
+      : Promise.resolve({ rows: [] }),
   ]);
   res.json({ upcoming: upcoming.rows, past: past.rows });
 }));
