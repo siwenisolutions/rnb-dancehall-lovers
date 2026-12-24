@@ -926,3 +926,41 @@ body[data-sales="tickets"] .sales-sub[data-sales-panel="tickets"],
 body[data-sales="codes"] .sales-sub[data-sales-panel="codes"]{display:block;}
 body[data-sales="tickets"] .sales-merch,
 body[data-sales="codes"] .sales-merch{display:none;}
+
+/* ---------- Library layout: form on the left, live preview on the right ---------- */
+.lib-layout{display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:18px; align-items:start;}
+.lib-form{display:flex; flex-direction:column;}
+.lib-side{position:sticky; top:18px;}
+.lib-side-head{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:12px;}
+.lib-side-head strong{font-size:14px;}
+.lib-preview{border:1.5px dashed var(--line); border-radius:16px; min-height:230px; background:var(--soft); display:flex; align-items:center; justify-content:center; overflow:hidden; padding:14px;}
+.lib-preview-merch{align-items:stretch;}
+.lib-preview-cap{margin-top:10px; font-size:12px; color:var(--muted); text-align:center;}
+.lib-thumb-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:320px; overflow:auto;}
+.lib-thumb{aspect-ratio:1; border-radius:10px; background-size:cover; background-position:center; border:1px solid var(--line);}
+.lib-thumb.empty{display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:11px; padding:6px; text-align:center; word-break:break-word;}
+.lib-evcard{width:100%; max-width:250px;}
+@media(max-width:960px){.lib-layout{grid-template-columns:1fr;} .lib-side{position:static;}}
+
+/* Event card inside the preview panel */
+.lib-evcard.ev-card{background:#fff;}
+
+/* Merch preview card (mirrors the shop's product card) */
+.pf-preview-card{width:100%; max-width:230px; background:#fff; border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 10px 28px rgba(0,0,0,.10);}
+.pf-preview-img{aspect-ratio:1; background:var(--soft) center/cover; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; padding:10px; text-align:center;}
+.pf-preview-body{padding:12px 14px 14px; display:flex; flex-direction:column; gap:6px;}
+.pf-preview-name{font-weight:700; font-size:14.5px; line-height:1.25;}
+.pf-preview-meta{display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12px; color:var(--muted);}
+.pf-preview-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;}
+.pf-preview-price{font-weight:800; font-size:15px;}
+.pf-preview-price.soon{font-size:12px; font-weight:600; color:var(--muted);}
+.pf-preview-btn{background:var(--purple); color:#fff; border-radius:10px; padding:7px 12px; font-size:12.5px; font-weight:700; white-space:nowrap;}
+
+/* Pill filters (same look as the Sales tabs) */
+.pill-tabs{display:flex; gap:8px; flex-wrap:wrap;}
+.pill-tabs button{border:1px solid var(--line); background:#fff; color:var(--text); border-radius:999px; padding:8px 13px; font:inherit; font-weight:700; font-size:12.5px; cursor:pointer;}
+.pill-tabs button[aria-checked="true"]{background:var(--purple); border-color:var(--purple); color:#fff;}
+
+/* Tickets: sell + door check side by side */
+.tk-2col{display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start;}
+@media(max-width:960px){.tk-2col{grid-template-columns:1fr;}}

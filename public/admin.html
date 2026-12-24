@@ -7,6 +7,9 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Website Admin · RnB Dancehall Lovers</title>
 <link rel="icon" href="/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/admin.css">
 <link rel="stylesheet" href="/css/admin-cavalry.css">
 </head>
@@ -271,16 +274,23 @@
     <section data-panel="events" hidden>
       <div class="page-head row">
         <div>
-          <h1>Events</h1>
-          <p class="muted">Upcoming events show on the home page. After the date they move to "Recent events" for 30 days, then to the Event history page. Nothing is deleted.</p>
+          <h1>Events &amp; merch</h1>
+          <p class="muted">Upcoming events show on the home page. After the date they move to "Recent events" for 30 days, then to the Event history page. Nothing is deleted. Merch items you add here go on sale in the shop.</p>
         </div>
         <button class="btn btn-light" type="button" data-action="drive">
           <svg viewBox="0 0 24 24"><path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10M16 3 10 13M2 13h20"/></svg> Add from Google Drive
         </button>
       </div>
-      <div class="photos-layout">
+
+      <div class="sales-tabs evm-tabs" id="evmTabs" role="tablist" aria-label="Events and merch">
+        <button type="button" role="tab" data-evm-tab="events" aria-selected="true">Events</button>
+        <button type="button" role="tab" data-evm-tab="merch" aria-selected="false">Merch</button>
+      </div>
+
+      <div data-evm-panel="events">
+      <div class="lib-layout">
         <!-- Add / edit event -->
-        <form class="card upload-card" id="eventForm">
+        <form class="card lib-form" id="eventForm">
           <div class="card-row">
             <h3 id="eventFormTitle">Add an event</h3>
             <button class="btn btn-ghost btn-sm" type="button" id="evCancel" hidden>Cancel</button>
@@ -346,8 +356,16 @@
           <div class="msg" id="evMsg" hidden></div>
         </form>
 
+        <!-- Live preview of the event card -->
+        <div class="card lib-side">
+          <div class="lib-side-head"><strong>Preview</strong><span class="muted">updates as you type</span></div>
+          <div class="lib-preview" id="evPreview"></div>
+          <p class="lib-preview-cap">This is how the event card looks on the website</p>
+        </div>
+      </div>
+
         <!-- All events -->
-        <div class="card">
+        <div class="card" style="margin-top:18px">
           <div class="mt-box" id="mtBox">
             <span class="mt-ic"><svg viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 7v12" stroke-dasharray="2 2"/></svg></span>
             <div class="mt-txt"><b>Megaticket events add themselves</b><small id="mtStatus">Checks every 3 hours, and follows date and venue changes.</small></div>
@@ -367,6 +385,57 @@
           <div class="event-grid" id="eventGrid"></div>
         </div>
       </div>
+
+      <div data-evm-panel="merch" hidden>
+        <div class="lib-layout">
+          <!-- Add / edit merch item -->
+          <form class="card lib-form" id="productForm">
+            <div class="card-row">
+              <h3 id="productFormTitle">Add an item</h3>
+              <button class="btn btn-ghost btn-sm" type="button" id="pfCancel" hidden>Cancel</button>
+            </div>
+            <input type="hidden" id="pfId">
+            <label for="pfName">Item name</label>
+            <input type="text" id="pfName" maxlength="120" required placeholder="e.g. RnB Lovers Cap">
+            <label for="pfPrice">Price (US$)</label>
+            <input type="text" id="pfPrice" inputmode="decimal" placeholder="e.g. 25 - leave empty for “Price coming soon”">
+            <label for="pfCategory">Category <small>(for the shop filters)</small></label>
+            <select id="pfCategory">
+              <option value="">No category</option>
+              <option value="clothing">Clothing</option>
+              <option value="headwear">Caps &amp; hats</option>
+              <option value="accessories">Accessories</option>
+              <option value="drinkware">Cups &amp; bottles</option>
+            </select>
+            <label for="pfSizes">Sizes <small>(optional)</small></label>
+            <input type="text" id="pfSizes" placeholder="e.g. S, M, L, XL">
+            <p class="hint">Separate sizes with commas. Leave empty for one-size items like cups and caps.</p>
+            <label for="pfDesc">About the item <small>(optional)</small></label>
+            <textarea id="pfDesc" rows="3" maxlength="2000" placeholder="Material, colours, fit…"></textarea>
+            <label>Photos</label>
+            <div class="pf-photos" id="pfPhotos"></div>
+            <label class="drop" for="pfFiles"><b id="pfFilesName">Choose photos</b><small>Up to 10. The first one shows in the shop.</small><input type="file" id="pfFiles" accept="image/*" multiple></label>
+            <label class="check"><input type="checkbox" id="pfActive" checked> Show in the shop</label>
+            <label class="check"><input type="checkbox" id="pfStock" checked> In stock <small>(untick when it sells out; it stays in the shop marked “Sold out”)</small></label>
+            <button class="btn btn-dark btn-block" type="submit" id="pfSubmit">Add item</button>
+            <div class="msg" id="pfMsg" hidden></div>
+          </form>
+
+          <!-- Live preview of the merch card -->
+          <div class="card lib-side">
+            <div class="lib-side-head"><strong>Preview</strong><span class="muted">updates as you type</span></div>
+            <div class="lib-preview lib-preview-merch" id="pfPreview"></div>
+            <p class="lib-preview-cap">This is how the item looks in the shop</p>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:18px">
+          <div class="card-row"><h3>Items</h3><span class="chip" id="itemsCount">0</span></div>
+          <p class="hint" style="margin:-2px 0 12px">Tap Edit to change a price, photo or stock. Untick “Show in the shop” to hide an item without deleting it.</p>
+          <div id="productList" class="product-list"></div>
+        </div>
+      </div>
+      </div>
     </section>
 
     <!-- ===== PHOTOS ===== -->
@@ -375,16 +444,16 @@
         <h1>Photos</h1>
         <p class="muted">Add photos to one of your events, or to a picture spot on your website. Each event's photos are kept together as an album you can open, edit, download or send on. The website's picture spots are managed on the Website details page.</p>
       </div>
-      <div class="photos-layout">
+      <div class="lib-layout">
         <div class="col-left">
-          <form class="card upload-card" id="photoForm">
+          <form class="card lib-form" id="photoForm">
             <h3>Add photos</h3>
             <label for="upTarget">Where should they go?</label>
             <select id="upTarget"></select>
             <p class="hint" id="upTargetHint"></p>
-            <label class="drop" for="photoFiles">
+            <label class="drop lib-drop" for="photoFiles">
               <svg viewBox="0 0 24 24"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12M7 9l5-5 5 5"/></svg>
-              <b>Choose photos</b>
+              <b>Drop photos here or choose files</b>
               <small id="photoFilesName">Phone photos are fine, they're shrunk automatically</small>
               <input type="file" id="photoFiles" accept="image/*" multiple>
             </label>
@@ -394,22 +463,28 @@
           <div class="card storage-card" data-storage></div>
         </div>
 
-        <div class="card">
-          <div class="card-row wrap">
-            <div>
-              <h3>Event albums</h3>
-              <p class="hint" style="margin-top:4px;">Each event with photos is an album. Open one to edit captions, choose a cover, or tick several photos to move, delete or download them. <b>Download all</b> gives you every photo in one ZIP file.</p>
-            </div>
-            <div class="btn-row" style="margin-top:0;">
-              <button class="btn btn-dark btn-sm" type="button" data-action="drive">
-                <svg viewBox="0 0 24 24"><path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10M16 3 10 13M2 13h20"/></svg> Add from Google Drive
-              </button>
-              <button class="btn btn-light btn-sm" type="button" id="exportAllBtn">Download all</button>
-              <button class="btn btn-light btn-sm" type="button" id="driveSendBtn">Send to Google Drive</button>
-            </div>
-          </div>
-          <div class="album-grid" id="albumGrid"></div>
+        <div class="card lib-side">
+          <div class="lib-side-head"><strong>Preview</strong><button class="btn btn-light btn-sm" type="button" id="photoPickBtn">Choose photos</button></div>
+          <div class="lib-thumb-grid" id="photoPreview"><p class="empty">No photos chosen yet</p></div>
+          <p class="lib-preview-cap">Thumbnails of the photos you picked</p>
         </div>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="card-row wrap">
+          <div>
+            <h3>Event albums</h3>
+            <p class="hint" style="margin-top:4px;">Each event with photos is an album. Open one to edit captions, choose a cover, or tick several photos to move, delete or download them. <b>Download all</b> gives you every photo in one ZIP file.</p>
+          </div>
+          <div class="btn-row" style="margin-top:0;">
+            <button class="btn btn-dark btn-sm" type="button" data-action="drive">
+              <svg viewBox="0 0 24 24"><path d="M8 3h8l6 10-4 7H6l-4-7z"/><path d="M8 3l6 10M16 3 10 13M2 13h20"/></svg> Add from Google Drive
+            </button>
+            <button class="btn btn-light btn-sm" type="button" id="exportAllBtn">Download all</button>
+            <button class="btn btn-light btn-sm" type="button" id="driveSendBtn">Send to Google Drive</button>
+          </div>
+        </div>
+        <div class="album-grid" id="albumGrid"></div>
       </div>
     </section>
 
@@ -578,7 +653,6 @@
 
       <div class="shop-tabs" role="tablist" id="shopTabs" aria-label="Shop sections">
         <button type="button" role="tab" data-shop="orders" aria-selected="true">Orders</button>
-        <button type="button" role="tab" data-shop="items" aria-selected="false">Items</button>
         <button type="button" role="tab" data-shop="payments" aria-selected="false">Payments</button>
       </div>
 
@@ -595,48 +669,6 @@
           </div>
           <p class="hint" style="margin:-2px 0 12px">Orders land here the moment someone buys. Open one to see the items, the address, and the buttons to mark it paid or sent.</p>
           <div id="orderList" class="order-list"></div>
-        </div>
-      </div>
-
-      <div data-shop-panel="items" hidden>
-        <div class="photos-layout">
-          <form class="card upload-card" id="productForm">
-            <div class="card-row">
-              <h3 id="productFormTitle">Add an item</h3>
-              <button class="btn btn-ghost btn-sm" type="button" id="pfCancel" hidden>Cancel</button>
-            </div>
-            <input type="hidden" id="pfId">
-            <label for="pfName">Item name</label>
-            <input type="text" id="pfName" maxlength="120" required placeholder="e.g. RnB Lovers Cap">
-            <label for="pfPrice">Price (US$)</label>
-            <input type="text" id="pfPrice" inputmode="decimal" placeholder="e.g. 25 - leave empty for “Price coming soon”">
-            <label for="pfCategory">Category <small>(for the shop filters)</small></label>
-            <select id="pfCategory">
-              <option value="">No category</option>
-              <option value="clothing">Clothing</option>
-              <option value="headwear">Caps &amp; hats</option>
-              <option value="accessories">Accessories</option>
-              <option value="drinkware">Cups &amp; bottles</option>
-            </select>
-            <label for="pfSizes">Sizes <small>(optional)</small></label>
-            <input type="text" id="pfSizes" placeholder="e.g. S, M, L, XL">
-            <p class="hint">Separate sizes with commas. Leave empty for one-size items like cups and caps.</p>
-            <label for="pfDesc">About the item <small>(optional)</small></label>
-            <textarea id="pfDesc" rows="3" maxlength="2000" placeholder="Material, colours, fit…"></textarea>
-            <label>Photos</label>
-            <div class="pf-photos" id="pfPhotos"></div>
-            <label class="drop" for="pfFiles"><b id="pfFilesName">Choose photos</b><small>Up to 10. The first one shows in the shop.</small><input type="file" id="pfFiles" accept="image/*" multiple></label>
-            <label class="check"><input type="checkbox" id="pfActive" checked> Show in the shop</label>
-            <label class="check"><input type="checkbox" id="pfStock" checked> In stock <small>(untick when it sells out; it stays in the shop marked “Sold out”)</small></label>
-            <button class="btn btn-dark btn-block" type="submit" id="pfSubmit">Add item</button>
-            <div class="msg" id="pfMsg" hidden></div>
-          </form>
-
-          <div class="card">
-            <div class="card-row"><h3>Items</h3><span class="chip" id="itemsCount">0</span></div>
-            <p class="hint" style="margin:-2px 0 12px">Tap Edit to change a price, photo or stock. Untick “Show in the shop” to hide an item without deleting it.</p>
-            <div id="productList" class="product-list"></div>
-          </div>
         </div>
       </div>
 
@@ -684,6 +716,7 @@
         <div class="shop-stat"><small>Ticket sales</small><b id="tkRevenue">$0</b><span>Paid ticket orders</span></div>
       </div>
 
+      <div class="tk-2col">
       <div class="card">
         <div class="card-row wrap">
           <div><h3>Sell tickets for an event</h3><p class="hint" style="margin-top:4px">Set a price and print codes. Buyers pay on the site (EcoCash, InnBucks or cash) and get their QR code and barcode straight away. Leave the price empty to stop selling tickets here.</p></div>
@@ -701,11 +734,12 @@
         </form>
         <div id="tkCheckResult"></div>
       </div>
+      </div>
 
       <div class="card">
         <div class="card-row wrap">
           <div><h3>All ticket codes</h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code and barcode, or change its status.</p></div>
-          <div class="seg seg-sm" role="radiogroup" id="tkSeg">
+          <div class="pill-tabs" role="radiogroup" id="tkSeg" aria-label="Filter ticket codes">
             <button type="button" role="radio" aria-checked="true" data-val="">All</button>
             <button type="button" role="radio" aria-checked="false" data-val="available">Available</button>
             <button type="button" role="radio" aria-checked="false" data-val="reserved">Held</button>

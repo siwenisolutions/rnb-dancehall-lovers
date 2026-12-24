@@ -27,7 +27,7 @@ body{background:var(--canvas); color:var(--text); font-family:var(--font); font-
 input,textarea,select,button{font-family:var(--font)}
 
 /* headings use the sans at tight tracking, never a display face */
-.display,.page-head h1,.next-title,.tile-num,.avatar,.section-head-admin h2,.drawer-head h2,.video-head h2,.gauge-in b{font-family:var(--font); text-transform:none; letter-spacing:-.02em}
+.display,.page-head h1,.next-title,.tile-num,.avatar,.section-head-admin h2,.drawer-head h2,.video-head h2,.gauge-in b,.ev-date,.ev-noposter{font-family:var(--font); text-transform:none; letter-spacing:-.01em}
 
 /* ---------- login ---------- */
 .login-bg{background:#0a0a0a !important}

@@ -304,7 +304,7 @@
 
   // ---------- tabs ----------
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', events: 'Events', photos: 'Photos', details: 'Website details', shop: 'Sales', tickets: 'Sales', database: 'Sales', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
+  var PAGE_TITLES = { overview: 'Overview', events: 'Events & merch', photos: 'Photos', details: 'Website details', shop: 'Sales', tickets: 'Sales', database: 'Sales', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
   function setSalesTab(v) {
     document.body.dataset.sales = v;
     $$('#salesTabs [data-sales-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.salesTab === v ? 'true' : 'false'); });
@@ -321,6 +321,15 @@
   $$('[data-panel="shop"]:not(.sales-sub) > *').forEach(function (elx) {
     if (!elx.classList.contains('page-head') && !elx.classList.contains('sales-tabs') && !elx.classList.contains('msg')) elx.classList.add('sales-merch');
   });
+
+  // Events & merch share one section, like Sales: two sub-tabs, each lazy-loaded.
+  var evmLoaded = { merch: false };
+  function setEvmTab(v) {
+    $$('[data-evm-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.evmTab === v ? 'true' : 'false'); });
+    $$('[data-evm-panel]').forEach(function (p) { p.hidden = p.dataset.evmPanel !== v; });
+    if (v === 'merch' && !evmLoaded.merch) { evmLoaded.merch = true; loadShop(); }
+  }
+  $$('[data-evm-tab]').forEach(function (b) { b.addEventListener('click', function () { setEvmTab(b.dataset.evmTab); }); });
   function goTo(name) {
     closeMenu();
     if (name === 'tickets') { setSalesTab('tickets'); name = 'shop'; }
@@ -678,8 +687,10 @@
     $('evCancel').hidden = true;
     $('evPosterName').textContent = 'Choose';
     $('posterPreview').style.backgroundImage = '';
+    setEvPosterUrl('');
     flyerState = { tickets: null, tables: null };
     $$('.flyer-pick[data-flyer]').forEach(function (box) { showFlyer(box, null); });
+    updateEvPreview();
     renderEventGrid();
   }
   // Tickets and tables flyers: id of the saved one, and what to do on save.
@@ -706,6 +717,78 @@
   });
   $('evCancel').addEventListener('click', resetEventForm);
 
+  // ---------- live previews beside the forms ----------
+  var evPosterUrl = '';
+  function setEvPosterUrl(u) {
+    if (evPosterUrl && evPosterUrl.indexOf('blob:') === 0) URL.revokeObjectURL(evPosterUrl);
+    evPosterUrl = u || '';
+  }
+  function updateEvPreview() {
+    var box = $('evPreview');
+    if (!box) return;
+    box.textContent = '';
+    var title = $('evTitle').value.trim() || 'Event name';
+    var start = $('evStart').value;
+    var venue = $('evVenue').value.trim();
+    var ticket = $('evTicket').value.trim();
+    var d = start ? parts(start) : null;
+    var poster = el('div', { class: 'ev-poster' + (evPosterUrl ? '' : ' noposter'), style: evPosterUrl ? "background-image:url('" + evPosterUrl + "')" : '' }, [
+      d ? el('span', { class: 'ev-date' }, [el('b', { text: d.day }), el('small', { text: MONTHS[Number(d.month) - 1] || '' })]) : null,
+      el('span', { class: 'ev-status up', text: 'Upcoming' }),
+      evPosterUrl ? null : el('span', { class: 'ev-noposter', text: title })
+    ]);
+    var meta = [];
+    if (d) meta.push(el('span', { class: 'ev-meta-i' }, [svgIcon('M12 7v5l3 2M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5'), fmtDate(start) + (start.length > 10 ? ' · ' + fmtTime(start) : '')]));
+    if (venue) meta.push(el('span', { class: 'ev-meta-i' }, [svgIcon('M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11zM12 10h.01'), venue]));
+    box.appendChild(el('article', { class: 'ev-card lib-evcard' }, [
+      poster,
+      el('div', { class: 'ev-body' }, [
+        el('h3', { class: 'ev-title', text: title }),
+        meta.length ? el('div', { class: 'ev-meta' }, meta) : null,
+        ticket ? el('span', { class: 'ev-tag', text: 'Tickets on sale' }) : null
+      ])
+    ]));
+  }
+  ['evTitle', 'evStart', 'evEnd', 'evVenue', 'evTicket', 'evTables', 'evDesc'].forEach(function (id) {
+    $(id).addEventListener('input', updateEvPreview);
+    $(id).addEventListener('change', updateEvPreview);
+  });
+  updateEvPreview();
+
+  // Merch preview: the item as it will look in the shop grid.
+  var pfPhotoUrls = [], pfEditPhoto = '';
+  function setPfPhotoUrls(files) {
+    pfPhotoUrls.forEach(function (u) { if (u.indexOf('blob:') === 0) URL.revokeObjectURL(u); });
+    pfPhotoUrls = Array.prototype.map.call(files || [], function (f) { return URL.createObjectURL(f); });
+  }
+  function updatePfPreview() {
+    var box = $('pfPreview');
+    if (!box) return;
+    box.textContent = '';
+    var name = $('pfName').value.trim() || 'Item name';
+    var price = $('pfPrice').value.trim();
+    var cents = Math.round(parseFloat(price) * 100);
+    var sizes = $('pfSizes').value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    var cat = $('pfCategory').value;
+    var catName = { clothing: 'Clothing', headwear: 'Caps & hats', accessories: 'Accessories', drinkware: 'Cups & bottles' }[cat] || '';
+    var img = pfPhotoUrls[0] || pfEditPhoto;
+    box.appendChild(el('article', { class: 'pf-preview-card' }, [
+      el('div', { class: 'pf-preview-img', style: img ? "background-image:url('" + img + "')" : '' }, img ? null : [el('span', { text: name })]),
+      el('div', { class: 'pf-preview-body' }, [
+        el('div', { class: 'pf-preview-name', text: name }),
+        el('div', { class: 'pf-preview-meta' }, [catName ? el('span', null, [catName]) : null, el('span', null, [sizes.length ? sizes.join(' · ') : 'One size'])]),
+        el('div', { class: 'pf-preview-foot' }, [
+          el('span', { class: 'pf-preview-price' + (cents > 0 ? '' : ' soon'), text: cents > 0 ? '$' + (cents / 100).toFixed(2).replace(/\.00$/, '') : 'Price coming soon' }),
+          el('span', { class: 'pf-preview-btn', text: 'Add to bag' })
+        ])
+      ])
+    ]));
+  }
+  $('productForm').addEventListener('input', updatePfPreview);
+  $('productForm').addEventListener('change', updatePfPreview);
+  $('pfFiles').addEventListener('change', function () { setPfPhotoUrls(this.files); updatePfPreview(); });
+  updatePfPreview();
+
   function openEventForm(ev) {
     goTo('events');
     resetEventForm();
@@ -724,7 +807,8 @@
       if (ev.cover_media_id) {
         $('evPosterName').textContent = 'Change';
         $('posterPreview').style.backgroundImage = "url('" + media(ev.cover_media_id, true) + "')";
-      }
+        setEvPosterUrl(media(ev.cover_media_id, true));
+      } else setEvPosterUrl('');
       flyerState = { tickets: ev.tickets_flyer_id || null, tables: ev.tables_flyer_id || null };
       flyerRemove = {};
       $$('.flyer-pick[data-flyer]').forEach(function (box) {
@@ -733,6 +817,7 @@
       });
       renderEventGrid();
     }
+    updateEvPreview();
     $('eventForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     setTimeout(function () { $('evTitle').focus({ preventScroll: true }); }, 300);
   }
@@ -741,7 +826,9 @@
     var f = this.files[0];
     if (!f) return;
     $('evPosterName').textContent = f.name;
-    $('posterPreview').style.backgroundImage = "url('" + URL.createObjectURL(f) + "')";
+    setEvPosterUrl(URL.createObjectURL(f));
+    $('posterPreview').style.backgroundImage = "url('" + evPosterUrl + "')";
+    updateEvPreview();
   });
 
   $('eventForm').addEventListener('submit', function (e) {
@@ -1360,8 +1447,27 @@
   if ($('exportAllBtn')) $('exportAllBtn').addEventListener('click', function () { exportZip('all', null); });
   if ($('driveSendBtn')) $('driveSendBtn').addEventListener('click', function () { sendToDrive(); });
 
+  // Preview of the picked photos in the side panel.
+  var photoUrls = [];
+  function updatePhotoPreview() {
+    var box = $('photoPreview');
+    if (!box) return;
+    box.textContent = '';
+    var files = $('photoFiles').files;
+    if (!files.length) { box.appendChild(el('p', { class: 'empty', text: 'No photos chosen yet' })); return; }
+    photoUrls.forEach(function (u) { if (u.indexOf('blob:') === 0) URL.revokeObjectURL(u); });
+    photoUrls = [];
+    Array.prototype.forEach.call(files, function (f, i) {
+      var u = URL.createObjectURL(f);
+      photoUrls.push(u);
+      if (/^image\//.test(f.type)) box.appendChild(el('span', { class: 'lib-thumb', style: "background-image:url('" + u + "')", title: f.name }));
+      else box.appendChild(el('span', { class: 'lib-thumb empty', text: f.name }));
+    });
+  }
+  if ($('photoPickBtn')) $('photoPickBtn').addEventListener('click', function () { $('photoFiles').click(); });
   $('photoFiles').addEventListener('change', function () {
     $('photoFilesName').textContent = this.files.length ? plural(this.files.length, 'file') + ' selected' : "Phone photos are fine, they're shrunk automatically";
+    updatePhotoPreview();
   });
 
   $('photoForm').addEventListener('submit', function (e) {
@@ -1374,6 +1480,7 @@
       say($('photoMsg'), plural(n, 'photo') + ' added.', true);
       $('photoFiles').value = '';
       $('photoFilesName').textContent = "Phone photos are fine, they're shrunk automatically";
+      updatePhotoPreview();
       loadAll();
       loadAlbums();
     };
@@ -2699,6 +2806,9 @@
   function resetProductForm() {
     $('productForm').reset();
     $('pfId').value = '';
+    pfEditPhoto = '';
+    setPfPhotoUrls([]);
+    updatePfPreview();
     $('pfActive').checked = true;
     $('pfStock').checked = true;
     $('pfCategory').value = '';
@@ -2721,6 +2831,8 @@
     $('pfActive').checked = p.active;
     $('pfStock').checked = p.in_stock !== false;
     $('pfCategory').value = p.category || '';
+    pfEditPhoto = p.photo_ids.length ? media(p.photo_ids[0], true) : '';
+    updatePfPreview();
     $('productFormTitle').textContent = 'Edit item';
     $('pfSubmit').textContent = 'Save item';
     $('pfCancel').hidden = false;
