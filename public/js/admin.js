@@ -418,22 +418,22 @@
         });
         return {
           label: name, data: data, stack: 'src', fill: true, tension: 0.3,
-          pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.5,
-          backgroundColor: SRC_COLORS[si % SRC_COLORS.length] + 'cc',
+          pointRadius: 0, pointHoverRadius: 3, borderWidth: 2,
+          backgroundColor: SRC_COLORS[si % SRC_COLORS.length] + '55',
           borderColor: SRC_COLORS[si % SRC_COLORS.length]
         };
       });
       if (!srcSets.length) srcSets.push({
         label: 'Visitors', data: v.daily.map(function (d) { return d.visitors; }), stack: 'src', fill: true, tension: 0.3,
         pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.5,
-        backgroundColor: 'rgba(193,31,214,.14)', borderColor: '#c11fd6'
+        backgroundColor: 'rgba(193,31,214,.10)', borderColor: '#c11fd6'
       });
       mkChart('visitChart', {
         type: 'line',
         data: {
           labels: v.daily.map(function (d) { return fmtDate(d.day); }),
           datasets: srcSets.concat([
-            { label: 'Page views', data: v.daily.map(function (d) { return d.views; }), borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.05)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, yAxisID: 'y1' }
+            { label: 'Page views', data: v.daily.map(function (d) { return d.views; }), borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.08)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5, yAxisID: 'y1' }
           ])
         },
         options: {
@@ -3047,7 +3047,7 @@
       var hasDaily = values.some(function (v) { return v > 0; });
       mkChart('appChart', {
         type: 'line',
-        data: { labels: labels, datasets: [{ label: 'App events', data: values, borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.10)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2 }] },
+        data: { labels: labels, datasets: [{ label: 'App events', data: values, borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.14)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5 }] },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
@@ -3120,7 +3120,7 @@
       var hh = $('appHealth'); hh.textContent = '';
       var healthRows = [
         ['Database', h.database === 'ok' ? 'Connected' : 'Problem'],
-        ['Media storage', h.storage_used != null ? Math.round(h.storage_used / 1048576) + ' MB of ' + Math.round((h.storage_limit || 0) / 1048576) + ' MB' ': 'None'],
+        ['Media storage', h.storage_used != null ? Math.round(h.storage_used / 1048576) + ' MB of ' + Math.round((h.storage_limit || 0) / 1048576) + ' MB' : 'None'],
         ['Bot check (Turnstile)', h.turnstile === 'on' ? 'On' : 'Off'],
         ['Session secret', h.session_secret === 'set' ? 'Set' : 'Missing'],
         ['Last app event', h.last_event ? fmtDate(h.last_event) + ' ' + fmtTime(h.last_event) : 'None yet'],
@@ -3943,8 +3943,11 @@
           ev.void ? el('span', { class: 'chip', text: ev.void + ' void' }) : null
         ]),
         el('div', { class: 'tk-event-price' }, [
-          el('label', { class: 'tk-price-label', text: 'Price $' }), priceIn,
-          el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Save', onclick: function (e) { savePrice(e.currentTarget); } }),
+          el('label', { class: 'tk-price-label', text: 'Price $' }),
+          el('span', { class: 'tk-price-group' }, [
+            priceIn,
+            el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Save', onclick: function (e) { savePrice(e.currentTarget); } })
+          ]),
           qty, gen, msg
         ])
       ]);
@@ -4186,9 +4189,10 @@
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
     data: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
     ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
-    cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>'
+    cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
+    phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'
   };
-  var TAB = { overview: 'grid', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', tickets: 'ticket', finance: 'card', database: 'data', contacts: 'users', legal: 'shield', account: 'key' };
+  var TAB = { overview: 'grid', app: 'phone', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', tickets: 'ticket', finance: 'card', database: 'data', contacts: 'users', legal: 'shield', account: 'key' };
   var RULES = [
     [/log ?in\b/, 'login'], [/log out/, 'logout'], [/password/, 'key'],
     [/google drive/, 'drive'], [/folder/, 'folder'],

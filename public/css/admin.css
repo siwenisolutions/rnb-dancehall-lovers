@@ -875,7 +875,9 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .tk-event-main b{font-size:15px;}
 .tk-event-main small{color:var(--muted); font-size:13px;}
 .tk-event-stats{display:flex; gap:6px; flex-wrap:wrap;}
-.tk-event-price{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+.tk-event-price{display:flex; align-items:center; gap:8px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;}
+.tk-event-price::-webkit-scrollbar{display:none;}
+.tk-price-group{display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;}
 .tk-price-label{font-size:12px; font-weight:600; color:var(--muted);}
 .tk-event-price input{width:96px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; font:inherit; font-size:14px;}
 .tk-check{display:flex; gap:8px; margin-top:16px;}
@@ -1320,5 +1322,5 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .fd-ico, .fd-ico-in, .fd-ico-wait, .fd-ico-ord{background:none; color:#141210; width:auto; height:auto; font-size:15px;}
 .fd-sp{gap:8px;}
 .chart-box{padding:18px 18px 14px;}
-.storage-nested{padding:4px 2px 0;}
-.storage-nested .hint{margin-top:10px;}
+.storage-nested{margin-top:16px; border-top:1px solid var(--line); border-radius:0 0 14px 14px; padding:18px 14px 10px; background:var(--soft, #faf8f4);}
+.storage-nested .hint{margin-top:10px; padding:0 8px;}
