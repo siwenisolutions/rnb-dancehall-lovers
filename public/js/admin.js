@@ -397,14 +397,37 @@
         $(r[1]).textContent = n(r[2].views) + ' page views';
       });
       var hasVisits = v.daily.some(function (d) { return d.visitors > 0 || d.views > 0; });
+      // Where visitors came from: one stacked area per top source, plus a
+      // page-views line on the right axis.
+      var SRC_COLORS = ['#e1306c', '#1877f2', '#25d366', '#4285f4', '#111111', '#1d9bf0', '#b8b2a7'];
+      var dayIdx = {};
+      v.daily.forEach(function (d, i) { dayIdx[String(d.day).slice(0, 10)] = i; });
+      var srcNames = [];
+      (v.sourceDaily || []).forEach(function (r) { if (srcNames.indexOf(r.source) < 0) srcNames.push(r.source); });
+      var srcSets = srcNames.map(function (name, si) {
+        var data = v.daily.map(function () { return 0; });
+        (v.sourceDaily || []).forEach(function (r) {
+          if (r.source === name && dayIdx[r.day] !== undefined) data[dayIdx[r.day]] = r.n;
+        });
+        return {
+          label: name, data: data, stack: 'src', fill: true, tension: 0.3,
+          pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.5,
+          backgroundColor: SRC_COLORS[si % SRC_COLORS.length] + 'cc',
+          borderColor: SRC_COLORS[si % SRC_COLORS.length]
+        };
+      });
+      if (!srcSets.length) srcSets.push({
+        label: 'Visitors', data: v.daily.map(function (d) { return d.visitors; }), stack: 'src', fill: true, tension: 0.3,
+        pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.5,
+        backgroundColor: 'rgba(193,31,214,.14)', borderColor: '#c11fd6'
+      });
       mkChart('visitChart', {
         type: 'line',
         data: {
           labels: v.daily.map(function (d) { return fmtDate(d.day); }),
-          datasets: [
-            { label: 'Visitors', data: v.daily.map(function (d) { return d.visitors; }), borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.10)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, yAxisID: 'y' },
-            { label: 'Page views', data: v.daily.map(function (d) { return d.views; }), borderColor: '#ff5c7e', backgroundColor: 'rgba(255,92,126,.07)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, yAxisID: 'y1' }
-          ]
+          datasets: srcSets.concat([
+            { label: 'Page views', data: v.daily.map(function (d) { return d.views; }), borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.05)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2, yAxisID: 'y1' }
+          ])
         },
         options: {
           responsive: true, maintainAspectRatio: false,
@@ -412,7 +435,7 @@
           plugins: { legend: { position: 'bottom' } },
           scales: {
             x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
-            y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Visitors' } },
+            y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Visitors' } },
             y1: { beginAtZero: true, position: 'right', ticks: { precision: 0 }, grid: { drawOnChartArea: false }, title: { display: true, text: 'Page views' } }
           }
         }
@@ -3084,6 +3107,10 @@
         hh.appendChild(el('dt', { text: r[0] }));
         hh.appendChild(el('dd', { text: r[1] }));
       });
+      var integ = $('appInteg'); integ.textContent = '';
+      (d.integrations || []).forEach(function (i) {
+        integ.appendChild(el('span', { class: 'crm-badge ' + (i.status === 'ok' ? 'ok' : 'src-ticket'), title: i.detail, text: i.name + (i.status === 'ok' ? ' ✓' : '') }));
+      });
       var lb = $('appLimits'); lb.textContent = '';
       (d.limits || []).forEach(function (l) {
         lb.appendChild(el('tr', null, [
@@ -3550,7 +3577,7 @@
     // Sales by month, tickets vs merch, as grouped bars (Chart.js).
     var series = finMonthSeries(d.months || []);
     finBox('finChartNote', series.months.length ? plural(series.months.length, 'month') : 'Last 12 months');
-    var cashHas = series.months.length > 0;
+    var cashHas = series.kinds.length > 0;
     mkChart('finCash', {
       type: 'bar',
       data: {
@@ -3581,7 +3608,7 @@
     });
 
     // Revenue: line graph per month (tickets vs merch) + share legend.
-    var revHas = series.months.length >= 2;
+    var revHas = series.kinds.length > 0;
     mkChart('finRevChart', {
       type: 'line',
       data: { labels: series.labels, datasets: finDatasets(series) },

@@ -1306,3 +1306,11 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .form-2col{display:grid; grid-template-columns:1fr 1fr; gap:0 16px;}
 .form-2col > div{min-width:0;}
 @media (max-width:640px){ .form-2col{grid-template-columns:1fr;} }
+
+/* Radley batch 6: finance titles, black icons, spacing */
+.fd-t{font-size:13px; font-weight:800; letter-spacing:-.01em;}
+.fd-ico, .fd-ico-in, .fd-ico-wait, .fd-ico-ord{background:none; color:#141210; width:auto; height:auto; font-size:15px;}
+.fd-sp{gap:8px;}
+.chart-box{padding:18px 18px 14px;}
+.storage-nested{padding:4px 2px 0;}
+.storage-nested .hint{margin-top:10px;}

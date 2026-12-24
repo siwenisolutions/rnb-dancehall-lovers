@@ -1136,6 +1136,20 @@ admin.get('/app', wrap(async (req, res) => {
         GROUP BY 1 ORDER BY 1`),
   ]);
   const used = await storageUsed().catch(() => 0);
+  const integRows = await pool.query(
+    `SELECT key, value FROM settings WHERE key IN ('shop_paynow_id', 'shop_paynow_key', 'google_verification', '_megaticket_last')`);
+  const integSet = {};
+  integRows.rows.forEach((r) => { integSet[r.key] = r.value; });
+  let mtLast = null;
+  try { mtLast = integSet._megaticket_last ? JSON.parse(integSet._megaticket_last) : null; } catch { mtLast = null; }
+  const integrations = [
+    { name: 'Cloudflare', status: 'ok', detail: 'Hosting, database and photos — always on' },
+    { name: 'Turnstile bot check', status: security.turnstileOn() ? 'ok' : 'wait', detail: security.turnstileOn() ? 'Checking forms for bots' : 'Not configured — forms run unchecked' },
+    { name: 'PayNow payments', status: integSet.shop_paynow_id && integSet.shop_paynow_key ? 'ok' : 'wait', detail: integSet.shop_paynow_id && integSet.shop_paynow_key ? 'Integration ID and key saved' : 'Waiting for PayNow details' },
+    { name: 'MegaTicket sync', status: mtLast && !mtLast.error ? 'ok' : 'wait', detail: mtLast ? (mtLast.error ? 'Last check failed' : 'Events sync automatically') : 'No check yet' },
+    { name: 'Google verification', status: integSet.google_verification ? 'ok' : 'wait', detail: integSet.google_verification ? 'Code saved for Search Console' : 'Not set' },
+    { name: 'PostHog / Sentry', status: 'wait', detail: 'Not connected — ask Siweni to add them' },
+  ];
   res.json({
     stats: {
       accounts: stats.rows[0].accounts,
@@ -1149,6 +1163,7 @@ admin.get('/app', wrap(async (req, res) => {
     activity: events.rows,
     daily: daily.rows,
     cities: cities.rows,
+    integrations,
     months: months.rows.map((r) => ({ ...r, cents: Number(r.cents) })),
     health: {
       database: 'ok',

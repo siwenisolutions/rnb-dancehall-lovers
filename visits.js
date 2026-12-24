@@ -58,7 +58,7 @@ function record({ ip, ua, path, ref, host }) {
 async function summary() {
   const day = today();
   const q = (sql, args) => pool.query(sql, args).then((r) => r.rows);
-  const [daily, pages, srcs, totals, live] = await Promise.all([
+  const [daily, pages, srcs, totals, live, srcDaily] = await Promise.all([
     q(`SELECT d::date AS day,
               (SELECT count(*)::int FROM visit_visitors v WHERE v.day = d::date) AS visitors,
               (SELECT COALESCE(sum(views), 0)::int FROM visit_views w WHERE w.day = d::date) AS views
@@ -68,6 +68,16 @@ async function summary() {
     q(`SELECT (SELECT count(*)::int FROM visit_visitors) AS visits, (SELECT COALESCE(sum(views), 0)::int FROM visit_views) AS views,
               (SELECT min(day) FROM visit_views) AS since`),
     q(`SELECT count(*)::int AS n FROM visit_visitors WHERE last_seen > now() - make_interval(mins => $1)`, [LIVE_MINUTES]),
+    // Per-day visits for the biggest sources, so the chart can show where
+    // visitors came from (Instagram, Google, TikTok, WhatsApp, direct…).
+    q(`WITH top AS (
+         SELECT source FROM visit_sources WHERE day > $1::date - 30
+         GROUP BY source ORDER BY sum(visits) DESC LIMIT 5
+       )
+       SELECT to_char(day, 'YYYY-MM-DD') AS day, source, sum(visits)::int AS n
+         FROM visit_sources
+        WHERE day > $1::date - 30 AND source IN (SELECT source FROM top)
+        GROUP BY day, source ORDER BY day`, [day]),
   ]);
   const sum = (n, key) => daily.slice(-n).reduce((a, d) => a + d[key], 0);
   return {
@@ -77,7 +87,7 @@ async function summary() {
     last7: { visitors: sum(7, 'visitors'), views: sum(7, 'views') },
     last30: { visitors: sum(30, 'visitors'), views: sum(30, 'views') },
     total: totals[0],
-    daily, pages, sources: srcs,
+    daily, pages, sources: srcs, sourceDaily: srcDaily,
   };
 }
 

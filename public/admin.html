@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Anton&family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=20261224f">
+<link rel="stylesheet" href="/css/admin.css?v=20261224g">
 <link rel="stylesheet" href="/css/admin-cavalry.css">
 </head>
 <body data-sales="merch">
@@ -91,6 +91,7 @@
       <nav class="nav-pill" role="tablist" aria-label="Admin sections">
         <div class="nav-group">Overview</div>
         <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+        <button role="tab" data-tab="app" aria-selected="false" title="The RNB app: accounts and orders that came from the mobile app">App</button>
 
         <div class="nav-group">Website</div>
         <button role="tab" data-tab="events" aria-selected="false">Events</button>
@@ -102,7 +103,6 @@
 
         <div class="nav-group">Business</div>
         <button role="tab" data-tab="finance" aria-selected="false" title="Finance: sales, orders, payments and stock">Finance <span class="tab-n" id="financeBadge" hidden></span></button>
-        <button role="tab" data-tab="app" aria-selected="false" title="The RNB app: accounts and orders that came from the mobile app">App</button>
 
         <div class="nav-group">Governance</div>
         <button role="tab" data-tab="legal" aria-selected="false" title="Legal &amp; compliance: keep your documents and permits in one place">Legal &amp; Compliance</button>
@@ -810,6 +810,8 @@
         <div class="card ov-details">
           <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 8v4l3 2"/></svg>App health &amp; limits</h3></div>
           <dl class="facts" id="appHealth"></dl>
+          <h3 style="margin-top:16px">Integrations</h3>
+          <div id="appInteg" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
           <h3 style="margin-top:16px">Rate limits</h3>
           <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Rule</th><th>Limit</th></tr></thead><tbody id="appLimits"></tbody></table></div>
         </div>
@@ -872,19 +874,19 @@
         <div class="fd-c">
           <div class="fd-st">
             <div class="fd-bx">
-              <div class="fd-sp"><span class="fd-ico fd-ico-in">$</span><span class="fd-m">⋮</span></div>
+              <div class="fd-sp"><span class="fd-ico fd-ico-in">$</span><b class="fd-t">Paid sales</b><span class="fd-m">⋮</span></div>
               <span class="fd-tag" id="finTagIn"></span>
               <div class="fd-v" id="finPaid">$0</div>
               <span class="fd-m" id="finPaidNote"></span>
             </div>
             <div class="fd-bx">
-              <div class="fd-sp"><span class="fd-ico fd-ico-wait">◷</span><span class="fd-m">⋮</span></div>
+              <div class="fd-sp"><span class="fd-ico fd-ico-wait">◷</span><b class="fd-t">Waiting for payment</b><span class="fd-m">⋮</span></div>
               <span class="fd-tag wait" id="finTagWait"></span>
               <div class="fd-v" id="finPending">$0</div>
               <span class="fd-m" id="finPendingNote"></span>
             </div>
             <div class="fd-bx">
-              <div class="fd-sp"><span class="fd-ico fd-ico-ord">▦</span><span class="fd-m">⋮</span></div>
+              <div class="fd-sp"><span class="fd-ico fd-ico-ord">▦</span><b class="fd-t">All orders</b><span class="fd-m">⋮</span></div>
               <span class="fd-tag" id="finTagOrders"></span>
               <div class="fd-v" id="finOrders">0</div>
               <span class="fd-m" id="finOrdersNote"></span>
@@ -1221,7 +1223,7 @@
 
 <script src="/vendor/chart.umd.min.js"></script>
 <script src="/vendor/jsQR.js"></script>
-<script src="/js/admin.js?v=20261224f"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/js/admin.js?v=20261224g"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
 </body>
