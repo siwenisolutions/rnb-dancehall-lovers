@@ -1091,6 +1091,42 @@ admin.get('/accounts', wrap(async (req, res) => {
   });
 }));
 
+// ---------- App (the RNB mobile app shares this backend) ----------
+// Everything the app does that the website doesn't: app accounts, app orders.
+// channel is 'app'/'web' on rows created after tracking started.
+admin.get('/app', wrap(async (req, res) => {
+  const [accounts, orders, stats] = await Promise.all([
+    pool.query(
+      `SELECT b.id, b.name, b.email, b.phone, b.city, b.created_at, b.last_login_at,
+              (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders,
+              (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
+                WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) AS spent_cents
+         FROM buyers b WHERE b.channel = 'app'
+         ORDER BY b.created_at DESC LIMIT 200`),
+    pool.query(
+      `SELECT o.id, o.ref, o.kind, o.name, o.phone, o.email, o.total_cents, o.status, o.pay_method, o.created_at,
+              e.title AS event_title
+         FROM orders o LEFT JOIN events e ON e.id = o.event_id
+        WHERE o.channel = 'app'
+        ORDER BY o.created_at DESC LIMIT 200`),
+    pool.query(
+      `SELECT (SELECT count(*)::int FROM buyers WHERE channel = 'app') AS accounts,
+              (SELECT count(*)::int FROM orders WHERE channel = 'app') AS orders,
+              (SELECT COALESCE(sum(total_cents), 0)::bigint FROM orders WHERE channel = 'app' AND status IN ('paid', 'sent', 'delivered')) AS revenue_cents,
+              (SELECT count(*)::int FROM orders WHERE channel = 'app' AND status IN ('paid', 'sent', 'delivered')) AS paid_orders`),
+  ]);
+  res.json({
+    stats: {
+      accounts: stats.rows[0].accounts,
+      orders: stats.rows[0].orders,
+      revenue_cents: Number(stats.rows[0].revenue_cents),
+      paid_orders: stats.rows[0].paid_orders,
+    },
+    accounts: accounts.rows.map((r) => ({ ...r, spent_cents: Number(r.spent_cents) })),
+    orders: orders.rows.map((r) => ({ ...r, total_cents: Number(r.total_cents) })),
+  });
+}));
+
 // ---------- Database (real QR codes and barcodes) ----------
 // The admin Database page turns each merch order and each event ticket link
 // into a scannable QR code and a Code 128 barcode, drawn in the browser.
@@ -1165,6 +1201,7 @@ function cleanLegalDoc(b) {
     expiry_date: cleanLegalDate(b.expiry_date, 'Expiry date'),
     owner: cleanText(b.owner, 120, 'Responsible person'),
     link: b.link ? cleanUrl(b.link, 'Link') : '',
+    file_id: Number.isInteger(Number(b.file_id)) && Number(b.file_id) > 0 ? Number(b.file_id) : null,
   };
 }
 
@@ -1200,6 +1237,26 @@ admin.delete('/legal/:id', wrap(async (req, res) => {
   const list = (await readLegal()).filter((x) => x.id !== id);
   await writeLegal(list);
   res.json({ documents: list });
+}));
+
+// The document file itself (PDF, Word, Excel, image, text) — stored like media
+// so it is served from /media/<id> and the link never dies. Kept out of the
+// photo libraries by its 'document' category.
+const DOC_MIMES = new Set([
+  'application/pdf', 'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain', 'image/png', 'image/jpeg', 'image/webp',
+]);
+admin.post('/legal/upload', (req, res, next) => uploadMedia.single('file')(req, res, next), wrap(async (req, res) => {
+  const file = req.file;
+  if (!file) throw httpError(400, 'Choose a file.');
+  if (file.size > 15 * 1024 * 1024) throw httpError(400, 'That file is over 15 MB.');
+  const mime = DOC_MIMES.has(file.mimetype) ? file.mimetype : 'application/octet-stream';
+  await assertRoomFor(file.size);
+  const id = await insertMedia({ category: 'document', caption: '', eventId: null, img: { data: file.buffer, mime, width: 0, height: 0 } });
+  res.status(201).json({ id, url: '/media/' + id });
 }));
 
 // Names used in error messages, matching the labels in the admin panel.

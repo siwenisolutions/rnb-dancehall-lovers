@@ -191,11 +191,11 @@ module.exports = function tickets(app, admin, d) {
     const total = e.ticket_price_cents * qty;
     const ref = `RDL${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const ins = await pool.query(
-      `INSERT INTO orders (ref, kind, event_id, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id)
-       VALUES ($1, 'ticket', $2, $3, $4, $5, '', '', '', $6, $7, $8, $9, $10) RETURNING *`,
+      `INSERT INTO orders (ref, kind, event_id, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id, channel)
+       VALUES ($1, 'ticket', $2, $3, $4, $5, '', '', '', $6, $7, $8, $9, $10, $11) RETURNING *`,
       [ref, e.id, name, phone, email,
         JSON.stringify([{ name: `Ticket — ${e.title}`, qty, price_cents: e.ticket_price_cents }]),
-        total, cash ? 'cash' : method, payPhone, buyer ? buyer.id : null]);
+        total, cash ? 'cash' : method, payPhone, buyer ? buyer.id : null, app ? 'app' : 'web']);
     const order = ins.rows[0];
 
     // Hold the next `qty` available codes for this order. The status check in

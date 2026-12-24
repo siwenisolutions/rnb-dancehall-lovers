@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Anton&family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css">
+<link rel="stylesheet" href="/css/admin.css?v=20261224d">
 <link rel="stylesheet" href="/css/admin-cavalry.css">
 </head>
 <body data-sales="merch">
@@ -102,6 +102,7 @@
 
         <div class="nav-group">Business</div>
         <button role="tab" data-tab="finance" aria-selected="false" title="Finance: sales, orders, payments and stock">Finance <span class="tab-n" id="financeBadge" hidden></span></button>
+        <button role="tab" data-tab="app" aria-selected="false" title="The RNB app: accounts and orders that came from the mobile app">App</button>
 
         <div class="nav-group">Governance</div>
         <button role="tab" data-tab="legal" aria-selected="false" title="Legal &amp; compliance: keep your documents and permits in one place">Legal &amp; Compliance</button>
@@ -154,7 +155,7 @@
       <!-- Visitors -->
       <div class="card visits-card ov-visitors">
         <div class="card-row">
-          <div><h2>Visitors</h2><p class="muted" id="visitsNote">People who opened your website. Counted without cookies; you, logged in here, aren't counted.</p></div>
+          <div><h2><svg class="h-ic" viewBox="0 0 24 24"><path d="M9 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5a6 6 0 0 1 2.5 5.5"/></svg>Visitors</h2><p class="muted" id="visitsNote">People who opened your website. Counted without cookies; you, logged in here, aren't counted.</p></div>
           <span class="chip live-chip" id="vNow" title="Visitors in the last 5 minutes">● 0 on the site now</span>
         </div>
         <div class="visit-stats">
@@ -234,7 +235,7 @@
 
         <!-- Chart -->
         <div class="card chart-card">
-          <h2>Events by month</h2>
+          <h2><svg class="h-ic" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V6M19 20v-9M3 20h18"/></svg>Events by month</h2>
           <p class="muted">Past and upcoming events over the year.</p>
           <div class="chart-box">
             <div class="chart-legend"><b>This year</b><span><i class="lg lg-up"></i>Upcoming</span><span><i class="lg lg-past"></i>Past</span></div>
@@ -246,13 +247,13 @@
 
       <div class="grid-bottom">
         <div class="card ov-photos">
-          <div class="card-row"><h3>Latest photos</h3><button class="btn btn-ghost btn-sm" type="button" data-action="upload-photos">+ Add new</button></div>
+          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>Latest photos</h3><button class="btn btn-ghost btn-sm" type="button" data-action="upload-photos">+ Add new</button></div>
           <div class="latest" id="latestPhotos"></div>
         </div>
 
         <div class="card table-card ov-events">
           <div class="card-row wrap">
-            <h3>Your events</h3>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Your events</h3>
             <div class="table-tools">
               <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search" data-search="overview" aria-label="Search events"></label>
               <select class="filter" data-filter="overview" aria-label="Filter events"><option value="">All</option><option value="up">Upcoming</option><option value="past">Past</option></select>
@@ -262,7 +263,7 @@
         </div>
 
         <div class="card ov-details">
-          <div class="card-row"><h3>Website details</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="details">Edit</button></div>
+          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.4 2.5 3.6 5.6 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.6-3.6-9S9.6 5.5 12 3z"/></svg>Website details</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="details">Edit</button></div>
           <dl class="facts" id="facts"></dl>
         </div>
       </div>
@@ -287,9 +288,9 @@
       </div>
 
       <div class="sales-tabs evm-tabs" id="evmTabs" role="tablist" aria-label="Events, tickets and merch">
-        <button type="button" role="tab" data-evm-tab="events" aria-selected="true">Events</button>
-        <button type="button" role="tab" data-evm-tab="tickets" aria-selected="false">Tickets</button>
-        <button type="button" role="tab" data-evm-tab="merch" aria-selected="false">Merch</button>
+        <button type="button" role="tab" data-evm-tab="events" aria-selected="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg> Events</button>
+        <button type="button" role="tab" data-evm-tab="tickets" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M14 7v12" stroke-dasharray="2 2"/></svg> Tickets</button>
+        <button type="button" role="tab" data-evm-tab="merch" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M6 7h12l1 14H5z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></svg> Merch</button>
       </div>
 
       <div data-evm-panel="events">
@@ -383,7 +384,7 @@
         <!-- All events -->
         <div class="card" style="margin-top:18px">
           <div class="card-row wrap">
-            <h3>All events</h3>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>All events</h3>
             <div class="table-tools">
               <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search" id="eventSearch" aria-label="Search events"></label>
               <div class="seg seg-sm" role="radiogroup" id="eventFilterSeg">
@@ -402,7 +403,7 @@
       <!-- Tickets moved here from the old Sales section -->
       <div class="evm-extra" id="evTickets" style="border-top:0; padding-top:0; margin-top:0;">
         <div class="page-head">
-          <h2>Tickets</h2>
+          <h2><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12"/></svg>Tickets</h2>
           <p class="muted">Tickets you sell on this website. Each one is a code with a QR code — print them, sell them at the door or online, and scan a code here to check it.</p>
         </div>
 
@@ -416,7 +417,7 @@
         <div class="tk-2col">
         <div class="card">
           <div class="card-row wrap">
-            <div><h3>Sell tickets for an event</h3><p class="hint" style="margin-top:4px">Set a price and print codes. Buyers pay on the site (EcoCash, InnBucks or cash) and get their QR code straight away. Leave the price empty to stop selling tickets here.</p></div>
+            <div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12"/></svg>Sell tickets for an event</h3><p class="hint" style="margin-top:4px">Set a price and print codes. Buyers pay on the site (EcoCash, InnBucks or cash) and get their QR code straight away. Leave the price empty to stop selling tickets here.</p></div>
             <button class="btn btn-light btn-sm" type="button" id="tkHousekeep" title="Move unsold codes from events that already ended to the next upcoming event">Move unsold codes to next event</button>
           </div>
           <div id="tkEvents" class="tk-events"></div>
@@ -424,7 +425,7 @@
 
         <div class="card">
           <div class="card-row wrap">
-            <div><h3>Check a code at the door</h3><p class="hint" style="margin-top:4px">Type or scan the code on the buyer's phone. Green means let them in; anything else means don't.</p></div>
+            <div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg>Check a code at the door</h3><p class="hint" style="margin-top:4px">Type or scan the code on the buyer's phone. Green means let them in; anything else means don't.</p></div>
           </div>
           <form class="tk-check" id="tkCheckForm">
             <input type="text" id="tkCheckInput" placeholder="e.g. RNB-1A2B-3C4D" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -436,7 +437,7 @@
 
         <div class="card">
           <div class="card-row wrap">
-            <div><h3>All ticket codes <button class="btn btn-ghost btn-sm" type="button" id="tkRefresh" title="Reload ticket codes">↻ Refresh</button></h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code, or change its status. The last two tabs show the printable QR sheets.</p></div>
+            <div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h3v3h-3zM20 14v.01M14 20h3v.01M20 20v.01"/></svg>All ticket codes <button class="btn btn-ghost btn-sm" type="button" id="tkRefresh" title="Reload ticket codes">↻ Refresh</button></h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code, or change its status. The last two tabs show the printable QR sheets.</p></div>
             <div class="btn-row" style="margin-top:0">
               <div class="pill-tabs" role="radiogroup" id="tkSeg" aria-label="Filter ticket codes">
                 <button type="button" role="radio" aria-checked="true" data-val="">All</button>
@@ -461,7 +462,7 @@
       <div data-evm-panel="merch" hidden>
         <div class="page-head row">
           <div>
-            <h1>Store overview</h1>
+            <h1><svg class="h-ic" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V6M19 20v-9M3 20h18"/></svg>Store overview</h1>
             <p class="muted">Your shop's sales, orders and stock — what sells, what's still to send, and what needs restocking.</p>
           </div>
           <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="itemSearch" placeholder="Search products" aria-label="Search products"></label>
@@ -515,13 +516,13 @@
         <!-- Store overview: sales, pipeline, stock watch, recent orders -->
         <div class="so-stats">
           <div class="card">
-            <h3>Sales summary</h3>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>Sales summary</h3>
             <div class="so-big" id="soRevenue">$0</div>
             <div class="so-spark" id="soSpark" role="img" aria-label="Merch sales per month"></div>
             <div class="so-minis"><span>Orders <b id="soOrders">0</b></span><span>Items sold <b id="soItemsSold">0</b></span></div>
           </div>
           <div class="card">
-            <h3>Order pipeline</h3>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M2 7h12v9H2zM14 10h4l3.5 3.5V16H14zM6.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6zM17.5 18.5a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6z"/></svg>Order pipeline</h3>
             <div class="so-pipe" id="soPipe"></div>
           </div>
         </div>
@@ -536,11 +537,11 @@
 
         <div class="so-bottom">
           <div class="card">
-            <div class="card-row"><h3>Recent orders</h3></div>
+            <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Recent orders</h3></div>
             <div class="so-tbl-wrap"><table class="table so-tbl"><thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Fulfilment</th></tr></thead><tbody id="soOrdersBody"></tbody></table></div>
           </div>
           <div class="card">
-            <div class="card-row"><h3>Recent activity</h3></div>
+            <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6.5L14 18l2-6h5"/></svg>Recent activity</h3></div>
             <div id="soActivity"></div>
           </div>
         </div>
@@ -555,7 +556,7 @@
       </div>
       <div class="lib-layout lib-fill">
         <form class="card lib-form" id="photoForm">
-          <h3>Add photos</h3>
+          <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 16V5M7 10l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>Add photos</h3>
           <p class="hint" id="upTargetHint" style="margin-top:0"></p>
           <label class="drop lib-drop" for="photoFiles">
             <svg viewBox="0 0 24 24"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12M7 9l5-5 5 5"/></svg>
@@ -583,7 +584,7 @@
       <div class="card" style="margin-top:18px">
         <div class="card-row wrap">
           <div>
-            <h3>All photos</h3>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 11a1.6 1.6 0 1 0 0-3.2A1.6 1.6 0 0 0 9 11zM21 16l-5.5-5.5L7 20"/></svg>All photos</h3>
             <p class="hint" style="margin-top:4px;">Each event has its own album — drop photos in above and they fill the grid under the event's name. Mass photos are everything else — website picture spots and bulk uploads.</p>
           </div>
           <div class="btn-row" style="margin-top:0;">
@@ -594,14 +595,14 @@
         </div>
         <div class="alb-sec">
           <div class="alb-sec-head">
-            <h3>Events</h3>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M8 3v4M16 3v4M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>Events</h3>
             <span class="muted" id="albumCount"></span>
           </div>
           <div class="alb-list" id="albumGrid"></div>
         </div>
         <div class="alb-sec" id="massSec" hidden>
           <div class="alb-sec-head">
-            <h3>Mass photos</h3>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg>Mass photos</h3>
             <span class="muted" id="massCount"></span>
           </div>
           <div class="alb-grid" id="massGrid"></div>
@@ -633,7 +634,7 @@
 
       <div class="section-head-admin">
         <div>
-          <h2>Not shown on the page</h2>
+          <h2><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 3l18 18M10.5 6.5A9.5 9.5 0 0 1 12 6c4.8 0 8.5 4.3 9.5 6-.6 1.1-2.2 3-4.5 4.4M6.5 7.8A14 14 0 0 0 2.5 12c1 1.7 4.7 6 9.5 6a9 9 0 0 0 4.2-.9"/></svg>Not shown on the page</h2>
           <p class="muted">Search-engine titles, the Google verification code and the about text — these don't appear on the website itself.</p>
         </div>
       </div>
@@ -699,7 +700,7 @@
       <div class="card ct-broadcast" id="ctBroadcast">
         <div class="card-row wrap">
           <div>
-            <h3>Message everyone</h3>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 10v4l4 .8L18 19V5L8 9.2zM8 14.5V19"/></svg>Message everyone</h3>
             <p class="hint" style="margin-top:4px">One message for everyone marked <b>Agreed</b>. People who haven't agreed are left out - only consented contacts are included. Nothing is sent from this panel; it opens WhatsApp or your email app for you to send from your own account.</p>
           </div>
         </div>
@@ -719,7 +720,7 @@
 
       <div class="crm-card">
         <div class="crm-card-head">
-          <div><h3>People</h3><p id="ctCount"></p></div>
+          <div><h3><svg viewBox="0 0 24 24"><path d="M9 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5a6 6 0 0 1 2.5 5.5"/></svg>People</h3><p id="ctCount"></p></div>
           <div class="crm-tools">
             <label class="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="ctSearch" placeholder="Search name, number or email" aria-label="Search contacts"></label>
             <div class="crm-seg" role="radiogroup" id="ctSeg">
@@ -739,6 +740,35 @@
         </div>
         <div class="crm-empty" id="ctEmpty" hidden><b>No contacts yet</b><p>A small “Get event updates” box appears on the website after a visitor has been reading for a little while, and ticket buyers are saved here too.</p></div>
       </div>
+    </section>
+
+    <!-- ===== APP ===== -->
+    <section data-panel="app" class="crm" hidden>
+      <div class="page-head">
+        <h1>App</h1>
+        <p class="muted">Everything that comes from the RNB mobile app — accounts made in the app and orders placed there. Website activity lives under Contacts and Finance.</p>
+      </div>
+
+      <div class="crm-stats">
+        <div class="crm-stat"><span><svg viewBox="0 0 24 24"><path d="M10 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 20a6 6 0 0 1 12 0M18.5 8v6M15.5 11h6"/></svg>App accounts</span><b id="appAccounts">0</b><small>Registered in the app</small></div>
+        <div class="crm-stat"><span><svg viewBox="0 0 24 24"><path d="M6 7h12l.8 13H5.2zM9 7V5.5A3 3 0 0 1 15 5.5V7"/></svg>App orders</span><b id="appOrders">0</b><small>All time</small></div>
+        <div class="crm-stat"><span><svg viewBox="0 0 24 24"><path d="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>App revenue</span><b id="appRevenue">$0</b><small>Paid orders</small></div>
+        <div class="crm-stat"><span><svg viewBox="0 0 24 24"><path d="M20 7L10 17l-5-5"/></svg>Paid app orders</span><b id="appPaid">0</b><small>Confirmed payments</small></div>
+      </div>
+
+      <div class="ct-2col">
+        <div class="card">
+          <div class="card-row"><div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M10 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 20a6 6 0 0 1 12 0M18.5 8v6M15.5 11h6"/></svg>App accounts</h3><p class="hint" style="margin-top:4px">People who registered inside the RNB app.</p></div></div>
+          <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Name</th><th>Phone</th><th>Orders</th><th>Spent</th><th>Joined</th></tr></thead><tbody id="appAccBody"></tbody></table></div>
+          <div class="crm-empty" id="appAccEmpty" hidden><b>No app accounts yet</b><p>Accounts made in the app show up here.</p></div>
+        </div>
+        <div class="card">
+          <div class="card-row"><div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M6 7h12l.8 13H5.2zM9 7V5.5A3 3 0 0 1 15 5.5V7"/></svg>App orders</h3><p class="hint" style="margin-top:4px">Tickets and merch bought through the app.</p></div></div>
+          <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Order</th><th>What</th><th>Total</th><th>Status</th><th>When</th></tr></thead><tbody id="appOrdBody"></tbody></table></div>
+          <div class="crm-empty" id="appOrdEmpty" hidden><b>No app orders yet</b><p>Orders placed in the app show up here.</p></div>
+        </div>
+      </div>
+      <p class="hint" style="margin-top:14px">Tracking started recently — accounts and orders from before then aren't marked as app or web.</p>
     </section>
 
     <!-- ===== FINANCE ===== -->
@@ -843,7 +873,7 @@
       <div class="fin-ops">
         <div class="card" id="finOrdersCard">
           <div class="card-row wrap">
-            <h3>Orders</h3>
+            <h3><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Orders</h3>
             <div class="pill-tabs" role="radiogroup" id="orderSeg">
               <button type="button" role="radio" aria-checked="true" data-val="todo">To send</button>
               <button type="button" role="radio" aria-checked="false" data-val="pending">Waiting for payment</button>
@@ -859,7 +889,7 @@
           </div>
         </div>
         <form class="card" id="payForm">
-          <div class="card-head"><h3>Payments</h3></div>
+          <div class="card-head"><h3><svg viewBox="0 0 24 24"><path d="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>Payments</h3></div>
           <p class="hint" id="payState"></p>
           <label class="check"><input type="checkbox" id="payOpen"> The shop is open</label>
           <p class="shop-label-admin">Online payments with Paynow (EcoCash, InnBucks)</p>
@@ -940,7 +970,15 @@
           <input type="text" id="lgOwner" maxlength="120" placeholder="e.g. Tendai Moyo">
           <label for="lgLink">Link to the document <small>(optional)</small></label>
           <input type="text" inputmode="url" id="lgLink" placeholder="Paste a Google Drive or cloud link">
-          <p class="hint">Paste a link to the file in Google Drive or wherever you keep it. The panel keeps the details and the link, not the file itself.</p>
+          <label>File <small>(optional — or drag it here)</small></label>
+          <div class="ev-photo-drop" id="lgDrop" role="button" tabindex="0" aria-label="Attach the document file">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <b id="lgDropName">Drop the file here, or click to choose</b>
+            <small>PDF, Word, Excel, images or text — up to 15 MB. Stored on your site so the link never dies.</small>
+            <input type="file" id="lgFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.webp" hidden>
+          </div>
+          <input type="hidden" id="lgFileId">
+          <p class="hint">Attach the file itself, or paste a Google Drive / cloud link. One of the two is enough.</p>
           <button class="btn btn-dark btn-block" type="submit" id="lgSubmit">Add document</button>
           <div class="msg" id="lgMsg" hidden></div>
         </form>
@@ -948,7 +986,7 @@
         <div class="card">
           <div class="card-row wrap">
             <div>
-              <h3>Your documents</h3>
+              <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 5h6l2 2.5h8V19H4z"/></svg>Your documents</h3>
               <p class="hint" style="margin-top:4px">Soonest to expire first.</p>
             </div>
           </div>
@@ -1135,7 +1173,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
-<script src="/js/admin.js?v=20261224c"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/js/admin.js?v=20261224d"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
 </body>

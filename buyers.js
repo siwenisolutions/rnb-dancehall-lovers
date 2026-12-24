@@ -167,7 +167,7 @@ module.exports = function buyers(app, d) {
     let buyer;
     try {
       const ins = await pool.query(
-        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at) VALUES ($1, $2, $3, $4, now())
+        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel) VALUES ($1, $2, $3, $4, now(), 'web')
          RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password)]);
       buyer = ins.rows[0];
     } catch (err) {
@@ -344,7 +344,7 @@ module.exports = function buyers(app, d) {
     let buyer;
     try {
       const ins = await pool.query(
-        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at) VALUES ($1, $2, $3, $4, now())
+        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel) VALUES ($1, $2, $3, $4, now(), 'app')
          RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password)]);
       buyer = ins.rows[0];
     } catch (err) {

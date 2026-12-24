@@ -324,9 +324,9 @@ module.exports = function shop(app, admin, d) {
     const ref = `RDL${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const payMethod = reserve ? 'reserve' : cash ? 'cash' : online ? method : 'manual';
     const ins = await pool.query(
-      `INSERT INTO orders (ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING *`,
-      [ref, name, phone, email, city, address, note, JSON.stringify(items), total, payMethod, payPhone, buyer ? buyer.id : null]);
+      `INSERT INTO orders (ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id, channel)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
+      [ref, name, phone, email, city, address, note, JSON.stringify(items), total, payMethod, payPhone, buyer ? buyer.id : null, appBuyer ? 'app' : 'web']);
     // A logged-in buyer's account keeps the latest delivery details, so the
     // next order (any device) is already filled in.
     if (buyer) {

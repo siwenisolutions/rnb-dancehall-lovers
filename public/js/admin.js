@@ -299,7 +299,7 @@
 
   // ---------- tabs ----------
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', events: 'Events, tickets & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
+  var PAGE_TITLES = { overview: 'Overview', events: 'Events, tickets & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', app: 'App', account: 'Account' };
 
   // Events & merch share one section: two sub-tabs, each lazy-loaded. The
   // tickets and codes blocks live at the bottom of the Events tab.
@@ -329,6 +329,7 @@
     if (name === 'finance') { loadFinance(); loadShop(); }
     if (name === 'contacts') loadContacts();
     if (name === 'legal') loadLegal();
+    if (name === 'app') loadApp();
     if (name === 'account') loadAccount();
     $$('[data-tab]').forEach(function (t) { t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false'); });
     $$('[data-panel]').forEach(function (p) { p.hidden = p.dataset.panel !== name; });
@@ -511,14 +512,19 @@
   }
 
   // ---------- shared event actions ----------
-  function eventMenu(ev) {
+  function eventMenu(ev, inline) {
     var trigger = el('button', { class: 'dots', type: 'button', 'aria-label': 'More options for ' + ev.title, 'aria-haspopup': 'true', 'aria-expanded': 'false', text: '•••' });
-    var menu = el('div', { class: 'menu', hidden: true }, [
+    var items = [
       el('button', { type: 'button', text: 'Edit event', onclick: function () { closeMenu(); openEventForm(ev); } }),
       el('button', { type: 'button', text: 'Add or manage photos', onclick: function () { closeMenu(); openEventPhotos(ev); } }),
       el('a', { href: '/events/' + ev.id, target: '_blank', rel: 'noopener', text: 'See it on the website' }),
       el('button', { type: 'button', text: 'Delete event', style: 'color:var(--red)', onclick: function () { closeMenu(); deleteEvent(ev); } })
-    ]);
+    ];
+    // On cards the floating menu gets clipped by the card edge, so it opens as
+    // an inline strip that drops down inside the card instead (like tickets).
+    var menu = inline
+      ? el('div', { class: 'menu menu-inline', hidden: true }, items)
+      : el('div', { class: 'menu', hidden: true }, items);
     trigger.addEventListener('click', function () { toggleMenu(trigger, menu); });
     return el('div', { class: 'row-menu' }, [trigger, menu]);
   }
@@ -677,7 +683,7 @@
         primary: el('button', { class: 'mcard-btn', type: 'button', text: 'Edit', onclick: function () { openEventForm(ev); } }),
         chips: [
           el('button', { class: 'mcard-chip', type: 'button', text: 'Photos (' + ev.photo_count + ')', onclick: function () { openEventPhotos(ev); } }),
-          eventMenu(ev)
+          eventMenu(ev, true)
         ]
       });
       card.classList.add('ev-admin-card');
@@ -2803,6 +2809,8 @@
     $('lgSubmit').textContent = 'Add document';
     $('lgCancel').hidden = true;
     $('lgMsg').hidden = true;
+    $('lgFileId').value = '';
+    $('lgDropName').textContent = 'Drop the file here, or click to choose';
   }
   function editLegal(d) {
     resetLegalForm();
@@ -2815,6 +2823,8 @@
     $('lgExpiry').value = d.expiry_date || '';
     $('lgOwner').value = d.owner || '';
     $('lgLink').value = d.link || '';
+    $('lgFileId').value = d.file_id || '';
+    $('lgDropName').textContent = d.file_id ? 'File attached — drop another to replace' : 'Drop the file here, or click to choose';
     $('legalFormTitle').textContent = 'Edit document';
     $('lgSubmit').textContent = 'Save changes';
     $('lgCancel').hidden = false;
@@ -2842,7 +2852,7 @@
     var tbody = el('tbody');
     docs.forEach(function (d) {
       tbody.appendChild(el('tr', null, [
-        el('td', null, [el('b', { text: d.name }), d.link ? el('a', { href: d.link, target: '_blank', rel: 'noopener', text: 'Open document', style: 'display:block;font-size:12px;text-decoration:underline' }) : null]),
+        el('td', null, [el('b', { text: d.name }), d.file_id ? el('a', { href: '/media/' + d.file_id, target: '_blank', rel: 'noopener', text: 'Open file', style: 'display:block;font-size:12px;text-decoration:underline' }) : null, d.link && !d.file_id ? el('a', { href: d.link, target: '_blank', rel: 'noopener', text: 'Open link', style: 'display:block;font-size:12px;text-decoration:underline' }) : (d.link ? el('a', { href: d.link, target: '_blank', rel: 'noopener', text: 'Cloud link', style: 'display:block;font-size:12px;text-decoration:underline' }) : null)]),
         el('td', null, [el('span', { class: 'crm-badge', text: d.category || 'Other' })]),
         el('td', { text: d.reference || '-' }),
         el('td', { text: d.authority || '-' }),
@@ -2861,6 +2871,28 @@
     });
     table.appendChild(tbody);
   }
+  // Legal document file: drop or pick a file, it uploads straight away and the
+  // doc keeps the file id (served from /media/<id>) instead of a cloud link.
+  var lgDrop = $('lgDrop'), lgFile = $('lgFile');
+  function lgPickFile(file) {
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) { say($('lgMsg'), 'That file is over 15 MB. Pick a smaller one.', false); return; }
+    $('lgDropName').textContent = 'Uploading ' + file.name + '…';
+    var fd = new FormData();
+    fd.append('file', file);
+    call('POST', '/api/admin/legal/upload', fd).then(function (r) {
+      $('lgFileId').value = r.id;
+      $('lgDropName').textContent = file.name + ' — attached';
+      say($('lgMsg'), 'File uploaded.', true);
+    }).catch(function (err) { $('lgDropName').textContent = 'Drop the file here, or click to choose'; say($('lgMsg'), err.message, false); });
+  }
+  if (lgDrop && lgFile) {
+    lgDrop.addEventListener('click', function () { lgFile.click(); });
+    lgFile.addEventListener('change', function () { lgPickFile(this.files[0]); this.value = ''; });
+    ['dragover', 'dragenter'].forEach(function (t) { lgDrop.addEventListener(t, function (e) { e.preventDefault(); lgDrop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (t) { lgDrop.addEventListener(t, function (e) { e.preventDefault(); lgDrop.classList.remove('over'); }); });
+    lgDrop.addEventListener('drop', function (e) { lgPickFile(e.dataTransfer.files[0]); });
+  }
   $('lgCancel').addEventListener('click', resetLegalForm);
   $('legalForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -2874,7 +2906,8 @@
       issue_date: $('lgIssue').value,
       expiry_date: $('lgExpiry').value,
       owner: $('lgOwner').value,
-      link: $('lgLink').value
+      link: $('lgLink').value,
+      file_id: $('lgFileId').value || null
     };
     busy(btn, true);
     var added = !id;
@@ -2886,6 +2919,39 @@
     }).catch(function (err) { say($('lgMsg'), err.message, false); })
       .then(function () { busy(btn, false); });
   });
+
+  // ---------- App (mobile app accounts and orders) ----------
+  function loadApp() {
+    get('/api/admin/app').then(function (d) {
+      $('appAccounts').textContent = String(d.stats.accounts);
+      $('appOrders').textContent = String(d.stats.orders);
+      $('appRevenue').textContent = dollars(d.stats.revenue_cents);
+      $('appPaid').textContent = String(d.stats.paid_orders);
+      var acc = $('appAccBody'); acc.textContent = '';
+      $('appAccEmpty').hidden = d.accounts.length > 0;
+      d.accounts.forEach(function (a) {
+        acc.appendChild(el('tr', null, [
+          el('td', null, [el('b', { text: a.name || '—' }), a.email ? el('span', { class: 'muted', text: ' ' + a.email, style: 'font-size:12px' }) : null]),
+          el('td', { text: a.phone || '—' }),
+          el('td', { text: String(a.orders) }),
+          el('td', { text: dollars(a.spent_cents) }),
+          el('td', { class: 'crm-date', text: fmtDate(a.created_at) })
+        ]));
+      });
+      var ord = $('appOrdBody'); ord.textContent = '';
+      $('appOrdEmpty').hidden = d.orders.length > 0;
+      var WORDS = { pending: 'Waiting', paid: 'Paid', sent: 'On the way', delivered: 'Delivered', failed: 'Failed', cancelled: 'Cancelled' };
+      d.orders.forEach(function (o) {
+        ord.appendChild(el('tr', null, [
+          el('td', null, [el('code', { class: 'tk-code-text', text: o.ref }), o.event_title ? el('span', { class: 'muted', text: ' ' + o.event_title, style: 'font-size:12px' }) : null]),
+          el('td', { text: o.kind === 'ticket' ? 'Tickets' : 'Merch' }),
+          el('td', { text: dollars(o.total_cents) }),
+          el('td', null, [el('span', { class: 'crm-badge ' + (o.status === 'paid' || o.status === 'sent' || o.status === 'delivered' ? 'ok' : ''), text: WORDS[o.status] || o.status })]),
+          el('td', { class: 'crm-date', text: fmtDate(o.created_at) })
+        ]));
+      });
+    }).catch(function (err) { toast(err.message); });
+  }
 
   // ---------- Megaticket ----------
   function mtWhen(d) {

@@ -322,6 +322,10 @@ CREATE TABLE IF NOT EXISTS buyers (
 );
 -- An order can belong to a buyer account, so the account page can list them.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_id integer REFERENCES buyers(id) ON DELETE SET NULL;
+-- Where the account/order came from: 'app' (RNB app) or 'web' (website).
+-- NULL on rows older than the tracking.
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS channel text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel text;
 CREATE INDEX IF NOT EXISTS orders_buyer_idx ON orders (buyer_id, created_at DESC) WHERE buyer_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS megaticket_seen (
   slug       text PRIMARY KEY,
