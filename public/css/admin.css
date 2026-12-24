@@ -1078,9 +1078,9 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .fd-bank-row small{font-size:11px; color:rgba(255,255,255,.6); text-transform:uppercase; letter-spacing:.06em; line-height:1.5;}
 .fd-bank-row b{font-size:16px;}
 .fd-qk{display:grid; grid-template-columns:repeat(4,1fr); gap:10px;}
-.fd-qk button{border:1px solid var(--line); background:#fff; border-radius:14px; padding:12px 6px; font:inherit; font-size:12px; font-weight:700; color:var(--text); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px;}
-.fd-qk button b{font-size:18px; font-weight:800;}
-.fd-qk button:hover{border-color:var(--purple); color:var(--purple);}
+.fd-qk button,.fd-qk a{border:1px solid var(--line); background:#fff; border-radius:14px; padding:12px 6px; font:inherit; font-size:12px; font-weight:700; color:var(--text); cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:6px; text-decoration:none;}
+.fd-qk button b,.fd-qk a b{font-size:18px; font-weight:800;}
+.fd-qk button:hover,.fd-qk a:hover{border-color:var(--purple); color:var(--purple);}
 .fd-pb{height:8px; border-radius:99px; background:var(--soft); overflow:hidden;}
 .fd-pb i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#ff5c7e,#c11fd6); transition:width .4s;}
 .fd-plans{display:flex; flex-direction:column; gap:10px;}
@@ -1123,32 +1123,35 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .pf-add:hover{border-color:var(--purple); color:var(--purple);}
 .pitem-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px;}
 .pitem{border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; display:flex; flex-direction:column;}
-.pitem-img{aspect-ratio:1; background:#f0eee9 center/cover; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12px; position:relative;}
+.pitem-img{aspect-ratio:2; background:#f0eee9 center/cover; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12px; position:relative;}
 .pitem-body{padding:12px 14px; display:flex; flex-direction:column; gap:6px; flex:1;}
 .pitem-body h4{margin:0; font-size:14.5px; line-height:1.25;}
 .pitem-meta{font-size:12px; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap;}
-.pitem-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:auto;}
-.pitem-price{font-weight:800; font-size:14px;}
-.pitem-stock{font-size:11.5px; font-weight:700; padding:4px 9px; border-radius:999px; background:#e8f7ef; color:#178a56;}
-.pitem-stock.out{background:#fdeeec; color:#c0392b;}
+.pitem-stockline{margin:2px 0 0; font-size:12.5px; color:var(--muted);}
 .pitem.off{opacity:.55;}
-.pitem .row-menu{margin-left:auto;}
 
-/* ---------- Photo library: album rows + mass grid ---------- */
-.alb-list{display:flex; flex-direction:column; gap:14px;}
+/* ---------- Photo library: v4 album sections + mass grid ---------- */
+.alb-list{display:flex; flex-direction:column; gap:22px;}
 .alb-head{display:flex; align-items:baseline; gap:10px;}
 .alb-head h3{margin:0; font-size:15px;}
-.alb-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px;}
-.alb-item{border:1px solid var(--line); border-radius:14px; overflow:hidden; background:#fff; cursor:pointer;}
-.alb-cover{aspect-ratio:1; background:#f0eee9 center/cover; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:12px;}
-.alb-body{padding:10px 12px; display:flex; flex-direction:column; gap:2px;}
-.alb-body b{font-size:13px;}
-.alb-body small{color:var(--muted); font-size:11.5px;}
-.alb-item:hover{border-color:var(--purple);}
-#massGrid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr));}
-#massGrid .alb-item .alb-cover{aspect-ratio:1;}
-.mass-cell{position:relative;}
-.mass-check{position:absolute; top:6px; left:6px; width:20px; height:20px; border-radius:6px; border:1.5px solid rgba(255,255,255,.9); background:rgba(20,18,16,.45); display:flex; align-items:center; justify-content:center; color:#fff; font-size:12px; z-index:2;}
-.mass-cell.picked .alb-cover{outline:3px solid var(--purple); outline-offset:-3px;}
+.alb-sec-head{display:flex; align-items:baseline; gap:12px; margin-bottom:10px; flex-wrap:wrap;}
+.alb-sec-head h3{margin:0; font-size:16px; font-weight:600;}
+.alb-sec-head .muted{font-size:12.5px;}
+.alb-sec-head .fd-link{margin-left:auto;}
+.alb-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px;}
+.alb-tile{display:block; aspect-ratio:1; border-radius:12px; background:#e7e5e0 center/cover; cursor:pointer;}
+.alb-tile:hover{outline:2px solid var(--purple); outline-offset:-2px;}
+.alb-more{display:flex; align-items:center; justify-content:center; background:var(--soft); color:var(--muted); font-weight:700; font-size:14px;}
+#massGrid{display:grid; grid-template-columns:repeat(auto-fill,minmax(110px,1fr)); gap:10px;}
 .alb-tools{display:flex; align-items:center; gap:10px; margin-bottom:12px; flex-wrap:wrap;}
 .alb-tools .alb-sel{font-size:12.5px; color:var(--muted); font-weight:600;}
+
+/* ---------- Events extras (tickets + codes moved out of Sales) ---------- */
+.evm-extra{margin-top:26px; padding-top:22px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:14px;}
+.evm-extra .page-head h2{margin:0 0 4px; font-size:20px;}
+.evm-extra .page-head .muted{margin:0;}
+
+/* ---------- Finance ops row (orders + payments under the dashboard) ---------- */
+.fin-ops{display:grid; grid-template-columns:1.5fr 1fr; gap:16px; margin-top:16px; align-items:start;}
+.fin-ops .card{margin:0;}
+@media(max-width:960px){.fin-ops{grid-template-columns:1fr;}}

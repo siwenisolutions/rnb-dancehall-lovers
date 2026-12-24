@@ -304,47 +304,32 @@
 
   // ---------- tabs ----------
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', events: 'Events & merch', photos: 'Photos', details: 'Website details', shop: 'Sales', tickets: 'Sales', database: 'Sales', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
-  function setSalesTab(v) {
-    document.body.dataset.sales = v;
-    $$('#salesTabs [data-sales-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.salesTab === v ? 'true' : 'false'); });
-  }
-  $$('[data-sales-tab]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var v = b.dataset.salesTab;
-      setSalesTab(v);
-      if (v === 'tickets') loadTickets(); else if (v === 'codes') loadDatabase(); else loadShop();
-      history.replaceState(null, '', '#shop');
-    });
-  });
-  // Sales is one section now: merch orders/items/payments, tickets and printable codes.
-  $$('[data-panel="shop"]:not(.sales-sub) > *').forEach(function (elx) {
-    if (!elx.classList.contains('page-head') && !elx.classList.contains('sales-tabs') && !elx.classList.contains('msg')) elx.classList.add('sales-merch');
-  });
+  var PAGE_TITLES = { overview: 'Overview', events: 'Events & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
 
-  // Events & merch share one section, like Sales: two sub-tabs, each lazy-loaded.
-  var evmLoaded = { merch: false };
+  // Events & merch share one section: two sub-tabs, each lazy-loaded. The
+  // tickets and codes blocks live at the bottom of the Events tab.
+  var evmLoaded = { merch: false, extra: false };
   function setEvmTab(v) {
     $$('[data-evm-tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.evmTab === v ? 'true' : 'false'); });
     $$('[data-evm-panel]').forEach(function (p) { p.hidden = p.dataset.evmPanel !== v; });
     if (v === 'merch' && !evmLoaded.merch) { evmLoaded.merch = true; loadShop(); }
   }
   $$('[data-evm-tab]').forEach(function (b) { b.addEventListener('click', function () { setEvmTab(b.dataset.evmTab); }); });
+  function loadEventExtras() {
+    if (evmLoaded.extra) return;
+    evmLoaded.extra = true;
+    loadTickets(); loadDatabase();
+  }
   function goTo(name) {
     closeMenu();
-    if (name === 'tickets') { setSalesTab('tickets'); name = 'shop'; }
-    if (name === 'database') { setSalesTab('codes'); name = 'shop'; }
+    if (name === 'tickets' || name === 'database' || name === 'shop') name = name === 'shop' ? 'finance' : 'events';
     var title = PAGE_TITLES[name] || name;
     var pt = $('pageTitle'), pc = $('pageCrumb');
     if (pt) pt.textContent = title;
     if (pc) pc.textContent = title;
     if (name === 'details' && !loadedText) { loadedText = true; loadText(); }
-    if (name === 'events') loadMegaticket();
-    if (name === 'shop') {
-      var sales = document.body.dataset.sales || 'merch';
-      if (sales === 'tickets') loadTickets(); else if (sales === 'codes') loadDatabase(); else loadShop();
-    }
-    if (name === 'finance') loadFinance();
+    if (name === 'events') { loadMegaticket(); loadEventExtras(); }
+    if (name === 'finance') { loadFinance(); loadShop(); }
     if (name === 'contacts') loadContacts();
     if (name === 'legal') loadLegal();
     if (name === 'account') loadAccount();
@@ -1381,8 +1366,28 @@
         grid.appendChild(el('p', { class: 'empty', text: 'No event photos yet. Upload photos to an event and its album appears here.' }));
         return;
       }
-      d.albums.forEach(function (a) { grid.appendChild(albumCard(a)); });
+      d.albums.forEach(function (a) { grid.appendChild(albumSection(a)); });
     }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
+  }
+
+  // v4 layout: each album is a titled section with a grid of photo tiles.
+  function albumSection(a) {
+    var ids = (a.thumb_ids && a.thumb_ids.length ? a.thumb_ids : (a.cover_media_id ? [a.cover_media_id] : [])).slice(0, 8);
+    var tiles = el('div', { class: 'alb-grid' });
+    ids.forEach(function (id) {
+      tiles.appendChild(el('span', { class: 'alb-tile', style: "background-image:url('" + media(id, true) + "')" }));
+    });
+    var extra = (a.photo_count || 0) - ids.length;
+    if (extra > 0) tiles.appendChild(el('span', { class: 'alb-tile alb-more', text: '+' + extra }));
+    tiles.addEventListener('click', function () { openEventPhotos(a); });
+    return el('div', { class: 'alb-sec' }, [
+      el('div', { class: 'alb-sec-head' }, [
+        el('h3', { text: a.title }),
+        el('span', { class: 'muted', text: plural(a.photo_count, 'photo') + (a.starts_at ? ' · ' + fmtDate(a.starts_at) : '') }),
+        el('button', { class: 'fd-link', type: 'button', text: 'Open album →', onclick: function (e) { e.stopPropagation(); openEventPhotos(a); } })
+      ]),
+      tiles
+    ]);
   }
 
   // Event albums / Mass photos tabs in the photo library. Mass photos are
@@ -1397,6 +1402,7 @@
     $$('[data-photolib-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-photolib-panel') !== tab; });
     if (tab === 'mass' && !massLoaded) loadMassPhotos();
   }
+  var massPhotos = [];
   function loadMassPhotos() {
     var grid = $('massGrid');
     if (!grid) return;
@@ -1405,39 +1411,26 @@
     grid.appendChild(el('p', { class: 'empty', text: 'Loading photos…' }));
     get('/api/admin/photos/mass').then(function (d) {
       grid.textContent = '';
+      massPhotos = d.photos || [];
       var count = $('massCount');
-      if (count) count.textContent = plural((d.photos || []).length, 'photo');
-      if (!d.photos || !d.photos.length) {
+      if (count) count.textContent = plural(massPhotos.length, 'photo');
+      if (!massPhotos.length) {
         grid.appendChild(el('p', { class: 'empty', text: 'No mass photos yet. Photos uploaded without an event or product show here.' }));
         return;
       }
-      d.photos.forEach(function (p) {
-        grid.appendChild(el('div', { class: 'alb-item mass-cell', title: p.caption || 'Photo' }, [
-          el('span', { class: 'alb-cover', style: "background-image:url('" + media(p.id, true) + "')" }),
-          el('span', { class: 'alb-body' }, [
-            el('b', { text: p.caption || 'Photo' }),
-            el('small', { text: fmtDate(p.created_at) })
-          ])
-        ]));
+      massPhotos.slice(0, 60).forEach(function (p, i) {
+        grid.appendChild(el('span', {
+          class: 'alb-tile', title: p.caption || 'Photo',
+          style: "background-image:url('" + media(p.id, true) + "')",
+          onclick: function () { openPhotoViewer(massPhotos, i); }
+        }));
       });
+      if (massPhotos.length > 60) grid.appendChild(el('span', { class: 'alb-tile alb-more', text: '+' + (massPhotos.length - 60) }));
     }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
   }
   $$('#photoLibTabs [data-photolib]').forEach(function (b) {
     b.addEventListener('click', function () { setPhotoLib(b.getAttribute('data-photolib')); });
   });
-
-  function albumCard(a) {
-    var cover = a.cover_media_id || (a.thumb_ids && a.thumb_ids[0]);
-    var card = el('button', { class: 'alb-item', type: 'button', 'aria-label': 'Open the album ' + a.title }, [
-      el('span', { class: 'alb-cover' + (cover ? '' : ' empty'), style: cover ? "background-image:url('" + media(cover, true) + "')" : '' }),
-      el('span', { class: 'alb-body' }, [
-        el('b', { text: a.title }),
-        el('small', { text: (a.starts_at ? fmtDate(a.starts_at) + ' · ' : '') + plural(a.photo_count, 'photo') })
-      ])
-    ]);
-    card.addEventListener('click', function () { openEventPhotos(a); });
-    return card;
-  }
 
   // Starts a ZIP download without leaving the page: a hidden frame takes the
   // file, and a failed export (JSON) stays out of sight instead of replacing
@@ -2866,19 +2859,15 @@
     box('shopItemsNote', products.length ? products.length + ' item' + (products.length === 1 ? '' : 's') + ' total' : 'None yet');
     box('itemsCount', String(products.length));
   }
-  $$('#shopTabs [data-shop]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      $$('#shopTabs [data-shop]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
-      $$('[data-shop-panel]').forEach(function (p) { p.hidden = p.dataset.shopPanel !== b.dataset.shop; });
-    });
-  });
   function shopBadge() {
     var n = shopState.orders.filter(function (o) { return o.status === 'paid'; }).length;
-    $('shopBadge').hidden = !n;
-    $('shopBadge').textContent = String(n);
+    var badge = $('shopBadge') || $('financeBadge');
+    if (!badge) return;
+    badge.hidden = !n;
+    badge.textContent = String(n);
   }
   // The badge on the tab: paid orders waiting to be sent.
-  function checkOrders() { get('/api/admin/shop/orders').then(function (r) { shopState.orders = r.orders; shopBadge(); updateOverviewTiles(); if (!document.querySelector('[data-panel="shop"]').hidden) renderOrders(); }).catch(function () {}); }
+  function checkOrders() { get('/api/admin/shop/orders').then(function (r) { shopState.orders = r.orders; shopBadge(); updateOverviewTiles(); var fp = document.querySelector('[data-panel="finance"]'); if (fp && !fp.hidden) renderOrders(); }).catch(function () {}); }
   setInterval(function () { if (!$('appView').hidden) checkOrders(); }, 60000);
 
   segment('orderSeg', function (v) { shopState.filter = v; renderOrders(); });
@@ -3000,30 +2989,37 @@
       .then(function () { busy(btn, false); toast(id ? 'Item saved' : 'Item added to the shop'); resetProductForm(); loadShop(); })
       .catch(function (err) { busy(btn, false); say($('pfMsg'), err.message, false); loadShop(); });
   });
+  var itemQuery = '';
   function renderProducts() {
     var box = $('productList');
     box.textContent = '';
     var count = $('itemsCount');
-    if (count) count.textContent = String(shopState.products.length);
-    if (!shopState.products.length) {
-      box.appendChild(el('p', { class: 'empty', text: 'No items yet. Add your caps, tees and cups on the left.' }));
+    var q = itemQuery.trim().toLowerCase();
+    var list = shopState.products.filter(function (p) {
+      if (!q) return true;
+      return (p.name + ' ' + (p.category || '') + ' ' + (p.description || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    if (count) count.textContent = String(shopState.products.length) + (q ? ' · ' + list.length + ' shown' : '');
+    if (!list.length) {
+      box.appendChild(el('p', { class: 'empty', text: shopState.products.length ? 'No items match that search.' : 'No items yet. Add your caps, tees and cups on the left.' }));
       return;
     }
-    shopState.products.forEach(function (p) {
+    list.forEach(function (p) {
       var soldOut = p.in_stock === false, hidden = !p.active;
-      var meta = [MC_CATS[p.category] || 'No category', p.sizes.length ? p.sizes.join(', ') : 'One size'];
-      if (p.sold_qty) meta.push(plural(p.sold_qty, 'sold'));
+      var stockLine = (soldOut ? 'Sold out' : (hidden ? 'Hidden' : 'In stock')) +
+        (p.sold_qty ? ' · ' + plural(p.sold_qty, 'sold') : '') +
+        (p.sold_cents ? ' · ' + dollars(Number(p.sold_cents)) : '');
       var card = el('div', { class: 'pitem' + (hidden ? ' off' : '') }, [
         el('div', { class: 'pitem-img', style: p.photo_ids.length ? "background-image:url('" + media(p.photo_ids[0], true) + "')" : '' }, [
-          p.photo_ids.length ? null : el('span', { text: 'No photo yet' })
+          p.photo_ids.length ? null : el('span', { text: 'Photo' })
         ].filter(Boolean)),
         el('div', { class: 'pitem-body' }, [
           el('h4', { text: p.name }),
-          el('div', { class: 'pitem-meta' }, meta.map(function (m) { return el('span', { text: m }); })),
-          el('div', { class: 'pitem-foot' }, [
-            el('span', { class: 'pitem-price', text: p.price_cents > 0 ? dollars(p.price_cents) : 'Coming soon' }),
-            el('span', { class: 'pitem-stock' + (soldOut ? ' out' : ''), text: soldOut ? 'Sold out' : (hidden ? 'Hidden' : 'In stock') })
+          el('div', { class: 'pitem-meta' }, [
+            el('span', { text: MC_CATS[p.category] || 'No category' }),
+            el('span', { text: p.sizes.length ? p.sizes.join(', ') : 'One size' })
           ]),
+          el('p', { class: 'pitem-stockline', text: p.price_cents > 0 ? dollars(p.price_cents) + ' — ' + stockLine : 'Price coming soon — ' + stockLine }),
           el('div', { class: 'btn-row', style: 'margin-top:8px;flex-wrap:wrap' }, [
             el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Edit', onclick: function () { editProduct(p); } }),
             el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Delete', onclick: function () {
@@ -3036,6 +3032,8 @@
       box.appendChild(card);
     });
   }
+  var itemSearch = $('itemSearch');
+  if (itemSearch) itemSearch.addEventListener('input', function () { itemQuery = this.value; renderProducts(); });
 
   // payments
   function renderPaySettings() {
@@ -3117,6 +3115,48 @@
     return s + '</svg>';
   }
 
+  // Revenue line graph: one line per kind across the months. Same rows shape
+  // as finCashflowSvg ({month, kind, cents, orders}).
+  function finLineSvg(rows) {
+    var by = {};
+    (rows || []).forEach(function (m) {
+      var k = (by[m.month] = by[m.month] || { ticket: 0, merch: 0, other: 0 });
+      var kind = m.kind === 'ticket' ? 'ticket' : (m.kind === 'merch' ? 'merch' : 'other');
+      k[kind] += Number(m.cents) || 0;
+    });
+    var months = Object.keys(by).sort();
+    if (months.length < 2) return '<p class="empty" style="padding:20px 0">Not enough months yet — the line draws itself as sales come in.</p>';
+    var kinds = [['ticket', '#c11fd6'], ['merch', '#0e9f6e'], ['other', '#9a8f80']].filter(function (p) {
+      return months.some(function (m) { return by[m][p[0]] > 0; });
+    });
+    var W = 460, H = 180, base = 150, top = 14, x0 = 8, plotW = W - x0 * 2;
+    var max = months.reduce(function (n, m) {
+      return Math.max(n, kinds.reduce(function (s, p) { return s + by[m][p[0]]; }, 0));
+    }, 0) || 1;
+    function px(i) { return x0 + (months.length === 1 ? plotW / 2 : plotW * i / (months.length - 1)); }
+    function py(v) { return base - (v / max) * (base - top); }
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img">';
+    [0, 0.5, 1].forEach(function (f) {
+      var y = base - f * (base - top);
+      s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + (W - x0) + '" y2="' + y + '" stroke="#eceae6"/>';
+      if (f) s += '<text x="' + (x0 - 2) + '" y="' + (y + 3) + '" font-size="9" fill="#a09c94">' + finMoneyShort(max * f) + '</text>';
+    });
+    kinds.forEach(function (p) {
+      var pts = months.map(function (m, i) { return px(i).toFixed(1) + ',' + py(by[m][p[0]]).toFixed(1); });
+      s += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + p[1] + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      months.forEach(function (m, i) {
+        if (!by[m][p[0]]) return;
+        s += '<circle cx="' + px(i).toFixed(1) + '" cy="' + py(by[m][p[0]]).toFixed(1) + '" r="3" fill="' + p[1] + '"><title>' + finMonthLabel(m) + ' · ' + finKindName(p[0]) + ' · ' + dollars(by[m][p[0]]) + '</title></circle>';
+      });
+    });
+    var step = Math.ceil(months.length / 6);
+    months.forEach(function (m, i) {
+      if (i % step && i !== months.length - 1) return;
+      s += '<text x="' + px(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="9.5" fill="#8a857c">' + finMonthLabel(m) + '</text>';
+    });
+    return s + '</svg>';
+  }
+
   function renderFinance(d) {
     var t = d.totals || {};
     finBox('finBankBal', dollars(Number(t.paid_cents) || 0));
@@ -3179,23 +3219,11 @@
       ]));
     });
 
-    // Revenue split: donut + legend rows.
+    // Revenue: line graph per month (tickets vs merch) + share legend.
+    $('finRevChart').innerHTML = finLineSvg(d.months || []);
     var split = (d.by_kind || []).filter(function (r) { return Number(r.cents) > 0; });
     var sumC = split.reduce(function (n, r) { return n + (Number(r.cents) || 0); }, 0);
-    var pie = $('finPie');
-    if (pie) {
-      if (!sumC) { pie.style.background = '#eceae6'; }
-      else {
-        var acc = 0, stops = [];
-        split.forEach(function (r) {
-          var a0 = acc / sumC * 360; acc += Number(r.cents) || 0;
-          stops.push(finKindColor(r.kind) + ' ' + a0.toFixed(1) + 'deg ' + (acc / sumC * 360).toFixed(1) + 'deg');
-        });
-        pie.style.background = 'conic-gradient(' + stops.join(',') + ')';
-      }
-    }
-    finBox('finPieTotal', dollars(sumC));
-    finBox('finShareNote', 'All time');
+    finBox('finShareNote', 'Share of paid sales');
     var sl = $('finShareList');
     sl.textContent = '';
     if (d.tickets) sl.appendChild(el('p', { class: 'hint', text: 'Tickets: ' + d.tickets.sold + ' sold of ' + d.tickets.issued + ' printed, ' + d.tickets.used + ' checked in.' }));

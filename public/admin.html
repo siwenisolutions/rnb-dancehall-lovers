@@ -97,12 +97,11 @@
         <button role="tab" data-tab="photos" aria-selected="false">Photos</button>
         <button role="tab" data-tab="details" aria-selected="false" title="Website details: words, pictures, contact, tickets">Details</button>
 
-        <div class="nav-group">Sales</div>
-        <button role="tab" data-tab="shop" aria-selected="false" title="Sales: merch orders, tickets and printable codes">Sales <span class="tab-n" id="shopBadge" hidden></span></button>
+        <div class="nav-group">Customers</div>
         <button role="tab" data-tab="contacts" aria-selected="false" title="People who asked for event updates, bought tickets or ordered merch">Contacts <span class="tab-n" id="contactsBadge" hidden></span></button>
 
         <div class="nav-group">Business</div>
-        <button role="tab" data-tab="finance" aria-selected="false" title="Finance: sales, inventory and payments">Finance</button>
+        <button role="tab" data-tab="finance" aria-selected="false" title="Finance: sales, orders, payments and stock">Finance <span class="tab-n" id="financeBadge" hidden></span></button>
 
         <div class="nav-group">Governance</div>
         <button role="tab" data-tab="legal" aria-selected="false" title="Legal &amp; compliance: keep your documents and permits in one place">Legal &amp; Compliance</button>
@@ -385,6 +384,91 @@
           </div>
           <div class="event-grid" id="eventGrid"></div>
         </div>
+
+      <!-- Tickets moved here from the old Sales section -->
+      <div class="evm-extra" id="evTickets">
+        <div class="page-head">
+          <h2>Tickets</h2>
+          <p class="muted">Tickets you sell on this website. Each one is a code with a QR code — print them, sell them at the door or online, and scan a code here to check it.</p>
+        </div>
+
+        <div class="shop-stats">
+          <div class="shop-stat"><small>Codes printed</small><b id="tkIssued">0</b><span id="tkIssuedNote"></span></div>
+          <div class="shop-stat"><small>Sold / held</small><b id="tkSold">0</b><span id="tkSoldNote"></span></div>
+          <div class="shop-stat"><small>Checked in</small><b id="tkUsed">0</b><span id="tkUsedNote"></span></div>
+          <div class="shop-stat"><small>Ticket sales</small><b id="tkRevenue">$0</b><span>Paid ticket orders</span></div>
+        </div>
+
+        <div class="tk-2col">
+        <div class="card">
+          <div class="card-row wrap">
+            <div><h3>Sell tickets for an event</h3><p class="hint" style="margin-top:4px">Set a price and print codes. Buyers pay on the site (EcoCash, InnBucks or cash) and get their QR code straight away. Leave the price empty to stop selling tickets here.</p></div>
+            <button class="btn btn-light btn-sm" type="button" id="tkHousekeep" title="Move unsold codes from events that already ended to the next upcoming event">Move unsold codes to next event</button>
+          </div>
+          <div id="tkEvents" class="tk-events"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-row wrap">
+            <div><h3>Check a code at the door</h3><p class="hint" style="margin-top:4px">Type or scan the code on the buyer's phone. Green means let them in; anything else means don't.</p></div>
+          </div>
+          <form class="tk-check" id="tkCheckForm">
+            <input type="text" id="tkCheckInput" placeholder="e.g. RNB-1A2B-3C4D" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <button class="btn btn-dark" type="submit">Check</button>
+          </form>
+          <div id="tkCheckResult"></div>
+        </div>
+        </div>
+
+        <div class="card">
+          <div class="card-row wrap">
+            <div><h3>All ticket codes</h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code, or change its status.</p></div>
+            <div class="pill-tabs" role="radiogroup" id="tkSeg" aria-label="Filter ticket codes">
+              <button type="button" role="radio" aria-checked="true" data-val="">All</button>
+              <button type="button" role="radio" aria-checked="false" data-val="available">Available</button>
+              <button type="button" role="radio" aria-checked="false" data-val="reserved">Held</button>
+              <button type="button" role="radio" aria-checked="false" data-val="sold">Sold</button>
+              <button type="button" role="radio" aria-checked="false" data-val="used">Checked in</button>
+              <button type="button" role="radio" aria-checked="false" data-val="void">Void</button>
+            </div>
+          </div>
+          <div id="tkList" class="tk-list"></div>
+        </div>
+      </div>
+
+      <!-- Codes & links moved here from the old Sales section -->
+      <div class="evm-extra" id="evCodes">
+        <div class="page-head row">
+          <div>
+            <h2>Codes &amp; links</h2>
+            <p class="muted">Real QR codes made from your merch orders and event ticket links. Point any phone camera at a QR code to open it, or download it for printing.</p>
+          </div>
+          <button class="btn btn-light" type="button" id="dbRefresh">Refresh</button>
+        </div>
+
+        <div class="db-seg seg" role="radiogroup" id="dbSeg" aria-label="What to make codes for">
+          <button type="button" role="radio" aria-checked="true" data-val="codes">Ticket codes</button>
+          <button type="button" role="radio" aria-checked="false" data-val="orders">Merch orders</button>
+          <button type="button" role="radio" aria-checked="false" data-val="events">Ticket links</button>
+        </div>
+
+        <div class="card" id="dbGenCard" style="margin-top:14px">
+          <div class="card-row wrap">
+            <div><h3>Print more ticket codes</h3><p class="hint" style="margin-top:4px">Adds new codes for the chosen event (max 100 per print). Set the ticket price above so buyers can pay for them.</p></div>
+          </div>
+          <div class="btn-row" style="margin-top:10px">
+            <select id="dbEventSel" class="db-event-sel" aria-label="Event to print codes for"></select>
+            <label class="qty-label" for="dbGenCount">How many</label>
+            <input type="number" id="dbGenCount" min="1" max="100" value="20" class="qty-input" aria-label="How many codes to print">
+            <button class="btn btn-dark btn-sm" type="button" id="dbGen">Print codes</button>
+            <span class="muted" id="dbGenMsg"></span>
+          </div>
+        </div>
+
+        <p class="hint" id="dbNote" style="margin:12px 0 0"></p>
+        <div class="ct-table-wrap"><table class="ct-table db-table"><thead id="dbHead"></thead><tbody id="dbBody"></tbody></table></div>
+        <div class="crm-empty" id="dbEmpty" hidden><b>Nothing here yet</b><p id="dbEmptyText"></p></div>
+      </div>
       </div>
 
       <div data-evm-panel="merch" hidden>
@@ -431,7 +515,10 @@
         </div>
 
         <div class="card" style="margin-top:18px">
-          <div class="card-row"><h3>Items</h3><span class="chip" id="itemsCount">0</span></div>
+          <div class="card-row wrap">
+            <div><h3>Items</h3><span class="chip" id="itemsCount">0</span></div>
+            <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" id="itemSearch" placeholder="Search items" aria-label="Search items"></label>
+          </div>
           <p class="hint" style="margin:-2px 0 12px">Tap Edit to change a price, photo or stock. Untick “Show in the shop” to hide an item without deleting it.</p>
           <div class="item-grid" id="productList"></div>
         </div>
@@ -641,130 +728,6 @@
       </form>
     </div>
 
-    <!-- ===== SHOP ===== -->
-    <section data-panel="shop" hidden>
-      <div class="page-head row">
-        <div>
-          <h1>Sales</h1>
-          <p class="muted">Merch orders, tickets and printable codes in one place. <a href="/shop" target="_blank" rel="noopener" style="text-decoration:underline">Open the shop ↗</a></p>
-        </div>
-      </div>
-
-      <div class="sales-tabs" id="salesTabs" role="tablist" aria-label="Sales sections">
-        <button type="button" role="tab" data-sales-tab="merch" aria-selected="true">Merch &amp; orders</button>
-        <button type="button" role="tab" data-sales-tab="tickets" aria-selected="false">Tickets</button>
-        <button type="button" role="tab" data-sales-tab="codes" aria-selected="false">Codes &amp; links</button>
-      </div>
-
-      <div class="shop-stats">
-        <div class="shop-stat"><small>Revenue</small><b id="shopRevenue">$0</b><span id="shopRevenueNote">From paid orders</span></div>
-        <div class="shop-stat"><small>Orders</small><b id="shopOrders">0</b><span id="shopOrdersNote">All time</span></div>
-        <div class="shop-stat"><small>To send</small><b id="shopToSend">0</b><span id="shopToSendNote">Paid, not sent yet</span></div>
-        <div class="shop-stat"><small>Items live</small><b id="shopItems">0</b><span id="shopItemsNote">In the shop</span></div>
-      </div>
-
-      <div class="pill-tabs" role="tablist" id="shopTabs" aria-label="Shop sections">
-        <button type="button" role="tab" data-shop="orders" aria-selected="true">Orders</button>
-        <button type="button" role="tab" data-shop="payments" aria-selected="false">Payments</button>
-      </div>
-
-      <div data-shop-panel="orders">
-        <div class="card shop-card-admin">
-          <div class="card-row wrap">
-            <h3>Orders</h3>
-            <div class="pill-tabs" role="radiogroup" id="orderSeg">
-              <button type="button" role="radio" aria-checked="true" data-val="todo">To send</button>
-              <button type="button" role="radio" aria-checked="false" data-val="pending">Waiting for payment</button>
-              <button type="button" role="radio" aria-checked="false" data-val="done">Done</button>
-              <button type="button" role="radio" aria-checked="false" data-val="">All</button>
-            </div>
-          </div>
-          <p class="hint" style="margin:-2px 0 12px">Orders land here the moment someone buys. Open one to see the items, the address, and the buttons to mark it paid or sent.</p>
-          <div id="orderList" class="order-list"></div>
-        </div>
-      </div>
-
-      <div data-shop-panel="payments" hidden>
-        <form class="card" id="payForm">
-          <div class="card-head"><h3>Payments</h3></div>
-          <p class="hint" id="payState"></p>
-          <label class="check"><input type="checkbox" id="payOpen"> The shop is open</label>
-          <p class="shop-label-admin">Online payments with Paynow (EcoCash, InnBucks)</p>
-          <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Copy the Integration ID and Integration Key here. Ask Paynow to switch on EcoCash and InnBucks for it.</p>
-          <label for="payId">Integration ID</label>
-          <input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345">
-          <label for="payKey">Integration key</label>
-          <input type="password" id="payKey" autocomplete="off" placeholder="Paste the key">
-          <label for="payEmail">Email of your Paynow account</label>
-          <input type="email" id="payEmail" autocomplete="off" placeholder="e.g. payments@rnbdancehalllovers.co.zw">
-          <p class="shop-label-admin">Ways to pay</p>
-          <div class="pay-methods">
-            <label class="check"><input type="checkbox" value="ecocash" name="payMethod"> EcoCash</label>
-            <label class="check"><input type="checkbox" value="innbucks" name="payMethod"> InnBucks</label>
-          </div>
-          <p class="shop-label-admin">Until Paynow is set up</p>
-          <label for="payManual">How to pay (shown after someone orders)</label>
-          <textarea id="payManual" rows="3" maxlength="1000" placeholder="e.g. Send the total to EcoCash 0771 674 200 (RnB Dancehall Lovers) and WhatsApp us the order number."></textarea>
-          <div class="btn-row" style="margin-top:14px">
-            <button class="btn btn-dark" type="submit" id="paySave">Save payments</button>
-            <button class="btn btn-ghost" type="button" id="payClear" hidden>Remove Paynow</button>
-          </div>
-          <div class="msg" id="payMsg" hidden></div>
-        </form>
-      </div>
-    </section>
-
-    <!-- ===== TICKETS (sold on this site) ===== -->
-    <section data-panel="shop" class="sales-sub" data-sales-panel="tickets" hidden>
-      <div class="page-head">
-        <h1>Tickets</h1>
-        <p class="muted">Tickets you sell on this website. Each one is a code with a QR code — print them, sell them at the door or online, and scan a code here to check it.</p>
-      </div>
-
-      <div class="shop-stats">
-        <div class="shop-stat"><small>Codes printed</small><b id="tkIssued">0</b><span id="tkIssuedNote"></span></div>
-        <div class="shop-stat"><small>Sold / held</small><b id="tkSold">0</b><span id="tkSoldNote"></span></div>
-        <div class="shop-stat"><small>Checked in</small><b id="tkUsed">0</b><span id="tkUsedNote"></span></div>
-        <div class="shop-stat"><small>Ticket sales</small><b id="tkRevenue">$0</b><span>Paid ticket orders</span></div>
-      </div>
-
-      <div class="tk-2col">
-      <div class="card">
-        <div class="card-row wrap">
-          <div><h3>Sell tickets for an event</h3><p class="hint" style="margin-top:4px">Set a price and print codes. Buyers pay on the site (EcoCash, InnBucks or cash) and get their QR code straight away. Leave the price empty to stop selling tickets here.</p></div>
-          <button class="btn btn-light btn-sm" type="button" id="tkHousekeep" title="Move unsold codes from events that already ended to the next upcoming event">Move unsold codes to next event</button>
-        </div>
-        <div id="tkEvents" class="tk-events"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-row wrap">
-          <div><h3>Check a code at the door</h3><p class="hint" style="margin-top:4px">Type or scan the code on the buyer's phone. Green means let them in; anything else means don't.</p></div>
-        </div>
-        <form class="tk-check" id="tkCheckForm">
-          <input type="text" id="tkCheckInput" placeholder="e.g. RNB-1A2B-3C4D" autocomplete="off" autocapitalize="characters" spellcheck="false">
-          <button class="btn btn-dark" type="submit">Check</button>
-        </form>
-        <div id="tkCheckResult"></div>
-      </div>
-      </div>
-
-      <div class="card">
-        <div class="card-row wrap">
-          <div><h3>All ticket codes</h3><p class="hint" style="margin-top:4px">Every code ever printed, newest first. Open one to see its QR code, or change its status.</p></div>
-          <div class="pill-tabs" role="radiogroup" id="tkSeg" aria-label="Filter ticket codes">
-            <button type="button" role="radio" aria-checked="true" data-val="">All</button>
-            <button type="button" role="radio" aria-checked="false" data-val="available">Available</button>
-            <button type="button" role="radio" aria-checked="false" data-val="reserved">Held</button>
-            <button type="button" role="radio" aria-checked="false" data-val="sold">Sold</button>
-            <button type="button" role="radio" aria-checked="false" data-val="used">Checked in</button>
-            <button type="button" role="radio" aria-checked="false" data-val="void">Void</button>
-          </div>
-        </div>
-        <div id="tkList" class="tk-list"></div>
-      </div>
-    </section>
-
     <!-- ===== CONTACTS (CRM) ===== -->
     <section data-panel="contacts" class="crm" hidden>
       <div class="crm-head">
@@ -832,13 +795,20 @@
       <div class="page-head row">
         <div>
           <h1>Finance</h1>
-          <p class="muted">Money in, what is still waiting, best sellers and stock. Every figure is worked out from your real shop orders.</p>
+          <p class="muted">Money in, what is still waiting, best sellers, orders and payments. Every figure is worked out from your real shop orders.</p>
         </div>
         <button class="btn btn-light" type="button" id="financeRefresh">Refresh</button>
       </div>
 
+      <div class="shop-stats">
+        <div class="shop-stat"><small>Revenue</small><b id="shopRevenue">$0</b><span id="shopRevenueNote">From paid orders</span></div>
+        <div class="shop-stat"><small>Orders</small><b id="shopOrders">0</b><span id="shopOrdersNote">All time</span></div>
+        <div class="shop-stat"><small>To send</small><b id="shopToSend">0</b><span id="shopToSendNote">Paid, not sent yet</span></div>
+        <div class="shop-stat"><small>Items live</small><b id="shopItems">0</b><span id="shopItemsNote">In the shop</span></div>
+      </div>
+
       <div class="fd-g">
-        <!-- Left: balance card, quick actions, month progress, best sellers -->
+        <!-- Left: balance card, quick actions, month progress, best sellers, monthly chart -->
         <div class="fd-c">
           <div class="fd-bank">
             <div class="fd-sp"><b class="fd-bank-logo">RnB</b><span class="fd-bank-dots">•••</span></div>
@@ -850,9 +820,9 @@
             </div>
           </div>
           <div class="fd-qk">
-            <button type="button" data-goto="shop"><b>▤</b>Orders</button>
-            <button type="button" data-goto="tickets"><b>▦</b>Tickets</button>
-            <button type="button" data-goto="database"><b>▧</b>Codes</button>
+            <a href="#finOrdersCard"><b>▤</b>Orders</a>
+            <button type="button" data-goto="events"><b>▦</b>Tickets</button>
+            <button type="button" data-goto="events"><b>▧</b>Codes</button>
             <button type="button" id="finQuickRefresh"><b>↻</b>Refresh</button>
           </div>
           <div class="fd-bx">
@@ -864,9 +834,14 @@
             <div class="fd-sp"><h3>Best sellers</h3><span class="fd-m" id="finTopCount"></span></div>
             <div id="finTop" class="fd-plans"></div>
           </div>
+          <div class="fd-bx">
+            <div class="fd-sp"><h3>Sales by month</h3><span class="fd-m" id="finChartNote">Last 12 months</span></div>
+            <div class="fd-sp"><span class="fd-m">Paid sales</span><span><i class="fd-key tk"></i> Tickets &nbsp;<i class="fd-key mc"></i> Merch</span></div>
+            <div class="fd-cash" id="finCash" role="img" aria-label="Paid sales per month"></div>
+          </div>
         </div>
 
-        <!-- Middle: stat cards, monthly chart, recent orders -->
+        <!-- Middle: stat cards, recent orders, all payments -->
         <div class="fd-c">
           <div class="fd-st">
             <div class="fd-bx">
@@ -889,24 +864,22 @@
             </div>
           </div>
           <div class="fd-bx">
-            <div class="fd-sp"><h3>Sales by month</h3><span class="fd-m" id="finChartNote">Last 12 months</span></div>
-            <div class="fd-sp"><span class="fd-m">Paid sales</span><span><i class="fd-key tk"></i> Tickets &nbsp;<i class="fd-key mc"></i> Merch</span></div>
-            <div class="fd-cash" id="finCash" role="img" aria-label="Paid sales per month"></div>
+            <div class="fd-sp"><h3>Recent orders</h3><a class="fd-link" href="#finOrdersCard">Manage orders ↓</a></div>
+            <div class="fd-scroll"><table class="fd-tbl"><thead><tr><th>Order</th><th>What</th><th>Amount</th><th>Status</th></tr></thead><tbody id="finRecent"></tbody></table></div>
           </div>
           <div class="fd-bx">
-            <div class="fd-sp"><h3>Recent orders</h3><button type="button" class="fd-link" data-goto="shop">Open shop ↗</button></div>
-            <div class="fd-scroll"><table class="fd-tbl"><thead><tr><th>Order</th><th>What</th><th>Amount</th><th>Status</th></tr></thead><tbody id="finRecent"></tbody></table></div>
+            <div class="fd-sp"><h3>All payments</h3><span class="fd-m">Newest first</span></div>
+            <div class="fd-scroll"><table class="fd-tbl"><thead><tr><th>Order</th><th>What</th><th>Name</th><th>Via</th><th>Amount</th><th>When</th></tr></thead><tbody id="finPayBody"></tbody></table></div>
           </div>
         </div>
 
-        <!-- Right: revenue split, recent payments, Paynow -->
+        <!-- Right: revenue line graph, recent payments, Paynow -->
         <div class="fd-c">
           <div class="fd-bx">
-            <div class="fd-sp"><h3>Revenue split</h3><span class="fd-m" id="finShareNote">All time</span></div>
-            <div class="fd-stat">
-              <div class="fd-pie" id="finPie"><div><small class="fd-m">Total</small><b id="finPieTotal">$0</b></div></div>
-              <div id="finShareList" class="fd-ln-list"></div>
-            </div>
+            <div class="fd-sp"><h3>Revenue</h3><span class="fd-m" id="finShareNote">By month</span></div>
+            <div class="fd-sp"><span class="fd-m">Paid sales</span><span><i class="fd-key tk"></i> Tickets &nbsp;<i class="fd-key mc"></i> Merch</span></div>
+            <div class="fd-cash" id="finRevChart" role="img" aria-label="Revenue per month"></div>
+            <div id="finShareList" class="fd-ln-list"></div>
           </div>
           <div class="fd-bx">
             <div class="fd-sp"><h3>Recent payments</h3><span class="fd-m" id="finPayNote"></span></div>
@@ -919,46 +892,48 @@
         </div>
       </div>
 
-      <div class="card" style="margin-top:14px">
-        <div class="card-row wrap">
-          <div><h3>All payments</h3><p class="hint" style="margin-top:4px">Every paid order, newest first. Change the Paynow details under Shop → Payments.</p></div>
+      <!-- Orders + payment settings, moved here from the old Sales section -->
+      <div class="fin-ops">
+        <div class="card" id="finOrdersCard">
+          <div class="card-row wrap">
+            <h3>Orders</h3>
+            <div class="pill-tabs" role="radiogroup" id="orderSeg">
+              <button type="button" role="radio" aria-checked="true" data-val="todo">To send</button>
+              <button type="button" role="radio" aria-checked="false" data-val="pending">Waiting for payment</button>
+              <button type="button" role="radio" aria-checked="false" data-val="done">Done</button>
+              <button type="button" role="radio" aria-checked="false" data-val="">All</button>
+            </div>
+          </div>
+          <p class="hint" style="margin:-2px 0 12px">Orders land here the moment someone buys. Open one to see the items, the address, and the buttons to mark it paid or sent.</p>
+          <div id="orderList" class="order-list"></div>
         </div>
-        <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Order</th><th>What</th><th>Name</th><th>Paid via</th><th>Amount</th><th>When</th></tr></thead><tbody id="finPayBody"></tbody></table></div>
+        <form class="card" id="payForm">
+          <div class="card-head"><h3>Payments</h3></div>
+          <p class="hint" id="payState"></p>
+          <label class="check"><input type="checkbox" id="payOpen"> The shop is open</label>
+          <p class="shop-label-admin">Online payments with Paynow (EcoCash, InnBucks)</p>
+          <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Copy the Integration ID and Integration Key here. Ask Paynow to switch on EcoCash and InnBucks for it.</p>
+          <label for="payId">Integration ID</label>
+          <input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345">
+          <label for="payKey">Integration key</label>
+          <input type="password" id="payKey" autocomplete="off" placeholder="Paste the key">
+          <label for="payEmail">Email of your Paynow account</label>
+          <input type="email" id="payEmail" autocomplete="off" placeholder="e.g. payments@rnbdancehalllovers.co.zw">
+          <p class="shop-label-admin">Ways to pay</p>
+          <div class="pay-methods">
+            <label class="check"><input type="checkbox" value="ecocash" name="payMethod"> EcoCash</label>
+            <label class="check"><input type="checkbox" value="innbucks" name="payMethod"> InnBucks</label>
+          </div>
+          <p class="shop-label-admin">Until Paynow is set up</p>
+          <label for="payManual">How to pay (shown after someone orders)</label>
+          <textarea id="payManual" rows="3" maxlength="1000" placeholder="e.g. Send the total to EcoCash 0771 674 200 (RnB Dancehall Lovers) and WhatsApp us the order number."></textarea>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn btn-dark" type="submit" id="paySave">Save payments</button>
+            <button class="btn btn-ghost" type="button" id="payClear" hidden>Remove Paynow</button>
+          </div>
+          <div class="msg" id="payMsg" hidden></div>
+        </form>
       </div>
-    </section>
-
-    <!-- ===== DATABASE (QR CODES & BARCODES) ===== -->
-    <section data-panel="shop" class="sales-sub" data-sales-panel="codes" hidden>
-      <div class="page-head row">
-        <div>
-          <h1>Database</h1>
-          <p class="muted">Real QR codes made from your merch orders and event ticket links. Point any phone camera at a QR code to open it, or download it for printing.</p>
-        </div>
-        <button class="btn btn-light" type="button" id="dbRefresh">Refresh</button>
-      </div>
-
-      <div class="db-seg seg" role="radiogroup" id="dbSeg" aria-label="What to make codes for">
-        <button type="button" role="radio" aria-checked="true" data-val="codes">Ticket codes</button>
-        <button type="button" role="radio" aria-checked="false" data-val="orders">Merch orders</button>
-        <button type="button" role="radio" aria-checked="false" data-val="events">Ticket links</button>
-      </div>
-
-      <div class="card" id="dbGenCard" style="margin-top:14px">
-        <div class="card-row wrap">
-          <div><h3>Print more ticket codes</h3><p class="hint" style="margin-top:4px">Adds new codes for the chosen event (max 100 per print). Set the ticket price under Tickets first so buyers can pay for them.</p></div>
-        </div>
-        <div class="btn-row" style="margin-top:10px">
-          <select id="dbEventSel" class="db-event-sel" aria-label="Event to print codes for"></select>
-          <label class="qty-label" for="dbGenCount">How many</label>
-          <input type="number" id="dbGenCount" min="1" max="100" value="20" class="qty-input" aria-label="How many codes to print">
-          <button class="btn btn-dark btn-sm" type="button" id="dbGen">Print codes</button>
-          <span class="muted" id="dbGenMsg"></span>
-        </div>
-      </div>
-
-      <p class="hint" id="dbNote" style="margin:12px 0 0"></p>
-      <div class="ct-table-wrap"><table class="ct-table db-table"><thead id="dbHead"></thead><tbody id="dbBody"></tbody></table></div>
-      <div class="crm-empty" id="dbEmpty" hidden><b>Nothing here yet</b><p id="dbEmptyText"></p></div>
     </section>
 
     <!-- ===== LEGAL & COMPLIANCE (GOVERNANCE) ===== -->
