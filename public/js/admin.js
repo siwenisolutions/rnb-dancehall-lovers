@@ -378,6 +378,7 @@
     if (name === 'events') { loadMegaticket(); loadEventExtras(); setEvmTab(evm || 'events'); }
     if (name === 'finance') { loadFinance(); loadShop(); }
     if (name === 'ops') loadOps();
+    if (name === 'app') loadApp();
     if (name === 'contacts') loadContacts();
     if (name === 'legal') loadLegal();
     if (name === 'account') loadAccount();
@@ -705,6 +706,129 @@
     if (it.detail) foot.appendChild(el('span', { class: 'ops-int-detail', text: it.detail }));
     card.appendChild(foot);
     return card;
+  }
+
+
+  // ---------- App (Admin → App) ----------
+  // Real records only: buyers (accounts), app_events (what the app did) and
+  // orders (what was bought through the app). The deep-link files and the push
+  // service are reported exactly as a live check finds them.
+  var APP_KINDS = OPS_KINDS;
+  var APP_LINK_STATE = {
+    ok: { label: 'In place', cls: 'connected' },
+    missing: { label: 'Not set up', cls: 'not_configured' },
+    unknown: { label: 'Not checked', cls: 'error' },
+  };
+  var ORDER_KIND_LABEL = { ticket: 'Ticket', merch: 'Merch' };
+
+  function loadApp() {
+    return get('/api/admin/app').then(renderApp).catch(function (err) { toast(err.message); });
+  }
+
+  function renderApp(a) {
+    var acc = a.accounts || {};
+    $('appAccounts').textContent = n(acc.app);
+    $('appAccountsFoot').textContent = n(acc.total) + ' accounts in total';
+    $('appWeb').textContent = n(acc.web);
+    $('appWebFoot').textContent = acc.unknown ? n(acc.unknown) + ' from before tracking' : 'Signed up on the website';
+    $('appNew').textContent = n(acc.new_30d);
+    $('appNewFoot').textContent = n(acc.new_24h) + ' today · ' + n(acc.new_7d) + ' this week';
+    $('appActive').textContent = n(acc.active_7d);
+    $('appActiveFoot').textContent = 'Signed in over the last 7 days';
+
+    var o = a.orders || {};
+    $('appOrders').textContent = n(o.app_orders);
+    $('appOrdersFoot').textContent = dollars(o.app_cents) + ' taken in the app';
+    $('appRevenue').textContent = dollars(o.app_cents);
+    $('appRevenueFoot').textContent = dollars(o.web_cents) + ' on the website';
+
+    // Recent app accounts.
+    var rows = a.recentAccounts || [];
+    var tb = $('appAccBody');
+    tb.textContent = '';
+    $('appAccCount').textContent = rows.length ? plural(rows.length, 'account') : 'None';
+    $('appAccEmpty').hidden = rows.length > 0;
+    rows.forEach(function (b) {
+      tb.appendChild(el('tr', {}, [
+        el('td', {}, [el('b', { text: b.name || '(no name)' }), el('span', { class: 'muted', text: b.email || b.phone || '' })]),
+        el('td', { text: b.handle ? '@' + b.handle : '—' }),
+        el('td', { text: fmtDate(b.created_at) }),
+        el('td', { text: b.last_login_at ? fmtDate(b.last_login_at) : '—' }),
+      ]));
+    });
+
+    // Activity by kind (30 days).
+    var kbox = $('appActivity');
+    kbox.textContent = '';
+    var kinds = (a.activity && a.activity.kinds) || [];
+    if (!kinds.length) kbox.appendChild(el('p', { class: 'muted', text: 'No app activity in the last 30 days.' }));
+    kinds.forEach(function (k) {
+      kbox.appendChild(el('div', { class: 'ops-row' }, [
+        el('span', { class: 'ops-row-name', text: APP_KINDS[k.kind] || k.kind }),
+        el('b', { text: n(k.n) }),
+      ]));
+    });
+
+    // Latest individual events.
+    var ebox = $('appEvents');
+    ebox.textContent = '';
+    var recent = (a.activity && a.activity.recent) || [];
+    if (!recent.length) ebox.appendChild(el('p', { class: 'muted', text: 'Nothing yet.' }));
+    recent.slice(0, 12).forEach(function (e) {
+      ebox.appendChild(el('div', { class: 'ops-row' }, [
+        el('span', { class: 'ops-row-name', text: APP_KINDS[e.kind] || e.kind }),
+        el('span', { class: 'muted', text: e.detail || '' }),
+        el('b', { text: fmtTime(e.created_at) }),
+      ]));
+    });
+
+    // Orders placed in the app.
+    var ob = $('appOrdersBody');
+    ob.textContent = '';
+    var ords = a.recentOrders || [];
+    $('appOrdersNote').textContent = o.app_orders ? plural(o.app_orders, 'order') + ' · ' + dollars(o.app_cents) : 'None yet';
+    $('appOrdersEmpty').hidden = ords.length > 0;
+    ords.forEach(function (r) {
+      ob.appendChild(el('tr', {}, [
+        el('td', { text: r.ref }),
+        el('td', { text: r.name || '—' }),
+        el('td', { text: ORDER_KIND_LABEL[r.kind] || r.kind }),
+        el('td', { text: dollars(r.total_cents) }),
+        el('td', {}, [el('span', { class: 'badge', text: r.status })]),
+        el('td', { text: fmtDate(r.created_at) }),
+      ]));
+    });
+
+    // App links & setup, each shown exactly as the live check found it.
+    var lbox = $('appLinks');
+    lbox.textContent = '';
+    var links = a.links || {};
+    var inPlace = 0;
+    [['Android app links', links.android], ['iPhone app links', links.ios]].forEach(function (pair) {
+      var info = pair[1] || {};
+      var st = APP_LINK_STATE[info.state] || APP_LINK_STATE.unknown;
+      if (info.state === 'ok') inPlace++;
+      lbox.appendChild(linkCard(pair[0], st, info.file || '', info.detail || ''));
+    });
+    var push = a.push || {};
+    var pushOn = push.status === 'connected' || push.status === 'configured';
+    if (pushOn) inPlace++;
+    lbox.appendChild(linkCard('Push notifications',
+      { label: OPS_STATUS_LABEL[push.status] || (push.status === 'not_configured' ? 'Not connected' : push.status), cls: pushOn ? 'connected' : 'not_configured' },
+      'Alerts to phones that have the app installed',
+      pushOn ? 'Set up' : 'Set up under Operations → Connected services.'));
+    $('appLinksSummary').textContent = inPlace + ' of 3 ready';
+  }
+
+  function linkCard(title, state, what, detail) {
+    return el('div', { class: 'ops-int' }, [
+      el('div', { class: 'ops-int-head' }, [
+        el('b', { text: title }),
+        el('span', { class: 'ops-pill ' + state.cls, text: state.label }),
+      ]),
+      el('p', { class: 'ops-int-what', text: what }),
+      el('div', { class: 'ops-int-foot' }, [el('span', { class: 'ops-int-detail', text: detail })]),
+    ]);
   }
 
 
@@ -3659,6 +3783,10 @@
   }
   function finBox(id, value) { var e = $(id); if (e) e.textContent = value; }
   var FN_KIND = { ticket: 'Tickets', merch: 'Merch' };
+  // Where an order came from: the RNB app or the website. Older orders (before
+  // the platform was recorded) simply show no tag.
+  var FN_PLATFORM = { app: 'App', web: 'Website' };
+  function finPlatform(ch) { return FN_PLATFORM[ch] || ''; }
   var FN_COLORS = { ticket: '#c11fd6', merch: '#0e9f6e' };
   function finKindName(k) { return FN_KIND[k] || (k ? String(k).charAt(0).toUpperCase() + String(k).slice(1) : 'Other'); }
   function finKindColor(k) { return FN_COLORS[k] || '#8a8a8a'; }
@@ -3773,7 +3901,7 @@
     recent.slice(0, 8).forEach(function (o) {
       rb.appendChild(el('tr', null, [
         el('td', null, [el('b', { text: o.ref }), o.name ? el('br') : null, o.name ? el('small', { class: 'muted', text: o.name }) : null].filter(Boolean)),
-        el('td', { text: finKindName(o.kind) + ' · ' + fmtDate(o.created_at) }),
+        el('td', { text: finKindName(o.kind) + (finPlatform(o.channel) ? ' · ' + finPlatform(o.channel) : '') + ' · ' + fmtDate(o.created_at) }),
         el('td', { text: dollars(o.total_cents || 0) }),
         el('td', null, [el('span', { class: 'fin-line-status ' + o.status, text: ORDER_WORDS[o.status] || o.status })])
       ]));
@@ -3846,7 +3974,7 @@
     pays.forEach(function (o) {
       tb.appendChild(el('tr', null, [
         el('td', null, [el('b', { text: o.ref }), o.paynow_ref ? el('br') : null, o.paynow_ref ? el('small', { class: 'muted', text: o.paynow_ref }) : null]),
-        el('td', { text: o.kind === 'ticket' ? 'Ticket' : 'Merch' }),
+        el('td', { text: (o.kind === 'ticket' ? 'Ticket' : 'Merch') + (finPlatform(o.channel) ? ' · ' + finPlatform(o.channel) : '') }),
         el('td', { text: o.name }),
         el('td', { text: methodName(o.pay_method) }),
         el('td', { text: dollars(Number(o.total_cents) || 0) }),

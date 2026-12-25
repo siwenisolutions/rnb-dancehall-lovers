@@ -1038,6 +1038,76 @@ admin.post('/ops/integrations/:key/test', wrap(async (req, res) => {
   res.json(await ops.testIntegration(req.params.key));
 }));
 
+// ---------- App (Admin → App) ----------
+// The RNB app shares the website's buyers, orders and activity tables, so
+// everything here is measured from real records: who signed up (and whether
+// through the app or the website), what the app did, what was bought through
+// it, and whether the deep-link files the app needs are actually deployed.
+admin.get('/app', wrap(async (req, res) => {
+  const q = (sql, args) => pool.query(sql, args).then((r) => r.rows);
+  const [acct, recentAcc, kinds, recentEv, orders, recentOrders, push] = await Promise.all([
+    q(`SELECT
+         count(*)::int AS total,
+         count(*) FILTER (WHERE channel = 'app')::int AS app,
+         count(*) FILTER (WHERE channel = 'web')::int AS web,
+         count(*) FILTER (WHERE channel IS NULL)::int AS unknown,
+         count(*) FILTER (WHERE created_at > now() - interval '24 hours')::int AS new_24h,
+         count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS new_7d,
+         count(*) FILTER (WHERE created_at > now() - interval '30 days')::int AS new_30d,
+         count(*) FILTER (WHERE last_login_at > now() - interval '7 days')::int AS active_7d
+       FROM buyers`),
+    q(`SELECT id, name, email, phone, handle, channel, created_at, last_login_at
+         FROM buyers WHERE channel = 'app'
+        ORDER BY created_at DESC LIMIT 15`),
+    q(`SELECT kind, count(*)::int AS n, max(created_at) AS last_at
+         FROM app_events WHERE created_at > now() - interval '30 days'
+        GROUP BY 1 ORDER BY n DESC`),
+    q(`SELECT kind, detail, created_at FROM app_events ORDER BY id DESC LIMIT 25`),
+    q(`SELECT
+         COALESCE(sum(total_cents) FILTER (WHERE channel = 'app'), 0)::bigint AS app_cents,
+         count(*) FILTER (WHERE channel = 'app')::int AS app_orders,
+         COALESCE(sum(total_cents) FILTER (WHERE channel = 'web'), 0)::bigint AS web_cents,
+         count(*) FILTER (WHERE channel = 'web')::int AS web_orders
+       FROM orders WHERE status IN ('paid', 'sent', 'delivered')`),
+    q(`SELECT id, ref, kind, name, total_cents, status, created_at
+         FROM orders WHERE channel = 'app' ORDER BY created_at DESC LIMIT 10`),
+    q(`SELECT status, checked_at FROM ops_integrations WHERE key = 'push'`),
+  ]);
+
+  // Deep-link files the app needs so a shared link opens inside it. Checked
+  // live against the real website — "Not set up" when the file is not there.
+  async function wellKnown(path) {
+    try {
+      const r = await fetch(SITE_URL + path, { signal: AbortSignal.timeout(5000) });
+      const type = r.headers.get('content-type') || '';
+      if (r.ok && type.indexOf('json') >= 0) return { state: 'ok', detail: 'In place' };
+      if (r.status === 404) return { state: 'missing', detail: 'Not set up yet' };
+      return { state: 'missing', detail: 'Not set up yet (HTTP ' + r.status + ')' };
+    } catch (err) {
+      return { state: 'unknown', detail: 'Could not check' };
+    }
+  }
+  const [assetlinks, aasa] = await Promise.all([
+    wellKnown('/.well-known/assetlinks.json'),
+    wellKnown('/.well-known/apple-app-site-association'),
+  ]);
+
+  res.json({
+    generatedAt: new Date().toISOString(),
+    site: SITE_URL,
+    accounts: acct[0],
+    recentAccounts: recentAcc,
+    activity: { kinds, recent: recentEv },
+    orders: orders[0],
+    recentOrders,
+    links: {
+      android: { file: '/.well-known/assetlinks.json', state: assetlinks.state, detail: assetlinks.detail },
+      ios: { file: '/.well-known/apple-app-site-association', state: aasa.state, detail: aasa.detail },
+    },
+    push: push[0] ? { status: push[0].status, checkedAt: push[0].checked_at } : { status: 'not_configured', checkedAt: null },
+  });
+}));
+
 // ---------- Finance (sales, inventory and payments) ----------
 // Read-only numbers for the admin Finance page: money taken, money still
 // waiting, the best sellers and how each order was paid. Every figure is
@@ -1092,7 +1162,7 @@ admin.get('/finance', wrap(async (req, res) => {
        ) sold ON sold.pid = p.id
       ORDER BY sold_qty DESC, p.sort, p.id`)).rows;
   const recent = (await pool.query(
-    `SELECT id, ref, kind, name, total_cents, pay_method, paynow_ref, status, created_at, paid_at
+    `SELECT id, ref, kind, name, total_cents, pay_method, paynow_ref, status, channel, created_at, paid_at
        FROM orders ORDER BY created_at DESC LIMIT 12`)).rows;
   // Tickets vs merch: paid money per kind, per day (for the Chart.js graphs)
   // and per month, plus the ticket-code counts.
@@ -1117,7 +1187,7 @@ admin.get('/finance', wrap(async (req, res) => {
             COALESCE(sum(price_cents) FILTER (WHERE status IN ('reserved', 'sold', 'used')), 0)::bigint AS cents
        FROM tickets`)).rows[0];
   const payments = (await pool.query(
-    `SELECT ref, kind, name, total_cents, pay_method, paynow_ref, status, paid_at, created_at
+    `SELECT ref, kind, name, total_cents, pay_method, paynow_ref, status, channel, paid_at, created_at
        FROM orders WHERE ${PAID_SQL} ORDER BY COALESCE(paid_at, created_at) DESC LIMIT 40`)).rows;
   // The Paynow merchant as the shop sees it — never the key, only whether it
   // is set and which methods it collects.
