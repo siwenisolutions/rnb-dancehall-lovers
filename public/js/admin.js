@@ -359,7 +359,16 @@
     else if (name === 'shop') name = 'finance';
     var title = PAGE_TITLES[name] || name;
     var pt = $('pageTitle'), pc = $('pageCrumb');
-    if (pt) pt.textContent = title;
+    if (pt) {
+      pt.textContent = title;
+      var icName = TAB[name];
+      if (icName && IC[icName]) {
+        var ic = document.createElement('span');
+        ic.className = 'bi pt-ic';
+        ic.innerHTML = '<svg viewBox="0 0 24 24">' + IC[icName] + '</svg>';
+        pt.insertBefore(ic, pt.firstChild);
+      }
+    }
     if (pc) pc.textContent = title;
     if (name === 'details' && !loadedText) { loadedText = true; loadText(); }
     if (name === 'events') { loadMegaticket(); loadEventExtras(); setEvmTab(evm || 'events'); }
@@ -508,8 +517,10 @@
   // ---------- overview ----------
   function renderOverview(stats, latest) {
     var hour = Number(parts().hour);
-    $('greeting').textContent = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + ', RNB team';
-    if (me.name) $('greeting').textContent = $('greeting').textContent.replace('RNB team', me.name.split(' ')[0]);
+    var greetEl = $('greeting'), greetIc = greetEl && greetEl.querySelector('svg');
+    var greet = (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening') + ', RNB team';
+    if (me.name) greet = greet.replace('RNB team', me.name.split(' ')[0]);
+    if (greetEl) { greetEl.textContent = greet; if (greetIc) greetEl.insertBefore(greetIc, greetEl.firstChild); }
 
     // next event
     var next = events.filter(function (e) { return e.up; })[0];
@@ -3326,9 +3337,16 @@
     var pipe = $('soPipe');
     if (pipe) {
       pipe.textContent = '';
+      var PIPE_IC = {
+        paid: '<svg viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>',
+        sent: '<svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3.5 3.5V17H14z"/><circle cx="7" cy="18.5" r="1.6"/><circle cx="17.5" cy="18.5" r="1.6"/></svg>',
+        delivered: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg>'
+      };
       [['To send', 'paid', true], ['On the way', 'sent', false], ['Delivered', 'delivered', false]].forEach(function (t) {
+        var ic = el('span', { class: 'so-pipe-ic' });
+        ic.innerHTML = PIPE_IC[t[1]];
         pipe.appendChild(el('div', { class: 'so-pipe-tile' + (t[2] ? ' hot' : '') }, [
-          el('span', { class: 'so-pipe-l', text: t[0] }),
+          el('span', { class: 'so-pipe-l' }, [ic, t[0]]),
           el('b', { class: 'so-pipe-n', text: String(orders.filter(function (o) { return o.status === t[1]; }).length) })
         ]));
       });

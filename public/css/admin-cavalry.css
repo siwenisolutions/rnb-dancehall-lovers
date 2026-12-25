@@ -352,3 +352,20 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .ov-left .next-card{flex:1 1 auto}
 .ov-left .quick-actions{flex:1 1 auto}
 .ov-left .qa-card{height:100%}
+
+/* Pagebar title icon (same glyph as the sidebar tab) */
+.pagebar-title h1{display:flex; align-items:center; gap:10px;}
+.pt-ic{color:var(--purple);}
+.pt-ic svg{width:24px; height:24px;}
+
+/* Small heading icons inside the visitors card lists */
+.visit-lists h3 svg.h-ic{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; vertical-align:-2px; margin-right:6px; opacity:.7;}
+
+/* Order pipeline tile icons */
+.so-pipe-l{display:flex; align-items:center; gap:7px;}
+.so-pipe-ic{display:inline-flex; width:19px; height:19px; flex:none; color:var(--muted);}
+.so-pipe-ic svg{width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;}
+.so-pipe-tile.hot .so-pipe-ic{color:#fff;}
+
+/* Stat tile icons stay perfect circles */
+.tile-ic{flex:none; aspect-ratio:1/1; align-self:flex-start;}
