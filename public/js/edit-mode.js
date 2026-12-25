@@ -23,10 +23,10 @@
   // ---------- look ----------
   var css = document.createElement('style');
   css.textContent = [
-    '[data-rnb-k]:not(.rnb-k-box), .rnb-k-box > *{outline:2px dashed rgba(193,31,214,.75); outline-offset:3px; border-radius:4px; cursor:pointer; transition:outline-color .15s, background-color .15s;}',
-    '[data-rnb-k]:not(.rnb-k-box):hover, .rnb-k-box:hover > *{outline-color:#c11fd6; outline-style:solid; background-color:rgba(193,31,214,.12);}',
+    '[data-rnb-k]:not(.rnb-k-box), .rnb-k-box > *{outline:2px dashed rgba(79,70,229,.75); outline-offset:3px; border-radius:4px; cursor:pointer; transition:outline-color .15s, background-color .15s;}',
+    '[data-rnb-k]:not(.rnb-k-box):hover, .rnb-k-box:hover > *{outline-color:#4f46e5; outline-style:solid; background-color:rgba(79,70,229,.12);}',
     '.rnb-k-box{display:contents;}',
-    '[data-rnb-k].rnb-active:not(.rnb-k-box), .rnb-k-box.rnb-active > *{outline:3px solid #c11fd6; background-color:rgba(193,31,214,.18);}',
+    '[data-rnb-k].rnb-active:not(.rnb-k-box), .rnb-k-box.rnb-active > *{outline:3px solid #4f46e5; background-color:rgba(79,70,229,.18);}',
     // Picture spots and settings panels get a blue dashed outline.
     '[data-rnb-slot],[data-rnb-set],[data-rnb-link]{outline:2px dashed rgba(0,144,208,.8); outline-offset:2px; border-radius:6px; cursor:pointer; transition:outline-color .15s, background-color .15s;}',
     '[data-rnb-slot]:hover,[data-rnb-set]:hover,[data-rnb-link]:hover{outline-color:#0088cc; outline-style:solid; background-color:rgba(0,144,208,.10);}',

@@ -88,7 +88,7 @@
     var grid = document.getElementById('recentGrid');
     grid.textContent = '';
     events.forEach(function (ev) {
-      var card = el('a', { class: 'case-card ph media', href: '/events/' + ev.id, style: 'background:linear-gradient(135deg,#5b266c,#c11fd6)' }, [
+      var card = el('a', { class: 'case-card ph media', href: '/events/' + ev.id, style: 'background:linear-gradient(135deg,#5b266c,#6d28d9)' }, [
         el('div', { class: 'meta' }, [ev.title, el('small', { text: R.fmtDay(ev.starts_at) + ' ' + R.fmtMonth(ev.starts_at) + (ev.venue ? ' · ' + ev.venue : '') })])
       ]);
       grid.appendChild(card);
@@ -113,7 +113,7 @@
         sub = R.fmtDay(tk.starts_at) + ' ' + R.fmtMonth(tk.starts_at) + (tk.venue ? ' · ' + tk.venue : '');
         label = R.t('ticket_btn') || 'Get Tickets';
         slideshow(thumb, (tk.photo_ids || []).map(function (id) { return { id: id, mime: 'image/webp' }; }));
-        if (!(tk.photo_ids || []).length) thumb.style.background = 'linear-gradient(135deg,#5b266c,#c11fd6)';
+        if (!(tk.photo_ids || []).length) thumb.style.background = 'linear-gradient(135deg,#5b266c,#6d28d9)';
       } else {
         sub = tk.subtitle || host;
         label = tk.label || R.t('ticket_btn') || 'Get Tickets';
