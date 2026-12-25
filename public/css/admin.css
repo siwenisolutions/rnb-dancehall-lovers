@@ -1326,3 +1326,8 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .chart-box{padding:18px 18px 14px;}
 .storage-nested{margin-top:16px; border-top:1px solid var(--line); border-radius:0 0 14px 14px; padding:18px 14px 10px; background:var(--soft, #faf8f4);}
 .storage-nested .hint{margin-top:10px; padding:0 8px;}
+
+/* Compact finance chart cards */
+.fd-bx.fd-chart{padding:12px 14px; gap:7px;}
+.fd-bx.fd-chart .chart-mount{margin-top:8px;}
+.fd-bx.fd-chart .fd-sp{font-size:12px;}
