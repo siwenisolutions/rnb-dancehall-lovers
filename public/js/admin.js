@@ -398,6 +398,7 @@
         var spark = el('div', { class: 'visit-spark', 'aria-hidden': 'true' });
         spark.style.color = SPARK_COLORS[ri % SPARK_COLORS.length];
         var days = v.daily.slice(-(r[3] + r[4]), r[4] ? -r[4] : undefined);
+        if (!days.length) days = [{ visitors: 0 }];
         var smax = Math.max.apply(null, days.map(function (d) { return d.visitors; }).concat([1]));
         spark.appendChild(visitSparkSvg(days, smax));
         $(r[0]).parentNode.appendChild(spark);
@@ -454,18 +455,16 @@
     function px(i) { return days.length === 1 ? W / 2 : pad + (i / (days.length - 1)) * (W - 2 * pad); }
     function py(v) { return H - pad - (v / max) * (H - 2 * pad); }
     var pts = days.map(function (d, i) { return [px(i), py(d.visitors)]; });
+    // A single day still gets a line: three points at the same height.
+    if (pts.length === 1) pts = [[pad, pts[0][1]], [W / 2, pts[0][1]], [W - pad, pts[0][1]]];
     var line = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     svg.setAttribute('preserveAspectRatio', 'none');
     svg.setAttribute('class', 'visit-spark-svg');
-    if (days.length === 1) {
-      svg.innerHTML = '<circle cx="' + W / 2 + '" cy="' + py(days[0].visitors).toFixed(1) + '" r="2.6" fill="currentColor"/>';
-      return svg;
-    }
     var area = pad + ',' + (H - pad) + ' ' + line + ' ' + (W - pad) + ',' + (H - pad);
     svg.innerHTML = '<polygon points="' + area + '" fill="currentColor" opacity="0.12"/>' +
-      '<polyline points="' + line + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      '<polyline points="' + line + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
     return svg;
   }
   function list(box, rows, name, key) {
