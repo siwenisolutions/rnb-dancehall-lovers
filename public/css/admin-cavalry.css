@@ -335,3 +335,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .card > .hint + *{margin-top:10px}
 /* hints inside button rows take their own line instead of touching buttons */
 .btn-row > .hint{flex:1 1 100%; margin:2px 0 0}
+
+/* ---------- overview quick actions ---------- */
+.quick-actions{display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:18px}
+.quick-actions .qa-card{display:flex; flex-direction:column}
+.quick-actions .qa-card p{margin-top:6px}
+@media (max-width:860px){ .quick-actions{grid-template-columns:1fr} }

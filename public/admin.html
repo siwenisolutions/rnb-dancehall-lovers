@@ -179,14 +179,6 @@
           </div>
           <div class="next-title" id="nextTitle">No upcoming events</div>
           <div class="next-meta" id="nextMeta">Add your next night so fans can find it.</div>
-          <div class="btn-row">
-            <button class="btn btn-dark" type="button" data-action="new-event">
-              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Add event
-            </button>
-            <button class="btn btn-light" type="button" data-action="upload-photos">
-              <svg viewBox="0 0 24 24"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12M7 9l5-5 5 5"/></svg> Upload photos
-            </button>
-          </div>
           <div class="sub-card">
             <div class="sub-head"><b>Photos</b><span class="muted">|</span><span class="muted" id="photoTotal">0 total</span></div>
             <div class="mini-stats">
@@ -241,6 +233,31 @@
             <div class="chart-mount" style="height:200px"><canvas id="chart" aria-label="Events per month chart"></canvas></div>
           </div>
           <div class="storage-card storage-nested" data-storage></div>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <div class="card qa-card">
+          <div class="card-row">
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>Add an event</h3>
+          </div>
+          <p class="muted">Put a new night on the website: date, venue, flyer and ticket links.</p>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn btn-dark" type="button" data-action="new-event">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg> Add event
+            </button>
+          </div>
+        </div>
+        <div class="card qa-card">
+          <div class="card-row">
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12M7 9l5-5 5 5"/></svg>Add photos</h3>
+          </div>
+          <p class="muted">Upload pictures for the gallery, event albums and the picture spots on the site.</p>
+          <div class="btn-row" style="margin-top:14px">
+            <button class="btn btn-light" type="button" data-action="upload-photos">
+              <svg viewBox="0 0 24 24"><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3M12 4v12M7 9l5-5 5 5"/></svg> Upload photos
+            </button>
+          </div>
         </div>
       </div>
 
