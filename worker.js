@@ -22,6 +22,7 @@ const jobs = require('./jobs');
 const megaticket = require('./megaticket');
 const visits = require('./visits');
 const shop = require('./shop');
+const ops = require('./ops');
 const { seedMerch } = require('./merch-seed');
 
 const PORT = 3000;
@@ -141,6 +142,8 @@ async function tidyUp() {
     ['storage sweep', () => sweepOrphanFiles({ max: 25 })],
     ['visitors', () => visits.tidy()],
     ['orders', () => shop.cancelStaleOrders(pool)],
+    ['ops checks', () => ops.runChecks()],
+    ['ops tidy', () => ops.tidy()],
   ];
   for (const [name, fn] of steps) {
     try { await fn(); } catch (err) { console.warn(`[tidy] ${name} failed:`, err.message); }
@@ -166,6 +169,12 @@ export default {
       return withHsts(await handleAsNodeRequest(PORT, request), url);
     } catch (err) {
       console.error(`[${new Date().toISOString()}] ${request.method} ${url.pathname}`, err);
+      // Show Worker-level failures in Admin → Operations too.
+      ops.reportInBackground({
+        source: 'worker', level: 'error', message: String((err && err.message) || err),
+        page: `${request.method} ${url.pathname}`, detail: (err && err.stack) || '',
+        ua: request.headers.get('user-agent') || '', country: request.headers.get('cf-ipcountry') || '',
+      });
       return jsonError(500, 'Something went wrong on our side. Please try again.');
     }
   },

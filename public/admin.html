@@ -91,6 +91,7 @@
       <nav class="nav-pill" role="tablist" aria-label="Admin sections">
         <div class="nav-group">Overview</div>
         <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+        <button role="tab" data-tab="ops" aria-selected="false" title="Operations Centre: system health, website & app activity, errors and connected services">Operations</button>
 
         <div class="nav-group">Website</div>
         <button role="tab" data-tab="events" aria-selected="false">Events</button>
@@ -286,6 +287,99 @@
           </div>
           <div class="table-wrap"><table class="table" data-table="overview"></table></div>
         </div>
+      </div>
+    </section>
+
+    <!-- ===== OPERATIONS ===== -->
+    <section data-panel="ops" hidden>
+      <div class="page-head">
+        <h1>Operations Centre</h1>
+        <p class="muted">System health, website &amp; app activity, errors and connected services — all measured from real data, nothing guessed.</p>
+      </div>
+
+      <div class="ops-toolbar">
+        <div class="seg" role="group" aria-label="Time range">
+          <button type="button" data-ops-range="1h">1h</button>
+          <button type="button" data-ops-range="24h" aria-selected="true">24h</button>
+          <button type="button" data-ops-range="7d">7d</button>
+          <button type="button" data-ops-range="30d">30d</button>
+        </div>
+        <span class="muted ops-updated" id="opsUpdated">Loading…</span>
+        <button class="btn btn-light btn-sm" type="button" id="opsRunChecks">Run checks</button>
+      </div>
+
+      <div class="card tiles ops-tiles">
+        <div class="tile">
+          <div class="tile-head"><span>System status</span><span class="tile-ic"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l2.5 2.5L16 9"/></svg></span></div>
+          <div class="tile-num" id="opsStatus">-</div>
+          <div class="tile-foot" id="opsStatusFoot">Checking…</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span>Uptime (7 days)</span><span class="tile-ic"><svg viewBox="0 0 24 24"><path d="M3 12h4l3 8 4-16 3 8h4"/></svg></span></div>
+          <div class="tile-num" id="opsUptime">-</div>
+          <div class="tile-foot" id="opsUptimeFoot">Website checks</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span>Errors</span><span class="tile-ic"><svg viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg></span></div>
+          <div class="tile-num" id="opsErrorsNum">0</div>
+          <div class="tile-foot" id="opsErrorsFoot">In this period</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span>On the site now</span><span class="tile-ic"><svg viewBox="0 0 24 24"><path d="M9 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5a6 6 0 0 1 2.5 5.5"/></svg></span></div>
+          <div class="tile-num" id="opsLive">0</div>
+          <div class="tile-foot" id="opsLiveFoot">Visitors in 5 min</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span>New accounts</span><span class="tile-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span></div>
+          <div class="tile-num" id="opsRegs">0</div>
+          <div class="tile-foot" id="opsRegsFoot">In this period</div>
+        </div>
+        <div class="tile">
+          <div class="tile-head"><span>Storage used</span><span class="tile-ic"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/></svg></span></div>
+          <div class="tile-num" id="opsStorage">-</div>
+          <div class="progress"><span id="opsStorageBar" style="width:0%"></span></div>
+          <div class="tile-foot" id="opsStorageFoot">-</div>
+        </div>
+      </div>
+
+      <div class="ops-grid">
+        <div class="card ops-col-errors">
+          <div class="card-row wrap">
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/></svg>Errors &amp; warnings</h3>
+            <span class="muted" id="opsErrorsNote">-</span>
+          </div>
+          <div class="table-wrap"><table class="table ops-table">
+            <thead><tr><th>When</th><th>Source</th><th>Where</th><th>Message</th><th class="ops-n">Seen</th></tr></thead>
+            <tbody id="opsErrors"></tbody>
+          </table></div>
+        </div>
+
+        <div class="card ops-col-side">
+          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></svg>Checks</h3><button class="btn btn-ghost btn-sm" type="button" id="opsRefreshChecks">Run</button></div>
+          <div id="opsChecks" class="ops-checks"></div>
+
+          <h3 class="ops-h3"><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 19v-6M12 19V9M16 19v-4"/></svg>App activity</h3>
+          <div id="opsAppEvents" class="ops-list"></div>
+
+          <h3 class="ops-h3"><svg class="h-ic" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>Sign-ins &amp; security</h3>
+          <div class="mini-stats ops-signins">
+            <div><span class="dot dot-green"></span><small>Log-ins</small><b id="opsLogins">0</b></div>
+            <div><span class="dot dot-pink"></span><small>Failed</small><b id="opsFailed">0</b></div>
+            <div><span class="dot dot-purple"></span><small>Locked</small><b id="opsLocked">0</b></div>
+            <div><span class="dot dot-purple"></span><small>Rate limited</small><b id="opsRateLimited">0</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card ops-integrations">
+        <div class="card-row wrap">
+          <div>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4"/></svg>Connected services</h3>
+            <p class="muted">Sentry, PostHog, Cloudflare, Google, Firebase, SMS, email and push. Each shows its real state: nothing says “Connected” until a key is saved and a live test passes.</p>
+          </div>
+          <span class="chip" id="opsIntSummary">-</span>
+        </div>
+        <div id="opsIntegrations" class="ops-int-grid"></div>
       </div>
     </section>
 

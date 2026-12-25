@@ -340,7 +340,7 @@
 
   // ---------- tabs ----------
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', events: 'Events, tickets & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', app: 'App', account: 'Account' };
+  var PAGE_TITLES = { overview: 'Overview', ops: 'Operations', events: 'Events, tickets & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', app: 'App', account: 'Account' };
 
   // Events & merch share one section: two sub-tabs, each lazy-loaded. The
   // tickets and codes blocks live at the bottom of the Events tab.
@@ -377,6 +377,7 @@
     if (name === 'details' && !loadedText) { loadedText = true; loadText(); }
     if (name === 'events') { loadMegaticket(); loadEventExtras(); setEvmTab(evm || 'events'); }
     if (name === 'finance') { loadFinance(); loadShop(); }
+    if (name === 'ops') loadOps();
     if (name === 'contacts') loadContacts();
     if (name === 'legal') loadLegal();
     if (name === 'account') loadAccount();
@@ -393,6 +394,24 @@
     b.addEventListener('click', function () { goTo('photos'); setTimeout(function () { $('photoFiles').click(); }, 100); });
   });
   $('refreshBtn').addEventListener('click', function () { loadAll().then(function () { toast('Up to date'); }); });
+
+  // Operations Centre controls: time range, and running the Worker's checks.
+  $$('[data-ops-range]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      opsState.range = b.dataset.opsRange;
+      $$('[data-ops-range]').forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+      loadOps();
+    });
+  });
+  function runOpsChecks(btn) {
+    busy(btn, true, 'Running…');
+    call('POST', '/api/admin/ops/checks').then(function () {
+      busy(btn, false);
+      return loadOps().then(function () { toast('Checks complete'); });
+    }).catch(function (err) { busy(btn, false); toast(err.message); });
+  }
+  $('opsRunChecks').addEventListener('click', function () { runOpsChecks(this); });
+  $('opsRefreshChecks').addEventListener('click', function () { runOpsChecks(this); });
 
   // ---------- data ----------
   var events = [];
@@ -496,6 +515,198 @@
     }).catch(function () { /* the card stays as it is */ });
   }
   setInterval(function () { if (!$('appView').hidden && !document.querySelector('[data-panel="overview"]').hidden) loadVisits(); }, 60000);
+
+  // ---------- Operations Centre ----------
+  // Everything here comes from real data: /api/admin/ops (errors, app events,
+  // checks, integrations, sign-ins), the visitor numbers and the storage stats.
+  var opsState = { range: '24h', overview: null, integrations: [], visits: null, stats: null };
+  var OPS_RANGE_LABEL = { '1h': 'the last hour', '24h': 'the last 24 hours', '7d': 'the last 7 days', '30d': 'the last 30 days' };
+  var OPS_KINDS = { login: 'Log-ins', login_failed: 'Failed log-ins', login_locked: 'Locked accounts', register: 'New registrations', rate_limited: 'Rate-limited requests', contact: 'Contact sign-ups' };
+  var OPS_STATUS_LABEL = { not_configured: 'Not connected', configured: 'Configured', connected: 'Connected', error: 'Error' };
+
+  function loadOps() {
+    return Promise.all([
+      get('/api/admin/ops?range=' + encodeURIComponent(opsState.range)),
+      get('/api/admin/ops/integrations'),
+      get('/api/admin/visits'),
+      get('/api/admin/stats'),
+    ]).then(function (r) {
+      opsState.overview = r[0];
+      opsState.integrations = r[1].items || [];
+      opsState.visits = r[2];
+      opsState.stats = r[3];
+      renderOps();
+    }).catch(function (err) { toast(err.message); });
+  }
+
+  function renderOps() {
+    var o = opsState.overview;
+    if (!o) return;
+    var when = OPS_RANGE_LABEL[o.range] || o.range;
+    $('opsUpdated').textContent = 'Updated ' + fmtTime(o.generatedAt) + ' · ' + when;
+
+    // System status, from the Worker's own latest checks.
+    var latest = o.checks.latest || [];
+    var probes = latest.filter(function (c) { return c.name === 'database' || c.name === 'website'; });
+    var bad = probes.filter(function (c) { return !c.ok; });
+    $('opsStatus').textContent = probes.length ? (bad.length ? 'Degraded' : 'Healthy') : 'Unknown';
+    $('opsStatus').style.color = probes.length && bad.length ? 'var(--red)' : '';
+    $('opsStatusFoot').textContent = probes.length
+      ? (bad.length ? bad.length + ' of ' + probes.length + ' checks failing' : 'All checks passing')
+      : 'No checks yet — press Run checks';
+
+    // 7-day uptime of the public website check.
+    var up = (o.checks.uptime || []).filter(function (c) { return c.name === 'website'; })[0];
+    if (up && up.runs) {
+      $('opsUptime').textContent = (Math.round((up.good / up.runs) * 1000) / 10) + '%';
+      $('opsUptimeFoot').textContent = up.runs + ' checks · ' + up.avg_ms + ' ms average';
+    } else {
+      $('opsUptime').textContent = '-';
+      $('opsUptimeFoot').textContent = 'No checks yet';
+    }
+
+    // Errors tile.
+    $('opsErrorsNum').textContent = n(o.errors.total);
+    $('opsErrorsFoot').textContent = o.errors.groups.length
+      ? plural(o.errors.groups.length, 'issue') + ' · ' + when : 'Nothing recorded';
+
+    // Live visitors and new accounts.
+    $('opsLive').textContent = n(opsState.visits.now);
+    $('opsLiveFoot').textContent = n(opsState.visits.today.visitors) + ' today';
+    $('opsRegs').textContent = n(o.accounts.registrations);
+    $('opsRegsFoot').textContent = n(o.accounts.total) + ' accounts in total';
+
+    // Storage.
+    var mb = opsState.stats.db_bytes / 1048576;
+    var pct = Math.min(100, (opsState.stats.db_bytes / opsState.stats.storage_limit_bytes) * 100);
+    $('opsStorage').textContent = (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + ' MB';
+    $('opsStorageBar').style.width = Math.max(pct, 2) + '%';
+    $('opsStorageBar').style.background = pct > 85 ? 'var(--red)' : 'var(--brand)';
+    $('opsStorageFoot').textContent = Math.round(pct) + '% of ' + fmtMb(opsState.stats.storage_limit_bytes);
+
+    renderOpsErrors(o);
+    renderOpsChecks(latest);
+
+    // App activity feed.
+    var feed = $('opsAppEvents');
+    feed.textContent = '';
+    if (!o.appEvents.length) feed.appendChild(el('p', { class: 'muted', text: 'No app activity in this period.' }));
+    o.appEvents.forEach(function (e) {
+      feed.appendChild(el('div', { class: 'ops-row' }, [
+        el('span', { class: 'ops-row-name', text: OPS_KINDS[e.kind] || e.kind }),
+        el('b', { text: n(e.n) }),
+      ]));
+    });
+
+    // Sign-ins and security counters.
+    var a = o.accounts;
+    $('opsLogins').textContent = n(a.logins);
+    $('opsFailed').textContent = n(a.failedLogins);
+    $('opsLocked').textContent = n(a.locked);
+    $('opsRateLimited').textContent = n(a.rateLimited);
+
+    renderIntegrations();
+  }
+
+  function renderOpsErrors(o) {
+    var tb = $('opsErrors');
+    tb.textContent = '';
+    $('opsErrorsNote').textContent = o.errors.total ? plural(o.errors.total, 'occurrence') : 'No errors recorded';
+    if (!o.errors.groups.length) {
+      tb.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'empty', text: 'No errors recorded in this period.' })]));
+      return;
+    }
+    o.errors.groups.forEach(function (g) {
+      var msg = el('td', {}, [el('span', { class: 'ops-msg', text: g.message })]);
+      if (g.detail) msg.appendChild(el('span', { class: 'ops-sub', text: String(g.detail).slice(0, 160) }));
+      tb.appendChild(el('tr', {}, [
+        el('td', { class: 'ops-when', text: fmtTime(g.last_seen) }),
+        el('td', {}, [el('span', { class: 'badge', text: g.source })]),
+        el('td', { text: g.page || '-' }),
+        msg,
+        el('td', { text: n(g.count) }),
+      ]));
+    });
+  }
+
+  function renderOpsChecks(latest) {
+    var box = $('opsChecks');
+    box.textContent = '';
+    if (!latest.length) {
+      box.appendChild(el('p', { class: 'muted', text: 'No checks have run yet.' }));
+      return;
+    }
+    latest.forEach(function (c) {
+      box.appendChild(el('div', { class: 'ops-check' }, [
+        el('span', { class: 'ops-dot ' + (c.ok ? 'ok' : 'bad') }),
+        el('b', { text: c.name }),
+        el('span', { class: 'ops-check-detail', text: (c.detail || '') + ' · ' + fmtTime(c.created_at) }),
+      ]));
+    });
+  }
+
+  function renderIntegrations() {
+    var items = opsState.integrations || [];
+    var box = $('opsIntegrations');
+    box.textContent = '';
+    var connected = items.filter(function (i) { return i.status === 'connected'; }).length;
+    var configured = items.filter(function (i) { return i.status === 'configured'; }).length;
+    $('opsIntSummary').textContent = connected + ' connected · ' + configured + ' configured · ' + (items.length - connected - configured) + ' not connected';
+    items.forEach(function (it) { box.appendChild(integrationCard(it)); });
+  }
+
+  function integrationCard(it) {
+    var card = el('div', { class: 'ops-int' });
+    card.appendChild(el('div', { class: 'ops-int-head' }, [
+      el('b', { text: it.label }),
+      el('span', { class: 'ops-pill ' + it.status, text: OPS_STATUS_LABEL[it.status] || it.status }),
+    ]));
+    card.appendChild(el('p', { class: 'ops-int-what', text: it.what }));
+
+    var inputs = {};
+    it.fields.forEach(function (f) {
+      var input = el('input', {
+        type: f.secret ? 'password' : 'text',
+        placeholder: f.secret ? (it.hasSecret ? 'Saved — type to replace' : 'Paste key') : (f.hint || ''),
+        value: f.value || '',
+        autocomplete: 'off',
+      });
+      inputs[f.k] = input;
+      card.appendChild(el('div', { class: 'ops-field' }, [el('label', { text: f.label }), input]));
+    });
+
+    var foot = el('div', { class: 'ops-int-foot' });
+    var saveBtn = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Save' });
+    var testBtn = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Test' });
+    var replace = function (item) {
+      opsState.integrations = opsState.integrations.map(function (x) { return x.key === item.key ? item : x; });
+      renderIntegrations();
+    };
+    saveBtn.addEventListener('click', function () {
+      var body = {};
+      it.fields.forEach(function (f) { if (!f.secret || inputs[f.k].value) body[f.k] = inputs[f.k].value; });
+      busy(saveBtn, true);
+      call('PUT', '/api/admin/ops/integrations/' + it.key, body)
+        .then(function (r) { busy(saveBtn, false); toast(it.label + ' saved'); replace(r.item); })
+        .catch(function (err) { busy(saveBtn, false); toast(err.message); });
+    });
+    testBtn.addEventListener('click', function () {
+      busy(testBtn, true, 'Testing…');
+      call('POST', '/api/admin/ops/integrations/' + it.key + '/test')
+        .then(function (r) {
+          busy(testBtn, false);
+          toast(it.label + ': ' + (r.detail || r.status));
+          replace(Object.assign({}, it, { status: r.status, detail: r.detail, checkedAt: new Date().toISOString() }));
+        })
+        .catch(function (err) { busy(testBtn, false); toast(err.message); });
+    });
+    foot.appendChild(saveBtn);
+    foot.appendChild(testBtn);
+    if (it.detail) foot.appendChild(el('span', { class: 'ops-int-detail', text: it.detail }));
+    card.appendChild(foot);
+    return card;
+  }
+
 
   function loadAll() {
     loadVisits();

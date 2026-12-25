@@ -18,6 +18,7 @@ const megaticket = require('./megaticket');
 const auth = require('./auth');
 const content = require('./content');
 const security = require('./security');
+const ops = require('./ops');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -426,6 +427,21 @@ app.post('/api/csp-report', express.json({ type: ['application/csp-report', 'app
   security.log('csp_violation', {
     page: pick(r['document-uri'] || r.documentURL), blocked: pick(r['blocked-uri'] || r.blockedURL),
     directive: pick(r['effective-directive'] || r['violated-directive'] || r.effectiveDirective), ip: clientIp(req),
+  });
+}));
+
+// Errors from the visitor's browser (public/js/common.js) and the app: a
+// window error, a failed request, or a promise that was not handled. They go
+// to the Operations Centre (Admin → Operations). Nothing personal is kept.
+app.post('/api/report', express.text({ type: '*/*', limit: '8kb' }), wrap(async (req, res) => {
+  const skip = security.crossSite(req) || await security.limited('beacon', `report:${clientIp(req)}`);
+  res.status(204).end();
+  if (skip) return;
+  let body = {};
+  try { body = JSON.parse(req.body || '{}'); } catch { return; }
+  ops.reportInBackground({
+    source: 'web', level: body.level, message: body.message, page: body.page,
+    detail: body.detail, ua: req.get('user-agent') || '', country: req.get('cf-ipcountry') || '',
   });
 }));
 
@@ -995,6 +1011,31 @@ admin.get('/stats', wrap(async (req, res) => {
     storage_limit_bytes: STORAGE_LIMIT_BYTES,
     photos_left: Math.max(0, Math.floor((STORAGE_LIMIT_BYTES - used) / Number(s.avg_photo_bytes))),
   });
+}));
+
+// ---------- Operations Centre (Admin → Operations) ----------
+// One snapshot per view: errors in range, app activity, sign-ins, the Worker's
+// own checks (uptime) and the outside services' honest connection status.
+admin.get('/ops', wrap(async (req, res) => {
+  res.json(await ops.overview(String(req.query.range || '24h')));
+}));
+
+// Run the Worker's checks now (database, storage, home API) and return them.
+admin.post('/ops/checks', wrap(async (req, res) => {
+  res.json({ checks: await ops.runChecks() });
+}));
+
+// The outside services and what has been saved for each (secrets never leave).
+admin.get('/ops/integrations', wrap(async (req, res) => {
+  res.json({ items: await ops.integrations() });
+}));
+
+admin.put('/ops/integrations/:key', wrap(async (req, res) => {
+  res.json({ item: await ops.saveIntegration(req.params.key, req.body || {}) });
+}));
+
+admin.post('/ops/integrations/:key/test', wrap(async (req, res) => {
+  res.json(await ops.testIntegration(req.params.key));
 }));
 
 // ---------- Finance (sales, inventory and payments) ----------
@@ -2033,6 +2074,12 @@ app.use((err, req, res, next) => {
   if (status >= 500) {
     console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`, err);
     message = 'Something went wrong on our side. Please try again.';
+    // Show real server failures in Admin → Operations (grouped by message+path).
+    ops.reportInBackground({
+      source: 'api', level: 'error', message: String((err && err.message) || err),
+      page: `${req.method} ${req.path}`, detail: (err && err.stack) || '',
+      ua: req.get('user-agent') || '', country: req.get('cf-ipcountry') || '',
+    });
   }
   if (req.path.startsWith('/api/') || req.path.startsWith('/media/')) {
     if (err.code === 'duplicate_event') return res.status(status).json({ error: message, code: err.code, duplicate: err.duplicate });

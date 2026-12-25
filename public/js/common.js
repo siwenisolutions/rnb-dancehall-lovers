@@ -26,6 +26,35 @@
     else fetch('/api/hit', { method: 'POST', body: hit, keepalive: true });
   } catch (e) { /* counting is optional */ }
 
+  // Report a page error to the Operations Centre (Admin → Operations), so a
+  // broken script or failed request shows up without opening a console. At
+  // most a handful per page view, each message once, and never in the preview.
+  if (!EDIT) (function () {
+    var sent = 0, seen = {};
+    function report(level, message, detail) {
+      if (sent >= 5) return;
+      var msg = String(message || '').slice(0, 300);
+      if (!msg) return;
+      var key = level + '|' + msg;
+      if (seen[key]) return;
+      seen[key] = 1; sent++;
+      try {
+        var body = JSON.stringify({ level: level, message: msg, page: location.pathname, detail: String(detail || '').slice(0, 600) });
+        if (navigator.sendBeacon) navigator.sendBeacon('/api/report', body);
+        else fetch('/api/report', { method: 'POST', body: body, keepalive: true });
+      } catch (e) { /* reporting is optional */ }
+    }
+    window.addEventListener('error', function (e) {
+      // A failed image or script has no message, only a target.
+      if (e && e.message) report('error', e.message, (e.filename || '') + ':' + (e.lineno || 0) + ':' + (e.colno || 0));
+      else if (e && e.target && e.target.tagName) report('error', 'Failed to load ' + e.target.tagName.toLowerCase(), String(e.target.src || e.target.href || '').slice(-140));
+    }, true);
+    window.addEventListener('unhandledrejection', function (e) {
+      var r = e && e.reason;
+      report('error', (r && r.message) || String(r || 'Unhandled promise rejection'), (r && r.stack) || '');
+    });
+  })();
+
   // Website words set in the admin panel (Website text). The server puts them
   // in the page as JSON; t(key) returns one.
   var TEXT = {};

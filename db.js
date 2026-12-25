@@ -384,6 +384,57 @@ CREATE TABLE IF NOT EXISTS app_events (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS app_events_created_idx ON app_events (created_at DESC);
+
+-- ---------- Operations Centre (Admin → Operations) ----------
+-- One row per distinct error, grouped by fingerprint: a repeat bumps count and
+-- last_seen instead of filling the table. Written from the browser
+-- (public/js/common.js → /api/report) and from the server's error handler.
+CREATE TABLE IF NOT EXISTS ops_errors (
+  id          bigserial PRIMARY KEY,
+  source      text NOT NULL DEFAULT 'web',   -- web | api | worker
+  level       text NOT NULL DEFAULT 'error', -- error | warning | info
+  message     text NOT NULL DEFAULT '',
+  page        text NOT NULL DEFAULT '',
+  detail      text NOT NULL DEFAULT '',
+  fingerprint text NOT NULL,
+  ua          text NOT NULL DEFAULT '',
+  country     text NOT NULL DEFAULT '',
+  count       integer NOT NULL DEFAULT 1,
+  first_seen  timestamptz NOT NULL DEFAULT now(),
+  last_seen   timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ops_errors_fp_idx ON ops_errors (fingerprint);
+CREATE INDEX IF NOT EXISTS ops_errors_last_seen_idx ON ops_errors (last_seen DESC);
+CREATE INDEX IF NOT EXISTS ops_errors_source_idx ON ops_errors (source, last_seen DESC);
+
+-- One row per outside service the Operations Centre can watch (Sentry,
+-- PostHog, Cloudflare, Google Analytics, Firebase, uptime). The config column
+-- holds non-secret fields; the secret (an API token) is encrypted like the
+-- Paynow key. status: not_configured | configured | connected | error.
+CREATE TABLE IF NOT EXISTS ops_integrations (
+  key        text PRIMARY KEY,
+  enabled    boolean NOT NULL DEFAULT false,
+  config     jsonb NOT NULL DEFAULT '{}'::jsonb,
+  secret     text NOT NULL DEFAULT '',
+  status     text NOT NULL DEFAULT 'not_configured',
+  detail     text NOT NULL DEFAULT '',
+  checked_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Results of the Operations Centre's own checks (database, storage, the
+-- public website), so uptime is shown from real measurements, not guesses.
+CREATE TABLE IF NOT EXISTS ops_checks (
+  id         bigserial PRIMARY KEY,
+  name       text NOT NULL,
+  ok         boolean NOT NULL DEFAULT true,
+  ms         integer NOT NULL DEFAULT 0,
+  detail     text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ops_checks_created_idx ON ops_checks (created_at DESC);
+CREATE INDEX IF NOT EXISTS ops_checks_name_idx ON ops_checks (name, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS megaticket_seen (
   slug       text PRIMARY KEY,
   event_id   integer,
@@ -463,7 +514,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-12';
+const SCHEMA_VERSION = 'cf-13';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
