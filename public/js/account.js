@@ -35,6 +35,14 @@
     }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); });
   }
 
+  function put(path, body) {
+    return fetch(path, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body || {}),
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); });
+  }
+
   function field(label, name, attrs, saved) {
     var input = el(attrs && attrs.rows ? 'textarea' : 'input', Object.assign({ name: name, id: 'ac_' + name }, attrs || {}));
     if (saved && saved[name] !== undefined) input.value = saved[name];
@@ -309,36 +317,106 @@
   }
 
   // ---------- signed in: your details, orders, password, sign out ----------
+  // The profile (photo, username, category, bio, link) and the delivery details
+  // are saved together: PUT /api/buyer/profile then PUT /api/buyer/account.
+  // The profile is the same one the RNB app shows — one account, both places.
   function detailsCard() {
     var msg = el('p', { class: 'shop-msg', hidden: true });
     var okMsg = el('p', { class: 'account-ok', hidden: true, text: 'Saved.' });
     var form = el('form', { class: 'co-form', novalidate: true });
-    form.appendChild(field('Full name', 'name', { autocomplete: 'name', maxlength: '120' }, account));
+    var photo = account.photo || '';
+
+    form.appendChild(photoRow(function (v) { photo = v; }));
+    form.appendChild(el('div', { class: 'profile-form-grid' }, [
+      field('Name', 'name', { autocomplete: 'name', maxlength: '120', required: true }, account),
+      field('Username', 'handle', { autocomplete: 'username', maxlength: '30', placeholder: 'yourname' }, account)
+    ]));
+    form.appendChild(field('Category', 'category', { maxlength: '60', placeholder: 'Music · Live events' }, account));
+    form.appendChild(field('Bio', 'bio', { rows: '3', maxlength: '300', placeholder: 'Tell people a little about you' }, account));
+    form.appendChild(field('Link', 'link', { maxlength: '200', placeholder: 'yourwebsite.com', inputmode: 'url' }, account));
+    form.appendChild(el('p', { class: 'account-divider', text: 'Delivery details' }));
     form.appendChild(field('Email', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }, account));
     form.appendChild(field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', placeholder: '0771 234 567' }, account));
     form.appendChild(field('City / town', 'city', { autocomplete: 'address-level2', maxlength: '100' }, account));
     form.appendChild(field('Delivery address', 'address', { autocomplete: 'street-address', rows: '2', maxlength: '500' }, account));
     form.appendChild(msg);
     form.appendChild(okMsg);
-    var submit = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Save my details' });
+    var submit = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Save profile' });
     form.appendChild(submit);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       msg.hidden = true; okMsg.hidden = true;
-      var data = {};
-      ['name', 'email', 'phone', 'city', 'address'].forEach(function (k) { if (form.elements[k]) data[k] = form.elements[k].value.trim(); });
+      var profile = {};
+      ['name', 'handle', 'category', 'bio', 'link'].forEach(function (k) { if (form.elements[k]) profile[k] = form.elements[k].value.trim(); });
+      profile.photo = photo;
+      var contact = {};
+      ['name', 'email', 'phone', 'city', 'address'].forEach(function (k) { if (form.elements[k]) contact[k] = form.elements[k].value.trim(); });
       submit.disabled = true; submit.textContent = 'Saving…';
-      fetch('/api/buyer/account', { method: 'PUT', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) })
-        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
+      put('/api/buyer/profile', profile)
+        .then(function (j) { account = j.account; return put('/api/buyer/account', contact); })
         .then(function (j) { account = j.account; okMsg.hidden = false; })
         .catch(function (err) { msg.textContent = err.message; msg.hidden = false; })
-        .then(function () { submit.disabled = false; submit.textContent = 'Save my details'; });
+        .then(function () { submit.disabled = false; submit.textContent = 'Save profile'; });
     });
     return el('div', { class: 'account-card' }, [
-      el('h2', { class: 'account-h', text: 'Your details' }),
-      el('p', { class: 'account-sub', text: 'These fill in by themselves when you buy a ticket or order merch.' }),
+      el('h2', { class: 'account-h', text: 'Edit profile' }),
+      el('p', { class: 'account-sub', text: 'Your photo, username and bio appear on your profile. Your delivery details fill in by themselves at checkout.' }),
       form
     ]);
+  }
+
+  // The avatar with its photo picker: a square crop resized in the browser
+  // (like the RNB app), so a large camera photo never leaves the device whole.
+  function photoRow(onChange) {
+    var inner = el('span', { class: 'profile-av-in' });
+    function paint(src) {
+      inner.textContent = '';
+      if (src) inner.appendChild(el('img', { src: src, alt: '' }));
+      else inner.appendChild(el('span', { class: 'profile-av-ini', text: initialsOf(account.name) }));
+    }
+    paint(account.photo);
+    var file = el('input', { type: 'file', accept: 'image/*', id: 'ac_photo', hidden: true });
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      resizeSquare(f, 256, function (dataUrl) { onChange(dataUrl); paint(dataUrl); });
+    });
+    return el('div', { class: 'profile-photo-row' }, [
+      el('span', { class: 'profile-av sm' }, [inner]),
+      el('div', { class: 'profile-photo-side' }, [
+        el('b', { text: 'Profile photo' }),
+        el('small', { text: 'A square picture looks best. JPG or PNG.' }),
+        el('label', { class: 'profile-photo-btn', for: 'ac_photo', text: 'Change photo' })
+      ]),
+      file
+    ]);
+  }
+
+  function resizeSquare(file, size, cb) {
+    var url = URL.createObjectURL(file);
+    var im = new Image();
+    im.onload = function () {
+      var s = Math.min(im.width, im.height);
+      var c = document.createElement('canvas');
+      c.width = c.height = size;
+      c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url);
+      try { cb(c.toDataURL('image/jpeg', 0.82)); } catch (e) { cb(''); }
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); cb(''); };
+    im.src = url;
+  }
+
+  function initialsOf(name) {
+    return (name || 'You').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
+  }
+
+  // A username always shows: one they saved, or one worked out from their
+  // email/name until they pick their own.
+  function handleOf(a) {
+    if (a.handle) return a.handle;
+    var base = String(a.email || a.name || 'you').split('@')[0].replace(/[^a-zA-Z0-9._]/g, '').toLowerCase();
+    return base.slice(0, 30) || 'you';
   }
 
   function ordersCard(orders) {
@@ -397,67 +475,129 @@
     ]);
   }
 
-  // Orders load from the server, so show the card straight away and swap it in.
-  function ordersPane() {
-    var wrap = el('div', { class: 'account-card' }, [
+  // ---------- signed in: an Instagram-style profile with sections ----------
+  var SECTIONS = [
+    { id: 'details', label: 'Your details', tab: 'Details', icon: 'edit', build: detailsCard },
+    { id: 'orders', label: 'Your orders', tab: 'Orders', icon: 'bag', build: null },
+    { id: 'password', label: 'Password & security', tab: 'Security', icon: 'lock', build: securityCard }
+  ];
+
+  function sinceOf(iso) {
+    if (!iso) return '—';
+    var y = new Date(iso).getFullYear();
+    return isNaN(y) ? '—' : String(y);
+  }
+  function itemsIn(list) {
+    return (list || []).reduce(function (n, o) {
+      var it = Array.isArray(o.items) ? o.items : [];
+      return n + it.reduce(function (m, i) { return m + (i.qty || 0); }, 0);
+    }, 0);
+  }
+  function loadingCard() {
+    return el('div', { class: 'account-card' }, [
       el('h2', { class: 'account-h', text: 'Your orders' }),
       el('p', { class: 'account-sub', text: 'Loading…' })
     ]);
-    R.api('/api/buyer/orders').then(function (d) {
-      if (wrap.parentNode) wrap.parentNode.replaceChild(ordersCard(d.orders || []), wrap);
-    }).catch(function () {
-      if (!wrap.parentNode) return;
-      wrap.textContent = '';
-      wrap.appendChild(el('h2', { class: 'account-h', text: 'Your orders' }));
-      wrap.appendChild(el('p', { class: 'account-sub', text: 'Your orders could not load. Please refresh.' }));
-    });
-    return wrap;
   }
-
-  // ---------- signed in: a sidebar of sections beside the content ----------
-  var SECTIONS = [
-    { id: 'details', label: 'Your details', icon: 'edit', build: detailsCard },
-    { id: 'orders', label: 'Your orders', icon: 'bag', build: null },
-    { id: 'password', label: 'Password & security', icon: 'lock', build: securityCard }
-  ];
+  function shareProfile() {
+    var url = location.origin + '/account';
+    if (navigator.share) { navigator.share({ title: 'RnB Dancehall Lovers', url: url }).catch(function () {}); return; }
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(url).then(function () { alert('Profile link copied.'); }, function () {}); return; }
+    window.prompt('Copy this link:', url);
+  }
 
   function render() {
     main.textContent = '';
     if (!account) { authCard(authMode); return; }
-    var initials = (account.name || 'You').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase();
+    var current = 'details';
+    var orders = null; // the buyer's orders load once per visit and feed the stats
 
     var pane = el('section', { class: 'account-pane', 'aria-live': 'polite' });
-    var list = el('nav', { class: 'account-nav-list', 'aria-label': 'Account sections' });
-    var buttons = {};
-    function show(id) {
-      Object.keys(buttons).forEach(function (k) {
-        buttons[k].classList.toggle('is-on', k === id);
-        buttons[k].setAttribute('aria-current', k === id ? 'true' : 'false');
+    var navBtns = {}, tabBtns = {};
+    function select(id) {
+      current = id;
+      Object.keys(navBtns).forEach(function (k) {
+        navBtns[k].classList.toggle('is-on', k === id);
+        navBtns[k].setAttribute('aria-current', k === id ? 'true' : 'false');
       });
+      Object.keys(tabBtns).forEach(function (k) {
+        tabBtns[k].classList.toggle('is-on', k === id);
+        tabBtns[k].setAttribute('aria-selected', k === id ? 'true' : 'false');
+      });
+      fill();
+    }
+    function fill() {
       pane.textContent = '';
       var s = null;
-      SECTIONS.forEach(function (x) { if (x.id === id) s = x; });
+      SECTIONS.forEach(function (x) { if (x.id === current) s = x; });
       if (!s) return;
-      pane.appendChild(s.build ? s.build() : ordersPane());
+      if (!s.build) { pane.appendChild(orders === null ? loadingCard() : ordersCard(orders)); return; }
+      pane.appendChild(s.build());
     }
+
+    // ---- the profile header: cover, avatar, stats, bio, buttons ----
+    var avInner = el('span', { class: 'profile-av-in' }, [
+      account.photo ? el('img', { src: account.photo, alt: '' })
+        : el('span', { class: 'profile-av-ini', text: initialsOf(account.name) })
+    ]);
+    var avatar = el('span', { class: 'profile-av' }, [avInner]);
+    var ordersStat = pstat('0', 'Orders', function () { select('orders'); });
+    var itemsStat = pstat('0', 'Items', null);
+    var stats = el('div', { class: 'profile-stats' }, [ordersStat, itemsStat, pstat(sinceOf(account.created_at), 'Since', null)]);
+    var meta = el('div', { class: 'profile-meta' }, [
+      el('div', { class: 'profile-name', text: account.name || 'You' }),
+      el('div', { class: 'profile-handle', text: '@' + handleOf(account) }),
+      account.category ? el('div', { class: 'profile-cat', text: account.category }) : null,
+      account.bio ? el('div', { class: 'profile-bio', text: account.bio }) : null,
+      account.link ? el('div', { class: 'profile-link' }, [
+        el('a', { href: account.link, target: '_blank', rel: 'noopener nofollow', text: account.link.replace(/^https?:\/\//, '') })
+      ]) : null
+    ]);
+    var actions = el('div', { class: 'profile-actions' }, [
+      el('button', { type: 'button', class: 'btn btn-dark btn-pill', onclick: function () { select('details'); } }, [
+        R.icon2 ? R.icon2('edit') : null, el('span', { text: 'Edit profile' })
+      ]),
+      el('button', { type: 'button', class: 'btn btn-outline btn-pill', onclick: shareProfile }, [
+        R.icon2 ? R.icon2('share') : null, el('span', { text: 'Share profile' })
+      ])
+    ]);
+    var hero = el('div', { class: 'profile-card' }, [
+      el('div', { class: 'profile-cover' }),
+      el('div', { class: 'profile-body' }, [el('div', { class: 'profile-top' }, [avatar, stats]), meta, actions])
+    ]);
+
+    // ---- tabs, Instagram style ----
+    var tabs = el('div', { class: 'profile-tabs', role: 'tablist' });
     SECTIONS.forEach(function (s) {
-      var b = el('button', { type: 'button', class: 'account-nav-item' }, [
-        R.icon2 ? R.icon2(s.icon, 'account-nav-ico') : null,
-        el('span', { text: s.label })
+      var b = el('button', { type: 'button', class: 'profile-tab', role: 'tab' }, [
+        R.icon2 ? R.icon2(s.icon) : null, el('span', { text: s.tab })
       ]);
-      b.addEventListener('click', function () { show(s.id); });
-      buttons[s.id] = b;
-      list.appendChild(b);
+      b.addEventListener('click', function () { select(s.id); });
+      tabBtns[s.id] = b;
+      tabs.appendChild(b);
     });
 
+    // ---- the section menu: narrower, on the right, with the RNB logo ----
+    var list = el('nav', { class: 'account-nav-list', 'aria-label': 'Account sections' });
+    SECTIONS.forEach(function (s) {
+      var b = el('button', { type: 'button', class: 'account-nav-item' }, [
+        R.icon2 ? R.icon2(s.icon, 'account-nav-ico') : null, el('span', { text: s.label })
+      ]);
+      b.addEventListener('click', function () { select(s.id); });
+      navBtns[s.id] = b;
+      list.appendChild(b);
+    });
     var nav = el('aside', { class: 'account-nav' }, [
-      el('span', { class: 'account-nav-brand', text: 'My account' }),
+      el('div', { class: 'account-nav-brand' }, [
+        el('img', { class: 'account-nav-logo', src: '/img/logo.png', alt: '' }),
+        el('span', { class: 'account-nav-cap', text: 'My account' })
+      ]),
       list,
       el('div', { class: 'account-nav-user' }, [
-        el('span', { class: 'account-avatar', 'aria-hidden': 'true', text: initials }),
+        el('span', { class: 'account-avatar', 'aria-hidden': 'true', text: initialsOf(account.name) }),
         el('div', { class: 'account-nav-who' }, [
           el('b', { text: account.name || 'You' }),
-          el('small', { text: account.email })
+          el('small', { text: account.email || ('@' + handleOf(account)) })
         ]),
         el('button', { type: 'button', class: 'account-signout', title: 'Sign out', onclick: signOut }, [
           R.icon2 ? R.icon2('back') : null,
@@ -466,8 +606,27 @@
       ])
     ]);
 
-    main.appendChild(el('div', { class: 'account-app' }, [nav, pane]));
-    show('details');
+    main.appendChild(el('div', { class: 'account-app' }, [
+      el('div', { class: 'account-col' }, [hero, tabs, pane]),
+      nav
+    ]));
+    select('details');
+
+    // Orders feed the stats and the orders section; load them once.
+    R.api('/api/buyer/orders').then(function (d) {
+      orders = d.orders || [];
+    }).catch(function () { orders = []; }).then(function () {
+      ordersStat.querySelector('b').textContent = String(orders.length);
+      itemsStat.querySelector('b').textContent = String(itemsIn(orders));
+      if (current === 'orders') fill();
+    });
+  }
+
+  function pstat(value, label, onclick) {
+    var b = el(onclick ? 'button' : 'div', { type: onclick ? 'button' : null, class: 'pstat', onclick: onclick });
+    b.appendChild(el('b', { text: value }));
+    b.appendChild(el('span', { text: label }));
+    return b;
   }
 
   function signOut() {

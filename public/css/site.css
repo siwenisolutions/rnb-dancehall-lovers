@@ -1283,7 +1283,7 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 body:has(.shop-sheet.wide) header{background:#fff}
 
 /* ---------- Your account: log in, register, and dashboard ---------- */
-.account-page{padding-top:96px}
+.account-page{--ig:linear-gradient(45deg,#f09433,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888); padding-top:96px}
 .account-head{margin-bottom:26px; text-align:center}
 .account-head .crumbs{justify-content:center; color:var(--muted)}
 .account-head .crumbs a{color:var(--muted)}
@@ -1292,35 +1292,82 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .account-head .display{font-size:clamp(40px,8vw,76px); line-height:.92; margin:12px 0 0}
 .account-intro{color:var(--muted); max-width:620px; margin:12px auto 0; font-size:15px; line-height:1.6}
 .account-main{display:grid; gap:18px; max-width:1000px; margin:0 auto; padding-bottom:64px}
-/* Signed-in dashboard: a sidebar of sections beside the content, like a chat app. */
-.account-app{display:grid; gap:16px; align-items:start}
-.account-nav{display:grid; gap:6px; background:var(--bg-soft); border:1px solid var(--line); border-radius:20px; padding:10px}
-.account-nav-brand{font-family:'Archivo',sans-serif; font-weight:800; font-size:15px; letter-spacing:-.01em; padding:8px 12px 10px}
+/* Signed-in dashboard: an Instagram-style profile with the section menu
+   (narrower, with the RNB logo) on the right. */
+.account-app{display:grid; gap:20px; align-items:start}
+.account-col{min-width:0; display:grid; gap:18px}
+.account-nav{display:grid; gap:6px; background:var(--bg-soft); border:1px solid var(--line); border-radius:20px; padding:12px}
+.account-nav-brand{display:flex; align-items:center; gap:9px; padding:2px 4px 12px; border-bottom:1px solid var(--line); margin-bottom:2px}
+.account-nav-logo{width:auto; height:26px; object-fit:contain; flex:0 0 auto}
+.account-nav-cap{font-weight:800; font-size:13px; letter-spacing:-.01em; color:var(--muted)}
 .account-nav-list{display:grid; gap:4px}
-.account-nav-item{display:flex; align-items:center; gap:10px; width:100%; text-align:left; font:inherit; font-weight:600; font-size:14.5px; color:var(--text); background:none; border:0; border-radius:12px; padding:11px 12px; cursor:pointer; transition:background .15s ease}
+.account-nav-item{display:flex; align-items:center; gap:9px; width:100%; text-align:left; font:inherit; font-weight:600; font-size:13.5px; color:var(--text); background:none; border:0; border-radius:12px; padding:10px 11px; cursor:pointer; transition:background .15s ease}
 .account-nav-item:hover{background:#fff}
 .account-nav-item.is-on{background:#fff; font-weight:800; box-shadow:0 1px 3px -2px rgba(20,18,16,.35)}
 .account-nav-item .bi{margin:0}
-.account-nav-ico svg{width:18px; height:18px; stroke-width:2}
-.account-nav-user{margin-top:4px; border-top:1px solid var(--line); padding:12px 6px 4px; display:flex; align-items:center; gap:10px}
-.account-nav-user .account-avatar{width:36px; height:36px; font-size:13px}
+.account-nav-ico svg{width:17px; height:17px; stroke-width:2}
+.account-nav-user{margin-top:4px; border-top:1px solid var(--line); padding:12px 4px 2px; display:flex; align-items:center; gap:10px}
+.account-nav-user .account-avatar{width:34px; height:34px; font-size:12px}
 .account-nav-who{min-width:0; flex:1 1 auto}
-.account-nav-who b{display:block; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.account-nav-who small{display:block; color:var(--muted); font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.account-signout{flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; font:inherit; font-weight:700; font-size:13px; color:var(--text); cursor:pointer}
+.account-nav-who b{display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.account-nav-who small{display:block; color:var(--muted); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.account-signout{flex:0 0 auto; display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 10px; font:inherit; font-weight:700; font-size:12.5px; color:var(--text); cursor:pointer}
 .account-signout:hover{border-color:var(--text)}
 .account-signout .bi{margin:0}
 .account-pane{min-width:0}
-@media(min-width:760px){
-  .account-app{grid-template-columns:250px minmax(0,1fr); gap:20px}
+
+/* The profile header: cover, avatar with an Instagram ring, stats and bio. */
+.profile-card{background:#fff; border:1px solid var(--line); border-radius:22px; overflow:hidden}
+.profile-cover{height:132px; background:#161616 url('/img/p1.jpg') center 30%/cover no-repeat; position:relative}
+.profile-cover::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(10,10,10,.12),rgba(10,10,10,.42))}
+.profile-body{padding:0 22px 22px}
+.profile-top{display:flex; gap:18px; align-items:flex-end; margin-top:-48px}
+.profile-av{position:relative; flex:0 0 auto; width:96px; height:96px; border-radius:50%; padding:3px; background:var(--ig); box-shadow:0 6px 18px -6px rgba(20,18,16,.5)}
+.profile-av.sm{width:72px; height:72px}
+.profile-av-in{display:grid; place-items:center; width:100%; height:100%; border-radius:50%; border:3px solid #fff; background:#161616; color:#fff; font-weight:800; font-size:30px; overflow:hidden}
+.profile-av.sm .profile-av-in{font-size:24px}
+.profile-av-in img{width:100%; height:100%; object-fit:cover; border-radius:50%}
+.profile-stats{display:flex; gap:28px; flex:1 1 auto; padding-bottom:6px}
+.pstat{display:flex; flex-direction:column; align-items:center; gap:1px; background:none; border:0; font:inherit; color:inherit; padding:0}
+.pstat b{font-size:17px; font-weight:800}
+.pstat span{font-size:12px; color:var(--muted); letter-spacing:.02em}
+button.pstat{cursor:pointer}
+button.pstat:hover b{text-decoration:underline}
+.profile-meta{display:grid; gap:3px; margin-top:16px}
+.profile-name{font-weight:800; font-size:19px}
+.profile-handle{color:var(--muted); font-size:14px}
+.profile-cat{color:var(--muted); font-size:13px}
+.profile-bio{font-size:14.5px; line-height:1.5; white-space:pre-line; margin-top:3px}
+.profile-link{margin-top:4px}
+.profile-link a{color:#1155cc; font-weight:600; font-size:14px; word-break:break-all}
+.profile-actions{display:flex; flex-wrap:wrap; gap:10px; margin-top:16px}
+.profile-actions .btn{gap:7px}
+.profile-actions .bi svg{width:17px; height:17px}
+.profile-photo-row{display:flex; align-items:center; gap:14px; margin-bottom:16px}
+.profile-photo-side{display:flex; flex-direction:column; gap:4px; align-items:flex-start; min-width:0}
+.profile-photo-side b{font-size:14px}
+.profile-photo-side small{color:var(--muted); font-size:12px}
+.profile-photo-btn{cursor:pointer; font-weight:700; font-size:13px; color:var(--pink); text-decoration:underline; text-underline-offset:3px}
+.profile-form-grid{display:grid; gap:0; grid-template-columns:1fr}
+.account-divider{margin:18px 0 12px; padding-top:14px; border-top:1px solid var(--line); font-weight:800; font-size:12.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+.profile-tabs{display:flex; background:#fff; border:1px solid var(--line); border-radius:16px; overflow:hidden}
+.profile-tab{flex:1; display:flex; align-items:center; justify-content:center; gap:8px; height:52px; border:0; border-top:2px solid transparent; background:none; font:inherit; font-weight:700; font-size:14px; color:var(--muted); cursor:pointer; transition:color .2s, border-color .2s}
+.profile-tab.is-on{color:var(--text); border-top-color:var(--text)}
+.profile-tab .bi svg{width:18px; height:18px}
+@media(min-width:820px){
+  .account-app{grid-template-columns:minmax(0,1fr) 232px}
   .account-nav{position:sticky; top:88px}
+  .profile-form-grid{grid-template-columns:1fr 1fr; gap:0 14px}
 }
-@media(max-width:759px){
+@media(max-width:819px){
+  .account-nav{order:-1}
+  .account-nav-brand{padding-bottom:10px}
   .account-nav-list{grid-auto-flow:column; grid-auto-columns:max-content; gap:8px; overflow-x:auto; padding-bottom:2px}
   .account-nav-item{width:auto; white-space:nowrap; border:1px solid var(--line); background:#fff}
   .account-nav-item.is-on{background:var(--text); color:#fff; border-color:var(--text)}
   .account-nav-who{display:none}
   .account-signout-t{display:none}
+  .profile-stats{gap:18px}
 }
 .account-card{background:#fff; border:1px solid var(--line); border-radius:20px; padding:24px 22px}
 .account-h{font-family:'Archivo',sans-serif; font-weight:800; font-size:22px; letter-spacing:-.01em; margin:0 0 4px}

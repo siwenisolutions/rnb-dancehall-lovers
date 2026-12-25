@@ -18,7 +18,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const COOKIE = 'rnb_buyer_id';
 const DAYS = 120;
-const FIELDS = 'id, email, name, phone, city, address, session_version, password_changed_at, last_login_at, created_at';
+const FIELDS = 'id, email, name, phone, city, address, handle, category, bio, link, photo, session_version, password_changed_at, last_login_at, created_at';
 
 // The same wording the "Get event updates" prompt uses.
 const NEWS_TEXT = CONSENT_TEXT;
@@ -127,7 +127,11 @@ function setCookie(res, token, maxAge) {
   res.append('Set-Cookie', parts.join('; '));
 }
 function accountView(b) {
-  return { email: b.email, name: b.name, phone: b.phone, city: b.city, address: b.address };
+  return {
+    email: b.email, name: b.name, phone: b.phone, city: b.city, address: b.address,
+    handle: b.handle || '', category: b.category || '', bio: b.bio || '',
+    link: b.link || '', photo: b.photo || '', created_at: b.created_at,
+  };
 }
 
 module.exports = function buyers(app, d) {
@@ -352,6 +356,47 @@ module.exports = function buyers(app, d) {
        WHERE id = $1 RETURNING ${FIELDS}`, [req.buyer.id, await auth.hashPassword(next)]);
     setCookie(res, makeToken(r.rows[0]), DAYS * 86400);
     res.json({ ok: true });
+  }));
+
+  // ---------- profile (Instagram-style, for the account page and the app) ----------
+  // Kept apart from "Your details" so the profile can be edited without
+  // touching the delivery details. The account is the same one the RNB app
+  // signs in to, so a profile set here shows in the app too.
+  const profileBody = express.json({ limit: '600kb' }); // room for a small square photo
+  function cleanHandle(v) {
+    return String(v || '').replace(/^@+/, '').replace(/[^a-zA-Z0-9._]/g, '').slice(0, 30).toLowerCase();
+  }
+  function cleanProfileLink(v) {
+    let s = String(v || '').trim().slice(0, 200);
+    if (!s) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s.replace(/^\/+/, '');
+    let u;
+    try { u = new URL(s); } catch { throw httpError(400, 'That link does not look right.'); }
+    if ((u.protocol !== 'https:' && u.protocol !== 'http:') || !u.hostname.includes('.')) throw httpError(400, 'That link does not look right.');
+    return s;
+  }
+  function cleanPhoto(v) {
+    const s = String(v || '');
+    if (!s) return '';
+    if (s.length > 400000) throw httpError(400, 'That profile photo is too large. Please pick a smaller one.');
+    if (!/^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) throw httpError(400, 'That profile photo could not be used. Please pick a JPEG or PNG image.');
+    return s;
+  }
+
+  app.put('/api/buyer/profile', profileBody, requireBuyer, wrap(async (req, res) => {
+    if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
+    const b = req.body || {};
+    const name = cleanText(b.name, 120, 'Your name');
+    const handle = cleanHandle(b.handle);
+    const category = cleanText(b.category, 60, 'Category');
+    const bio = cleanText(b.bio, 300, 'Bio');
+    const link = cleanProfileLink(b.link);
+    const photo = cleanPhoto(b.photo);
+    const r = await pool.query(
+      `UPDATE buyers SET name = $2, handle = $3, category = $4, bio = $5, link = $6, photo = $7
+       WHERE id = $1 RETURNING ${FIELDS}`, [req.buyer.id, name, handle, category, bio, link, photo]);
+    await logContact({ name, phone: req.buyer.phone, email: req.buyer.email, consent: false });
+    res.json({ ok: true, account: accountView(r.rows[0]) });
   }));
 
   // The buyer's own orders, newest first, in the same shape the shop page uses.

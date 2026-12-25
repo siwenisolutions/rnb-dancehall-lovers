@@ -349,6 +349,16 @@ ALTER TABLE buyers ADD COLUMN IF NOT EXISTS channel text;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel text;
 CREATE INDEX IF NOT EXISTS orders_buyer_idx ON orders (buyer_id, created_at DESC) WHERE buyer_id IS NOT NULL;
 
+-- Profile fields for the account page and the RNB app (buyers.js): an
+-- Instagram-style profile every account can fill in (username, bio, a photo).
+-- Empty by default, so an account created before this still works and shows
+-- its initials until the owner changes it.
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS handle text NOT NULL DEFAULT '' CHECK (length(handle) <= 30);
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT '' CHECK (length(category) <= 60);
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '' CHECK (length(bio) <= 300);
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS link text NOT NULL DEFAULT '' CHECK (length(link) <= 200);
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '' CHECK (length(photo) <= 400000);
+
 -- Google, Apple and phone sign-ins (buyers.js). An account made this way has
 -- no password until the buyer sets one, and may have no email at all (phone
 -- sign-in), so both columns stop being required.
@@ -514,7 +524,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-13';
+const SCHEMA_VERSION = 'cf-14';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -522,6 +532,13 @@ const SCHEMA_VERSION = 'cf-13';
 // log-in fails with "Something went wrong on our side".
 const CRITICAL_REPAIRS = [
   'ALTER TABLE buyers ADD COLUMN IF NOT EXISTS password_changed_at timestamptz;',
+  // Profile fields the account page selects (buyers.js): without these every
+  // sign-in fails, so they must exist before the first request after deploy.
+  "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS handle text NOT NULL DEFAULT '';",
+  "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT '';",
+  "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '';",
+  "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS link text NOT NULL DEFAULT '';",
+  "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '';",
 ];
 
 // The whole schema is ~95 statements, but a Worker invocation may only make
