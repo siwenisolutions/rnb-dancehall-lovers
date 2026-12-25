@@ -366,7 +366,6 @@
     if (name === 'finance') { loadFinance(); loadShop(); }
     if (name === 'contacts') loadContacts();
     if (name === 'legal') loadLegal();
-    if (name === 'app') loadApp();
     if (name === 'account') loadAccount();
     $$('[data-tab]').forEach(function (t) { t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false'); });
     $$('[data-panel]').forEach(function (p) { p.hidden = p.dataset.panel !== name; });
@@ -3021,132 +3020,6 @@
   });
 
   // ---------- App (mobile app accounts, orders, activity and health) ----------
-  var APP_KIND = {
-    register: 'Sign-up', login: 'Log-in', login_failed: 'Failed log-in',
-    login_locked: 'Locked account', rate_limited: 'Rate limited', contact: 'Contact form'
-  };
-  function loadApp() {
-    get('/api/admin/app').then(function (d) {
-      $('appAccounts').textContent = String(d.stats.accounts);
-      $('appOrders').textContent = String(d.stats.orders);
-      $('appRevenue').textContent = dollars(d.stats.revenue_cents);
-      $('appPaid').textContent = String(d.stats.paid_orders);
-      var h = d.health || {};
-      $('appNow').textContent = h.last_event ? 'Last event ' + fmtDate(h.last_event) + ' ' + fmtTime(h.last_event) : 'No activity yet';
-      $('appNote').textContent = 'Sign-ups, log-ins, orders and errors from the app, last 30 days.' +
-        (h.last_login ? ' Last log-in ' + fmtDate(h.last_login) + '.' : '');
-
-      // Events per day, last 30 days (same shape as the Visitors chart).
-      var byDay = {};
-      (d.daily || []).forEach(function (r) { byDay[r.day] = r.n; });
-      var labels = [], values = [], today = new Date();
-      for (var i = 29; i >= 0; i--) {
-        var t = new Date(today.getTime() - i * 86400000);
-        var key = t.toISOString().slice(0, 10);
-        labels.push(t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }));
-        values.push(byDay[key] || 0);
-      }
-      var hasDaily = values.some(function (v) { return v > 0; });
-      mkChart('appChart', {
-        type: 'line',
-        data: { labels: labels, datasets: [{ label: 'App events', data: values, borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.14)', fill: true, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5 }] },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          interaction: { mode: 'index', intersect: false },
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { maxTicksLimit: 8, font: { size: 10 } }, grid: { display: false } },
-            y: { beginAtZero: true, ticks: { precision: 0 } }
-          }
-        }
-      }, hasDaily, 'No app activity in the last 30 days yet.');
-
-      // Paid app revenue by month.
-      var ms = (d.months || []);
-      var hasMonths = ms.length >= 1;
-      mkChart('appMonthChart', {
-        type: 'bar',
-        data: {
-          labels: ms.map(function (m) { return finMonthLabel(m.month); }),
-          datasets: [{ label: 'Revenue', data: ms.map(function (m) { return m.cents; }), backgroundColor: '#c11fd6', borderRadius: 6, maxBarThickness: 34 }]
-        },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return dollars(c.parsed.y); } } } },
-          scales: finChartScales()
-        }
-      }, hasMonths, 'No paid app orders yet.');
-
-      // Latest activity + where app users are (same list style as Visitors).
-      var actList = $('appActList'); actList.textContent = '';
-      var acts = (d.activity || []).slice(0, 12);
-      if (!acts.length) actList.appendChild(el('li', null, [el('span', { class: 'muted', text: 'No app activity yet' })]));
-      acts.forEach(function (e) {
-        actList.appendChild(el('li', null, [
-          el('span', { text: (APP_KIND[e.kind] || e.kind) + (e.detail ? ' · ' + e.detail : '') }),
-          el('b', { text: fmtDate(e.created_at) })
-        ]));
-      });
-      var cityList = $('appCities'); cityList.textContent = '';
-      var cities = d.cities || [];
-      if (!cities.length) cityList.appendChild(el('li', null, [el('span', { class: 'muted', text: 'No cities yet' })]));
-      cities.forEach(function (c) {
-        cityList.appendChild(el('li', null, [el('span', { text: c.city }), el('b', { text: String(c.n) })]));
-      });
-
-      var acc = $('appAccBody'); acc.textContent = '';
-      $('appAccEmpty').hidden = d.accounts.length > 0;
-      d.accounts.forEach(function (a) {
-        acc.appendChild(el('tr', null, [
-          el('td', null, [el('b', { text: a.name || 'None' }), a.email ? el('span', { class: 'muted', text: ' ' + a.email, style: 'font-size:12px' }) : null]),
-          el('td', { text: a.phone || 'None' }),
-          el('td', { text: String(a.orders) }),
-          el('td', { text: dollars(a.spent_cents) }),
-          el('td', { class: 'crm-date', text: fmtDate(a.created_at) })
-        ]));
-      });
-      var ord = $('appOrdBody'); ord.textContent = '';
-      $('appOrdEmpty').hidden = d.orders.length > 0;
-      var WORDS = { pending: 'Waiting', paid: 'Paid', sent: 'On the way', delivered: 'Delivered', failed: 'Failed', cancelled: 'Cancelled' };
-      d.orders.forEach(function (o) {
-        ord.appendChild(el('tr', null, [
-          el('td', null, [el('code', { class: 'tk-code-text', text: o.ref }), o.event_title ? el('span', { class: 'muted', text: ' ' + o.event_title, style: 'font-size:12px' }) : null]),
-          el('td', { text: o.kind === 'ticket' ? 'Tickets' : 'Merch' }),
-          el('td', { text: dollars(o.total_cents) }),
-          el('td', null, [el('span', { class: 'crm-badge ' + (o.status === 'paid' || o.status === 'sent' || o.status === 'delivered' ? 'ok' : ''), text: WORDS[o.status] || o.status })]),
-          el('td', { class: 'crm-date', text: fmtDate(o.created_at) })
-        ]));
-      });
-
-      // Dev side: health facts + rate limits.
-      var hh = $('appHealth'); hh.textContent = '';
-      var healthRows = [
-        ['Database', h.database === 'ok' ? 'Connected' : 'Problem'],
-        ['Media storage', h.storage_used != null ? Math.round(h.storage_used / 1048576) + ' MB of ' + Math.round((h.storage_limit || 0) / 1048576) + ' MB' : 'None'],
-        ['Bot check (Turnstile)', h.turnstile === 'on' ? 'On' : 'Off'],
-        ['Session secret', h.session_secret === 'set' ? 'Set' : 'Missing'],
-        ['Last app event', h.last_event ? fmtDate(h.last_event) + ' ' + fmtTime(h.last_event) : 'None yet'],
-        ['Last app log-in', h.last_login ? fmtDate(h.last_login) : 'None yet'],
-        ['Last app order', h.last_order ? fmtDate(h.last_order) : 'None yet']
-      ];
-      healthRows.forEach(function (r) {
-        hh.appendChild(el('dt', { text: r[0] }));
-        hh.appendChild(el('dd', { text: r[1] }));
-      });
-      var integ = $('appInteg'); integ.textContent = '';
-      (d.integrations || []).forEach(function (i) {
-        integ.appendChild(el('span', { class: 'crm-badge ' + (i.status === 'ok' ? 'ok' : 'src-ticket'), title: i.detail, text: i.name + (i.status === 'ok' ? ' ✓' : '') }));
-      });
-      var lb = $('appLimits'); lb.textContent = '';
-      (d.limits || []).forEach(function (l) {
-        lb.appendChild(el('tr', null, [
-          el('td', null, [el('b', { text: l.name })]),
-          el('td', { text: l.max + ' requests per ' + l.per })
-        ]));
-      });
-    }).catch(function (err) { toast(err.message); });
-  }
-
   // ---------- Megaticket ----------
   function mtWhen(d) {
     d = new Date(d);
@@ -4190,9 +4063,8 @@
     data: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
     ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
     cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
-    phone: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>'
   };
-  var TAB = { overview: 'grid', app: 'phone', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', tickets: 'ticket', finance: 'card', database: 'data', contacts: 'users', legal: 'shield', account: 'key' };
+  var TAB = { overview: 'grid', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', tickets: 'ticket', finance: 'card', database: 'data', contacts: 'users', legal: 'shield', account: 'key' };
   var RULES = [
     [/log ?in\b/, 'login'], [/log out/, 'logout'], [/password/, 'key'],
     [/google drive/, 'drive'], [/folder/, 'folder'],

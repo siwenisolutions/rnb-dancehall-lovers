@@ -91,7 +91,6 @@
       <nav class="nav-pill" role="tablist" aria-label="Admin sections">
         <div class="nav-group">Overview</div>
         <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
-        <button role="tab" data-tab="app" aria-selected="false" title="The RNB app: accounts and orders that came from the mobile app">App</button>
 
         <div class="nav-group">Website</div>
         <button role="tab" data-tab="events" aria-selected="false">Events</button>
@@ -757,68 +756,6 @@
     </section>
 
     <!-- ===== APP ===== -->
-    <section data-panel="app" class="crm" hidden>
-      <div class="page-head">
-        <h1>App</h1>
-        <p class="muted">Everything the RNB app does: accounts, orders, activity and the health of the backend it talks to. Works the same for Android, iOS and the web build.</p>
-      </div>
-
-      <!-- App activity (mirrors Visitors) -->
-      <div class="card visits-card">
-        <div class="card-row">
-          <div><h2><svg class="h-ic" viewBox="0 0 24 24"><path="M3 12h4l2.5-6.5L14 18l2-6h5"/></svg>App activity</h2><p class="muted" id="appNote">Sign-ups, log-ins, orders and errors from the app, last 30 days.</p></div>
-          <span class="chip live-chip" id="appNow" title="Most recent app event">No activity yet</span>
-        </div>
-        <div class="visit-stats">
-          <div><small>App accounts</small><b id="appAccounts">0</b><span id="appAccountsNote">Registered in the app</span></div>
-          <div><small>App orders</small><b id="appOrders">0</b><span id="appOrdersNote">All time</span></div>
-          <div><small>App revenue</small><b id="appRevenue">$0</b><span>Paid orders</span></div>
-          <div><small>Paid app orders</small><b id="appPaid">0</b><span>Confirmed payments</span></div>
-        </div>
-        <div class="chart-mount" style="height:200px"><canvas id="appChart" aria-label="App events per day, last 30 days"></canvas></div>
-        <div class="visit-lists">
-          <div><h3>Latest activity</h3><ol id="appActList" class="visit-list"></ol></div>
-          <div><h3>Where app users are</h3><ol id="appCities" class="visit-list"></ol></div>
-        </div>
-      </div>
-
-      <!-- App orders by month (mirrors Events by month) -->
-      <div class="card chart-card">
-        <h2><svg class="h-ic" viewBox="0 0 24 24"><path="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>App revenue by month</h2>
-        <p class="muted">Paid app sales, month by month.</p>
-        <div class="chart-box">
-          <div class="chart-legend"><b>All time</b><span><i class="lg lg-up"></i>Revenue</span></div>
-          <div class="chart-mount" style="height:200px"><canvas id="appMonthChart" aria-label="App revenue by month"></canvas></div>
-        </div>
-      </div>
-
-      <div class="grid-bottom">
-        <div class="card ov-photos">
-          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path="M10 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM4 20a6 6 0 0 1 12 0M18.5 8v6M15.5 11h6"/></svg>Latest app accounts</h3></div>
-          <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Name</th><th>Phone</th><th>Orders</th><th>Spent</th><th>Joined</th></tr></thead><tbody id="appAccBody"></tbody></table></div>
-          <div class="crm-empty" id="appAccEmpty" hidden><b>No app accounts yet</b><p>Accounts made in the app show up here.</p></div>
-        </div>
-
-        <div class="card table-card ov-events">
-          <div class="card-row wrap">
-            <h3><svg class="h-ic" viewBox="0 0 24 24"><path="M6 7h12l.8 13H5.2zM9 7V5.5A3 3 0 0 1 15 5.5V7"/></svg>App orders</h3>
-          </div>
-          <div class="table-wrap"><table class="table" data-table="appOrders"><thead><tr><th>Order</th><th>What</th><th>Total</th><th>Status</th><th>When</th></tr></thead><tbody id="appOrdBody"></tbody></table></div>
-          <div class="crm-empty" id="appOrdEmpty" hidden style="padding:20px"><b>No app orders yet</b><p>Orders placed in the app show up here.</p></div>
-        </div>
-
-        <div class="card ov-details">
-          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path="M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 8v4l3 2"/></svg>App health &amp; limits</h3></div>
-          <dl class="facts" id="appHealth"></dl>
-          <h3 style="margin-top:16px">Integrations</h3>
-          <div id="appInteg" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px"></div>
-          <h3 style="margin-top:16px">Rate limits</h3>
-          <div class="ct-table-wrap"><table class="ct-table"><thead><tr><th>Rule</th><th>Limit</th></tr></thead><tbody id="appLimits"></tbody></table></div>
-        </div>
-      </div>
-      <p class="hint" style="margin-top:14px">Tracking started recently. Accounts and orders from before then aren't marked as app or web.</p>
-    </section>
-
     <!-- ===== FINANCE ===== -->
     <section data-panel="finance" hidden>
       <div class="page-head row">
