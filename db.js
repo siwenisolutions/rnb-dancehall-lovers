@@ -437,7 +437,15 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-10';
+const SCHEMA_VERSION = 'cf-11';
+
+// Statements that must take effect on the very first run after a deploy, even
+// though the sliced loop below may not reach them for a while. The buyer
+// account endpoints select these columns, so without them every sign-up and
+// log-in fails with "Something went wrong on our side".
+const CRITICAL_REPAIRS = [
+  'ALTER TABLE buyers ADD COLUMN IF NOT EXISTS password_changed_at timestamptz;',
+];
 
 // The whole schema is ~95 statements, but a Worker invocation may only make
 // 50 subrequests (and the request that triggered the migration needs some
@@ -458,10 +466,21 @@ async function migrate({ force = false } = {}) {
       await setUpAdmin(client);
       return false;
     }
+    for (const repair of CRITICAL_REPAIRS) {
+      try { await client.query(repair); } catch (err) { console.warn('[schema] critical repair failed:', err.message); }
+    }
     const stmts = statements(SCHEMA);
     const defaults = Object.entries(SETTING_DEFAULTS);
+    // _schema_step remembers where a sliced run stopped. If the statement list
+    // changed since (a column added in the middle), that saved position would
+    // skip the new statement, so compare a fingerprint of the list and start
+    // again from the top when it differs (every statement is idempotent).
+    const sig = crypto.createHash('sha1').update(SCHEMA).digest('hex');
     const prog = await client.query("SELECT value FROM settings WHERE key = '_schema_step'").catch(() => ({ rows: [] }));
-    let step = prog.rows[0] ? (parseInt(prog.rows[0].value, 10) || 0) : 0;
+    const sigRow = await client.query("SELECT value FROM settings WHERE key = '_schema_sig'").catch(() => ({ rows: [] }));
+    const sameList = sigRow.rows[0] && sigRow.rows[0].value === sig;
+    if (!sameList) await client.query("INSERT INTO settings (key, value) VALUES ('_schema_sig', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [sig]);
+    let step = sameList && prog.rows[0] ? (parseInt(prog.rows[0].value, 10) || 0) : 0;
     const total = stmts.length + defaults.length;
     let failed = 0, spent = 0;
     while (step < total && spent < MIGRATE_BUDGET) {
