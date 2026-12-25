@@ -391,7 +391,7 @@
   function loadVisits() {
     get('/api/admin/visits').then(function (v) {
       $('vNow').textContent = '● ' + n(v.now) + ' on the site now';
-      var SPARK_COLORS = ['#4f46e5', '#3b82f6', '#0e9f6e', '#e08a00'];
+      var SPARK_COLORS = ['#c11fd6', '#3b82f6', '#0e9f6e', '#e08a00'];
       [['vToday', 'vTodayViews', v.today, 1, 0], ['vYesterday', 'vYesterdayViews', v.yesterday, 1, 1], ['v7', 'v7Views', v.last7, 7, 0], ['v30', 'v30Views', v.last30, 30, 0]].forEach(function (r, ri) {
         $(r[0]).textContent = n(r[2].visitors);
         $(r[1]).textContent = n(r[2].views) + ' page views';
@@ -409,8 +409,8 @@
       var hasVisits = v.daily.some(function (d) { return d.visitors > 0 || d.views > 0; });
       // Where visitors came from: one stacked area per top source, plus a
       // page-views line on the right axis.
-      var SRC_COLORS = { instagram: '#8b5cf6', facebook: '#1877f2', whatsapp: '#25d366', google: '#f59e0b', tiktok: '#111111', x: '#1d9bf0', twitter: '#1d9bf0' };
-      var SRC_FALLBACK = ['#6366f1', '#4f8df7', '#0e9f6e', '#e08a00', '#5b8def', '#b8b2a7'];
+      var SRC_COLORS = { instagram: '#e1306c', facebook: '#1877f2', whatsapp: '#25d366', google: '#f59e0b', tiktok: '#111111', x: '#1d9bf0', twitter: '#1d9bf0' };
+      var SRC_FALLBACK = ['#7b2ff7', '#ff5c7e', '#0e9f6e', '#e08a00', '#5b8def', '#b8b2a7'];
       function srcColor(name, i) { return SRC_COLORS[String(name).toLowerCase()] || SRC_FALLBACK[i % SRC_FALLBACK.length]; }
       var dayIdx = {};
       v.daily.forEach(function (d, i) { dayIdx[String(d.day).slice(0, 10)] = i; });
@@ -431,14 +431,14 @@
       if (!srcSets.length) srcSets.push({
         label: 'Visitors', data: v.daily.map(function (d) { return d.visitors; }), stack: 'src', fill: true, tension: 0.3,
         pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.5,
-        backgroundColor: 'rgba(79,70,229,.10)', borderColor: '#4f46e5'
+        backgroundColor: 'rgba(193,31,214,.10)', borderColor: '#c11fd6'
       });
       mkChart('visitChart', {
         type: 'line',
         data: {
           labels: v.daily.map(function (d) { return fmtDate(d.day); }),
           datasets: srcSets.concat([
-            { label: 'Page views', data: v.daily.map(function (d) { return d.views; }), borderColor: '#4f46e5', backgroundColor: 'rgba(79,70,229,.08)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5, yAxisID: 'y1' }
+            { label: 'Page views', data: v.daily.map(function (d) { return d.views; }), borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.08)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5, yAxisID: 'y1' }
           ])
         },
         options: {
@@ -600,7 +600,7 @@
       data: {
         labels: MONTHS,
         datasets: [
-          { label: 'Upcoming', data: counts.map(function (c) { return c.up; }), backgroundColor: '#4f8df7', stack: 'events', borderRadius: 5, maxBarThickness: 26 },
+          { label: 'Upcoming', data: counts.map(function (c) { return c.up; }), backgroundColor: '#ff5c7e', stack: 'events', borderRadius: 5, maxBarThickness: 26 },
           { label: 'Past', data: counts.map(function (c) { return c.past; }), backgroundColor: '#3a3733', stack: 'events', borderRadius: 5, maxBarThickness: 26 }
         ]
       },
@@ -3408,7 +3408,7 @@
   }
   function finBox(id, value) { var e = $(id); if (e) e.textContent = value; }
   var FN_KIND = { ticket: 'Tickets', merch: 'Merch' };
-  var FN_COLORS = { ticket: '#4f46e5', merch: '#0e9f6e' };
+  var FN_COLORS = { ticket: '#c11fd6', merch: '#0e9f6e' };
   function finKindName(k) { return FN_KIND[k] || (k ? String(k).charAt(0).toUpperCase() + String(k).slice(1) : 'Other'); }
   function finKindColor(k) { return FN_COLORS[k] || '#8a8a8a'; }
   var MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -3426,7 +3426,7 @@
       k.orders += m.orders || 0;
     });
     var months = Object.keys(by).sort();
-    var kinds = [['ticket', '#4f46e5'], ['merch', '#0e9f6e'], ['other', '#9a8f80']].filter(function (p) {
+    var kinds = [['ticket', '#c11fd6'], ['merch', '#0e9f6e'], ['other', '#9a8f80']].filter(function (p) {
       return months.some(function (m) { return by[m][p[0]] > 0; });
     });
     return {
