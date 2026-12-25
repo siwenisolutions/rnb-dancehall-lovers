@@ -324,3 +324,14 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
   .profile-pill{padding:4px; background:none}
   .profile-pill:hover{background:transparent}
 }
+
+/* ---------- consistent vertical rhythm ----------
+   Every stacked block inside a panel gets the same 18px gap, matching the
+   grid gaps, so nothing sits flush against the block above it. */
+.page-main [data-panel] > * + *{margin-top:18px}
+.page-main [data-panel] > .page-head + *{margin-top:0}
+/* hint blocks keep a little air above and below inside cards */
+.card > .hint{margin-top:10px}
+.card > .hint + *{margin-top:10px}
+/* hints inside button rows take their own line instead of touching buttons */
+.btn-row > .hint{flex:1 1 100%; margin:2px 0 0}
