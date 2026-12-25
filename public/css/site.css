@@ -1638,3 +1638,14 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .tk-tier-side{display:grid; gap:2px; text-align:right; flex:none;}
 .tk-tier-side b{font-size:17px; font-weight:800; letter-spacing:-.02em;}
 .tk-tier-side small{font-size:11px; color:var(--muted); font-weight:700;}
+
+/* Header countdown to the next event */
+.nav-count{display:inline-flex; align-items:center; gap:9px; margin-left:14px; padding:8px 14px; border-radius:999px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28); color:#fff; text-decoration:none; backdrop-filter:blur(6px); transition:background .25s ease, color .25s ease, border-color .25s ease;}
+.nav-count .nc-label{font-weight:700; letter-spacing:.05em; text-transform:uppercase; font-size:10px; opacity:.85; white-space:nowrap;}
+.nav-count .nc-time{font-variant-numeric:tabular-nums; font-weight:800; font-size:13px; white-space:nowrap;}
+header.is-scrolled .nav-count{background:var(--bg-soft); border-color:var(--line); color:var(--text);}
+@media (max-width:900px){.nav-count .nc-label{display:none;} .nav-count{padding:8px 11px;}}
+
+/* Book a Table button: orange */
+.btn-orange{background:#ff8a00; color:#241503; border:1px solid rgba(0,0,0,.12);}
+.btn-orange:hover{background:#ff9d1f;}

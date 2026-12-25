@@ -2765,7 +2765,7 @@
     });
     var body = $('ctBody');
     body.textContent = '';
-    var SRC = { order: 'Shop order', tickets: 'Ticket buyer', signup: 'Website signup', account: 'Account' };
+    var SRC = { order: 'Shop order', tickets: 'Ticket buyer', signup: 'Updates signup', account: 'Account' };
     rows.forEach(function (c) {
       var tr = document.createElement('tr');
       if (c.source !== 'order' && !c.seen) tr.className = 'ct-new';

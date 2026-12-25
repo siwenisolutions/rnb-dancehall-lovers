@@ -166,6 +166,31 @@
       });
     });
 
+    var cta = header.querySelector('.nav-cta');
+    // Live countdown to the next upcoming event, in the header.
+    api('/api/events').then(function (d) {
+      var ev = (d.upcoming || [])[0];
+      if (!ev || !ev.starts_at || !cta) return;
+      var target = Date.parse(ev.starts_at);
+      if (isNaN(target)) return;
+      var pill = el('a', { class: 'nav-count', href: '/events/' + ev.id, title: ev.title || 'Next event' }, [
+        el('span', { class: 'nc-label', text: 'Next event' }),
+        el('b', { class: 'nc-time', 'aria-live': 'off' })
+      ]);
+      cta.appendChild(pill);
+      var timeEl = pill.querySelector('.nc-time');
+      function pad(n) { return (n < 10 ? '0' : '') + n; }
+      function tick() {
+        var ms = target - Date.now();
+        if (ms <= 0) { timeEl.textContent = 'Happening now'; return; }
+        var dd = Math.floor(ms / 864e5), hh = Math.floor(ms / 36e5) % 24, mm = Math.floor(ms / 6e4) % 60, ss = Math.floor(ms / 1e3) % 60;
+        timeEl.textContent = dd ? dd + 'd ' + pad(hh) + ':' + pad(mm) + ':' + pad(ss)
+          : hh ? pad(hh) + ':' + pad(mm) + ':' + pad(ss) : pad(mm) + ':' + pad(ss);
+      }
+      tick();
+      setInterval(tick, 1000);
+    }).catch(function () { /* countdown is a bonus, never break the header */ });
+
     var hero = document.querySelector('.hero');
     function onScroll() {
       var threshold = hero ? hero.offsetHeight - 80 : 40;
@@ -770,7 +795,7 @@
     }
     if (ticket || safeLink(o.tablesUrl)) {
       var tb = tableLink(o);
-      var a = el('a', { class: 'btn btn-dark ' + (cls || ''), href: tb.href, target: '_blank', rel: 'noopener', text: t('tables_btn') || 'Book a Table' });
+      var a = el('a', { class: 'btn btn-orange ' + (cls || ''), href: tb.href, target: '_blank', rel: 'noopener', text: t('tables_btn') || 'Book a Table' });
       if (tb.ticket) a.setAttribute('data-ticket', '');
       out.push(a);
     }
