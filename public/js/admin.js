@@ -969,6 +969,7 @@
   function eventMenu(ev, inline) {
     var trigger = el('button', { class: 'dots', type: 'button', 'aria-label': 'More options for ' + ev.title, 'aria-haspopup': 'true', 'aria-expanded': 'false', text: '•••' });
     var items = [
+      el('button', { type: 'button', text: 'Open workspace', onclick: function () { closeMenu(); openEventWorkspace(ev); } }),
       el('button', { type: 'button', text: 'Edit event', onclick: function () { closeMenu(); openEventForm(ev); } }),
       el('button', { type: 'button', text: 'Add or manage photos', onclick: function () { closeMenu(); openEventPhotos(ev); } }),
       el('a', { href: '/events/' + ev.id, target: '_blank', rel: 'noopener', text: 'See it on the website' }),
@@ -1144,6 +1145,228 @@
       if (editing) card.classList.add('editing');
       grid.appendChild(card);
     });
+  }
+
+  // ---------- per-event workspace (drawer) ----------
+  // Brought together from records that already exist for one event: its
+  // details, ticket types, printed codes, buyers and check-in, photos, money
+  // and Google Drive imports. Nothing here is invented — empty parts say so.
+  var WS_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
+  var WS_PLATFORM = { app: 'App', web: 'Website' };
+  function wsIcon(d) { var s = svgIcon(d); s.setAttribute('class', 'h-ic'); return s; }
+  function wsTile(icon, label, value, foot) {
+    return el('div', { class: 'crm-stat' }, [
+      el('span', null, [wsIcon(icon), label]),
+      el('b', { text: value }),
+      el('small', { text: foot || '-' })
+    ]);
+  }
+  function wsLine(label, value) {
+    return el('div', { class: 'ops-row' }, [
+      el('span', { class: 'ops-row-name', text: label }),
+      el('b', { text: value })
+    ]);
+  }
+  function wsCard(icon, title, children, aside) {
+    return el('div', { class: 'card', style: 'margin-top:14px' }, [
+      el('div', { class: 'card-row wrap' }, [el('h3', null, [wsIcon(icon), title]), aside || null]),
+      el('div', null, children)
+    ]);
+  }
+  function wsEmpty(text) { return el('p', { class: 'empty', text: text }); }
+
+  function openEventWorkspace(ev) {
+    openDrawer('eventWorkDrawer');
+    $('eventWorkTitle').textContent = ev.title;
+    $('eventWorkSub').textContent = 'Everything about this event, read from your real records.';
+    var body = $('eventWorkBody');
+    body.textContent = '';
+    body.appendChild(el('p', { class: 'hint', text: 'Loading…' }));
+    get('/api/admin/events/' + ev.id + '/workspace').then(renderEventWorkspace).catch(function (err) {
+      body.textContent = '';
+      body.appendChild(wsEmpty(err.message));
+    });
+  }
+  // Re-read the same event (used after a check-in, so the numbers stay true).
+  function refreshEventWorkspace(ev) {
+    return get('/api/admin/events/' + ev.id + '/workspace').then(renderEventWorkspace).catch(function (err) { toast(err.message); });
+  }
+
+  function renderEventWorkspace(d) {
+    var body = $('eventWorkBody');
+    var ev = d.event || {}, s = d.stock || {}, m = d.money || {}, words = d.words || WS_WORDS;
+    body.textContent = '';
+    $('eventWorkTitle').textContent = ev.title || 'Event';
+    $('eventWorkSub').textContent = (ev.starts_at ? fmtLong(ev.starts_at) : 'No date set') + (ev.venue ? ' · ' + ev.venue : '');
+
+    var sold = (s.sold || 0) + (s.used || 0);
+    var printed = sold + (s.reserved || 0) + (s.available || 0) + (s.void || 0);
+
+    // --- summary ---
+    body.appendChild(el('div', { class: 'crm-stats' }, [
+      wsTile('M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z', 'Tickets sold', n(sold), plural(s.reserved || 0, 'held') + ' · ' + plural(printed, 'code') + ' printed'),
+      wsTile('M20 6 9 17l-5-5', 'Checked in', n(s.used || 0), sold ? Math.round(((s.used || 0) / sold) * 100) + '% of sold' : 'nothing sold yet'),
+      wsTile('M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', 'Ticket sales', dollars(Number(m.sales_cents || 0)), plural(m.orders || 0, 'order') + ' with codes'),
+      wsTile('M4 16l5-6 4 3 7-8', 'Photos', n(ev.photo_count || 0), ev.flyer_count ? plural(ev.flyer_count, 'flyer') : 'no flyers')
+    ]));
+
+    // --- details ---
+    var detailRows = [
+      wsLine('Date & time', ev.starts_at ? fmtLong(ev.starts_at) + ' at ' + fmtTime(ev.starts_at) : 'Not set'),
+    ];
+    if (ev.ends_at) detailRows.push(wsLine('Ends', fmtLong(ev.ends_at) + ' at ' + fmtTime(ev.ends_at)));
+    detailRows.push(wsLine('Venue', ev.venue || 'Not set'));
+    detailRows.push(wsLine('Status', ev.upcoming ? 'Upcoming' : 'Past'));
+    detailRows.push(wsLine('Added', ev.created_at ? fmtDate(ev.created_at) : '—'));
+    body.appendChild(wsCard('M4 5h16v14H4zM8 3v4M16 3v4M4 10h16', 'Details', [
+      el('div', null, detailRows),
+      el('p', { class: 'hint', text: ev.description || 'No description yet.' }),
+      el('div', { class: 'btn-row', style: 'margin-top:12px' }, [
+        el('a', { class: 'btn btn-light btn-sm', href: '/events/' + ev.id, target: '_blank', rel: 'noopener', text: 'See it on the website' }),
+        el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Edit event', onclick: function () { closeDrawers(); openEventForm(ev); } }),
+        el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Manage photos', onclick: function () { closeDrawers(); openEventPhotos(ev); } })
+      ])
+    ]));
+
+    // --- ticketing (types / single price) ---
+    var tickKids = [];
+    if ((d.tiers || []).length) {
+      d.tiers.forEach(function (t) {
+        tickKids.push(wsLine(t.name + (t.note ? ' · ' + t.note : '') + (t.active === false ? ' (off)' : ''),
+          dollars(t.price_cents) + ' · ' + (t.left || 0) + ' left · ' + (t.sold || 0) + ' sold'));
+      });
+    } else if (ev.ticket_price_cents > 0) {
+      tickKids.push(wsLine('Single price · ' + (s.available || 0) + ' left', dollars(ev.ticket_price_cents)));
+    } else {
+      tickKids.push(wsEmpty('Tickets are not sold on this website for this event.'));
+    }
+    if (ev.ticket_url) tickKids.push(el('p', { class: 'hint' }, ['Ticket page: ', el('a', { href: ev.ticket_url, target: '_blank', rel: 'noopener', text: ev.ticket_url })]));
+    if (ev.tables_url) tickKids.push(el('p', { class: 'hint' }, ['Table bookings: ', el('a', { href: ev.tables_url, target: '_blank', rel: 'noopener', text: ev.tables_url })]));
+    body.appendChild(wsCard('M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12', 'Ticketing', tickKids));
+
+    // --- ticket codes & check-in ---
+    var codes = d.tickets || [];
+    var codeKids = [
+      el('div', { class: 'btn-row', style: 'margin-bottom:10px' }, [
+        el('span', { class: 'chip', text: (s.available || 0) + ' available' }),
+        el('span', { class: 'chip', text: (s.reserved || 0) + ' held' }),
+        el('span', { class: 'chip', text: (s.sold || 0) + ' sold' }),
+        el('span', { class: 'chip', text: (s.used || 0) + ' checked in' }),
+        el('span', { class: 'chip', text: (s.void || 0) + ' void' })
+      ])
+    ];
+    if (!codes.length) {
+      codeKids.push(wsEmpty('No ticket codes for this event yet. Print some under Events → Tickets.'));
+    } else {
+      var bodyRows = codes.slice(0, 100).map(function (t) {
+        var action = null;
+        if (t.status === 'used') action = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Undo', onclick: function () { wsSet(t.id, 'available', ev); } });
+        else if (t.status === 'sold' || t.status === 'reserved') action = el('button', { class: 'btn btn-green btn-sm', type: 'button', text: 'Check in', onclick: function () { wsSet(t.id, 'used', ev); } });
+        return el('tr', null, [
+          el('td', null, [el('code', { text: t.code })]),
+          el('td', { text: t.tier_name || '—' }),
+          el('td', { text: t.buyer_name || 'Not sold yet' }),
+          el('td', { text: WS_PLATFORM[t.channel] || '—' }),
+          el('td', null, [el('span', { class: 'tk-status ' + t.status, text: words[t.status] || t.status })]),
+          el('td', { text: t.used_at ? 'In ' + fmtDate(t.used_at) : (t.sold_at ? 'Sold ' + fmtDate(t.sold_at) : '—') }),
+          el('td', { style: 'text-align:right' }, [action])
+        ]);
+      });
+      codeKids.push(el('div', { class: 'table-wrap' }, [el('table', { class: 'table' }, [
+        el('thead', null, [el('tr', null, ['Code', 'Type', 'Buyer', 'Platform', 'Status', 'When', ''].map(function (h) { return el('th', { text: h }); }))]),
+        el('tbody', null, bodyRows)
+      ])]));
+      if (codes.length > 100) codeKids.push(el('p', { class: 'hint', text: 'Showing the newest 100 of ' + codes.length + ' codes.' }));
+    }
+    body.appendChild(wsCard('M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11', 'Ticket codes & check-in', codeKids, el('span', { class: 'chip', text: plural(codes.length, 'code') })));
+
+    // --- attendees (one row per order) ---
+    var orders = {};
+    codes.forEach(function (t) {
+      if (!t.order_ref) return;
+      var o = orders[t.order_ref] || (orders[t.order_ref] = { ref: t.order_ref, name: t.buyer_name, phone: t.buyer_phone, email: t.buyer_email, channel: t.channel, codes: 0, used: 0 });
+      o.codes += 1;
+      if (t.status === 'used') o.used += 1;
+    });
+    var orderList = Object.keys(orders).map(function (k) { return orders[k]; });
+    var attendKids = [];
+    if (!orderList.length) {
+      attendKids.push(wsEmpty('No one has bought a ticket here yet. Buyers appear as their orders come in.'));
+    } else {
+      attendKids.push(el('div', { class: 'table-wrap' }, [el('table', { class: 'table' }, [
+        el('thead', null, [el('tr', null, ['Person', 'Contact', 'Platform', 'Order', 'Tickets', 'Checked in'].map(function (h) { return el('th', { text: h }); }))]),
+        el('tbody', null, orderList.map(function (o) {
+          return el('tr', null, [
+            el('td', { text: o.name || '—' }),
+            el('td', { text: [o.phone, o.email].filter(Boolean).join(' · ') || '—' }),
+            el('td', { text: WS_PLATFORM[o.channel] || '—' }),
+            el('td', null, [el('code', { text: o.ref })]),
+            el('td', { text: String(o.codes) }),
+            el('td', { text: o.used + ' of ' + o.codes })
+          ]);
+        }))
+      ])]));
+    }
+    body.appendChild(wsCard('M4 21a8 8 0 0 1 16 0M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', 'Attendees', attendKids, el('span', { class: 'chip', text: plural(orderList.length, 'order') })));
+
+    // --- money ---
+    body.appendChild(wsCard('M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6', 'Revenue', [
+      wsLine('Tickets sold here', dollars(Number(m.sales_cents || 0))),
+      wsLine('Value checked in', dollars(Number(m.checked_cents || 0))),
+      wsLine('Paid in the app', dollars(Number(m.app_cents || 0))),
+      wsLine('Paid on the website', dollars(Number(m.web_cents || 0))),
+      el('p', { class: 'hint', text: 'Counted from codes you sold on this website or the app. Money taken by Megaticket or another ticket site is reported by them, not here.' })
+    ]));
+
+    // --- photos ---
+    var photos = d.media || [];
+    var photoKids = [];
+    if (!photos.length) {
+      photoKids.push(wsEmpty('No photos for this event yet.'));
+    } else {
+      photoKids.push(el('div', { class: 'photo-grid' }, photos.map(function (p) {
+        return el('button', { type: 'button', class: 'ph', style: 'padding:0; border:0; cursor:pointer', title: 'Open this event\'s photos', onclick: function () { closeDrawers(); openEventPhotos(ev); } },
+          [el('span', { class: 'ph-img', style: "background-image:url('" + media(p.id, true) + "')" })]);
+      })));
+    }
+    photoKids.push(el('div', { class: 'btn-row', style: 'margin-top:12px' }, [
+      el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Add or manage photos', onclick: function () { closeDrawers(); openEventPhotos(ev); } })
+    ]));
+    body.appendChild(wsCard('M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6', 'Photos', photoKids, el('span', { class: 'chip', text: plural(ev.photo_count || 0, 'photo') })));
+
+    // --- Google Drive ---
+    var driveKids = [];
+    if (!ev.drive_folder) {
+      driveKids.push(wsEmpty('Not linked to a Google Drive folder.'));
+      driveKids.push(el('div', { class: 'btn-row' }, [el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Add from Google Drive', onclick: function () { closeDrawers(); openDrive(ev); } })]));
+    } else {
+      driveKids.push(wsLine('Folder', ev.drive_name || 'Linked folder'));
+      driveKids.push(wsLine('Last checked', ev.drive_synced_at ? fmtDate(ev.drive_synced_at) + ' at ' + fmtTime(ev.drive_synced_at) : 'Not yet'));
+      var syncBtn = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Check for new photos now' });
+      syncBtn.addEventListener('click', function () {
+        busy(syncBtn, true, 'Checking…');
+        call('POST', '/api/admin/events/' + ev.id + '/drive/sync').then(function () {
+          toast('Checking the folder. New photos appear here in a moment.');
+          watchImports(function () { refreshEventWorkspace(ev); });
+        }).catch(function (err) { toast(err.message); }).then(function () { busy(syncBtn, false); });
+      });
+      driveKids.push(el('div', { class: 'btn-row', style: 'margin-top:10px' }, [syncBtn]));
+      if ((d.drive || []).length) {
+        driveKids.push(el('h3', { class: 'ops-h3', text: 'Recent imports' }));
+        d.drive.forEach(function (r) {
+          var detail = (r.added || 0) + ' added' + (r.skipped ? ' · ' + r.skipped + ' already there' : '') + (r.failed ? ' · ' + r.failed + ' failed' : '') + (r.created_at ? ' · ' + fmtDate(r.created_at) : '');
+          driveKids.push(wsLine('#' + r.id + ' · ' + (r.status || 'done'), detail));
+        });
+      }
+    }
+    body.appendChild(wsCard('M8 3h8l6 10-4 7H6l-4-7zM8 3l6 10M16 3 10 13M2 13h20', 'Google Drive', driveKids));
+  }
+  // Check a code in or out from the workspace, then redraw it.
+  function wsSet(id, status, ev) {
+    call('POST', '/api/admin/tickets/' + id + '/status', { status: status }).then(function () {
+      toast(status === 'used' ? 'Checked in' : 'Ticket updated');
+      refreshEventWorkspace(ev);
+    }).catch(function (err) { toast(err.message); });
   }
 
   function deleteEvent(ev) {

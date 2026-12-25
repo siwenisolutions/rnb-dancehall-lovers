@@ -1584,6 +1584,71 @@ admin.post('/import-post', wrap(async (req, res) => {
   res.json(await importPost((req.body || {}).url));
 }));
 
+// ---------- per-event workspace (Admin → Events → Open) ----------
+// One place for everything already known about a single event: its details,
+// ticket types, printed codes, who bought them and who is in, the photos, the
+// money and the Google Drive imports. Every value is read from real rows —
+// empty parts say so instead of showing an invented figure.
+admin.get('/events/:id/workspace', wrap(async (req, res) => {
+  const id = parseId(req.params.id);
+  const q = (sql, args) => pool.query(sql, args).then((r) => r.rows);
+  const { rows: evRows } = await pool.query(
+    `SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.description, e.ticket_url, e.tables_url,
+            e.ticket_price_cents, e.cover_media_id, e.megaticket_slug, e.created_at,
+            e.drive_folder, e.drive_name, e.drive_synced_at,
+            (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster') AS photo_count,
+            (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category = 'flyer') AS flyer_count,
+            ${UPCOMING} AS upcoming
+       FROM events e WHERE e.id = $1`, [id]);
+  const ev = evRows[0];
+  if (!ev) throw httpError(404, 'Event not found.');
+
+  const [stock, tiers, tickets, money, media, drive] = await Promise.all([
+    q(`SELECT count(*) FILTER (WHERE status = 'available')::int AS available,
+              count(*) FILTER (WHERE status = 'reserved')::int AS reserved,
+              count(*) FILTER (WHERE status = 'sold')::int AS sold,
+              count(*) FILTER (WHERE status = 'used')::int AS used,
+              count(*) FILTER (WHERE status = 'void')::int AS void
+         FROM tickets WHERE event_id = $1`, [id]),
+    // Ticket types may not exist yet on a fresh database (migration runs in
+    // slices), so treat "no table" as "no types" instead of failing.
+    q(`SELECT t.id, t.name, t.note, t.price_cents, t.qty, t.sort, t.active,
+              (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
+              (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved','sold','used')) AS sold
+         FROM ticket_tiers t WHERE t.event_id = $1 ORDER BY t.sort, t.id`, [id])
+      .catch((err) => { if (/ticket_tiers|tier_id|tier_name/.test(String(err && err.message))) return []; throw err; }),
+    q(`SELECT t.id, t.code, t.status, t.buyer_name, t.buyer_phone, t.buyer_email, t.price_cents,
+              t.tier_name, t.sold_at, t.used_at, t.used_by, o.ref AS order_ref, o.channel
+         FROM tickets t LEFT JOIN orders o ON o.id = t.order_id
+        WHERE t.event_id = $1 ORDER BY t.id DESC LIMIT 400`, [id]),
+    q(`SELECT COALESCE(sum(t.price_cents) FILTER (WHERE t.status IN ('sold','used')), 0)::bigint AS sales_cents,
+              COALESCE(sum(t.price_cents) FILTER (WHERE t.status = 'used'), 0)::bigint AS checked_cents,
+              count(DISTINCT t.order_id) FILTER (WHERE t.order_id IS NOT NULL)::int AS orders,
+              COALESCE(sum(t.price_cents) FILTER (WHERE t.status IN ('sold','used') AND o.channel = 'app'), 0)::bigint AS app_cents,
+              COALESCE(sum(t.price_cents) FILTER (WHERE t.status IN ('sold','used') AND o.channel = 'web'), 0)::bigint AS web_cents
+         FROM tickets t LEFT JOIN orders o ON o.id = t.order_id
+        WHERE t.event_id = $1`, [id]),
+    q(`SELECT m.id, m.caption, m.created_at FROM media m
+        WHERE m.event_id = $1 AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster' AND m.mime LIKE 'image/%'
+        ORDER BY m.created_at DESC, m.id DESC LIMIT 18`, [id]),
+    q(`SELECT d.id, d.status, d.total, d.added, d.skipped, d.failed, d.error, d.automatic, d.created_at, d.finished_at
+         FROM drive_imports d WHERE d.event_id = $1 ORDER BY d.id DESC LIMIT 5`, [id]),
+  ]);
+
+  res.json({
+    generatedAt: new Date().toISOString(),
+    site: SITE_URL,
+    event: ev,
+    stock: stock[0],
+    tiers,
+    tickets,
+    money: money[0],
+    media,
+    drive,
+    words: { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' },
+  });
+}));
+
 admin.delete('/events/:id', wrap(async (req, res) => {
   const id = parseId(req.params.id);
   // Event photos are removed with the event (ON DELETE CASCADE).
