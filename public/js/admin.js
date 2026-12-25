@@ -43,11 +43,15 @@
     if (charts[id]) { charts[id].destroy(); delete charts[id]; }
     if (!hasData || !window.Chart) {
       c.hidden = true;
+      // Collapse the fixed-height mount too, so no blank gap is left above
+      // the placeholder.
+      if (mount) mount.style.display = 'none';
       note.hidden = false;
       note.textContent = hasData ? 'Charts could not load.' : (emptyMsg || 'Nothing to show yet.');
       return;
     }
     c.hidden = false;
+    if (mount) mount.style.display = '';
     note.hidden = true;
     charts[id] = new Chart(c.getContext('2d'), config);
   }

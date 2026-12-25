@@ -150,20 +150,56 @@
       if (isHere(l[0])) { a.classList.add('is-active'); a.setAttribute('aria-current', 'page'); }
       return a;
     }));
+    // The phone menu closes with the visitor's own profile. It is filled in the
+    // first time the menu opens (GET /api/buyer), so the page load stays light.
+    var profile = el('a', { class: 'nav-profile', href: '/account' }, [
+      el('span', { class: 'np-av', 'aria-hidden': 'true' }),
+      el('span', { class: 'np-txt' }, [
+        el('b', { class: 'np-name', text: 'Sign in' }),
+        el('span', { class: 'np-sub', text: 'Your tickets & orders' })
+      ])
+    ]);
+    profile.querySelector('.np-av').innerHTML = '<svg viewBox="0 0 24 24">' + NAV_ICONS.user + '</svg>';
+    nav.appendChild(profile);
+
     var burger = el('button', { class: 'burger', id: 'burgerBtn', 'aria-label': 'Toggle menu', 'aria-expanded': 'false' },
       [el('span'), el('span'), el('span')]);
+    var scrim = el('div', { class: 'nav-scrim', 'aria-hidden': 'true' });
     header.appendChild(el('div', { class: 'nav' }, [
       el('a', { class: 'logo', href: '/' }, [el('img', { src: '/img/logo.png', alt: t('site_name'), width: '60', height: '49' })]),
       nav,
       el('div', { class: 'nav-cta' }),
       burger
     ]));
+    document.body.appendChild(scrim);
 
-    burger.addEventListener('click', function () {
-      var open = nav.classList.toggle('is-open');
+    var profileLoaded = false;
+    function loadProfile() {
+      if (profileLoaded) return;
+      profileLoaded = true;
+      api('/api/buyer').then(function (d) {
+        var acct = d && d.account;
+        if (!d || !d.known || !acct) return;
+        var name = String(acct.name || '').trim();
+        var email = String(acct.email || '').trim();
+        profile.querySelector('.np-name').textContent = name || email || 'My account';
+        profile.querySelector('.np-sub').textContent = name && email ? email : (email || 'Signed in');
+        var av = profile.querySelector('.np-av');
+        av.classList.add('has-user');
+        av.textContent = (name || email || '?').trim().charAt(0).toUpperCase();
+      }).catch(function () { /* the menu still works without it */ });
+    }
+    function setMenu(open) {
+      nav.classList.toggle('is-open', open);
       burger.classList.toggle('is-open', open);
       burger.setAttribute('aria-expanded', open ? 'true' : 'false');
-    });
+      scrim.classList.toggle('is-open', open);
+      document.body.classList.toggle('menu-open', open);
+      if (open) loadProfile();
+    }
+    burger.addEventListener('click', function () { setMenu(!nav.classList.contains('is-open')); });
+    scrim.addEventListener('click', function () { setMenu(false); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
     nav.querySelectorAll('a').forEach(function (a) {
       a.addEventListener('click', function (e) {
         // Move the marker to the tapped item straight away, so it shows where
@@ -171,9 +207,7 @@
         if (!(e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) {
           nav.querySelectorAll('a').forEach(function (b) { b.classList.toggle('is-active', b === a); });
         }
-        nav.classList.remove('is-open');
-        burger.classList.remove('is-open');
-        burger.setAttribute('aria-expanded', 'false');
+        setMenu(false);
       });
     });
 
