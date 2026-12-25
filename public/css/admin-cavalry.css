@@ -346,3 +346,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .ov-left{display:flex; flex-direction:column; gap:18px; min-width:0}
 .ov-left .quick-actions{grid-template-columns:1fr; margin-top:0; gap:14px}
 @media (max-width:760px){ .ov-left{grid-column:1/-1} }
+
+/* stretch the left column to the full row height (level with the chart + storage) */
+.ov-left{height:100%}
+.ov-left .next-card{flex:1 1 auto}
+.ov-left .quick-actions{flex:1 1 auto}
+.ov-left .qa-card{height:100%}
