@@ -449,7 +449,9 @@ app.get('/api/home', wrap(async (req, res) => {
     pool.query(`SELECT ${eventColumns} FROM events e WHERE ${UPCOMING} ORDER BY e.starts_at ASC LIMIT 3`),
     // Home page "Recent events": past events from the last 30 days only. Older ones
     // stay on the Events page (event history), photos and all.
-    Promise.resolve({ rows: [] }), // finished events are no longer listed (see UPCOMING)
+    pool.query(`SELECT ${eventColumns} FROM events e
+      WHERE NOT (${UPCOMING}) AND e.starts_at >= now() - interval '${RECENT_DAYS} days'
+      ORDER BY e.starts_at DESC LIMIT 3`),
     getSlots(),
   ]);
   const tickets = await ticketsOnSale(settings);

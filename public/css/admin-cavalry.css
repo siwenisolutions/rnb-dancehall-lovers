@@ -355,7 +355,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 
 /* Pagebar title icon (same glyph as the sidebar tab) */
 .pagebar-title h1{display:flex; align-items:center; gap:10px;}
-.pt-ic{color:var(--purple);}
+.pt-ic{color:var(--text);}
 .pt-ic svg{width:24px; height:24px;}
 
 /* Small heading icons inside the visitors card lists */

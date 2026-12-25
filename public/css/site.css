@@ -997,7 +997,7 @@ video.slide{width:100%; height:100%; object-fit:cover;}
 .sf-toggle input:checked + i{background:var(--purple);}
 .sf-toggle input:checked + i::after{transform:translateX(18px);}
 .sf-toggle input:focus-visible + i{outline:2px solid var(--purple); outline-offset:2px;}
-.sf-help{border-radius:18px; padding:16px; background:#141210; color:#fff; display:grid; gap:6px;}
+.sf-help{border-radius:18px; padding:16px; background:#141210; background-image:linear-gradient(rgba(10,8,16,.58),rgba(10,8,16,.58)), url('/img/p2.jpg'); background-size:cover; background-position:center; color:#fff; display:grid; gap:6px;}
 .sf-help p{font-size:13px; line-height:1.5; color:rgba(255,255,255,.72);}
 .sf-help a{font-size:14px; font-weight:800; color:var(--yellow);}
 
@@ -1374,6 +1374,14 @@ body:has(.shop-sheet.wide) header{background:#fff}
   .auth-side{padding:34px 30px; justify-content:center}
   .auth-panel{padding:38px 34px}
 }
+
+/* Account & sign-in: a photo behind the whole page and on the sign-in card.
+   Pictures only - no gradient backgrounds. The photo on the page is blended
+   to stay light so the heading and card still read clearly. */
+body.account{background:#eceae5 url('/img/p6.jpg') center/cover no-repeat; background-blend-mode:screen; background-attachment:fixed}
+body.account .account-auth{background:#fff url('/img/p6.jpg') center/cover no-repeat}
+body.account .account-auth .auth-side,
+body.account .account-auth .auth-panel{background:rgba(255,255,255,.74)}
 
 /* ---------- Shop checkout: order summary beside the payment panel ---------- */
 .shop-sheet.checkout-sheet .shop-sheet-box{width:min(940px,100%)}
