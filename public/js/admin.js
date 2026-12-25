@@ -361,11 +361,11 @@
     var pt = $('pageTitle'), pc = $('pageCrumb');
     if (pt) {
       pt.textContent = title;
-      var icName = TAB[name];
-      if (icName && IC[icName]) {
+      var tabBtn = document.querySelector('[data-tab="' + name + '"] .bi');
+      if (tabBtn) {
         var ic = document.createElement('span');
         ic.className = 'bi pt-ic';
-        ic.innerHTML = '<svg viewBox="0 0 24 24">' + IC[icName] + '</svg>';
+        ic.innerHTML = tabBtn.innerHTML;
         pt.insertBefore(ic, pt.firstChild);
       }
     }
