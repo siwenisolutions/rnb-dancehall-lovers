@@ -406,7 +406,9 @@
       var hasVisits = v.daily.some(function (d) { return d.visitors > 0 || d.views > 0; });
       // Where visitors came from: one stacked area per top source, plus a
       // page-views line on the right axis.
-      var SRC_COLORS = ['#e1306c', '#1877f2', '#25d366', '#4285f4', '#111111', '#1d9bf0', '#b8b2a7'];
+      var SRC_COLORS = { instagram: '#e1306c', facebook: '#1877f2', whatsapp: '#25d366', google: '#00b8a9', tiktok: '#111111', x: '#1d9bf0', twitter: '#1d9bf0' };
+      var SRC_FALLBACK = ['#7b2ff7', '#ff5c7e', '#0e9f6e', '#e08a00', '#5b8def', '#b8b2a7'];
+      function srcColor(name, i) { return SRC_COLORS[String(name).toLowerCase()] || SRC_FALLBACK[i % SRC_FALLBACK.length]; }
       var dayIdx = {};
       v.daily.forEach(function (d, i) { dayIdx[String(d.day).slice(0, 10)] = i; });
       var srcNames = [];
@@ -419,8 +421,8 @@
         return {
           label: name, data: data, stack: 'src', fill: true, tension: 0.3,
           pointRadius: 0, pointHoverRadius: 3, borderWidth: 2,
-          backgroundColor: SRC_COLORS[si % SRC_COLORS.length] + '55',
-          borderColor: SRC_COLORS[si % SRC_COLORS.length]
+          backgroundColor: srcColor(name, si) + '55',
+          borderColor: srcColor(name, si)
         };
       });
       if (!srcSets.length) srcSets.push({
@@ -3888,12 +3890,13 @@
     d.events.forEach(function (ev) {
       var priceIn = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'e.g. 5', value: ev.ticket_price_cents > 0 ? (ev.ticket_price_cents / 100).toFixed(2).replace(/\.00$/, '') : '', 'aria-label': 'Ticket price in US dollars for ' + ev.title });
       var msg = el('span', { class: 'muted' });
-      function savePrice(btn) {
-        busy(btn, true, 'Saving…');
+      function savePrice() {
         call('PUT', '/api/admin/tickets/events/' + ev.id, { price: priceIn.value }).then(function () {
-          busy(btn, false); toast('Ticket price saved'); loadTickets();
-        }).catch(function (err) { busy(btn, false); msg.textContent = err.message; });
+          toast('Ticket price saved'); loadTickets();
+        }).catch(function (err) { msg.textContent = err.message; });
       }
+      priceIn.addEventListener('change', savePrice);
+      priceIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); priceIn.blur(); } });
       var qty = el('input', { type: 'number', class: 'qty-input', min: '1', max: '100', value: String(d.batch || 20), 'aria-label': 'How many codes to print for ' + ev.title });
       var gen = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Print codes' });
       gen.addEventListener('click', function () {
@@ -3944,10 +3947,7 @@
         ]),
         el('div', { class: 'tk-event-price' }, [
           el('label', { class: 'tk-price-label', text: 'Price $' }),
-          el('span', { class: 'tk-price-group' }, [
-            priceIn,
-            el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Save', onclick: function (e) { savePrice(e.currentTarget); } })
-          ]),
+          el('span', { class: 'tk-price-group' }, [priceIn]),
           qty, gen, msg
         ])
       ]);
