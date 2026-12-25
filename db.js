@@ -337,6 +337,10 @@ CREATE TABLE IF NOT EXISTS buyers (
   last_login_at   timestamptz,
   created_at      timestamptz NOT NULL DEFAULT now()
 );
+-- When the buyer last changed their password (buyers.js reports it). The
+-- account endpoints select this column, so without it every sign-up and
+-- log-in failed with "Something went wrong on our side".
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS password_changed_at timestamptz;
 -- An order can belong to a buyer account, so the account page can list them.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS buyer_id integer REFERENCES buyers(id) ON DELETE SET NULL;
 -- Where the account/order came from: 'app' (RNB app) or 'web' (website).
@@ -433,7 +437,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-9';
+const SCHEMA_VERSION = 'cf-10';
 
 // The whole schema is ~95 statements, but a Worker invocation may only make
 // 50 subrequests (and the request that triggered the migration needs some
