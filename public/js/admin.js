@@ -410,7 +410,7 @@
       // Where visitors came from: one stacked area per top source, plus a
       // page-views line on the right axis.
       var SRC_COLORS = { instagram: '#e1306c', facebook: '#1877f2', whatsapp: '#25d366', google: '#f59e0b', tiktok: '#111111', x: '#1d9bf0', twitter: '#1d9bf0' };
-      var SRC_FALLBACK = ['#7b2ff7', '#ff5c7e', '#0e9f6e', '#e08a00', '#5b8def', '#b8b2a7'];
+      var SRC_FALLBACK = ['#7b2ff7', '#4f8df7', '#0e9f6e', '#e08a00', '#5b8def', '#b8b2a7'];
       function srcColor(name, i) { return SRC_COLORS[String(name).toLowerCase()] || SRC_FALLBACK[i % SRC_FALLBACK.length]; }
       var dayIdx = {};
       v.daily.forEach(function (d, i) { dayIdx[String(d.day).slice(0, 10)] = i; });
@@ -600,7 +600,7 @@
       data: {
         labels: MONTHS,
         datasets: [
-          { label: 'Upcoming', data: counts.map(function (c) { return c.up; }), backgroundColor: '#ff5c7e', stack: 'events', borderRadius: 5, maxBarThickness: 26 },
+          { label: 'Upcoming', data: counts.map(function (c) { return c.up; }), backgroundColor: '#4f8df7', stack: 'events', borderRadius: 5, maxBarThickness: 26 },
           { label: 'Past', data: counts.map(function (c) { return c.past; }), backgroundColor: '#3a3733', stack: 'events', borderRadius: 5, maxBarThickness: 26 }
         ]
       },
