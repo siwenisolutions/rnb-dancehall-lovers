@@ -401,7 +401,10 @@
         if (!days.length) days = [{ visitors: 0 }];
         var smax = Math.max.apply(null, days.map(function (d) { return d.visitors; }).concat([1]));
         spark.appendChild(visitSparkSvg(days, smax));
-        $(r[0]).parentNode.appendChild(spark);
+        var holder = $(r[0]).parentNode;
+        var old = holder.querySelector('.visit-spark');
+        if (old) old.remove();
+        holder.appendChild(spark);
       });
       var hasVisits = v.daily.some(function (d) { return d.visitors > 0 || d.views > 0; });
       // Where visitors came from: one stacked area per top source, plus a
