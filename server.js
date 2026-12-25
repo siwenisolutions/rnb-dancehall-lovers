@@ -576,7 +576,7 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
           (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
           (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
          FROM ticket_tiers t JOIN events e ON e.id = t.event_id
-        WHERE t.active AND (${UPCOMING}) ORDER BY t.event_id, t.sort, t.id`),
+        WHERE t.active AND (${UPCOMING}) ORDER BY t.event_id, t.sort, t.id`).catch(() => ({ rows: [] })),
   ]);
   const out = events.rows.map((e) => ({
     id: e.id, title: e.title, venue: e.venue, starts_at: e.starts_at, ends_at: e.ends_at, upcoming: e.upcoming,

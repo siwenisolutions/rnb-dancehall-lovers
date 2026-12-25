@@ -62,24 +62,31 @@ module.exports = function tickets(app, admin, d) {
          FROM tickets WHERE event_id = $1`, [eventId]);
     return rows[0];
   }
+  // The schema migration applies ticket_tiers in slices after a deploy; until
+  // it lands, treat "no types" as the answer instead of erroring the shop.
+  function tiersMissing(err) { return /ticket_tiers|tier_id|tier_name/.test(String(err && err.message)); }
   // The event's ticket types (VIP, packages, general) with live stock: `left`
   // counts the printed codes still available for that type.
   async function tiersFor(eventId) {
-    const { rows } = await pool.query(
-      `SELECT t.id, t.name, t.note, t.price_cents, t.qty, t.sort,
-              (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
-              (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
-         FROM ticket_tiers t WHERE t.event_id = $1 AND t.active ORDER BY t.sort, t.id`, [eventId]);
-    return rows;
+    try {
+      const { rows } = await pool.query(
+        `SELECT t.id, t.name, t.note, t.price_cents, t.qty, t.sort,
+                (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
+                (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
+           FROM ticket_tiers t WHERE t.event_id = $1 AND t.active ORDER BY t.sort, t.id`, [eventId]);
+      return rows;
+    } catch (err) { if (tiersMissing(err)) return []; throw err; }
   }
   // All tiers including inactive ones, for the admin editor.
   async function allTiersFor(eventId) {
-    const { rows } = await pool.query(
-      `SELECT t.id, t.name, t.note, t.price_cents, t.qty, t.sort, t.active,
-              (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
-              (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
-         FROM ticket_tiers t WHERE t.event_id = $1 ORDER BY t.sort, t.id`, [eventId]);
-    return rows;
+    try {
+      const { rows } = await pool.query(
+        `SELECT t.id, t.name, t.note, t.price_cents, t.qty, t.sort, t.active,
+                (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
+                (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
+           FROM ticket_tiers t WHERE t.event_id = $1 ORDER BY t.sort, t.id`, [eventId]);
+      return rows;
+    } catch (err) { if (tiersMissing(err)) return []; throw err; }
   }
 
   // ---------- public ----------
@@ -388,7 +395,7 @@ module.exports = function tickets(app, admin, d) {
               (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
               (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
          FROM ticket_tiers t WHERE t.event_id = ANY($1::int[]) ORDER BY t.event_id, t.sort, t.id`,
-      [events.map((e) => e.id)]);
+      [events.map((e) => e.id)]).catch((err) => { if (tiersMissing(err)) return { rows: [] }; throw err; });
     const tiersByEvent = {};
     for (const t of tierRows) (tiersByEvent[t.event_id] = tiersByEvent[t.event_id] || []).push(t);
     for (const e of events) e.tiers = tiersByEvent[e.id] || [];
