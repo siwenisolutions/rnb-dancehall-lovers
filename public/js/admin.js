@@ -391,21 +391,21 @@
   function loadVisits() {
     get('/api/admin/visits').then(function (v) {
       $('vNow').textContent = '● ' + n(v.now) + ' on the site now';
-      [['vToday', 'vTodayViews', v.today, 1, 0], ['vYesterday', 'vYesterdayViews', v.yesterday, 1, 1], ['v7', 'v7Views', v.last7, 7, 0], ['v30', 'v30Views', v.last30, 30, 0]].forEach(function (r) {
+      var SPARK_COLORS = ['#c11fd6', '#3b82f6', '#0e9f6e', '#e08a00'];
+      [['vToday', 'vTodayViews', v.today, 1, 0], ['vYesterday', 'vYesterdayViews', v.yesterday, 1, 1], ['v7', 'v7Views', v.last7, 7, 0], ['v30', 'v30Views', v.last30, 30, 0]].forEach(function (r, ri) {
         $(r[0]).textContent = n(r[2].visitors);
         $(r[1]).textContent = n(r[2].views) + ' page views';
         var spark = el('div', { class: 'visit-spark', 'aria-hidden': 'true' });
+        spark.style.color = SPARK_COLORS[ri % SPARK_COLORS.length];
         var days = v.daily.slice(-(r[3] + r[4]), r[4] ? -r[4] : undefined);
         var smax = Math.max.apply(null, days.map(function (d) { return d.visitors; }).concat([1]));
-        days.forEach(function (d) {
-          spark.appendChild(el('i', { style: 'height:' + Math.max(8, d.visitors / smax * 100) + '%' }));
-        });
+        spark.appendChild(visitSparkSvg(days, smax));
         $(r[0]).parentNode.appendChild(spark);
       });
       var hasVisits = v.daily.some(function (d) { return d.visitors > 0 || d.views > 0; });
       // Where visitors came from: one stacked area per top source, plus a
       // page-views line on the right axis.
-      var SRC_COLORS = { instagram: '#e1306c', facebook: '#1877f2', whatsapp: '#25d366', google: '#00b8a9', tiktok: '#111111', x: '#1d9bf0', twitter: '#1d9bf0' };
+      var SRC_COLORS = { instagram: '#e1306c', facebook: '#1877f2', whatsapp: '#25d366', google: '#f59e0b', tiktok: '#111111', x: '#1d9bf0', twitter: '#1d9bf0' };
       var SRC_FALLBACK = ['#7b2ff7', '#ff5c7e', '#0e9f6e', '#e08a00', '#5b8def', '#b8b2a7'];
       function srcColor(name, i) { return SRC_COLORS[String(name).toLowerCase()] || SRC_FALLBACK[i % SRC_FALLBACK.length]; }
       var dayIdx = {};
@@ -448,7 +448,27 @@
           }
         }
       }, hasVisits, 'No visits in the last 30 days yet.');
-      function list(box, rows, name, key) {
+      // Tiny line graph (SVG) for the visitor stat boxes: one point per day.
+  function visitSparkSvg(days, max) {
+    var W = 100, H = 26, pad = 2;
+    function px(i) { return days.length === 1 ? W / 2 : pad + (i / (days.length - 1)) * (W - 2 * pad); }
+    function py(v) { return H - pad - (v / max) * (H - 2 * pad); }
+    var pts = days.map(function (d, i) { return [px(i), py(d.visitors)]; });
+    var line = pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ');
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('class', 'visit-spark-svg');
+    if (days.length === 1) {
+      svg.innerHTML = '<circle cx="' + W / 2 + '" cy="' + py(days[0].visitors).toFixed(1) + '" r="2.6" fill="currentColor"/>';
+      return svg;
+    }
+    var area = pad + ',' + (H - pad) + ' ' + line + ' ' + (W - pad) + ',' + (H - pad);
+    svg.innerHTML = '<polygon points="' + area + '" fill="currentColor" opacity="0.12"/>' +
+      '<polyline points="' + line + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+    return svg;
+  }
+  function list(box, rows, name, key) {
         box.textContent = '';
         if (!rows.length) { box.appendChild(el('li', null, [el('span', { class: 'muted', text: 'No visits yet' })])); return; }
         rows.forEach(function (r) { box.appendChild(el('li', null, [el('span', { text: name(r) }), el('b', { text: n(r[key]) })])); });
