@@ -1354,6 +1354,21 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .auth-alt{margin:16px 0 0; font-size:13.5px; color:var(--muted); text-align:center}
 .auth-link{background:none; border:0; padding:0; font:inherit; font-weight:700; color:var(--pink); cursor:pointer; text-decoration:underline; text-underline-offset:3px}
 .auth-terms{margin:16px 0 0; font-size:11.5px; line-height:1.5; color:var(--muted); text-align:center}
+/* The other ways in: Google, Apple, phone (see buyers.js). Hidden entirely
+   until the site's settings switch them on. */
+.auth-methods{margin-top:16px}
+.auth-divider{display:flex; align-items:center; gap:12px; margin:0 0 14px; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.06em}
+.auth-divider::before, .auth-divider::after{content:""; height:1px; flex:1; background:var(--line)}
+.auth-providers{display:grid; gap:10px}
+.auth-provider{display:flex; align-items:center; justify-content:center; gap:10px; font-weight:700}
+.auth-mark{display:inline-flex; width:18px; height:18px; flex:0 0 auto}
+.auth-mark svg{width:18px; height:18px; display:block}
+.auth-phone{display:flex; flex-direction:column; gap:12px; margin-top:4px}
+.auth-phone-step{display:flex; flex-direction:column; gap:8px}
+.auth-phone-label{font-size:12.5px; font-weight:700; color:var(--text)}
+.auth-phone-step input{background:var(--bg-soft); border:1.5px solid transparent; border-radius:12px; padding:13px 14px; font-size:15px}
+.auth-phone-step input:focus{border-color:var(--pink); background:#fff; outline:none}
+.auth-phone #ac_otp_code{letter-spacing:.28em; font-weight:700}
 @media(min-width:760px){
   .account-auth{grid-template-columns:1fr 1fr}
   .auth-side{padding:34px 30px; justify-content:center}

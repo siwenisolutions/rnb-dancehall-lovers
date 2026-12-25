@@ -50,6 +50,24 @@
     ['2', 'Set up your profile information'],
     ['3', 'Tickets and merch, ready to go']
   ];
+
+  // The other ways in — Google, Apple, phone — appear only for the methods
+  // switched on for this site (the Worker's settings; see buyers.js), so the
+  // page looks exactly as before until they are. Fixed, hand-written marks:
+  // innerHTML is safe here (never anything a visitor typed).
+  var MARKS = {
+    google: '<svg viewBox="0 0 48 48" width="18" height="18"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.3 9 3.8l6.7-6.7C35.6 2.5 30.1 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.3 13.3 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.6 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.2 5.5-4.8 7.2l7.4 5.8c4.3-4.1 7.3-10 7.3-17.5z"/><path fill="#FBBC05" d="M10.5 28.4c-.5-1.4-.8-2.8-.8-4.4s.3-3 .8-4.4l-7.9-6.1C.9 16.7 0 20.3 0 24s.9 7.3 2.6 10.5l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.1 0 11.3-2 15-5.5l-7.4-5.8c-2 1.4-4.7 2.3-7.6 2.3-6.3 0-11.7-3.8-13.6-9.1l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>',
+    apple: '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M16.4 12.9c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3 .7 2-1.1 2.8-2.2c.9-1.3 1.2-2.5 1.3-2.6-.1 0-2.5-1-2.5-3.9zM14.3 6.3c.6-.8 1.1-1.9 1-3-.9 0-2 .6-2.7 1.4-.6.7-1.1 1.8-1 2.9 1 .1 2.1-.5 2.7-1.3z"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M6.6 3.5h-2A1.6 1.6 0 0 0 3 5.2C3 13.4 10.6 21 18.8 21a1.6 1.6 0 0 0 1.7-1.6v-2a1.6 1.6 0 0 0-1.3-1.6l-2.3-.5a1.6 1.6 0 0 0-1.6.6l-.9 1.1a12.4 12.4 0 0 1-5.4-5.4l1.1-.9a1.6 1.6 0 0 0 .6-1.6l-.5-2.3a1.6 1.6 0 0 0-1.5-1.3z"/></svg>'
+  };
+  function mark(name) {
+    var s = document.createElement('span');
+    s.className = 'auth-mark';
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = MARKS[name] || MARKS.phone;
+    return s;
+  }
+
   function authCard(mode) {
     var login = mode !== 'register';
     function go(next) { return function () { authCard(next); }; }
@@ -118,6 +136,141 @@
       });
     });
 
+    // ---- the other ways in: Google, Apple, phone ----
+    var methods = el('div', { class: 'auth-methods', hidden: true });
+    var divider = el('div', { class: 'auth-divider' }, [el('span', { text: 'or' })]);
+    var buttons = el('div', { class: 'auth-providers' });
+    methods.appendChild(divider);
+    methods.appendChild(buttons);
+
+    var phoneBox = el('div', { class: 'auth-phone', hidden: true });
+    var phoneMsg = el('p', { class: 'shop-msg', hidden: true });
+    var phoneNote = el('p', { class: 'co-hint', text: '' });
+    var otpPhone = el('input', { type: 'tel', id: 'ac_otp_phone', autocomplete: 'tel', inputmode: 'tel', placeholder: '0771 234 567', maxlength: '30' });
+    var otpCode = el('input', { type: 'text', id: 'ac_otp_code', autocomplete: 'one-time-code', inputmode: 'numeric', placeholder: '123456', maxlength: '6' });
+    var phoneTrap = el('input', { type: 'text', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
+    var phoneTs = el('div', { class: 'ts-box' });
+    var phoneCheck = null;
+    function ensurePhoneCheck() {
+      if (phoneCheck || !window.RnbCheck || !phoneTs.isConnected) return;
+      phoneCheck = window.RnbCheck.attach(phoneTs, 'buyer_login');
+    }
+    var sendBtn = el('button', { type: 'button', class: 'btn btn-primary btn-block', text: 'Send code' });
+    var verifyBtn = el('button', { type: 'button', class: 'btn btn-primary btn-block', text: 'Verify & sign in' });
+    var stepPhone = el('div', { class: 'auth-phone-step' }, [
+      el('label', { class: 'auth-phone-label', for: 'ac_otp_phone', text: 'Mobile number' }),
+      otpPhone,
+      el('p', { class: 'co-hint', text: 'We text you a 6-digit code. Standard message rates may apply.' })
+    ]);
+    stepPhone.appendChild(sendBtn);
+    var stepCode = el('div', { class: 'auth-phone-step', hidden: true }, [
+      el('label', { class: 'auth-phone-label', for: 'ac_otp_code', text: 'Enter the 6-digit code' }),
+      otpCode,
+      phoneNote
+    ]);
+    stepCode.appendChild(verifyBtn);
+    function showPhone(on) {
+      form.hidden = on;
+      methods.hidden = on;
+      phoneBox.hidden = !on;
+      if (on) { phoneMsg.hidden = true; ensurePhoneCheck(); otpPhone.focus(); }
+      else { stepPhone.hidden = false; stepCode.hidden = true; phoneMsg.hidden = true; }
+    }
+    var backBtn = el('button', { type: 'button', class: 'auth-link', text: login ? 'Use email and password instead' : 'Use email instead' });
+    backBtn.addEventListener('click', function () { showPhone(false); });
+    phoneBox.appendChild(stepPhone);
+    phoneBox.appendChild(stepCode);
+    phoneBox.appendChild(phoneTrap);
+    phoneBox.appendChild(phoneTs);
+    phoneBox.appendChild(phoneMsg);
+    phoneBox.appendChild(el('p', { class: 'auth-alt' }, [backBtn]));
+
+    sendBtn.addEventListener('click', function () {
+      phoneMsg.hidden = true;
+      var entered = otpPhone.value.trim();
+      if (!entered) { phoneMsg.textContent = 'Please enter your mobile number.'; phoneMsg.hidden = false; otpPhone.focus(); return; }
+      sendBtn.disabled = true; sendBtn.textContent = 'Sending…';
+      ensurePhoneCheck();
+      (phoneCheck ? phoneCheck.token(8000) : Promise.resolve('')).then(function (token) {
+        var data = { phone: entered, website: phoneTrap.value };
+        if (token) data.turnstile = token;
+        return post('/api/buyer/phone/start', data);
+      }).then(function () {
+        stepPhone.hidden = true;
+        stepCode.hidden = false;
+        phoneNote.textContent = 'Code sent to ' + entered + '. It lasts 10 minutes.';
+        otpCode.focus();
+      }).catch(function (err) {
+        phoneMsg.textContent = err.message; phoneMsg.hidden = false;
+      }).then(function () {
+        sendBtn.disabled = false; sendBtn.textContent = 'Send code';
+        if (phoneCheck) phoneCheck.reset();
+      });
+    });
+
+    verifyBtn.addEventListener('click', function () {
+      phoneMsg.hidden = true;
+      var code = otpCode.value.replace(/\D/g, '');
+      if (code.length !== 6) { phoneMsg.textContent = 'Please enter the 6-digit code.'; phoneMsg.hidden = false; otpCode.focus(); return; }
+      verifyBtn.disabled = true; verifyBtn.textContent = 'Checking…';
+      (phoneCheck ? phoneCheck.token(8000) : Promise.resolve('')).then(function (token) {
+        var data = { phone: otpPhone.value.trim(), code: code };
+        if (token) data.turnstile = token;
+        return post('/api/buyer/phone/verify', data);
+      }).then(function (j) {
+        account = j.account;
+        try { localStorage.setItem('rnbBuyer', JSON.stringify({ name: account.name, email: account.email, phone: account.phone })); } catch (err) { /* private mode */ }
+        render();
+      }).catch(function (err) {
+        phoneMsg.textContent = err.message; phoneMsg.hidden = false;
+        verifyBtn.disabled = false; verifyBtn.textContent = 'Verify & sign in';
+        if (phoneCheck) phoneCheck.reset();
+      });
+    });
+
+    function providerButton(name, label) {
+      var b = el('button', { type: 'button', class: 'btn btn-outline btn-block auth-provider' }, [
+        mark(name),
+        el('span', { text: label })
+      ]);
+      return b;
+    }
+    fetch('/api/buyer/providers', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (p) {
+        if (!p) return;
+        var any = false;
+        if (p.google) {
+          any = true;
+          var g = providerButton('google', 'Continue with Google');
+          g.addEventListener('click', function () { location.href = '/api/buyer/oauth/google/start?next=' + encodeURIComponent(location.pathname); });
+          buttons.appendChild(g);
+        }
+        if (p.apple) {
+          any = true;
+          var a = providerButton('apple', 'Continue with Apple');
+          a.addEventListener('click', function () { location.href = '/api/buyer/oauth/apple/start?next=' + encodeURIComponent(location.pathname); });
+          buttons.appendChild(a);
+        }
+        if (p.phone) {
+          any = true;
+          var ph = providerButton('phone', 'Continue with phone number');
+          ph.addEventListener('click', function () { showPhone(true); });
+          buttons.appendChild(ph);
+        }
+        if (any) methods.hidden = false;
+      })
+      .catch(function () { /* leave the email form on its own */ });
+
+    // A provider that sent the buyer back with a problem (see buyers.js).
+    var back = '';
+    try { back = new URLSearchParams(location.search).get('error') || ''; } catch (e) { /* old browser */ }
+    if (back) {
+      var ERRORS = { expired: 'That sign-in link expired. Please try again.', cancelled: 'Sign-in was cancelled.', google: 'Google sign-in did not finish. Please try again.', apple: 'Apple sign-in did not finish. Please try again.' };
+      msg.textContent = ERRORS[back] || 'That sign-in did not finish. Please try again.';
+      msg.hidden = false;
+    }
+
     var side = el('aside', { class: 'auth-side' }, [
       el('span', { class: 'auth-pill', text: 'RnB Dancehall Lovers' }),
       el('h2', { class: 'auth-side-h', text: login ? 'Welcome back to the floor.' : 'Start your Journey' }),
@@ -142,6 +295,8 @@
         el('button', { type: 'button', class: 'btn btn-primary btn-block', text: 'Create my account', onclick: go('register') })
       ]) : null,
       form,
+      methods,
+      phoneBox,
       el('p', { class: 'auth-alt' }, [
         el('span', { text: login ? 'New here? ' : 'Already have an account? ' }),
         el('button', { type: 'button', class: 'auth-link', text: login ? 'Create an account' : 'Log in', onclick: go(login ? 'register' : 'login') })

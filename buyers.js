@@ -23,6 +23,32 @@ const FIELDS = 'id, email, name, phone, city, address, session_version, password
 // The same wording the "Get event updates" prompt uses.
 const NEWS_TEXT = CONSENT_TEXT;
 
+// ---------- extra sign-in methods ----------
+// Email + password is always on. Google, Apple and phone sign-in switch on
+// when their settings are added in the Cloudflare dashboard (Worker →
+// Settings → Variables and Secrets); until then their buttons are hidden and
+// their routes answer 404, so the page keeps working exactly as before.
+function cfg(name) { return String(process.env[name] || '').trim(); }
+const googleOn = () => !!(cfg('GOOGLE_CLIENT_ID') && cfg('GOOGLE_CLIENT_SECRET'));
+const appleOn = () => !!(cfg('APPLE_CLIENT_ID') && cfg('APPLE_TEAM_ID') && cfg('APPLE_KEY_ID') && cfg('APPLE_PRIVATE_KEY'));
+function smsConfig() {
+  const provider = cfg('SMS_PROVIDER').toLowerCase();
+  if (provider === 'twilio' && cfg('TWILIO_ACCOUNT_SID') && cfg('TWILIO_AUTH_TOKEN') && (cfg('TWILIO_FROM') || cfg('TWILIO_MESSAGING_SERVICE_SID'))) {
+    return { provider, sid: cfg('TWILIO_ACCOUNT_SID'), token: cfg('TWILIO_AUTH_TOKEN'), from: cfg('TWILIO_FROM'), service: cfg('TWILIO_MESSAGING_SERVICE_SID') };
+  }
+  if (provider === 'africastalking' && cfg('AT_USERNAME') && cfg('AT_API_KEY')) {
+    return { provider, username: cfg('AT_USERNAME'), key: cfg('AT_API_KEY'), from: cfg('AT_SENDER_ID') };
+  }
+  return null;
+}
+const phoneOn = () => !!smsConfig();
+// The site's public address, for OAuth redirect URIs. Must match exactly what
+// is registered with Google / Apple.
+function siteBase() {
+  const host = cfg('CANONICAL_HOST') || 'rnbdancehalllovers.co.zw';
+  return (cfg('SITE_URL') || `https://${host}`).replace(/\/+$/, '');
+}
+
 // Phone numbers are stored the same way contacts.js stores them, so an account
 // shows up as one person in the admin Contacts list (never two rows).
 function normalisePhone(v) {
@@ -30,6 +56,41 @@ function normalisePhone(v) {
   if (!p) return '';
   if (/^\+?263/.test(p)) p = '0' + p.replace(/^\+?263/, '');
   return p.slice(0, 30);
+}
+
+// A signed, self-contained OAuth handshake value: proves the callback belongs
+// to a sign-in we started, and carries where to send the buyer afterwards.
+// Nothing is stored server-side, so it works across Worker instances.
+function signState(obj) {
+  const payload = Buffer.from(JSON.stringify(obj)).toString('base64url');
+  return `${payload}.${sign('state.' + payload)}`;
+}
+function readState(value) {
+  if (typeof value !== 'string') return null;
+  const i = value.lastIndexOf('.');
+  if (i < 0) return null;
+  const payload = value.slice(0, i);
+  const expected = Buffer.from(sign('state.' + payload));
+  const given = Buffer.from(value.slice(i + 1));
+  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return null;
+  try {
+    const obj = JSON.parse(Buffer.from(payload, 'base64url').toString());
+    return Number(obj.exp) > Date.now() ? obj : null;
+  } catch {
+    return null;
+  }
+}
+// Where a sign-in sends the buyer afterwards: a path on this site only (never
+// a full address), so a link can't be used to bounce people to another site.
+function safeNext(value) {
+  const v = String(value || '');
+  return /^\/(?!\/)[\w\-./?=&%]*$/.test(v) ? v.slice(0, 300) : '/account';
+}
+// Twilio wants E.164 (+263…) while accounts store the local 0… form.
+function e164(phone) {
+  const p = normalisePhone(phone);
+  if (/^0\d{9}$/.test(p)) return '+263' + p.slice(1);
+  return /^\+\d{8,15}$/.test(p) ? p : '';
 }
 
 function sign(payload) {
@@ -103,6 +164,8 @@ module.exports = function buyers(app, d) {
 
   // ---------- sign in / out ----------
   const body = express.json({ limit: '10kb' });
+  // Apple posts its sign-in answer as a form, not as JSON.
+  const form = express.urlencoded({ extended: false, limit: '10kb' });
   const failed = new Map(); // ip -> { count, reset }
   function tooMany(ip) {
     const e = failed.get(ip);
@@ -298,6 +361,262 @@ module.exports = function buyers(app, d) {
       `SELECT ref, status, total_cents, items, pay_method, created_at, paid_at
          FROM orders WHERE buyer_id = $1 ORDER BY created_at DESC LIMIT 50`, [req.buyer.id]);
     res.json({ orders: rows });
+  }));
+
+  // ---------- other ways to sign in ----------
+  // Email + password is always available. Google, Apple and phone sign-in
+  // switch on when their settings are added (Cloudflare dashboard → Worker →
+  // Settings → Variables and Secrets) and are hidden and answer 404 until
+  // then, so the page is unchanged without them.
+
+  // Which buttons the login page should show.
+  app.get('/api/buyer/providers', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json({ password: true, google: googleOn(), apple: appleOn(), phone: phoneOn() });
+  });
+
+  // Find the account behind a provider account, or make one. The same email
+  // always lands on the same buyer, whichever way they signed in.
+  async function upsertIdentity({ provider, subject, email, name, phone }) {
+    const link = await pool.query(
+      'SELECT buyer_id FROM buyer_identities WHERE provider = $1 AND subject = $2', [provider, subject]);
+    if (link.rowCount) {
+      const { rows } = await pool.query(`SELECT ${FIELDS} FROM buyers WHERE id = $1`, [link.rows[0].buyer_id]);
+      if (rows[0]) return rows[0];
+    }
+    let buyer = null;
+    if (email) {
+      const found = await pool.query(`SELECT ${FIELDS} FROM buyers WHERE email = $1`, [email]);
+      buyer = found.rows[0] || null;
+    }
+    if (!buyer) {
+      const ins = await pool.query(
+        `INSERT INTO buyers (email, name, phone, last_login_at, channel) VALUES ($1, $2, $3, now(), 'web')
+         RETURNING ${FIELDS}`, [email || null, name || '', phone || '']);
+      buyer = ins.rows[0];
+    }
+    await pool.query(
+      `INSERT INTO buyer_identities (buyer_id, provider, subject, email) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (provider, subject) DO NOTHING`, [buyer.id, provider, subject, email || '']);
+    return buyer;
+  }
+
+  // A fetch that answers null (instead of throwing) so a provider outage is a
+  // tidy "try again", never a 500.
+  async function fetchJson(url, init) {
+    try {
+      const r = await fetch(url, init);
+      const j = await r.json().catch(() => null);
+      return r.ok ? j : null;
+    } catch (err) {
+      security.log('buyer_oauth_failed', { message: String(err && err.message).slice(0, 120) });
+      return null;
+    }
+  }
+  function decodeJwt(token) {
+    try {
+      return JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString());
+    } catch {
+      return null;
+    }
+  }
+  // Apple's client secret is a short-lived JWT signed with the team's key.
+  // WebCrypto signs in the raw R||S form a JWT needs (ES256).
+  async function appleClientSecret() {
+    const now = Math.floor(Date.now() / 1000);
+    const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+    const data = `${b64({ alg: 'ES256', kid: cfg('APPLE_KEY_ID') })}.${b64({
+      iss: cfg('APPLE_TEAM_ID'), iat: now, exp: now + 300,
+      aud: 'https://appleid.apple.com', sub: cfg('APPLE_CLIENT_ID'),
+    })}`;
+    const pem = cfg('APPLE_PRIVATE_KEY').replace(/\\n/g, '\n');
+    const der = Buffer.from(pem.replace(/-----[A-Z ]+-----/g, '').replace(/\s+/g, ''), 'base64');
+    const key = await globalThis.crypto.subtle.importKey(
+      'pkcs8', der, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+    const sig = await globalThis.crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, Buffer.from(data));
+    return `${data}.${Buffer.from(sig).toString('base64url')}`;
+  }
+
+  // Send the buyer off to the provider, remembering where to bring them back.
+  function oauthStart(provider, on) {
+    return wrap(async (req, res) => {
+      if (!on()) throw httpError(404, 'Not found');
+      const state = signState({
+        n: crypto.randomBytes(16).toString('hex'),
+        exp: Date.now() + 10 * 60 * 1000,
+        next: safeNext(req.query.next),
+      });
+      const redirect = `${siteBase()}/api/buyer/oauth/${provider}/callback`;
+      let url;
+      if (provider === 'google') {
+        url = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+          client_id: cfg('GOOGLE_CLIENT_ID'), redirect_uri: redirect, response_type: 'code',
+          scope: 'openid email profile', state, prompt: 'select_account',
+        }).toString();
+      } else {
+        url = 'https://appleid.apple.com/auth/authorize?' + new URLSearchParams({
+          client_id: cfg('APPLE_CLIENT_ID'), redirect_uri: redirect, response_type: 'code',
+          scope: 'name email', response_mode: 'form_post', state,
+        }).toString();
+      }
+      res.set('Cache-Control', 'no-store');
+      res.redirect(302, url);
+    });
+  }
+  app.get('/api/buyer/oauth/google/start', oauthStart('google', googleOn));
+  app.get('/api/buyer/oauth/apple/start', oauthStart('apple', appleOn));
+
+  async function finishSignIn(res, buyer, provider, ip) {
+    await pool.query('UPDATE buyers SET last_login_at = now() WHERE id = $1', [buyer.id]);
+    await logContact({ name: buyer.name, phone: buyer.phone, email: buyer.email, consent: false });
+    setCookie(res, makeToken(buyer), DAYS * 86400);
+    security.log('buyer_signin', { provider, ip, buyer: buyer.id });
+  }
+
+  app.get('/api/buyer/oauth/google/callback', wrap(async (req, res) => {
+    if (!googleOn()) throw httpError(404, 'Not found');
+    const state = readState(req.query.state);
+    if (!state) return res.redirect(302, '/account?error=expired');
+    const code = String(req.query.code || '');
+    if (!code) return res.redirect(302, '/account?error=cancelled');
+    const redirect = `${siteBase()}/api/buyer/oauth/google/callback`;
+    const tok = await fetchJson('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code, client_id: cfg('GOOGLE_CLIENT_ID'), client_secret: cfg('GOOGLE_CLIENT_SECRET'),
+        redirect_uri: redirect, grant_type: 'authorization_code',
+      }).toString(),
+    });
+    if (!tok || !tok.access_token) return res.redirect(302, '/account?error=google');
+    const info = await fetchJson('https://openidconnect.googleapis.com/v1/userinfo', {
+      headers: { Authorization: `Bearer ${tok.access_token}` },
+    });
+    if (!info || !info.sub) return res.redirect(302, '/account?error=google');
+    const buyer = await upsertIdentity({
+      provider: 'google', subject: String(info.sub),
+      email: auth.normaliseEmail(info.email), name: cleanText(info.name, 120, 'Your name'), phone: '',
+    });
+    await finishSignIn(res, buyer, 'google', clientIp(req));
+    res.redirect(302, state.next);
+  }));
+
+  const appleCallback = wrap(async (req, res) => {
+    if (!appleOn()) throw httpError(404, 'Not found');
+    const src = Object.assign({}, req.query, req.body);
+    const state = readState(src.state);
+    if (!state) return res.redirect(302, '/account?error=expired');
+    const code = String(src.code || '');
+    if (!code) return res.redirect(302, '/account?error=cancelled');
+    const redirect = `${siteBase()}/api/buyer/oauth/apple/callback`;
+    const tok = await fetchJson('https://appleid.apple.com/auth/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code, client_id: cfg('APPLE_CLIENT_ID'), client_secret: await appleClientSecret(),
+        redirect_uri: redirect, grant_type: 'authorization_code',
+      }).toString(),
+    });
+    const claims = tok && tok.id_token ? decodeJwt(tok.id_token) : null;
+    if (!claims || !claims.sub) return res.redirect(302, '/account?error=apple');
+    // Apple only sends the name on the very first sign-in, as JSON in "user".
+    let name = '';
+    if (typeof src.user === 'string') {
+      try {
+        const u = JSON.parse(src.user);
+        if (u && u.name) name = cleanText(`${u.name.firstName || ''} ${u.name.lastName || ''}`.trim(), 120, 'Your name');
+      } catch { /* older browsers */ }
+    }
+    const buyer = await upsertIdentity({
+      provider: 'apple', subject: String(claims.sub),
+      email: auth.normaliseEmail(claims.email), name, phone: '',
+    });
+    await finishSignIn(res, buyer, 'apple', clientIp(req));
+    res.redirect(302, state.next);
+  });
+  app.post('/api/buyer/oauth/apple/callback', form, appleCallback);
+  app.get('/api/buyer/oauth/apple/callback', appleCallback);
+
+  // ---------- phone sign-in (one-time code by SMS) ----------
+  const OTP_MINUTES = 10;
+  const OTP_MAX_TRIES = 5;
+  function otpHash(phone, code) {
+    return crypto.createHmac('sha256', SESSION_SECRET).update(`otp.${phone}.${code}`).digest('hex');
+  }
+  function sameHash(a, b) {
+    const x = Buffer.from(String(a)); const y = Buffer.from(String(b));
+    return x.length === y.length && crypto.timingSafeEqual(x, y);
+  }
+  async function sendSms(sms, to, text) {
+    try {
+      if (sms.provider === 'twilio') {
+        const payload = new URLSearchParams({ To: to, Body: text });
+        if (sms.service) payload.set('MessagingServiceSid', sms.service); else payload.set('From', sms.from);
+        const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sms.sid)}/Messages.json`, {
+          method: 'POST',
+          headers: {
+            Authorization: 'Basic ' + Buffer.from(`${sms.sid}:${sms.token}`).toString('base64'),
+            'Content-Type': 'application/x-www-form-urlencoded',
+          },
+          body: payload.toString(),
+        });
+        return r.ok;
+      }
+      const payload = new URLSearchParams({ username: sms.username, to, message: text });
+      if (sms.from) payload.set('from', sms.from);
+      const r = await fetch('https://api.africastalking.com/version1/messaging', {
+        method: 'POST',
+        headers: { apiKey: sms.key, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: payload.toString(),
+      });
+      return r.ok;
+    } catch (err) {
+      security.log('buyer_sms_failed', { message: String(err && err.message).slice(0, 120) });
+      return false;
+    }
+  }
+
+  app.post('/api/buyer/phone/start', body, wrap(async (req, res) => {
+    const sms = smsConfig();
+    if (!sms) throw httpError(404, 'Not found');
+    const ip = await guard(req, 'buyer_login');
+    const b = req.body || {};
+    if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true }); // honeypot
+    const phone = normalisePhone(b.phone);
+    if (!/^0\d{8,14}$/.test(phone)) throw httpError(400, 'Please enter a valid mobile number.');
+    const recent = await pool.query(
+      "SELECT count(*)::int AS n FROM buyer_otp WHERE phone = $1 AND created_at > now() - interval '10 minutes'", [phone]);
+    if (recent.rows[0].n >= 5) throw httpError(429, 'Too many codes sent. Please wait a few minutes and try again.');
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+    await pool.query(
+      'INSERT INTO buyer_otp (phone, code_hash, expires_at) VALUES ($1, $2, now() + make_interval(mins => $3))',
+      [phone, otpHash(phone, code), OTP_MINUTES]);
+    const sent = await sendSms(sms, e164(phone), `Your RnB Dancehall Lovers code is ${code}. It expires in ${OTP_MINUTES} minutes.`);
+    if (!sent) throw httpError(502, 'We could not send the code just now. Please try again.');
+    security.log('buyer_otp_sent', { ip, phone: phone.slice(0, 5) + '****' });
+    res.json({ ok: true, phone });
+  }));
+
+  app.post('/api/buyer/phone/verify', body, wrap(async (req, res) => {
+    if (!phoneOn()) throw httpError(404, 'Not found');
+    const ip = await guard(req, 'buyer_login');
+    const b = req.body || {};
+    const phone = normalisePhone(b.phone);
+    const code = String(b.code || '').replace(/\D/g, '').slice(0, 6);
+    if (!phone || code.length !== 6) throw httpError(400, 'Please enter the 6-digit code.');
+    const { rows } = await pool.query(
+      'SELECT id, code_hash, attempts, expires_at FROM buyer_otp WHERE phone = $1 ORDER BY created_at DESC LIMIT 1', [phone]);
+    const row = rows[0];
+    if (!row || new Date(row.expires_at) < new Date()) throw httpError(400, 'That code has expired. Please ask for a new one.');
+    if (row.attempts >= OTP_MAX_TRIES) throw httpError(429, 'Too many wrong codes. Please ask for a new one.');
+    if (!sameHash(otpHash(phone, code), row.code_hash)) {
+      await pool.query('UPDATE buyer_otp SET attempts = attempts + 1 WHERE id = $1', [row.id]);
+      throw httpError(400, 'That code is not right.');
+    }
+    await pool.query('DELETE FROM buyer_otp WHERE phone = $1', [phone]);
+    const buyer = await upsertIdentity({ provider: 'phone', subject: phone, email: '', name: '', phone });
+    await finishSignIn(res, buyer, 'phone', ip);
+    res.json({ ok: true, account: accountView(buyer) });
   }));
 
   // ---------- the app (RNB-App) ----------

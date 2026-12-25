@@ -349,6 +349,32 @@ ALTER TABLE buyers ADD COLUMN IF NOT EXISTS channel text;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel text;
 CREATE INDEX IF NOT EXISTS orders_buyer_idx ON orders (buyer_id, created_at DESC) WHERE buyer_id IS NOT NULL;
 
+-- Google, Apple and phone sign-ins (buyers.js). An account made this way has
+-- no password until the buyer sets one, and may have no email at all (phone
+-- sign-in), so both columns stop being required.
+ALTER TABLE buyers ALTER COLUMN password_hash DROP NOT NULL;
+ALTER TABLE buyers ALTER COLUMN email DROP NOT NULL;
+-- One row per linked sign-in identity (a buyer can have several).
+CREATE TABLE IF NOT EXISTS buyer_identities (
+  id         serial PRIMARY KEY,
+  buyer_id   integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  provider   text NOT NULL,
+  subject    text NOT NULL,
+  email      text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (provider, subject)
+);
+-- One-time codes for phone sign-in, kept hashed and short-lived.
+CREATE TABLE IF NOT EXISTS buyer_otp (
+  id         serial PRIMARY KEY,
+  phone      text NOT NULL,
+  code_hash  text NOT NULL,
+  attempts   integer NOT NULL DEFAULT 0,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS buyer_otp_phone_idx ON buyer_otp (phone, created_at DESC);
+
 -- App activity feed for Admin → App (dev side: health, limits, errors).
 -- Written by the /api/app/* routes in buyers.js; never stores secrets.
 CREATE TABLE IF NOT EXISTS app_events (
@@ -437,7 +463,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-11';
+const SCHEMA_VERSION = 'cf-12';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
