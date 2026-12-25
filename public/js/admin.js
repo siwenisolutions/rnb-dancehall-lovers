@@ -3404,7 +3404,25 @@
   // Sales, inventory and payments, worked out on the server from the real
   // orders and products tables (GET /api/admin/finance).
   function loadFinance() {
-    return get('/api/admin/finance').then(renderFinance).catch(function (err) { toast(err.message); });
+    return get('/api/admin/finance').then(function (d) {
+      try {
+        renderFinance(d);
+      } catch (err) {
+        console.error('renderFinance failed', err);
+        finEmptyCharts();
+        toast('Some finance figures could not be drawn.');
+      }
+    }).catch(function (err) {
+      finEmptyCharts();
+      toast(err.message);
+    });
+  }
+  // Guarantee the two chart boxes always show their placeholder instead of a
+  // blank mount — used when the data call or the renderer fails partway.
+  function finEmptyCharts() {
+    var cfg = function () { return { type: 'bar', data: { labels: [], datasets: [] }, options: { responsive: true, maintainAspectRatio: false } }; };
+    mkChart('finCash', cfg(), false, 'No sales yet. Paid orders show here month by month.');
+    mkChart('finRevChart', cfg(), false, 'Not enough months yet. The line draws itself as sales come in.');
   }
   function finBox(id, value) { var e = $(id); if (e) e.textContent = value; }
   var FN_KIND = { ticket: 'Tickets', merch: 'Merch' };
