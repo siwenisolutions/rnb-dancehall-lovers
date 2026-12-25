@@ -1369,8 +1369,13 @@
 
     function saleForm(info) {
       var ev = info.event || {};
-      var maxQty = Math.max(1, Math.min(info.max_per_order || 10, info.available));
+      var tiers = (info.tiers || []).filter(function (x) { return x && !x.sold_out; });
+      var allTiers = info.tiers || [];
+      var selTier = tiers[0] || allTiers[0] || null;
+      function tierMax() { return selTier ? Math.max(0, Math.min(info.max_per_order || 10, Math.floor((selTier.left || 0) / (selTier.qty || 1)))) : 0; }
+      var maxQty = selTier ? Math.max(1, tierMax()) : Math.max(1, Math.min(info.max_per_order || 10, info.available));
       var qty = 1;
+      var unitCents = function () { return selTier ? selTier.price_cents : info.price_cents; };
       var methods = info.methods && info.methods.length ? info.methods : [{ id: 'cash', name: 'Cash' }];
       var method = (methods.filter(function (m) { return m.id === 'ecocash'; })[0] || methods[0]).id;
       var when = ev.starts_at ? fmtLong(ev.starts_at) : (o.dateLine || o.when || '');
@@ -1389,10 +1394,48 @@
       var payLabel = el('span', { text: 'Get tickets' });
       var payBtn = el('button', { type: 'submit', class: 'ckx-pay', disabled: true }, [lockIc, payLabel]);
 
+      // Ticket types (VIP, packages, general): pick one, then how many.
+      var tierWrap = null;
+      if (allTiers.length) {
+        tierWrap = el('div', { class: 'tk-tiers', role: 'radiogroup', 'aria-label': 'Ticket type' });
+        allTiers.forEach(function (t) {
+          var b = el('button', { type: 'button', class: 'tk-tier', role: 'radio', 'aria-checked': t === selTier ? 'true' : 'false', disabled: t.sold_out || t.left < (t.qty || 1) }, [
+            el('span', { class: 'tk-tier-main' }, [
+              el('b', { text: t.name || 'Ticket' }),
+              t.note ? el('small', { text: t.note }) : null,
+              (t.qty || 1) > 1 ? el('small', { text: 'Includes ' + t.qty + ' tickets' }) : null
+            ]),
+            el('span', { class: 'tk-tier-side' }, [
+              el('b', { text: tkDollars(t.price_cents) }),
+              el('small', { text: t.sold_out || t.left < (t.qty || 1) ? 'Sold out' : t.left + ' left' })
+            ])
+          ]);
+          b.addEventListener('click', function () {
+            selTier = t; qty = 1;
+            Array.prototype.forEach.call(tierWrap.children, function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
+            refresh();
+          });
+          tierWrap.appendChild(b);
+        });
+      }
+      var priceNote = el('p', { class: 'pw-price' });
+      function drawPriceNote() {
+        if (selTier) {
+          priceNote.textContent = tkDollars(selTier.price_cents) + (selTier.qty > 1 ? ' for ' + selTier.qty + ' tickets' : ' each') + ' · ' + selTier.left + ' codes left · up to ' + Math.max(1, tierMax()) + ' per order';
+        } else {
+          priceNote.textContent = tkDollars(info.price_cents) + ' each · ' + info.available + ' left · up to ' + maxQty + ' per order';
+        }
+      }
+
       function methodOf(id) { return methods.filter(function (m) { return m.id === id; })[0] || {}; }
       function refresh() {
         qtyN.textContent = String(qty);
-        totalEl.textContent = tkDollars(info.price_cents * qty);
+        totalEl.textContent = tkDollars(unitCents() * qty);
+        var pack = !!(selTier && selTier.qty > 1);
+        var qt = form.querySelector('#tkQtyTitle'), ql = form.querySelector('#tkQtyLabel');
+        if (qt) qt.textContent = pack ? 'How many packs?' : 'How many tickets?';
+        if (ql) ql.textContent = pack ? 'Packs' : 'Tickets';
+        drawPriceNote();
         payBtn.disabled = !(name.value.trim() && phoneOk(phone.value));
       }
       var opts = el('div', { class: 'ckx-methods', role: 'radiogroup', 'aria-label': 'Payment method' });
@@ -1413,17 +1456,21 @@
 
       var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
         el('div', { class: 'ckx-left' }, [
+          tierWrap ? el('div', { class: 'ckx-section' }, [
+            el('h2', { class: 'ckx-h2', text: 'Choose your tickets' }),
+            tierWrap
+          ]) : null,
           el('div', { class: 'ckx-section' }, [
-            el('h2', { class: 'ckx-h2', text: 'How many tickets?' }),
+            el('h2', { class: 'ckx-h2', id: 'tkQtyTitle', text: 'How many tickets?' }),
             el('div', { class: 'ckx-qty' }, [
-              el('b', { text: 'Tickets' }),
+              el('b', { id: 'tkQtyLabel', text: 'Tickets' }),
               el('div', { class: 'shop-qty' }, [
                 el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { qty = Math.max(1, qty - 1); refresh(); } }),
                 qtyN,
-                el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { qty = Math.min(maxQty, qty + 1); refresh(); } })
+                el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { qty = Math.min(selTier ? Math.max(1, tierMax()) : maxQty, qty + 1); refresh(); } })
               ])
             ]),
-            el('p', { class: 'pw-price', text: tkDollars(info.price_cents) + ' each · ' + info.available + ' left · up to ' + maxQty + ' per order' })
+            priceNote
           ]),
           el('div', { class: 'ckx-section' }, [
             el('h2', { class: 'ckx-h2', text: 'Your details' }),
@@ -1442,7 +1489,7 @@
         el('div', { class: 'ckx-right' }, [
           el('div', { class: 'ckx-sum' }, [
             el('div', { class: 'ckx-sum-head' }, [el('h2', { text: 'Order summary' }), el('span', { class: 'ckx-orderno', text: when || '' })]),
-            el('div', { class: 'ckx-line' }, [el('span', { text: ev.title || o.title || 'Tickets' }), el('b', { class: 'sum-qty', text: '× 1' })]),
+            el('div', { class: 'ckx-line' }, [el('span', { class: 'sum-name', text: ev.title || o.title || 'Tickets' }), el('b', { class: 'sum-qty', text: '× 1' })]),
             el('div', { class: 'ckx-line' }, [el('span', { text: 'Pay with' }), el('b', { class: 'sum-method' })]),
             el('div', { class: 'ckx-dash' }),
             el('div', { class: 'ckx-due' }, [el('span', { text: 'Due today' }), totalEl])
@@ -1452,11 +1499,12 @@
         ])
       ]);
       // Keep the summary's quantity and method in step.
-      var sumQty = form.querySelector('.sum-qty'), sumMethod = form.querySelector('.sum-method');
+      var sumQty = form.querySelector('.sum-qty'), sumMethod = form.querySelector('.sum-method'), sumName = form.querySelector('.sum-name');
       var baseRefresh = refresh;
       refresh = function () {
         baseRefresh();
-        sumQty.textContent = '× ' + qty;
+        sumQty.textContent = '× ' + qty + (selTier && selTier.qty > 1 ? ' (' + (qty * selTier.qty) + ' codes)' : '');
+        if (sumName) sumName.textContent = (selTier ? selTier.name + ' · ' : '') + (ev.title || o.title || 'Tickets');
         sumMethod.textContent = methodOf(method).name || method;
       };
       Array.prototype.forEach.call(opts.children, function (x) {
@@ -1476,7 +1524,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({
-              event_id: info.event.id, qty: qty,
+              event_id: info.event.id, qty: qty, tier_id: selTier ? selTier.id : undefined,
               name: name.value.trim(), phone: phone.value.trim(), email: email.value.trim(),
               method: method, turnstile: tk
             })

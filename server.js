@@ -554,7 +554,7 @@ function appCors(req, res, next) {
   next();
 }
 app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
-  const [settings, events, gallery, products, slots] = await Promise.all([
+  const [settings, events, gallery, products, slots, appTiers] = await Promise.all([
     getSettings(),
     pool.query(`SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.description, e.ticket_url, e.tables_url, e.ticket_price_cents,
         (${UPCOMING}) AS upcoming,
@@ -571,12 +571,18 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
         ARRAY(SELECT m.id FROM media m WHERE m.product_id = p.id ORDER BY m.created_at, m.id) AS photo_ids
        FROM products p WHERE p.active ORDER BY p.sort, p.id`),
     getSlots(),
+    // Ticket types for on-site events, with live stock per type.
+    pool.query(`SELECT t.event_id, t.name, t.note, t.price_cents, t.qty,
+          (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
+          (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
+         FROM ticket_tiers t JOIN events e ON e.id = t.event_id
+        WHERE t.active AND (${UPCOMING}) ORDER BY t.event_id, t.sort, t.id`),
   ]);
   const out = events.rows.map((e) => ({
     id: e.id, title: e.title, venue: e.venue, starts_at: e.starts_at, ends_at: e.ends_at, upcoming: e.upcoming,
     description: String(e.description || '').slice(0, 1500), ticket_url: e.upcoming ? e.ticket_url : '', tables_url: e.upcoming ? e.tables_url : '',
     ticket_price_cents: e.upcoming ? e.ticket_price_cents : 0, ticket_left: e.ticket_left || 0,
-    own_tiers: e.upcoming && e.ticket_price_cents > 0 ? [{ name: 'R&B Dancehall Lovers ticket', price_cents: e.ticket_price_cents, left: e.ticket_left || 0, sold_out: !(e.ticket_left > 0) }] : [],
+    own_tiers: [],
     flyer_ids: e.flyer_ids, photo_ids: e.photo_ids, photo_count: e.photo_count, flyers_at: e.flyers_at, photos_at: e.photos_at,
     ...placeOf(e.venue, e.title, e.description),
   }));
@@ -584,6 +590,16 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
   await Promise.all(out.filter((e) => e.upcoming && /megaticket\.africa/i.test(e.ticket_url)).slice(0, 4).map(async (e) => {
     e.tiers = await megaticket.ticketTiers(e.ticket_url);
   }));
+  // Our own ticket types (VIP, packages, general) with live stock per type;
+  // events without types keep the single-price fallback.
+  const tiersByEvent = {};
+  for (const t of appTiers.rows) (tiersByEvent[t.event_id] = tiersByEvent[t.event_id] || []).push(t);
+  for (const e of out) {
+    const tl = tiersByEvent[e.id];
+    e.own_tiers = e.upcoming && tl && tl.length
+      ? tl.map((t) => ({ name: t.name, note: t.note, price_cents: t.price_cents, qty: t.qty, left: t.left, sold_out: t.left < t.qty }))
+      : (e.upcoming && e.ticket_price_cents > 0 ? [{ name: 'R&B Dancehall Lovers ticket', price_cents: e.ticket_price_cents, left: e.ticket_left || 0, sold_out: !(e.ticket_left > 0) }] : []);
+  }
   res.json({
     site: {
       name: 'RnB Dancehall Lovers', url: SITE_URL, hero_text: settings.hero_text, about_text: settings.about_text,

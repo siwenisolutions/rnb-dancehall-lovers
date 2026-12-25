@@ -1331,3 +1331,15 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .fd-bx.fd-chart{padding:12px 14px; gap:7px;}
 .fd-bx.fd-chart .chart-mount{margin-top:8px;}
 .fd-bx.fd-chart .fd-sp{font-size:12px;}
+
+/* Ticket types editor (Events → Tickets) */
+.tk-tiers-edit{margin:0 0 14px; padding:12px; border:1px solid var(--line); border-radius:14px; background:var(--soft); display:grid; gap:8px;}
+.tk-tiers-head{display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap;}
+.tk-tiers-head b{font-size:14px;}
+.tk-tier-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid var(--line); border-radius:12px; padding:9px 10px;}
+.tk-tier-row.off{opacity:.55;}
+.tk-tier-row input[type="text"]{flex:1 1 130px; min-width:110px; height:36px; border:1px solid var(--line); border-radius:9px; padding:0 10px; font:inherit; font-size:13px; background:#fff;}
+.tk-tier-row input[type="number"]{width:64px; height:36px; border:1px solid var(--line); border-radius:9px; padding:0 8px; font:inherit; font-size:13px; background:#fff;}
+.tk-tier-row input[type="checkbox"]{width:17px; height:17px; accent-color:var(--purple);}
+.tk-tier-chip{background:#efe9ff; color:#5b21b6;}
+.tk-ev-stats .tk-tier-chip, .tk-event-stats .tk-tier-chip{white-space:nowrap;}

@@ -3809,10 +3809,89 @@
     set('tkRevenue', dollars(d.revenue_cents || 0));
   }
   var tkOpen = {};
+  var tkTierDraft = {}; // ev.id -> editable ticket-type rows
+  var TK_PRESETS = [
+    { name: 'VIP P1', note: '', price: '40', qty: 1 },
+    { name: 'Lovers Package P1', note: '2 tickets', price: '25', qty: 2 },
+    { name: 'General P1', note: '', price: '15', qty: 1 }
+  ];
   function tkCopy(text, btn) {
     var done = function () { var t = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 1500); };
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this:', text); });
     else window.prompt('Copy this:', text);
+  }
+  // The ticket-type editor inside an expanded event: name, price, codes per
+  // purchase, note and stock per type, plus presets and per-type code printing.
+  function tkTierEditor(ev) {
+    var draft = tkTierDraft[ev.id];
+    var box = el('div', { class: 'tk-tiers-edit' });
+    var msg = el('span', { class: 'muted' });
+    var saveBtn = null;
+
+    function draw() {
+      box.textContent = '';
+      var head = el('div', { class: 'tk-tiers-head' }, [
+        el('b', { text: 'Ticket types' }),
+        el('span', { class: 'muted', text: draft.length ? 'Each type sells its own printed codes.' : 'No types yet — the single price above is used.' })
+      ]);
+      var actions = el('div', { class: 'btn-row', style: 'margin:0 0 8px' }, [
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: '+ Add type', onclick: function () {
+          draft.push({ name: '', note: '', price: '', qty: 1, active: true, left: 0, sold: 0 });
+          draw();
+        } }),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Add presets', onclick: function () {
+          TK_PRESETS.forEach(function (p) {
+            if (!draft.some(function (t) { return t.name.toLowerCase() === p.name.toLowerCase(); })) {
+              draft.push({ name: p.name, note: p.note, price: p.price, qty: p.qty, active: true, left: 0, sold: 0 });
+            }
+          });
+          draw();
+        } }),
+        saveBtn = el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Save types', onclick: save }),
+        msg
+      ]);
+      box.appendChild(head); box.appendChild(actions);
+      if (!draft.length) return;
+      draft.forEach(function (t, i) {
+        var nameIn = el('input', { type: 'text', maxlength: '80', placeholder: 'e.g. VIP', value: t.name, 'aria-label': 'Ticket type name' });
+        var priceIn = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'Price $', value: t.price, 'aria-label': 'Price in US dollars' });
+        var qtyIn = el('input', { type: 'number', min: '1', max: '10', value: String(t.qty || 1), 'aria-label': 'Tickets included per purchase', title: 'Tickets included per purchase' });
+        var noteIn = el('input', { type: 'text', maxlength: '120', placeholder: 'Note (optional)', value: t.note, 'aria-label': 'Note' });
+        var actIn = el('input', { type: 'checkbox', checked: t.active !== false, 'aria-label': 'Sell this type' });
+        nameIn.addEventListener('input', function () { t.name = nameIn.value; });
+        priceIn.addEventListener('input', function () { t.price = priceIn.value; });
+        qtyIn.addEventListener('input', function () { t.qty = parseInt(qtyIn.value, 10) || 1; });
+        noteIn.addEventListener('input', function () { t.note = noteIn.value; });
+        actIn.addEventListener('change', function () { t.active = actIn.checked; });
+        var del = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: '×', title: 'Remove this type', 'aria-label': 'Remove ' + (t.name || 'type') });
+        del.addEventListener('click', function () { draft.splice(i, 1); draw(); });
+        var printN = el('input', { type: 'number', min: '1', max: '100', value: '20', class: 'qty-input', 'aria-label': 'How many codes to print', title: 'Codes to print' });
+        var printBtn = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Print', disabled: !t.id, title: t.id ? 'Print codes for this type' : 'Save types first' });
+        printBtn.addEventListener('click', function () {
+          var n = Math.min(Math.max(parseInt(printN.value, 10) || 20, 1), 100);
+          busy(printBtn, true, 'Printing…');
+          call('POST', '/api/admin/tickets/events/' + ev.id + '/generate', { count: n, tier_id: t.id }).then(function (r) {
+            busy(printBtn, false); toast(plural(r.added, 'ticket code') + ' printed for ' + t.name); loadTickets();
+          }).catch(function (err) { busy(printBtn, false); toast(err.message); });
+        });
+        var stock = t.id ? el('span', { class: 'chip', text: (t.left || 0) + ' left · ' + (t.sold || 0) + ' sold' }) : el('span', { class: 'chip', text: 'new' });
+        box.appendChild(el('div', { class: 'tk-tier-row' + (t.active === false ? ' off' : '') }, [
+          nameIn, priceIn, qtyIn, noteIn, actIn, stock, printN, printBtn, del
+        ]));
+      });
+    }
+
+    function save() {
+      var tiers = draft.filter(function (t) { return (t.name || '').trim(); }).map(function (t) {
+        return { id: t.id || undefined, name: t.name, note: t.note, price: t.price, qty: t.qty, active: t.active !== false };
+      });
+      busy(saveBtn, true, 'Saving…');
+      call('PUT', '/api/admin/tickets/events/' + ev.id + '/tiers', { tiers: tiers }).then(function () {
+        busy(saveBtn, false); toast('Ticket types saved'); tkTierDraft[ev.id] = null; loadTickets();
+      }).catch(function (err) { busy(saveBtn, false); msg.textContent = err.message; });
+    }
+    draw();
+    return box;
   }
   function renderTicketEvents() {
     var d = tkState.data, box = $('tkEvents');
@@ -3830,6 +3909,7 @@
       priceIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); priceIn.blur(); } });
       var qty = el('input', { type: 'number', class: 'qty-input', min: '1', max: '100', value: String(d.batch || 20), 'aria-label': 'How many codes to print for ' + ev.title });
       var gen = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Print codes' });
+      if ((ev.tiers || []).length) { gen.disabled = true; gen.title = 'This event has ticket types — print codes per type in the list below'; }
       gen.addEventListener('click', function () {
         var n = Math.min(Math.max(parseInt(qty.value, 10) || d.batch || 20, 1), 100);
         busy(gen, true, 'Printing…');
@@ -3839,6 +3919,12 @@
       });
       // Expandable part: the event's QR codes and links, like the codes table.
       var open = !!tkOpen[ev.id];
+      var hasTiers = (ev.tiers || []).length > 0;
+      if (!tkTierDraft[ev.id]) {
+        tkTierDraft[ev.id] = (ev.tiers || []).map(function (t) {
+          return { id: t.id, name: t.name, note: t.note || '', price: (t.price_cents / 100).toFixed(2).replace(/\.00$/, ''), qty: t.qty, active: t.active !== false, left: t.left, sold: t.sold };
+        });
+      }
       var head = el('button', { type: 'button', class: 'tk-ev-toggle', 'aria-expanded': open ? 'true' : 'false' }, [
         el('span', { class: 'tk-ev-caret', 'aria-hidden': 'true', text: '▸' }),
         el('b', { text: ev.title }),
@@ -3865,6 +3951,7 @@
         });
         detail = el('div', { class: 'tk-ev-detail' }, [
           el('div', { class: 'btn-row', style: 'margin:0 0 10px' }, links),
+          tkTierEditor(ev),
           codeWrap
         ]);
       }
@@ -3874,7 +3961,10 @@
           el('span', { class: 'chip', text: ev.available + ' available' }),
           el('span', { class: 'chip', text: ev.sold + ' sold' }),
           el('span', { class: 'chip', text: ev.used + ' in' }),
-          ev.void ? el('span', { class: 'chip', text: ev.void + ' void' }) : null
+          ev.void ? el('span', { class: 'chip', text: ev.void + ' void' }) : null,
+          (ev.tiers || []).filter(function (t) { return t.active !== false; }).map(function (t) {
+            return el('span', { class: 'chip tk-tier-chip', title: t.name + ': ' + t.price_cents / 100 + ' USD, ' + (t.qty || 1) + ' code' + (t.qty > 1 ? 's' : '') + ' per purchase', text: t.name + ' ' + (t.left || 0) });
+          })
         ]),
         el('div', { class: 'tk-event-price' }, [
           el('label', { class: 'tk-price-label', text: 'Price $' }),

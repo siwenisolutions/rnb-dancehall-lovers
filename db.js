@@ -296,6 +296,23 @@ CREATE TABLE IF NOT EXISTS tickets (
 CREATE INDEX IF NOT EXISTS tickets_event_idx ON tickets (event_id, status);
 CREATE INDEX IF NOT EXISTS tickets_order_idx ON tickets (order_id) WHERE order_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS tickets_code_idx ON tickets (code);
+-- Ticket types per event (tickets.js): VIP, packages, general admission.
+-- Each tier sells qty entry codes for price_cents; codes are printed per
+-- tier so each type keeps its own stock count.
+CREATE TABLE IF NOT EXISTS ticket_tiers (
+  id          serial PRIMARY KEY,
+  event_id    integer NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  name        text NOT NULL,
+  note        text NOT NULL DEFAULT '',
+  price_cents integer NOT NULL CHECK (price_cents > 0),
+  qty         integer NOT NULL DEFAULT 1 CHECK (qty BETWEEN 1 AND 10),
+  sort        integer NOT NULL DEFAULT 0,
+  active      boolean NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ticket_tiers_event_idx ON ticket_tiers (event_id, active, sort);
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS tier_id integer REFERENCES ticket_tiers(id) ON DELETE SET NULL;
+ALTER TABLE tickets ADD COLUMN IF NOT EXISTS tier_name text NOT NULL DEFAULT '';
 -- Orders are merch by default; 'ticket' orders carry event_id and their
 -- entry codes live in tickets.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'merch';
@@ -416,7 +433,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-8';
+const SCHEMA_VERSION = 'cf-9';
 
 // The whole schema is ~95 statements, but a Worker invocation may only make
 // 50 subrequests (and the request that triggered the migration needs some
