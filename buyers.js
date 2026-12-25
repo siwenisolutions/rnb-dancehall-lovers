@@ -141,6 +141,7 @@ module.exports = function buyers(app, d) {
         await pool.query(
           `UPDATE contacts SET name = CASE WHEN $2 <> '' THEN $2 ELSE name END,
              phone = COALESCE(NULLIF($3, ''), phone), email = COALESCE(NULLIF($4, ''), email),
+             source = CASE WHEN source = 'signup' THEN 'account' ELSE source END,
              consent = consent OR $5,
              consent_text = CASE WHEN $5 THEN $6 ELSE consent_text END,
              consent_at = CASE WHEN $5 THEN now() ELSE consent_at END,

@@ -13,6 +13,7 @@
 // contact when someone asks to be removed.
 
 const express = require('express');
+const crypto = require('crypto');
 const security = require('./security');
 
 const CONSENT_TEXT = 'I agree to receive event news and offers from RnB Dancehall Lovers by WhatsApp or email. I can ask to stop at any time.';
@@ -60,6 +61,36 @@ module.exports = function contacts(app, admin, d) {
     res.append('Set-Cookie', `${BUYER_COOKIE}=1; Path=/; Max-Age=34560000; SameSite=Lax; HttpOnly${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
   }
 
+  // A signed cookie naming the visitor's contact row: it lets the site greet
+  // them by name, fill checkout for them, and offer "create your account" on
+  // the Account page. Signed with SESSION_SECRET so nobody can pick an id.
+  const VISITOR_COOKIE = 'rnb_visitor';
+  const SECRET = process.env.SESSION_SECRET || '';
+  function visitorToken(id) {
+    if (!SECRET || SECRET.length < 32) return '';
+    const payload = 'v.' + id;
+    const sig = crypto.createHmac('sha256', SECRET).update('visitor.' + payload).digest('base64url');
+    return payload + '.' + sig;
+  }
+  function rememberVisitor(res, id) {
+    const token = visitorToken(id);
+    if (!token) return;
+    res.append('Set-Cookie', `${VISITOR_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=34560000; SameSite=Lax; HttpOnly${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+  }
+  function visitorId(req) {
+    const m = /(?:^|;\s*)rnb_visitor=([^;]+)/.exec(req.headers.cookie || '');
+    if (!m || !SECRET || SECRET.length < 32) return null;
+    try {
+      const v = decodeURIComponent(m[1]);
+      const i = v.lastIndexOf('.');
+      const payload = v.slice(0, i), sig = v.slice(i + 1);
+      if (!/^v\.\d+$/.test(payload)) return null;
+      const want = crypto.createHmac('sha256', SECRET).update('visitor.' + payload).digest('base64url');
+      if (sig.length !== want.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want))) return null;
+      return Number(payload.slice(2));
+    } catch (e) { return null; }
+  }
+
   app.post('/api/contacts', express.json({ limit: '4kb' }), wrap(async (req, res) => {
     const b = req.body || {};
     const ip = d.clientIp(req);
@@ -87,16 +118,20 @@ module.exports = function contacts(app, admin, d) {
     // One row per person: matching phone or email updates the existing contact.
     const found = await pool.query(
       `SELECT id FROM contacts WHERE (phone <> '' AND phone = $1) OR (email <> '' AND email = $2) LIMIT 1`, [phone, email]);
+    let contactId;
     if (found.rowCount) {
-      await pool.query(
+      const upd = await pool.query(
         `UPDATE contacts SET name = $2, phone = COALESCE(NULLIF($3, ''), phone), email = COALESCE(NULLIF($4, ''), email),
            interests = $5, consent = true, consent_text = $6, consent_at = now(), page = $7, updated_at = now(), seen = false
-         WHERE id = $1`, [found.rows[0].id, name, phone, email, interests, CONSENT_TEXT, page]);
+         WHERE id = $1 RETURNING id`, [found.rows[0].id, name, phone, email, interests, CONSENT_TEXT, page]);
+      contactId = upd.rows[0] && upd.rows[0].id;
     } else {
-      await pool.query(
+      const ins = await pool.query(
         `INSERT INTO contacts (name, phone, email, source, interests, consent, consent_text, consent_at, page)
-         VALUES ($1, $2, $3, 'signup', $4, true, $5, now(), $6)`, [name, phone, email, interests, CONSENT_TEXT, page]);
+         VALUES ($1, $2, $3, 'signup', $4, true, $5, now(), $6) RETURNING id`, [name, phone, email, interests, CONSENT_TEXT, page]);
+      contactId = ins.rows[0] && ins.rows[0].id;
     }
+    if (contactId) rememberVisitor(res, contactId);
     res.json({ ok: true });
   }));
 
@@ -107,23 +142,39 @@ module.exports = function contacts(app, admin, d) {
     if (!c.phone) throw httpError(400, 'Please add your WhatsApp number.');
     const found = await pool.query(
       `SELECT id FROM contacts WHERE (phone <> '' AND phone = $1) OR (email <> '' AND email = $2) LIMIT 1`, [c.phone, c.email]);
+    let contactId;
     if (found.rowCount) {
-      await pool.query(
+      const upd = await pool.query(
         `UPDATE contacts SET name = $2, phone = COALESCE(NULLIF($3, ''), phone), email = COALESCE(NULLIF($4, ''), email),
            interests = ARRAY(SELECT DISTINCT unnest(interests || ARRAY['tickets'])),
            consent = consent OR $5, consent_text = CASE WHEN $5 THEN $6 ELSE consent_text END,
            consent_at = CASE WHEN $5 THEN now() ELSE consent_at END, page = $7, updated_at = now(), seen = false
-         WHERE id = $1`, [found.rows[0].id, c.name, c.phone, c.email, c.consent, CONSENT_TEXT, c.page]);
+         WHERE id = $1 RETURNING id`, [found.rows[0].id, c.name, c.phone, c.email, c.consent, CONSENT_TEXT, c.page]);
+      contactId = upd.rows[0] && upd.rows[0].id;
     } else {
-      await pool.query(
+      const ins = await pool.query(
         `INSERT INTO contacts (name, phone, email, source, interests, consent, consent_text, consent_at, page)
-         VALUES ($1, $2, $3, 'tickets', ARRAY['tickets'], $4, CASE WHEN $4 THEN $5 ELSE '' END, CASE WHEN $4 THEN now() END, $6)`,
+         VALUES ($1, $2, $3, 'tickets', ARRAY['tickets'], $4, CASE WHEN $4 THEN $5 ELSE '' END, CASE WHEN $4 THEN now() END, $6) RETURNING id`,
         [c.name, c.phone, c.email, c.consent, CONSENT_TEXT, c.page]);
+      contactId = ins.rows[0] && ins.rows[0].id;
     }
+    if (contactId) rememberVisitor(res, contactId);
     res.json({ ok: true });
   }
 
   app.get('/api/contacts/consent', (req, res) => res.json({ text: CONSENT_TEXT, interests: INTERESTS }));
+
+  // Who this browser is: the signed visitor cookie points at a contacts row,
+  // so the site can greet them, fill checkout and offer to make it an account.
+  app.get('/api/visitor', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const id = visitorId(req);
+    if (!id) return res.json({ profile: null });
+    const { rows } = await pool.query('SELECT name, phone, email FROM contacts WHERE id = $1', [id]);
+    const c = rows[0];
+    if (!c) return res.json({ profile: null });
+    res.json({ profile: { name: c.name, phone: c.phone || '', email: c.email || '' } });
+  }));
 
   // Signups, account holders, ticket buyers and shop customers together. Shop
   // customers are listed once per phone; account holders keep the order and

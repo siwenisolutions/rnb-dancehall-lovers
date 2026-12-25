@@ -1348,6 +1348,9 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .auth-check{display:flex; gap:10px; align-items:flex-start; font-size:13px; line-height:1.45; color:var(--muted); margin:2px 0 14px; cursor:pointer}
 .auth-check input{width:18px; height:18px; flex:0 0 auto; margin-top:1px; accent-color:var(--pink)}
 .auth-go{margin-top:8px}
+.auth-visitor{display:flex; flex-direction:column; gap:8px; background:var(--bg-soft); border:1px solid var(--line, rgba(0,0,0,.08)); border-radius:14px; padding:14px 16px; margin:0 0 18px; text-align:center}
+.auth-visitor b{font-size:14.5px}
+.auth-visitor span{font-size:12.5px; color:var(--muted); line-height:1.5}
 .auth-alt{margin:16px 0 0; font-size:13.5px; color:var(--muted); text-align:center}
 .auth-link{background:none; border:0; padding:0; font:inherit; font-weight:700; color:var(--pink); cursor:pointer; text-decoration:underline; text-underline-offset:3px}
 .auth-terms{margin:16px 0 0; font-size:11.5px; line-height:1.5; color:var(--muted); text-align:center}

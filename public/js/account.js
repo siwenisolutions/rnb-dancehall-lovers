@@ -5,6 +5,7 @@
   var R = window.RNB, el = R.el, t = R.t;
   var main = document.getElementById('accountMain');
   var account = null;
+  var visitor = null;
   var authMode = 'login';
   try { if (new URLSearchParams(location.search).get('mode') === 'register') authMode = 'register'; } catch (e) { /* old browser */ }
 
@@ -54,6 +55,8 @@
     function go(next) { return function () { authCard(next); }; }
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem('rnbBuyer') || '{}') || {}; } catch (e) { saved = {}; }
+    // Their updates-signup / ticket details fill the form too.
+    if (visitor) ['name', 'phone', 'email'].forEach(function (k) { if (visitor[k] && !saved[k]) saved[k] = visitor[k]; });
     var msg = el('p', { class: 'shop-msg', hidden: true });
     var form = el('form', { class: 'co-form auth-form', novalidate: true });
     var nameField = field('Your name', 'name', { autocomplete: 'name', maxlength: '120', required: true });
@@ -131,6 +134,13 @@
       el('p', { class: 'auth-sub', text: login
         ? 'Log in with the email and password you signed up with.'
         : 'One account for tickets and merch. Your details stay ready.' }),
+      visitor && login ? el('div', { class: 'auth-visitor' }, [
+        el('b', { text: 'Welcome back' + (visitor.name ? ', ' + visitor.name.split(' ')[0] : '') + '.' }),
+        el('span', { text: visitor.email
+          ? 'You joined the event updates list. Create your account to keep your tickets and orders in one place.'
+          : 'You joined the event updates list. Add your email and a password to create your account.' }),
+        el('button', { type: 'button', class: 'btn btn-primary btn-block', text: 'Create my account', onclick: go('register') })
+      ]) : null,
       form,
       el('p', { class: 'auth-alt' }, [
         el('span', { text: login ? 'New here? ' : 'Already have an account? ' }),
@@ -317,4 +327,10 @@
     account = d && d.account ? d.account : null;
     render();
   }).catch(function () { render(); });
+  // Signed visitor cookie → their updates-signup profile (welcome-back card,
+  // prefilled register form). Absent for brand-new browsers.
+  Promise.resolve(R.visitor || R.api('/api/visitor')).then(function (v) {
+    visitor = v && v.profile !== undefined ? v.profile : (v || null);
+    if (!account) render();
+  }).catch(function () { /* no profile */ });
 })();

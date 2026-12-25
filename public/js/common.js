@@ -82,6 +82,17 @@
     }).then(cleanData);
   }
 
+  // The visitor's own profile: set when they joined "Get event updates" or
+  // bought tickets, kept in a signed cookie on this browser. Checkout fills
+  // itself in from it and the Account page offers to make it a real account.
+  var visitorP = api('/api/visitor').then(function (d) { return d && d.profile ? d.profile : null; }).catch(function () { return null; });
+  function fillFromVisitor() {
+    return visitorP.then(function (v) {
+      if (!v) return null;
+      return { name: v.name || '', phone: v.phone || '', email: v.email || '' };
+    });
+  }
+
   function mediaUrl(id, thumb) {
     return '/media/' + encodeURIComponent(id) + '.webp' + (thumb ? '?size=thumb' : '');
   }
@@ -974,6 +985,12 @@
         if (o.saved.city) city.value = o.saved.city;
         if (o.saved.address) addr.value = o.saved.address;
       }
+      fillFromVisitor().then(function (v) {
+        if (!v) return;
+        if (v.name && !name.value) name.value = v.name;
+        if (v.phone && !phone.value) phone.value = v.phone;
+        if (v.email && !email.value) email.value = v.email;
+      });
       var cardNo = el('input', { class: 'ckx-input', inputmode: 'numeric', autocomplete: 'cc-number', placeholder: '1234 5678 9012 3456', maxlength: '23' });
       var cardExp = el('input', { class: 'ckx-input', inputmode: 'numeric', autocomplete: 'cc-exp', placeholder: 'MM / YY', maxlength: '7' });
       var cardCvc = el('input', { class: 'ckx-input', inputmode: 'numeric', autocomplete: 'cc-csc', placeholder: 'CVC', maxlength: '4' });
@@ -1414,6 +1431,13 @@
       var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
       var tsBox = el('div', { class: 'ts-box' });
       var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
+      fillFromVisitor().then(function (v) {
+        if (!v) return;
+        if (v.name && !name.value) name.value = v.name;
+        if (v.phone && !phone.value) phone.value = v.phone;
+        if (v.email && !email.value) email.value = v.email;
+        refresh();
+      });
       var lockIc = el('span', { class: 'ckx-ic', 'aria-hidden': 'true' });
       lockIc.innerHTML = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
       var payLabel = el('span', { text: 'Get tickets' });
@@ -1861,7 +1885,7 @@
 
   window.RNB = {
     t: t, el: el, api: api, mediaUrl: mediaUrl, fmtLong: fmtLong, fmtDay: fmtDay, fmtMonth: fmtMonth,
-    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt, checkout: openPaywall
+    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt, checkout: openPaywall, visitor: visitorP
   };
 
   renderHeader();

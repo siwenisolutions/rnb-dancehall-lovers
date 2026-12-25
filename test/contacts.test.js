@@ -15,8 +15,8 @@ function makeApp() {
         const [phone, email] = params;
         return { rowCount: rows.filter((r) => (phone && r.phone === phone) || (email && r.email === email)).length, rows: rows.filter((r) => (phone && r.phone === phone) || (email && r.email === email)) };
       }
-      if (/^INSERT INTO contacts/.test(sql.trim())) { rows.push({ id: rows.length + 1, name: params[0], phone: params[1], email: params[2], interests: params[3] }); return { rowCount: 1 }; }
-      if (/^UPDATE contacts/.test(sql.trim())) { const r = rows.find((x) => x.id === params[0]); r.name = params[1]; return { rowCount: 1 }; }
+      if (/^INSERT INTO contacts/.test(sql.trim())) { const r = { id: rows.length + 1, name: params[0], phone: params[1], email: params[2], interests: params[3] }; rows.push(r); return { rowCount: 1, rows: [r] }; }
+      if (/^UPDATE contacts/.test(sql.trim())) { const r = rows.find((x) => x.id === params[0]); r.name = params[1]; return { rowCount: 1, rows: [r] }; }
       return { rowCount: 0, rows: [] };
     },
   };
