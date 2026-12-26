@@ -305,6 +305,28 @@ module.exports = function buyers(app, d) {
     res.json({ known: knownBrowser(req) || !!buyer, loggedIn: !!buyer, account: buyer ? accountView(buyer) : null });
   }));
 
+  // The gallery's Explore view shows a row of real member profiles, like the
+  // stories row. Every buyers row is a completed sign-up (there is no pending
+  // or approval state), so this lists accounts that actually exist. Only the
+  // profile fields the row needs are returned — never email, phone or address.
+  // Photos are data URLs kept small by the 256px resize at upload; oversized
+  // ones fall back to initials.
+  app.get('/api/members', wrap(async (req, res) => {
+    res.set('Cache-Control', 'public, max-age=60');
+    const { rows } = await pool.query(
+      `SELECT name, handle, category,
+              CASE WHEN length(photo) <= 120000 THEN photo ELSE '' END AS photo
+         FROM buyers
+        WHERE name <> '' OR photo <> ''
+        ORDER BY last_login_at DESC NULLS LAST, created_at DESC
+        LIMIT 20`);
+    res.json({
+      members: rows.map((b) => ({
+        name: b.name || 'Member', handle: b.handle || '', category: b.category || '', photo: b.photo || '',
+      })),
+    });
+  }));
+
   async function requireBuyer(req, res, next) {
     try {
       const buyer = await currentBuyer(req);

@@ -73,11 +73,32 @@
 
 /* ---------- top bar ---------- */
 .ig-top{display:flex; align-items:center; gap:12px; flex-wrap:wrap;}
-.ig-search{flex:1 1 220px; max-width:340px; min-width:0; height:44px; display:flex; align-items:center; gap:10px; padding:0 16px; border-radius:999px; background:#fff; border:1px solid var(--line); color:var(--muted);}
+.ig-searchwrap{position:relative; flex:1 1 220px; max-width:340px; min-width:0;}
+.ig-search{width:100%; height:44px; display:flex; align-items:center; gap:10px; padding:0 16px; border-radius:999px; background:#fff; border:1px solid var(--line); color:var(--muted);}
 .ig-search:focus-within{box-shadow:0 0 0 2px rgba(193,31,214,.35);}
 .ig-search .ig-i{width:18px; height:18px;}
 .ig-search-input{flex:1; min-width:0; border:0; outline:0; background:none; font:inherit; font-size:14px; color:var(--text);}
 .ig-search-input::placeholder{color:var(--muted);}
+/* Search results drop down directly under the search bar (see renderSdrop in
+   gallery-page.js): the matching profile first, then a grid of photo tiles. */
+.ig-sdrop{
+  position:absolute; top:calc(100% + 8px); left:0; right:0; z-index:80;
+  display:flex; flex-direction:column; gap:10px;
+  max-height:min(62vh,560px); overflow:auto;
+  background:#fff; border:1px solid var(--line); border-radius:18px;
+  padding:12px; box-shadow:0 24px 50px -18px rgba(0,0,0,.4);
+}
+.ig-sdrop[hidden]{display:none;}
+.ig-sdrop-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;}
+.ig-sdrop-tile{position:relative; display:block; width:100%; aspect-ratio:1/1; padding:0; border:0; border-radius:10px; overflow:hidden; background:#0a0a0f; cursor:zoom-in;}
+.ig-sdrop-tile img{width:100%; height:100%; object-fit:cover;}
+.ig-sdrop-tile span{
+  position:absolute; left:0; right:0; bottom:0; overflow:hidden;
+  padding:14px 6px 5px; text-align:left; pointer-events:none;
+  color:#fff; font-size:10px; font-weight:700; line-height:1.25;
+  background:linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0));
+  white-space:nowrap; text-overflow:ellipsis;
+}
 .ig-tools{margin-left:auto; display:flex; align-items:center; gap:6px;}
 .ig-iconbtn{position:relative; width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:#fff; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text);}
 .ig-iconbtn:hover{background:var(--bg-soft);}
@@ -122,11 +143,19 @@
 .ig-filters button{border:1px solid var(--line); background:#fff; color:var(--text); font:inherit; font-size:13px; font-weight:600; padding:8px 16px; border-radius:999px; cursor:pointer;}
 .ig-filters button[aria-pressed="true"]{background:var(--text); color:#fff; border-color:var(--text);}
 
-/* Event tags: one chip per event with photos. Mobile only — on larger screens
-   the feed already groups photos by event, so the row stays hidden. */
-.ig-eventtags{display:none; gap:8px; overflow-x:auto; padding:2px 0; scrollbar-width:none;}
+/* Event tags: one chip per event with photos, under the category filters —
+   on phones and computers alike (on larger screens the feed also groups by
+   event, but the chips still narrow it to one night). */
+.ig-eventtags{display:flex; gap:8px; overflow-x:auto; padding:2px 0; scrollbar-width:none;}
 .ig-eventtags::-webkit-scrollbar{display:none;}
 .ig-eventtags:empty{display:none;}
+.ig-eventtags button{
+  flex:0 0 auto; white-space:nowrap; cursor:pointer;
+  font:inherit; font-size:13px; font-weight:600;
+  padding:8px 16px; border-radius:999px;
+  background:#fff; border:1px solid var(--line); color:var(--text);
+}
+.ig-eventtags button[aria-pressed="true"]{background:var(--text); border-color:var(--text); color:#fff;}
 .ig-status{padding:20px 4px; color:var(--muted); font-size:14px; margin:0;}
 
 /* A search that matches the account shows the profile itself at the top of
@@ -182,6 +211,17 @@ button.ig-media{cursor:zoom-in;}
 .ig-liked b{font-weight:600; color:var(--text);}
 .ig-cap{margin:6px 0 2px; font-size:12px; line-height:1.5; color:var(--text);}
 .ig-cap b{font-weight:800;}
+
+/* ---------- explore members row ---------- */
+/* Real member profiles above the explore grid, styled like the stories row
+   (see renderMembers in gallery-page.js). Shown on the Explore view only. */
+.ig-members{display:flex; gap:12px; overflow-x:auto; padding:4px 2px 6px; scrollbar-width:none;}
+.ig-members::-webkit-scrollbar{display:none;}
+.ig-story-in .ig-avini{
+  display:flex; align-items:center; justify-content:center;
+  width:100%; height:100%; border-radius:50%;
+  background:var(--pink); color:#fff; font-weight:800; font-size:20px;
+}
 
 /* ---------- explore (dense photo grid) ---------- */
 .ig-explore{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px;}
@@ -261,7 +301,8 @@ button.ig-media{cursor:zoom-in;}
 
   /* pill search + notification, on one row */
   .ig-top{flex-wrap:nowrap; padding:0 14px;}
-  .ig-search{flex:1 1 auto; max-width:none; height:46px; background:var(--bg-soft); border-color:transparent;}
+  .ig-searchwrap{flex:1 1 auto; max-width:none;}
+  .ig-search{height:46px; background:var(--bg-soft); border-color:transparent;}
   .ig-search-input{font-size:15px;}
 
   /* filter chips: a single scrollable row */
@@ -272,11 +313,11 @@ button.ig-media{cursor:zoom-in;}
   .ig-filters button[aria-pressed="true"]{background:var(--text); border-color:var(--text); color:#fff;}
 
   /* event tags: a second scrollable chip row under the category filters */
-  .ig-eventtags{display:flex; padding:0 14px 2px;}
+  .ig-eventtags{padding:0 14px 2px;}
+  .ig-members{padding:2px 14px 8px;}
   .ig-eventtags button{
-    flex:0 0 auto; white-space:nowrap; cursor:pointer;
-    font:inherit; font-size:12.5px; font-weight:700;
-    padding:7px 13px; border-radius:999px;
+    font-size:12.5px; font-weight:700;
+    padding:7px 13px;
     background:#fff; border:1px solid var(--line); color:var(--text);
   }
   .ig-eventtags button[aria-pressed="true"]{background:var(--pink); border-color:var(--pink); color:#fff;}

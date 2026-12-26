@@ -65,6 +65,8 @@
   var feedTitle = document.getElementById('feedTitle');
   var accName = document.getElementById('accName');
   var accHandle = document.getElementById('accHandle');
+  var sdropEl = document.getElementById('sdrop');
+  var membersEl = document.getElementById('members');
 
   // ---------- small helpers ----------
   function zf(iso, opts) {
@@ -196,6 +198,9 @@
   }
   function visiblePosts() {
     var posts = groupPosts();
+    // An event tag narrows the feed to that night's posts too (posts with no
+    // event drop out while a tag is picked).
+    if (eventTag) posts = posts.filter(function (p) { return 'e' + p.eventId === eventTag; });
     if (!query) return posts;
     return posts.filter(function (p) { return p.search.indexOf(query) >= 0; });
   }
@@ -255,6 +260,13 @@
   function photoMatches(ph) {
     if (!query) return eventMatch(ph);
     if (!eventMatch(ph)) return false;
+    var ev = ph.event_id != null ? eventsById[String(ph.event_id)] : null;
+    return ((ph.event_title || '') + ' ' + ((ev && ev.venue) || '')).toLowerCase().indexOf(query) >= 0;
+  }
+  // The search dropdown matches on the query alone (an event tag picked in the
+  // feed does not hide results from the search bar).
+  function queryMatch(ph) {
+    if (!query) return false;
     var ev = ph.event_id != null ? eventsById[String(ph.event_id)] : null;
     return ((ph.event_title || '') + ' ' + ((ev && ev.venue) || '')).toLowerCase().indexOf(query) >= 0;
   }
@@ -362,6 +374,59 @@
     ]);
   }
 
+  // ---------- search dropdown ----------
+  // While the search box has text, matches pop up in a panel directly under it
+  // (the matching profile first, then photo tiles) instead of only filtering
+  // the feed below. Clicking a tile opens the photo in the viewer.
+  function renderSdrop() {
+    if (!sdropEl) return;
+    sdropEl.textContent = '';
+    var list = query ? photos.filter(queryMatch).slice(0, 12) : [];
+    var prof = profileMatches(query);
+    if (!list.length && !prof) { sdropEl.hidden = true; return; }
+    sdropEl.hidden = false;
+    if (prof) sdropEl.appendChild(profileResult());
+    if (list.length) {
+      var grid = el('div', { class: 'ig-sdrop-grid' });
+      list.forEach(function (ph, i) {
+        var ev = ph.event_id != null ? eventsById[String(ph.event_id)] : null;
+        var label = (ev && ev.title) || ph.event_title || OFFICIAL;
+        grid.appendChild(el('button', {
+          class: 'ig-sdrop-tile', type: 'button', 'aria-label': label,
+          onclick: function () { sdropEl.hidden = true; openViewer(list, i); }
+        }, [
+          el('img', { src: mediaUrl(ph.id, true), alt: '', loading: 'lazy' }),
+          el('span', { text: label })
+        ]));
+      });
+      sdropEl.appendChild(grid);
+    }
+  }
+
+  // ---------- explore members ----------
+  // Real registered accounts (GET /api/members — every buyers row is a live
+  // account, there is no pending state) shown as a stories-style row above the
+  // explore images.
+  var members = [];
+  function renderMembers() {
+    if (!membersEl) return;
+    membersEl.textContent = '';
+    members.forEach(function (m) {
+      var inner = m.photo
+        ? el('img', { src: m.photo, alt: '' })
+        : el('span', { class: 'ig-avini', text: initialsOf(m.name) });
+      var btn = el('button', { class: 'ig-story', type: 'button', 'aria-label': m.name }, [
+        el('span', { class: 'ig-story-ring' }, [el('span', { class: 'ig-story-in' }, [inner])]),
+        el('span', { class: 'ig-story-name', text: m.name })
+      ]);
+      btn.addEventListener('click', function () {
+        if (member && handleOf(member) === m.handle) { location.href = '/account'; return; }
+        toast('Member profiles are coming soon');
+      });
+      membersEl.appendChild(btn);
+    });
+  }
+
   // ---------- views ----------
   function renderFeed() {
     feedEl.textContent = '';
@@ -427,14 +492,16 @@
     feedEl.hidden = v !== 'feed';
     gridEl.hidden = v !== 'explore';
     reelsEl.hidden = v !== 'reels';
+    if (membersEl) membersEl.hidden = v !== 'explore' || !members.length;
     if (feedTitle) feedTitle.textContent = v === 'explore' ? 'Explore' : (v === 'reels' ? 'Reels' : 'Vibes');
     if (v === 'feed') renderFeed();
     else if (v === 'explore') renderExplore();
     else renderReels();
+    renderSdrop();
   }
   function renderAll() {
     storyPhotos = photos.slice(0, 12);
-    if (!isCompact()) { renderStories(); renderHighlights(); updateBanner(); eventTag = ''; }
+    if (!isCompact()) { renderStories(); renderHighlights(); updateBanner(); }
     renderEventTags();
     renderView();
     updateStat();
@@ -780,6 +847,21 @@
       var m = url.replace(/\/+$/, '').match(/([^\/?#]+)$/);
       setHandle(m ? m[1] : slug(OFFICIAL), url);
     }).catch(function () { /* the handle is optional */ });
+
+    // Explore's member row: real accounts only (see /api/members).
+    api('/api/members').then(function (d) {
+      members = (d && d.members) || [];
+      renderMembers();
+      renderView();
+    }).catch(function () { /* the row just stays hidden */ });
+
+    // The search dropdown closes on an outside click or Escape.
+    document.addEventListener('click', function (e) {
+      if (sdropEl && !sdropEl.hidden && !(e.target.closest && e.target.closest('.ig-searchwrap'))) sdropEl.hidden = true;
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && sdropEl) sdropEl.hidden = true;
+    });
 
     document.getElementById('bell').addEventListener('click', function () { toast('You are all caught up'); });
     document.getElementById('create').addEventListener('click', function () { toast('Posting from the website is coming soon'); });

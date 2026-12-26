@@ -655,7 +655,7 @@
   // ---- signed in: the profile, ported from the RNB app ----------------------
   // Same markup and class names as the app's profile screen (the cover with the
   // logo, handle and round buttons; the avatar and stats; the name block and the
-  // action row; the Posts / Reels / Tagged tabs and the empty
+  // action row; the New highlight; the Posts / Reels / Tagged tabs and the empty
   // state). The app's edit / orders / password sheets open from the menu.
   var EMPTY = {
     posts: ['camera', 'Share photos', 'When you share photos, they appear on your profile.'],
@@ -735,6 +735,14 @@
       el('div', { class: 'ovedge' })
     ]);
 
+    // ---- the New highlight ----
+    var hs = el('div', { class: 'hs' }, [
+      el('button', { type: 'button', class: 'hl', 'data-no-ic': '', onclick: openSettings }, [
+        el('span', { class: 'hlc new' }, [ico('plus')]),
+        el('span', { text: 'New' })
+      ])
+    ]);
+
     // ---- Posts / Reels / Tagged tabs, each with its own empty state ----
     var body = el('div', { class: 'pempty' });
     var tabs = el('div', { class: 'ptabs' });
@@ -757,7 +765,7 @@
     });
     setTab('posts');
 
-    main.appendChild(el('div', { class: 'account-app' }, [hero, tabs, body]));
+    main.appendChild(el('div', { class: 'account-app' }, [hero, hs, tabs, body]));
 
     // Orders feed the "Your activity" sheet; load them once.
     R.api('/api/buyer/orders').then(function (d) {
@@ -803,6 +811,15 @@
       el('div', { class: 'acct-rail-act' }, [
         el('button', { type: 'button', class: 'btn btn-primary btn-block', 'data-no-ic': '', onclick: openSettings, text: 'Edit profile' }),
         el('button', { type: 'button', class: 'btn btn-outline btn-block', 'data-no-ic': '', onclick: shareProfile, text: 'Share profile' })
+      ]),
+      el('div', { class: 'ig-highlights' }, [
+        el('div', { class: 'ig-hl-head', text: 'Story Highlights' }),
+        el('div', { class: 'ig-hl-row' }, [
+          el('button', { type: 'button', class: 'ig-hl', 'data-no-ic': '', onclick: openSettings }, [
+            el('span', { class: 'ig-hl-new' }, [ico('plus', 'ig-i')]),
+            el('span', { class: 'ig-hl-name', text: 'New' })
+          ])
+        ])
       ]),
       el('nav', { class: 'ig-nav', 'aria-label': 'Account menu' }, MENU.map(function (m) {
         var kids = [ico(m.icon, 'ig-i'), el('span', { text: m.label })];

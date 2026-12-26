@@ -8,6 +8,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 - Mobile gallery: a scrollable row of event tags under the filters — tap a night to see only its photos.
+- Event tags now show on desktop too, and also narrow the Vibes feed (not just the photo grid).
+- Gallery search: matches pop up in a dropdown directly under the search bar.
+- Explore view: a stories-style row of real member profiles (new public `GET /api/members`) above the images.
 - Buyer accounts (`/account`) with saved payment details and frequent contact information.
 - On-site ticket paywall on the event detail page (replacing the external ticket redirect).
 - Contacts CRM: per-contact WhatsApp links and consented broadcasts (WhatsApp + email).
@@ -28,6 +31,7 @@ All notable changes to this project are recorded here. The format follows
 ### Fixed
 - The welcome video no longer opens automatically on admin login.
 - "Add event" / "Upload photos" buttons no longer overflow their container.
+- Account sheets on phones: the close button stays reachable (sticky header, dynamic viewport height, safe-area padding).
 
 ## [1.0.0] - 2026-11
 

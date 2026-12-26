@@ -47,10 +47,13 @@
 
   <main class="ig-main">
     <div class="ig-top">
-      <label class="ig-search">
-        <span id="searchIcon" aria-hidden="true"></span>
-        <input class="ig-search-input" id="search" type="search" placeholder="Search" aria-label="Search posts">
-      </label>
+      <div class="ig-searchwrap">
+        <label class="ig-search">
+          <span id="searchIcon" aria-hidden="true"></span>
+          <input class="ig-search-input" id="search" type="search" placeholder="Search" aria-label="Search posts">
+        </label>
+        <div class="ig-sdrop" id="sdrop" hidden></div>
+      </div>
       <div class="ig-tools">
         <button type="button" class="ig-iconbtn" id="bell" aria-label="Notifications"><span class="ig-dot" aria-hidden="true"></span></button>
       </div>
@@ -90,6 +93,7 @@
       <div class="ig-eventtags" id="eventTags" role="group" aria-label="Filter by event"></div>
 
       <p class="ig-status" id="status">Loading photos…</p>
+      <div class="ig-members" id="members" hidden></div>
       <div class="ig-feed" id="feed"></div>
       <div class="ig-explore" id="grid" hidden></div>
       <div class="ig-reels" id="reels" hidden></div>
