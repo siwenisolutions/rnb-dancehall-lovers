@@ -1303,6 +1303,12 @@ body:has(.shop-sheet.wide) header{background:#fff}
    background up over its bottom edge so the highlights and tabs sit on top. */
 .phero{position:relative; isolation:isolate; overflow:hidden; border-radius:0; background:#5fe3c0; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.45); padding:20px var(--g) 44px; margin:0 calc(-1 * var(--g))}
 .phl{position:absolute; inset:0; z-index:-1}
+/* The cover cycles through photos, like the app: each image fades in and out on
+   a 25s loop, offset by 5s (set inline), so one is always showing. */
+.hss{position:absolute; inset:0}
+.hss .phimg{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; animation:hssf 25s linear infinite}
+@keyframes hssf{0%{opacity:0}4%{opacity:1}20%{opacity:1}24%{opacity:0}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.hss .phimg{animation:none; opacity:0}.hss .phimg:first-child{opacity:1}}
 .ovedge{position:absolute; left:0; right:0; bottom:-1px; height:30px; border-radius:30px 30px 0 0; background:#F4F4F8; overflow:hidden; z-index:3}
 .phero .mute, .phero .pst span, .phero .phd, .phero .plinkt{color:#fff !important}
 .phero .pbtn, .phero .circ, .phero .pav2, .phero .phd .bi{text-shadow:none}

@@ -614,6 +614,8 @@
     tagged: ['tag', 'Photos and videos of you', 'When people tag you in photos and videos, they appear here.']
   };
   var TABS = [['posts', 'grid', 'Posts'], ['reels', 'reel', 'Reels'], ['tagged', 'tag', 'Tagged']];
+  // The cover photos the hero cycles through, like the app's hero slideshow.
+  var HERO_IMAGES = ['/img/p1.jpg', '/img/p3.jpg', '/img/p5.jpg', '/img/p8.jpg', '/img/p11.jpg'];
 
   function render() {
     main.textContent = '';
@@ -628,7 +630,11 @@
     // ---- the cover: the photo, the dark overlay, the logo and handle (which
     // opens the menu) on the left, the round + / menu buttons on the right ----
     var hero = el('div', { class: 'phero' }, [
-      el('div', { class: 'phl', style: 'background:#0A0A0F url(/img/p1.jpg) center 30%/cover no-repeat' }),
+      el('div', { class: 'phl', style: 'background:#0A0A0F' }, [
+        el('div', { class: 'hss' }, HERO_IMAGES.map(function (src, i) {
+          return el('img', { class: 'phimg', src: src, alt: '', decoding: 'async', loading: i ? 'lazy' : 'eager', style: 'animation-delay:' + (i * 5) + 's' });
+        }))
+      ]),
       el('div', { class: 'phl', style: 'background:rgba(10,10,15,.42)' }),
       el('div', { class: 'row between' }, [
         el('div', { class: 'row', style: 'gap:10px;min-width:0' }, [
