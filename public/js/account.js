@@ -6,6 +6,7 @@
   var main = document.getElementById('accountMain');
   var account = null;
   var visitor = null;
+  var orders = null;
   var authMode = 'login';
   try { if (new URLSearchParams(location.search).get('mode') === 'register') authMode = 'register'; } catch (e) { /* old browser */ }
 
@@ -475,183 +476,240 @@
     ]);
   }
 
-  // ---------- signed in: an Instagram-style profile with sections ----------
-  var SECTIONS = [
-    { id: 'details', label: 'Your details', tab: 'Details', icon: 'edit', build: detailsCard },
-    { id: 'orders', label: 'Your orders', tab: 'Orders', icon: 'bag', build: null },
-    { id: 'password', label: 'Password & security', tab: 'Security', icon: 'lock', build: securityCard }
-  ];
+  // ---------- signed in: an app-style profile with a menu sheet ----------
+  // The profile (photo, name, category, bio, link) is the same one the RNB app
+  // shows — one account, both places. Editing, orders and password open in a
+  // sheet from the menu, the way the app's bottom sheet works.
 
-  function sinceOf(iso) {
-    if (!iso) return '—';
-    var y = new Date(iso).getFullYear();
-    return isNaN(y) ? '—' : String(y);
+  // Line icons used only on this page (the shared set lives in common.js).
+  var SVG = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    chev: '<path d="M6 9l6 6 6-6"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
+    share: '<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8 15.8 6.2M8.2 13.2l7.6 4.6"/>',
+    userplus: '<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6M18 9v6M15 12h6"/>',
+    sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
+    bookmark: '<path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1z"/>',
+    ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+    lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+    bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+    flag: '<path d="M6 3v18"/><path d="M6 4h12l-2.5 4L18 12H6"/>',
+    logout: '<path d="M15 12H4M8 8l-4 4 4 4"/><path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"/>',
+    camera: '<path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.4"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="1.4"/><rect x="13" y="4" width="7" height="7" rx="1.4"/><rect x="4" y="13" width="7" height="7" rx="1.4"/><rect x="13" y="13" width="7" height="7" rx="1.4"/>',
+    reel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M8.5 4 7 9M14 4l-1.5 5"/><path d="M11 12.4v5.2l4.3-2.6z"/>',
+    tag: '<path d="M4 12.5V5a1 1 0 0 1 1-1h7.5L20 11.5a1.5 1.5 0 0 1 0 2.1l-6.4 6.4a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.5" cy="8.5" r="1.3"/>'
+  };
+  function ico(name, cls) {
+    var s = document.createElement('span');
+    s.className = 'bi' + (cls ? ' ' + cls : '');
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<svg viewBox="0 0 24 24">' + (SVG[name] || '') + '</svg>';
+    return s;
   }
-  function itemsIn(list) {
-    return (list || []).reduce(function (n, o) {
-      var it = Array.isArray(o.items) ? o.items : [];
-      return n + it.reduce(function (m, i) { return m + (i.qty || 0); }, 0);
-    }, 0);
-  }
+
   function loadingCard() {
     return el('div', { class: 'account-card' }, [
       el('h2', { class: 'account-h', text: 'Your orders' }),
       el('p', { class: 'account-sub', text: 'Loading…' })
     ]);
   }
-  function shareProfile() {
-    var url = location.origin + '/account';
-    if (navigator.share) { navigator.share({ title: 'RnB Dancehall Lovers', url: url }).catch(function () {}); return; }
-    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(url).then(function () { alert('Profile link copied.'); }, function () {}); return; }
+
+  function shareUrl(url, title) {
+    if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(url).then(function () { alert('Link copied.'); }, function () {}); return; }
     window.prompt('Copy this link:', url);
+  }
+  function shareProfile() { shareUrl(location.origin + '/account', 'RnB Dancehall Lovers'); }
+  function inviteFriends() { shareUrl(location.origin + '/', 'RnB Dancehall Lovers'); }
+
+  // The bottom sheet: the account menu, and the edit/activity/settings cards.
+  var overlay = null, sheetPanel = null, sheetOpen = false, sheetTitle = '';
+
+  function buildSheet() {
+    if (overlay) return;
+    var scrim = el('div', { class: 'sheet-scrim' });
+    sheetPanel = el('div', { class: 'sheet-panel', role: 'dialog', 'aria-modal': 'true' });
+    overlay = el('div', { class: 'sheet-wrap', hidden: true }, [scrim, sheetPanel]);
+    scrim.addEventListener('click', closeSheet);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheetOpen) closeSheet(); });
+    document.body.appendChild(overlay);
+  }
+  function showSheet() {
+    buildSheet();
+    overlay.hidden = false;
+    sheetOpen = true;
+    document.body.classList.add('sheet-on');
+    requestAnimationFrame(function () { sheetPanel.classList.add('is-open'); });
+  }
+  function closeSheet() {
+    if (!overlay || !sheetOpen) return;
+    sheetOpen = false;
+    sheetPanel.classList.remove('is-open');
+    document.body.classList.remove('sheet-on');
+    setTimeout(function () { if (!sheetOpen && overlay) overlay.hidden = true; }, 260);
+  }
+
+  function openMenu() {
+    buildSheet();
+    sheetTitle = '';
+    sheetPanel.textContent = '';
+    sheetPanel.appendChild(el('span', { class: 'sheet-grab' }));
+    sheetPanel.appendChild(el('div', { class: 'sheet-title', text: handleOf(account) }));
+    var list = el('div', { class: 'sheet-rows' });
+    MENU.forEach(function (m) {
+      var kids = [ico(m.icon), el('span', { class: 'sheet-label', text: m.label })];
+      var node;
+      if (m.href) {
+        node = el('a', { class: 'sheet-row', href: m.href }, kids);
+        node.addEventListener('click', function () { closeSheet(); });
+      } else {
+        node = el('button', { type: 'button', class: 'sheet-row' }, kids);
+        node.addEventListener('click', function () { closeSheet(); if (m.act) m.act(); });
+      }
+      list.appendChild(node);
+    });
+    sheetPanel.appendChild(list);
+    showSheet();
+  }
+
+  function openCard(title, node) {
+    buildSheet();
+    sheetTitle = title;
+    sheetPanel.textContent = '';
+    sheetPanel.appendChild(el('span', { class: 'sheet-grab' }));
+    sheetPanel.appendChild(el('div', { class: 'sheet-head' }, [
+      el('b', { class: 'sheet-title', text: title }),
+      el('button', { type: 'button', class: 'sheet-close', 'aria-label': 'Close', onclick: closeSheet }, [ico('x')])
+    ]));
+    sheetPanel.appendChild(el('div', { class: 'sheet-body' }, [node]));
+    showSheet();
+  }
+
+  function openSettings() { openCard('Settings and privacy', el('div', { class: 'sheet-stack' }, [detailsCard(), securityCard()])); }
+  function openActivity() { openCard('Your activity', orders === null ? loadingCard() : ordersCard(orders)); }
+  function openNotifications() { if (R.openUpdates) R.openUpdates(); }
+
+  // The menu rows, in the same order as the app: some open a sheet, some link
+  // out to the tickets, returns, photos and events pages.
+  var MENU = [
+    { icon: 'sun', label: 'Settings and privacy', act: openSettings },
+    { icon: 'clock', label: 'Your activity', act: openActivity },
+    { icon: 'archive', label: 'Archive', href: '/gallery' },
+    { icon: 'bookmark', label: 'Saved', href: '/events' },
+    { icon: 'ticket', label: 'Your tickets', href: '/tickets' },
+    { icon: 'lock', label: 'Payments and refunds', href: '/returns' },
+    { icon: 'bell', label: 'Notifications', act: openNotifications },
+    { icon: 'userplus', label: 'Invite friends', act: inviteFriends },
+    { icon: 'flag', label: 'About', href: '/' },
+    { icon: 'logout', label: 'Log out', act: signOut }
+  ];
+
+  function flashMedia() {
+    var m = document.getElementById('accountMedia');
+    if (!m) return;
+    try { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { m.scrollIntoView(); }
+    m.classList.add('is-flash');
+    setTimeout(function () { m.classList.remove('is-flash'); }, 1000);
   }
 
   function render() {
     main.textContent = '';
     if (!account) { authCard(authMode); return; }
-    var current = 'details';
-    var orders = null; // the buyer's orders load once per visit and feed the stats
 
-    var pane = el('section', { class: 'account-pane', 'aria-live': 'polite' });
-    var navBtns = {}, tabBtns = {};
-    function select(id) {
-      current = id;
-      Object.keys(navBtns).forEach(function (k) {
-        navBtns[k].classList.toggle('is-on', k === id);
-        navBtns[k].setAttribute('aria-current', k === id ? 'true' : 'false');
-      });
-      Object.keys(tabBtns).forEach(function (k) {
-        tabBtns[k].classList.toggle('is-on', k === id);
-        tabBtns[k].setAttribute('aria-selected', k === id ? 'true' : 'false');
-      });
-      fill();
-    }
-    function fill() {
-      pane.textContent = '';
-      var s = null;
-      SECTIONS.forEach(function (x) { if (x.id === current) s = x; });
-      if (!s) return;
-      if (!s.build) { pane.appendChild(orders === null ? loadingCard() : ordersCard(orders)); return; }
-      pane.appendChild(s.build());
+    var handle = '@' + handleOf(account);
+    var year = '2026';
+    try { if (account.created_at) year = String(new Date(account.created_at).getFullYear()); } catch (e) { /* keep default */ }
+
+    function circ(name, label, onclick) {
+      return el('button', { type: 'button', class: 'circ', 'aria-label': label, title: label, onclick: onclick }, [ico(name)]);
     }
 
-    // ---- the profile header, laid out like the app's profile ----
-    // The RNB logo and the handle sit on the cover with round buttons on the
-    // right; the avatar carries the little "add a photo" badge; the stats read
-    // Orders / Items / Since (the account's own numbers, not a social graph).
+    // ---- the cover: logo, the handle, and the round + / menu buttons ----
+    var coverTop = el('div', { class: 'phero-top' }, [
+      el('div', { class: 'phero-id' }, [
+        el('img', { class: 'phero-logo', src: '/img/logo.png', alt: '' }),
+        el('button', { type: 'button', class: 'phd', 'aria-label': 'Account menu', onclick: openMenu }, [
+          el('b', { text: handle }), ico('chev', 'phd-chev')
+        ])
+      ]),
+      el('div', { class: 'phero-btns' }, [
+        circ('plus', 'Add a photo', openSettings),
+        circ('menu', 'Account menu', openMenu)
+      ])
+    ]);
+
+    // ---- avatar with its "add a photo" badge, then the stats ----
     var avInner = el('span', { class: 'profile-av-in' }, [
       account.photo ? el('img', { src: account.photo, alt: '' })
         : el('span', { class: 'profile-av-ini', text: initialsOf(account.name) })
     ]);
-    var avatar = el('button', { type: 'button', class: 'profile-av', 'aria-label': 'Edit your profile photo', onclick: function () { select('details'); } }, [
+    var avatar = el('button', { type: 'button', class: 'profile-av', 'aria-label': 'Edit your profile photo', onclick: openSettings }, [
       avInner,
-      R.icon2 ? el('i', { class: 'pplus' }, [R.icon2('plus')]) : null
+      el('span', { class: 'pplus', 'aria-hidden': 'true' }, [ico('plus')])
     ]);
-    var ordersStat = pstat('0', 'Orders', function () { select('orders'); });
+    var ordersStat = pstat('0', 'Orders', openActivity);
     var itemsStat = pstat('0', 'Items', null);
-    var stats = el('div', { class: 'profile-stats' }, [ordersStat, itemsStat, pstat(sinceOf(account.created_at), 'Since', null)]);
-    var meta = el('div', { class: 'profile-meta' }, [
-      el('div', { class: 'profile-name', text: account.name || 'You' }),
-      el('div', { class: 'profile-handle', text: '@' + handleOf(account) }),
-      account.category ? el('div', { class: 'profile-cat', text: account.category }) : null,
-      account.bio ? el('div', { class: 'profile-bio', text: account.bio }) : null,
-      account.link ? el('div', { class: 'profile-link' }, [
-        el('a', { href: account.link, target: '_blank', rel: 'noopener nofollow', text: account.link.replace(/^https?:\/\//, '') })
-      ]) : null
-    ]);
-    var actions = el('div', { class: 'profile-actions' }, [
-      el('button', { type: 'button', class: 'btn btn-dark btn-pill', onclick: function () { select('details'); } }, [
-        R.icon2 ? R.icon2('edit') : null, el('span', { text: 'Edit profile' })
-      ]),
-      el('button', { type: 'button', class: 'btn btn-outline btn-pill', onclick: shareProfile }, [
-        R.icon2 ? R.icon2('share') : null, el('span', { text: 'Share profile' })
-      ])
-    ]);
-    function circ(name, label, onclick) {
-      return el('button', { type: 'button', class: 'circ', 'aria-label': label, title: label, onclick: onclick }, [R.icon2 ? R.icon2(name) : null]);
-    }
-    var coverTop = el('div', { class: 'phero-top' }, [
-      el('div', { class: 'phero-id' }, [
-        el('img', { class: 'phero-logo', src: '/img/logo.png', alt: '' }),
-        el('button', { type: 'button', class: 'phd', 'aria-label': 'Account menu', onclick: focusNav }, [
-          el('b', { text: '@' + handleOf(account) }),
-          R.icon2 ? R.icon2('chev') : null
-        ])
-      ]),
-      el('div', { class: 'phero-btns' }, [
-        circ('share', 'Share profile', shareProfile),
-        circ('menu', 'Account menu', focusNav)
-      ])
-    ]);
+    var stats = el('div', { class: 'profile-stats' }, [ordersStat, itemsStat, pstat(year, 'Since', null)]);
+
     var hero = el('div', { class: 'profile-card' }, [
-      el('div', { class: 'profile-cover' }, [coverTop]),
-      el('div', { class: 'profile-body' }, [el('div', { class: 'profile-top' }, [avatar, stats]), meta, actions])
-    ]);
-
-    // ---- tabs, Instagram style ----
-    var tabs = el('div', { class: 'profile-tabs', role: 'tablist' });
-    SECTIONS.forEach(function (s) {
-      var b = el('button', { type: 'button', class: 'profile-tab', role: 'tab' }, [
-        R.icon2 ? R.icon2(s.icon) : null, el('span', { text: s.tab })
-      ]);
-      b.addEventListener('click', function () { select(s.id); });
-      tabBtns[s.id] = b;
-      tabs.appendChild(b);
-    });
-
-    // ---- the section menu: narrower, on the right, with the RNB logo ----
-    var list = el('nav', { class: 'account-nav-list', 'aria-label': 'Account sections' });
-    SECTIONS.forEach(function (s) {
-      var b = el('button', { type: 'button', class: 'account-nav-item' }, [
-        R.icon2 ? R.icon2(s.icon, 'account-nav-ico') : null, el('span', { text: s.label })
-      ]);
-      b.addEventListener('click', function () { select(s.id); });
-      navBtns[s.id] = b;
-      list.appendChild(b);
-    });
-    var nav = el('aside', { class: 'account-nav' }, [
-      el('div', { class: 'account-nav-brand' }, [
-        el('img', { class: 'account-nav-logo', src: '/img/logo.png', alt: '' }),
-        el('span', { class: 'account-nav-cap', text: 'My account' })
-      ]),
-      list,
-      el('div', { class: 'account-nav-user' }, [
-        el('span', { class: 'account-avatar', 'aria-hidden': 'true', text: initialsOf(account.name) }),
-        el('div', { class: 'account-nav-who' }, [
-          el('b', { text: account.name || 'You' }),
-          el('small', { text: account.email || ('@' + handleOf(account)) })
-        ]),
-        el('button', { type: 'button', class: 'account-signout', title: 'Sign out', onclick: signOut }, [
-          R.icon2 ? R.icon2('back') : null,
-          el('span', { class: 'account-signout-t', text: 'Sign out' })
+      el('div', { class: 'profile-cover' }, [
+        coverTop,
+        el('div', { class: 'phero-row' }, [avatar, stats]),
+        el('div', { class: 'phero-info' }, [
+          el('div', { class: 'profile-meta' }, [
+            el('div', { class: 'profile-name', text: account.name || 'You' }),
+            el('div', { class: 'profile-cat', text: account.category || 'Music · Live events' }),
+            account.bio ? el('div', { class: 'profile-bio', text: account.bio }) : null,
+            account.link ? el('div', { class: 'profile-link' }, [
+              el('a', { href: account.link, target: '_blank', rel: 'noopener nofollow', text: account.link.replace(/^https?:\/\//, '') })
+            ]) : null
+          ]),
+          el('div', { class: 'profile-actions' }, [
+            el('button', { type: 'button', class: 'btn btn-pink btn-pill', 'data-no-ic': '', onclick: openSettings }, [ico('edit'), el('span', { text: 'Edit profile' })]),
+            el('button', { type: 'button', class: 'btn btn-white btn-pill', 'data-no-ic': '', onclick: shareProfile }, [ico('share'), el('span', { text: 'Share profile' })]),
+            el('button', { type: 'button', class: 'profile-follow', 'aria-label': 'Invite friends', title: 'Invite friends', onclick: inviteFriends }, [ico('userplus')])
+          ])
         ])
       ])
     ]);
 
-    // The cover's handle and menu buttons point at the section menu: bring it
-    // into view and flash it, so on a phone (where the menu sits at the top)
-    // tapping the handle shows where the sections are.
-    function focusNav() {
-      var box = nav || document.querySelector('.account-nav');
-      if (!box) return;
-      try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { box.scrollIntoView(); }
-      box.classList.add('is-flash');
-      setTimeout(function () { box.classList.remove('is-flash'); }, 1200);
+    // ---- the photos panel: New, the grid / reel / tag pills, and camera ----
+    function pill(name, label, on, onclick) {
+      return el('button', { type: 'button', class: 'media-pill' + (on ? ' is-on' : ''), 'aria-label': label, title: label, onclick: onclick }, [ico(name)]);
     }
+    var media = el('section', { class: 'account-media', id: 'accountMedia' }, [
+      el('div', { class: 'media-new' }, [
+        el('button', { type: 'button', class: 'media-new-circ', 'aria-label': 'New', onclick: openSettings }, [ico('plus')]),
+        el('span', { class: 'media-new-cap', text: 'New' })
+      ]),
+      el('div', { class: 'media-pills' }, [
+        pill('grid', 'Grid', true, flashMedia),
+        pill('reel', 'Reels', false, flashMedia),
+        pill('tag', 'Tagged', false, flashMedia)
+      ]),
+      el('div', { class: 'media-empty' }, [
+        el('button', { type: 'button', class: 'media-cam', 'aria-label': 'Share photos', onclick: openSettings }, [ico('camera')]),
+        el('p', { class: 'media-empty-cap', text: 'When you share photos, they appear on your profile.' })
+      ])
+    ]);
 
     main.appendChild(el('div', { class: 'account-app' }, [
-      el('div', { class: 'account-col' }, [hero, tabs, pane]),
-      nav
+      el('div', { class: 'account-col' }, [hero, media])
     ]));
-    select('details');
 
-    // Orders feed the stats and the orders section; load them once.
+    // Orders feed the stats and the "Your activity" sheet; load them once.
     R.api('/api/buyer/orders').then(function (d) {
       orders = d.orders || [];
     }).catch(function () { orders = []; }).then(function () {
+      var items = 0;
+      orders.forEach(function (o) { (Array.isArray(o.items) ? o.items : []).forEach(function (i) { items += (i.qty || 0); }); });
       ordersStat.querySelector('b').textContent = String(orders.length);
-      itemsStat.querySelector('b').textContent = String(itemsIn(orders));
-      if (current === 'orders') fill();
+      itemsStat.querySelector('b').textContent = String(items);
     });
   }
 
