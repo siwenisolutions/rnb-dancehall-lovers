@@ -176,7 +176,8 @@
     ]));
   });
 
-  // Merchandise: show the shop's items (newest first, up to 3; the rest are in the shop) above the item pills.
+  // Merchandise: show the shop's items (newest first, up to 3; the rest are in the shop) as a
+  // sideways-scrolling strip in the left column, above the shop button and the item pills.
   (function merch() {
     var box = document.getElementById('merchProducts');
     if (!box) return;

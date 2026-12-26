@@ -32,6 +32,9 @@ All notable changes to this project are recorded here. The format follows
   blue-purple so they read as the brand's own, not Instagram's.
 - Vibes rail menu: the active item (Vibes / Explore / Reels) now gets the same pink pill as the
   site header's active link instead of only a coloured icon.
+- Home merch: the product cards moved into the left column as a sideways-scrolling strip above
+  the "Shop merch" button — roughly half the section width on computers (overflow cards scroll
+  into view) and above the colourful item pills on phones.
 - Repository documentation (`docs/`), CI workflow, issue/PR templates, CODEOWNERS, `.env.example`,
   `CHANGELOG.md` and `LICENSE`.
 
