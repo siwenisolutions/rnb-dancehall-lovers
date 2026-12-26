@@ -260,14 +260,17 @@
         return el('span', { class: 'pb-unit' }, [b, el('i', { text: label })]);
       }
       var bar = el('div', { class: 'promo-bar' }, [
+        el('div', { class: 'pb-shade' }),
         el('div', { class: 'pb-in' }, [
           el('span', { class: 'pb-title', text: ev.title || 'Next event' }),
           el('span', { class: 'pb-count' }, [
             unit('d', 'Days'), unit('h', 'Hours'), unit('m', 'Minutes'), unit('s', 'Seconds')
           ]),
-          el('a', { class: 'pb-btn', href: '/events/' + ev.id, text: 'Shop now' })
+          el('a', { class: 'pb-btn', href: '/events/' + ev.id, text: 'Get tickets' })
         ])
       ]);
+      // The bar wears the event's own banner, under a dark shade so the text reads.
+      if (ev.cover_media_id) bar.style.backgroundImage = "url('" + mediaUrl(ev.cover_media_id) + "')";
       document.body.insertBefore(bar, header);
       document.body.classList.add('has-promo');
       function pad(n) { return (n < 10 ? '0' : '') + n; }

@@ -1789,13 +1789,14 @@ body.account .account-auth .auth-panel{background:rgba(255,255,255,.74)}
    calendar it is never added and --promo-h stays 0. */
 :root{--promo-h:0px;}
 body.has-promo{--promo-h:56px;}
-.promo-bar{position:fixed; top:0; left:0; right:0; z-index:51; height:var(--promo-h); background:#e11d2a; color:#fff; overflow:hidden;}
-.promo-bar .pb-in{display:flex; align-items:center; gap:18px; width:100%; max-width:1280px; height:100%; margin:0 auto; padding:0 32px;}
-.promo-bar .pb-title{flex:1 1 auto; min-width:0; font-weight:800; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.promo-bar{position:fixed; top:0; left:0; right:0; z-index:51; height:var(--promo-h); background-color:#e11d2a; background-size:cover; background-position:center; color:#fff; overflow:hidden;}
+.promo-bar .pb-shade{position:absolute; inset:0; background:rgba(10,10,10,.55);}
+.promo-bar .pb-in{position:relative; display:flex; align-items:center; gap:18px; width:100%; max-width:1280px; height:100%; margin:0 auto; padding:0 32px;}
+.promo-bar .pb-title{flex:1 1 auto; min-width:0; font-weight:800; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-shadow:0 1px 3px rgba(0,0,0,.6);}
 .promo-bar .pb-count{display:flex; align-items:center; gap:14px; flex:0 0 auto;}
 .promo-bar .pb-unit{display:flex; flex-direction:column; align-items:center; line-height:1; min-width:32px;}
-.promo-bar .pb-unit b{font-size:20px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums;}
-.promo-bar .pb-unit i{font-style:normal; font-size:10px; font-weight:600; margin-top:3px; opacity:.92;}
+.promo-bar .pb-unit b{font-size:20px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; text-shadow:0 1px 3px rgba(0,0,0,.6);}
+.promo-bar .pb-unit i{font-style:normal; font-size:10px; font-weight:600; margin-top:3px; opacity:.92; text-shadow:0 1px 3px rgba(0,0,0,.6);}
 .promo-bar .pb-btn{flex:0 0 auto; background:var(--yellow); color:#141210; font-weight:800; font-size:13px; padding:9px 16px; border-radius:8px; white-space:nowrap;}
 .promo-bar .pb-btn:hover{background:#fff;}
 @media (max-width:700px){
