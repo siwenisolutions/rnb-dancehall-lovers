@@ -1813,22 +1813,12 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
 /* ---------- "Get Tickets" package picker ---------- */
 .tk-box.tk-box-xwide{width:min(1020px,100%);}
 /* The package picker as a full page, not a floating box: the picks take the
-   whole screen and sit on a slideshow of the venue's own photos from past
-   nights (the gallery only lists a night once it is over). */
-.tk-wrap.tk-full{padding:0;}
+   whole screen on a plain white page. */
+.tk-wrap.tk-full{padding:0; background:var(--bg);}
 .tk-wrap.tk-full .tk-bg{background:transparent; backdrop-filter:none;}
-.tk-backdrop{position:absolute; inset:0; z-index:0; opacity:.7;}
-.tk-backdrop::after{content:''; position:absolute; inset:0;
-  background:linear-gradient(rgba(12,10,9,.5),rgba(12,10,9,.86));}
 .tk-box.tk-box-page{position:relative; z-index:1; width:100%; max-width:1180px; height:100vh; max-height:100vh;
   border-radius:0; padding:30px clamp(16px,4vw,48px) 50px; background:transparent; box-shadow:none;
   transform:none; overflow-y:auto;}
-.tk-box.tk-box-page h3.display{color:#fff;}
-.tk-box.tk-box-page .pw-price{color:rgba(255,255,255,.72);}
-.tk-box.tk-box-page .ckx-field > span{color:rgba(255,255,255,.82);}
-.tk-box.tk-box-page .upd-msg{color:rgba(255,255,255,.82);}
-.tk-box.tk-box-page .upd-msg.err,
-.tk-box.tk-box-page .upd-msg:not(:empty){color:#ff9aa8;}
 .tt-pick{display:flex; flex-direction:column; gap:18px; margin:10px 0 4px;}
 /* Cash notice: a full-width line that reads before any of the cards */
 .tt-note{display:flex; gap:4px; align-items:flex-start; margin:0; padding:12px 16px; border-radius:14px;
@@ -1845,9 +1835,9 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
    a violet outline, a soft glow and a violet-tinted head — no lift, no overlap. */
 .tt-card.tt-featured{border-color:#b98cf0; border-width:2px;
   box-shadow:0 0 0 4px rgba(139,47,214,.10), 0 20px 42px rgba(139,47,214,.20);}
-/* Photo band with a cross-fading slideshow, dissolving into the white card */
-.tt-photo{position:relative; height:128px; flex:none; overflow:hidden;
-  -webkit-mask-image:linear-gradient(#000 62%,transparent); mask-image:linear-gradient(#000 62%,transparent);}
+/* Photo band with a cross-fading slideshow. It is framed inside the card — it
+   does not touch the edges — and no longer fades out at the bottom. */
+.tt-photo{position:relative; height:140px; flex:none; margin:12px 12px 0; border-radius:16px; overflow:hidden;}
 .tt-photo-l{position:absolute; inset:0; background-size:cover; background-position:center; opacity:0; transition:opacity .9s ease;}
 .tt-photo-l.on{opacity:1;}
 .tt-badge{position:absolute; top:12px; left:14px; z-index:3; padding:5px 12px; border-radius:999px;
@@ -1871,10 +1861,12 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
 /* Four actions on one line, colours from the mockup: Checkout paused (grey),
    cash lime, table orange, copy yellow. Words only — no icons stacked on top —
    so the row breathes instead of feeling crammed. */
-.tt-actions{display:flex; flex-wrap:nowrap; gap:6px; margin-top:auto; padding-top:12px;}
-.tt-btn{flex:1 1 0; min-width:0; display:inline-flex; align-items:center; justify-content:center;
-  min-height:44px; padding:9px 6px; border-radius:14px; border:1px solid transparent;
-  font:inherit; font-size:11.5px; font-weight:700; line-height:1.15; text-align:center;
+.tt-actions{display:flex; flex-wrap:wrap; gap:5px; margin-top:auto; padding-top:12px;}
+/* Each label stays on one line (no wrapping inside a button); the row fills the
+   card when there is room and steps onto a second row only on narrow screens. */
+.tt-btn{flex:1 1 auto; min-width:0; display:inline-flex; align-items:center; justify-content:center;
+  min-height:42px; padding:9px 5px; border-radius:14px; border:1px solid transparent;
+  font:inherit; font-size:10.5px; font-weight:700; line-height:1.15; white-space:nowrap; text-align:center;
   cursor:pointer; text-decoration:none; color:var(--text); background:#efece6;}
 .tt-btn span{max-width:100%;}
 .tt-btn:hover{filter:brightness(.95);}

@@ -1794,42 +1794,22 @@
     sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
     sh.open();
 
-    // The page sits on real photos from nights that already happened (the
-    // gallery only lists a night's photos once it is over), cross-fading like
-    // the card slideshows.
-    var backdrop = el('div', { class: 'slides tk-backdrop', 'aria-hidden': 'true' });
-    sh.wrap.insertBefore(backdrop, sh.wrap.firstChild);
-    api('/api/photos?category=event&limit=8').then(function (d) {
-      var ids = ((d && d.photos) || []).map(function (p) { return p.id; }).filter(Boolean);
-      if (!ids.length) return;
-      ids.forEach(function (id) {
-        var s = el('div', { class: 'slide' });
-        s.style.backgroundImage = "url('" + mediaUrl(id, true) + "')";
-        backdrop.appendChild(s);
-      });
-      var at = 0, cur = null;
-      (function step() {
-        var next = backdrop.children[at % backdrop.children.length];
-        if (cur) cur.classList.remove('on');
-        next.classList.add('on');
-        cur = next; at++;
-        sh.later(step, 5200);
-      })();
-    }, function () { /* no photos on file: the plain dark page stays */ });
-
     var when = o.dateLine || o.when || '';
     var tableHref = tableLink(o).href;
-    function copyLink(btn, slug) {
-      var link = location.origin + location.pathname + '#' + slug;
+    // The page's own address for a package: what Copy link copies and what the
+    // WhatsApp messages carry, so a tapped link lands on that package.
+    function packLink(c) { return location.origin + location.pathname + '#' + (tierSlug(c.name) || 'tickets'); }
+    function copyLink(btn, c) {
+      var link = packLink(c);
       var done = function () { btn.textContent = 'Copied'; sh.later(function () { btn.textContent = 'Copy link'; }, 2000); };
       if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy this link:', link); });
       else window.prompt('Copy this link:', link);
     }
-    // One card per package, laid out like the tier-card mockup: photo bleeding
-    // off the top with a gradient fade into the white body, name, price, a full
-    // "Includes" list, then all four word-only actions on a single line. The
-    // middle card is the "Most popular" one: same row as the others, just
-    // outlined in violet with a soft glow so it leans forward a little.
+    // One card per package, laid out like the tier-card mockup: a framed photo
+    // at the top, name, price, a full "Includes" list, then all four word-only
+    // actions on a single line. The middle card is the "Most popular" one: same
+    // row as the others, just outlined in violet with a soft glow so it leans
+    // forward a little.
     var storedBuyer = (function () {
       var v = null;
       try { v = JSON.parse(localStorage.getItem(TK_KEY) || 'null'); } catch (e) { v = null; }
@@ -1846,7 +1826,8 @@
       if (mine) return mine;
       var digits = String(sitePhone).replace(/\D/g, '').replace(/^0/, '263');
       var msg = 'Hi! I would like to book a table for ' + (o.title || t('site_name')) + (when ? ' on ' + when : '') + (o.venue ? ' at ' + o.venue : '') + '.\n' +
-        'Package I am looking at: ' + c.name + ' (' + tierPrice(c) + (c.pack > 1 ? ', ' + c.pack + ' tickets' : ', 1 ticket') + ')' +
+        'Package I am looking at: ' + c.name + ' (' + tierPrice(c) + (c.pack > 1 ? ', ' + c.pack + ' tickets' : ', 1 ticket') + ')\n' +
+        'Package link: ' + packLink(c) +
         buyerLines();
       return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg);
     }
@@ -1895,7 +1876,7 @@
       cash.addEventListener('click', function () { cashForm(c, canReserve); });
       var table = el('a', { class: 'tt-btn tt-table', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [el('span', { text: 'Book a Table' })]);
       var copy = ttBtn('tt-copy', 'Copy link');
-      copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
+      copy.addEventListener('click', function () { copyLink(copy, c); });
       var checkout = ttBtn('tt-checkout', 'Checkout');
       checkout.disabled = true;
       body.push(el('div', { class: 'tt-actions' }, [checkout, cash, table, copy]));
@@ -1954,7 +1935,7 @@
         cash.addEventListener('click', function () { cashForm(c, canReserve); });
         var table = el('a', { class: 'tt-btn tt-table ttm-act', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [el('span', { text: 'Book a Table' })]);
         var copy = ttBtn('tt-copy ttm-act', 'Copy link');
-        copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
+        copy.addEventListener('click', function () { copyLink(copy, c); });
         buys.appendChild(el('div', { class: 'tt-actions ttm-actions' }, [cash, table, copy]));
       }
 
@@ -2039,7 +2020,7 @@
           (ref
             ? 'My ticket is reserved in your system. I will pay in cash — please confirm here once payment is received.\n'
             : 'Please hold my ticket — I will pay in cash.\n') +
-          'Get your tickets: ' + location.origin + location.pathname;
+          'Package link: ' + packLink(c);
       }
       form.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -2108,7 +2089,7 @@
       pickWrap.textContent = '';
       pickWrap.appendChild(note);
       pickWrap.appendChild(grid);
-      var info = null, mt = o.tiers || null, evDetail = null;
+      var info = null, mt = o.tiers || null, evDetail = null, pastIds = [];
       var jobs = [];
       if (o.eventId) {
         jobs.push(api('/api/tickets/event/' + o.eventId).then(function (d) { info = d; }, function () { /* keep going */ }));
@@ -2117,6 +2098,11 @@
           evDetail = (d && d.event) || d || null;
         }, function () { /* keep going */ }));
       }
+      // Shots from nights that already happened — the gallery only lists a
+      // night's photos once it is over, so these are genuinely past events.
+      jobs.push(api('/api/photos?category=event&limit=8').then(function (d) {
+        pastIds = ((d && d.photos) || []).map(function (p) { return p.id; }).filter(Boolean);
+      }, function () { /* keep going */ }));
       Promise.all(jobs).then(function () {
         var cards = tierCardsOf(o, info, mt);
         // Only promise a reservation when the site actually holds codes for
@@ -2127,10 +2113,15 @@
           ? ' reserves your ticket — we confirm on WhatsApp, then your QR ticket unlocks here and in your account.'
           : ' — send your details on WhatsApp and we will hold your ticket for the night.';
         grid.textContent = '';
-        // Card photos: the event cover first, then its gallery photos, so each
-        // package card gets a different shot like the mockup.
+        // Card photos: real shots from nights that already happened, not this
+        // event's poster, so each card shows a different one like the mockup.
+        // Only when the gallery is still empty does it fall back to the event's
+        // own pictures, so a card is never left blank.
         var images = [];
-        [o.photo, evDetail && evDetail.cover_media_id].concat((evDetail && evDetail.photo_ids) || []).forEach(function (id) {
+        var source = pastIds.length
+          ? pastIds
+          : [o.photo, evDetail && evDetail.cover_media_id].concat((evDetail && evDetail.photo_ids) || []);
+        source.forEach(function (id) {
           if (id && images.indexOf(id) < 0) images.push(id);
         });
         if (!cards.length) {
