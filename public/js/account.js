@@ -414,6 +414,14 @@
     return base.slice(0, 30) || 'you';
   }
 
+  // The member's avatar: their photo when they have one, otherwise their
+  // initials. The site logo is never used here - it stands for the brand, not
+  // for the person signed in.
+  function avatarNode(a) {
+    if (a.photo) return el('img', { src: a.photo, alt: '' });
+    return el('span', { class: 'av-init', text: initialsOf(a.name || a.email) });
+  }
+
   function ordersCard(orders) {
     var card = el('div', { class: 'account-card' }, [
       el('h2', { class: 'account-h', text: 'Your orders' })
@@ -659,7 +667,7 @@
       el('div', { class: 'row', style: 'gap:22px;margin-top:16px;align-items:center' }, [
         el('button', { type: 'button', class: 'pavbtn', 'data-no-ic': '', 'aria-label': 'Edit your profile photo', onclick: openSettings }, [
           el('span', { class: 'pav2', style: 'width:86px;height:86px' }, [
-            el('span', { class: 'pnn' }, [el('img', { src: account.photo || '/img/logo.png', alt: '' })])
+            el('span', { class: 'pnn' }, [avatarNode(account)])
           ]),
           el('i', { class: 'pplus' }, [ico('plus')])
         ]),
@@ -671,7 +679,7 @@
       ]),
       // ---- name, category, bio, link ----
       el('div', { style: 'margin-top:12px' }, [
-        el('div', { class: 'pname', text: account.name || 'You' }),
+        el('div', { class: 'pname', text: account.name || account.email || 'Your profile' }),
         el('div', { class: 'mute pcat', text: account.category || 'Music · Live events' }),
         el('div', { class: 'pbio', text: account.bio || 'R&B and dancehall.' }),
         account.link ? el('a', { class: 'plinkt', 'data-no-ic': '', href: /^https?:/i.test(account.link) ? account.link : 'https://' + account.link, target: '_blank', rel: 'noopener nofollow', text: account.link.replace(/^https?:\/\//, '') }) : null
@@ -744,9 +752,9 @@
     var rail = el('aside', { class: 'ig-rail', 'aria-label': 'Account' }, [
       el('div', { class: 'ig-profile' }, [
         el('button', { type: 'button', class: 'ig-avatar ig-avatar-xl acct-avbt', 'data-no-ic': '', title: 'Edit your profile photo', 'aria-label': 'Edit your profile photo', onclick: openSettings }, [
-          el('img', { src: account.photo || '/img/logo.png', alt: '' })
+          avatarNode(account)
         ]),
-        el('b', { class: 'ig-name', text: account.name || 'You' }),
+        el('b', { class: 'ig-name', text: account.name || account.email || 'Your profile' }),
         el('button', { type: 'button', class: 'ig-handle acct-handle', 'data-no-ic': '', text: '@' + handle, onclick: shareProfile })
       ]),
       el('div', { class: 'ig-stats' }, [
@@ -755,8 +763,8 @@
         stat('0', 'Following')
       ]),
       el('div', { class: 'ig-bio' }, [
-        el('b', { text: account.name || 'You' }),
-        el('span', { class: 'ig-role', text: (account.category || 'Music · Live events') + (account.bio ? ' · ' + account.bio : '') })
+        el('b', { text: account.name || account.email || 'Your profile' }),
+        el('span', { class: 'ig-role', text: [account.category, account.bio].filter(Boolean).join(' · ') || 'RnB Dancehall Lovers member' })
       ]),
       el('div', { class: 'acct-rail-act' }, [
         el('button', { type: 'button', class: 'btn btn-primary btn-block', 'data-no-ic': '', onclick: openSettings, text: 'Edit profile' }),

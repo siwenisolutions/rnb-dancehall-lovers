@@ -459,9 +459,11 @@ footer{padding:80px 0 40px; margin-top:90px; border-top:1px solid var(--line);}
      the visitor's profile pinned at the foot. */
   .nav-links{
     display:flex; flex-direction:column; gap:6px;
-    position:fixed; top:12px; right:12px; z-index:60;
+    /* Sit below the event countdown bar, otherwise the bar covers the top of
+       the panel (the header stacks under the bar). --promo-h is 0 with no event. */
+    position:fixed; top:calc(12px + var(--promo-h)); right:12px; z-index:60;
     width:max-content; min-width:158px; max-width:min(230px,78vw);
-    max-height:calc(100vh - 24px);
+    max-height:calc(100vh - 24px - var(--promo-h));
     padding:16px 12px 12px;
     background:#faf8f4; border:none; border-radius:22px;
     box-shadow:0 24px 60px rgba(20,18,16,.3);
@@ -1327,6 +1329,7 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .pav2{display:inline-flex; border-radius:50%; padding:3px; background:#fff; flex:none}
 .pav2 .pnn{display:flex; width:100%; height:100%; border-radius:50%; border:3px solid #fff; background:#0A0A0F; color:#fff; font-weight:800; align-items:center; justify-content:center; overflow:hidden}
 .pav2 .pnn img{width:100%; height:100%; object-fit:cover; border-radius:50%}
+.pav2 .pnn .av-init{font-size:30px; letter-spacing:.02em}
 .pplus{position:absolute; right:0; bottom:2px; width:26px; height:26px; border-radius:50%; background:#c11fd6; color:#fff; border:3px solid #fff; display:flex; align-items:center; justify-content:center; font-style:normal}
 .pplus .bi{margin:0}
 .pplus .bi svg{width:13px; height:13px; stroke-width:3}
@@ -1512,6 +1515,10 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
 .acct-rail-act{display:grid; gap:10px; margin-top:18px}
 .acct-rail-act .btn{margin:0}
 .acct-avbt{padding:0; border:0; cursor:pointer}
+/* The rail avatar shows the member's photo, or their initials - never the site
+   logo, which stands for the brand rather than the person signed in. */
+.acct-ig .acct-avbt{display:flex; align-items:center; justify-content:center; background:var(--pink); color:#fff; font-weight:800; font-size:30px; line-height:1}
+.acct-ig .acct-avbt img{width:100%; height:100%; object-fit:cover}
 .acct-handle{background:none; border:0; cursor:pointer; font:inherit}
 .acct-ig .ig-nav-item .bi,
 .acct-ig .ig-hl-new .bi{margin-right:0}
