@@ -430,7 +430,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 }
 
 /* ---------- Operations lock & access ---------- */
-#opsGate.login{min-height:0; align-items:flex-start; justify-content:center; padding:0}
+#opsGate.login{min-height:60vh; align-items:center; justify-content:center; padding:32px 16px}
 .ops-gate-card{max-width:480px; margin:0 auto; text-align:left}
 .ops-gate-card h2{font-size:26px}
 .ops-gate-card form{text-align:left}
