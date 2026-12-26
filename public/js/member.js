@@ -287,7 +287,7 @@
         postsArea()
       ])
     ]);
-    main.appendChild(el('div', { class: 'ig-app' }, [rail, col]));
+    main.appendChild(el('div', { class: 'ig-app acct-ig' }, [rail, col]));
   }
 
   // ig-nav icons use the gallery's stroke icon set.

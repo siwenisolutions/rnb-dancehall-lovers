@@ -40,6 +40,10 @@
 
 .mlink{display:block;}
 
+/* The rail action buttons are full-width centred blocks, same as the
+   account page's (body.account .btn-block lives in site.css). */
+.member-page .btn-block{display:flex; width:100%; justify-content:center; margin-top:0;}
+
 /* The back button beside the profile photo (both layouts). */
 .mback{display:inline-flex; align-items:center; gap:5px; background:none; border:0; padding:0; margin:0; font:inherit; font-size:13px; font-weight:700; color:rgba(255,255,255,.9); cursor:pointer; text-shadow:0 1px 8px rgba(0,0,0,.4);}
 .mback .bi{margin:0;}
