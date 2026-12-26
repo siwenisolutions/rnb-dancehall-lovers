@@ -1752,16 +1752,22 @@
     var b = el('button', { type: 'button', class: 'tt-btn ' + cls }, [ttIcon(icon), el('span', { text: label })]);
     return b;
   }
-  // Perk bullets for the card body: the pack size plus whatever the ticket
-  // type's note adds (VIP perks, what's included, and so on).
+  // Perk bullets for the card body. Everything the ticket type's note lists
+  // (VIP perks, what's included, and so on) is shown in full — nothing gets
+  // trimmed away — and the essentials every ticket on this site carries are
+  // added, so the "Includes" list is never thin.
   function tierPerks(c) {
     var out = [];
     String(c.note || '').split(/[\n·•|;]+/).map(function (x) { return x.trim(); })
       .filter(function (x) { return x && !/^\d+\s*tickets?$/i.test(x); })
       .forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
     var pack = c.pack > 1 ? c.pack + ' tickets included' : '1 ticket included';
-    if (out.indexOf(pack) < 0) out.unshift(pack);
-    return out.slice(0, 4);
+    [pack,
+      'Instant QR e-ticket — just scan it at the gate',
+      'Reserved in your name, confirmed with you on WhatsApp',
+      'Pay by cash, EcoCash or InnBucks'
+    ].forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+    return out.slice(0, 8);
   }
 
   function openTicketTiers(o) {
@@ -1774,10 +1780,14 @@
     sh.box.appendChild(el('p', { class: 'pw-price', text: [o.title, o.dateLine || o.when, o.venue].filter(Boolean).join(' · ') }));
     var pickWrap = el('div', { class: 'tt-pick' });
     sh.box.appendChild(pickWrap);
+    // The cash notice sits above the cards (all of them), so it reads first.
+    var note = el('p', { class: 'pw-note tt-note' }, [
+      el('b', { text: 'Pay in cash' }),
+      el('span', { text: ' reserves your ticket — we confirm on WhatsApp, then your QR ticket unlocks here and in your account.' })
+    ]);
+    pickWrap.appendChild(note);
     var grid = el('div', { class: 'tt-grid' });
     pickWrap.appendChild(grid);
-    var note = el('p', { class: 'pw-note tt-note', text: 'Pay in cash reserves your ticket — we confirm on WhatsApp, then your QR ticket unlocks here and in your account.' });
-    pickWrap.appendChild(note);
     sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
     sh.open();
 
@@ -1790,13 +1800,55 @@
       else window.prompt('Copy this link:', link);
     }
     // One card per package, laid out like the tier-card mockup: photo bleeding
-    // off the top with a gradient fade into the white body, name, price, perk
-    // list, then all four actions on a single line. Only Checkout is paused.
+    // off the top with a gradient fade into the white body, name, price, a full
+    // "Includes" list, then all four actions on a single line. The middle card
+    // is the "Most popular" one: taller, lifted, casting the others back.
+    var storedBuyer = (function () {
+      var v = null;
+      try { v = JSON.parse(localStorage.getItem(TK_KEY) || 'null'); } catch (e) { v = null; }
+      return v && v.name ? v : null;
+    })();
+    function buyerLines() {
+      var b = storedBuyer;
+      return (b && b.name ? '\nMy name: ' + b.name : '') + (b && b.phone ? '\nMy number: ' + b.phone : '');
+    }
+    // "Book a Table" opens WhatsApp with the event and the exact card the buyer
+    // is looking at already written out, plus their details when we know them.
+    function cardTableHref(c) {
+      var mine = safeLink(o.tablesUrl);
+      if (mine) return mine;
+      var digits = String(sitePhone).replace(/\D/g, '').replace(/^0/, '263');
+      var msg = 'Hi! I would like to book a table for ' + (o.title || t('site_name')) + (when ? ' on ' + when : '') + (o.venue ? ' at ' + o.venue : '') + '.\n' +
+        'Package I am looking at: ' + c.name + ' (' + tierPrice(c) + (c.pack > 1 ? ', ' + c.pack + ' tickets' : ', 1 ticket') + ')' +
+        buyerLines();
+      return 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg);
+    }
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     function cardEl(c, i, count, images) {
-      var featured = count > 1 && i === Math.floor(count / 2);
+      var featured = count >= 3 && i === Math.floor(count / 2);
       var kids = [];
-      var img = images && images.length ? images[i % images.length] : null;
-      if (img) kids.push(el('div', { class: 'tt-photo', role: 'img', 'aria-label': (o.title || 'Event') + ' photo', style: "background-image:url('" + mediaUrl(img, true) + "')" }));
+      // Photo band with a slideshow: this card starts on its own shot, then
+      // every card fades through the event's other photos on a gentle loop.
+      if (images && images.length) {
+        var start = i % images.length;
+        var order = images.slice(start).concat(images.slice(0, start));
+        var top = el('div', { class: 'tt-photo-l on' });
+        var bot = el('div', { class: 'tt-photo-l' });
+        top.style.backgroundImage = "url('" + mediaUrl(order[0], true) + "')";
+        var photo = el('div', { class: 'tt-photo', role: 'img', 'aria-label': (o.title || 'Event') + ' photo' }, [top, bot]);
+        kids.push(photo);
+        if (order.length > 1 && !reduce) {
+          var k = 0;
+          var adv = function () {
+            k = (k + 1) % order.length;
+            bot.style.backgroundImage = "url('" + mediaUrl(order[k], true) + "')";
+            bot.classList.add('on'); top.classList.remove('on');
+            var t = top; top = bot; bot = t;
+            sh.later(adv, 4400);
+          };
+          sh.later(adv, 3200 + i * 700);
+        }
+      }
       if (featured) kids.push(el('span', { class: 'tt-badge', text: 'Most popular' }));
       var body = [
         el('h4', { class: 'tt-name', text: c.name }),
@@ -1814,7 +1866,7 @@
       }
       var cash = ttBtn('tt-cash', 'cash', 'Pay in cash');
       cash.addEventListener('click', function () { cashForm(c); });
-      var table = el('a', { class: 'tt-btn tt-table', href: tableHref, target: '_blank', rel: 'noopener' }, [ttIcon('table'), el('span', { text: 'Book a Table' })]);
+      var table = el('a', { class: 'tt-btn tt-table', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [ttIcon('table'), el('span', { text: 'Book a Table' })]);
       var copy = ttBtn('tt-copy', 'copy', 'Copy link');
       copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
       var checkout = ttBtn('tt-checkout', 'checkout', 'Checkout');
@@ -1822,6 +1874,87 @@
       body.push(el('div', { class: 'tt-actions' }, [checkout, cash, table, copy]));
       kids.push(el('div', { class: 'tt-body' }, body));
       return el('article', { class: 'tt-card' + (featured ? ' tt-featured' : '') }, kids);
+    }
+
+    // Phones get the package-chooser layout (the same shape as the Mukoto shop
+    // page): one photo with thumbnails, the Includes list for the selected
+    // package, then a "Choose your package" list of rows and the buy actions.
+    function mobilePicker(cards, images) {
+      var m = el('div', { class: 'ttm' });
+      var shots = (images || []).slice();
+      var pick = cards.length >= 3 ? Math.floor(cards.length / 2) : 0;
+
+      var main = el('div', { class: 'ttm-main', role: 'img', 'aria-label': (o.title || 'Event') + ' photo' });
+      var thumbs = el('div', { class: 'ttm-thumbs' });
+      function paint(k) {
+        if (!shots.length) return;
+        main.style.backgroundImage = "url('" + mediaUrl(shots[k], false) + "')";
+        Array.prototype.forEach.call(thumbs.children, function (b, j) { b.classList.toggle('on', j === k); });
+      }
+      shots.forEach(function (id, k) {
+        var b = el('button', { type: 'button', class: 'ttm-thumb', 'aria-label': 'Photo ' + (k + 1) });
+        b.style.backgroundImage = "url('" + mediaUrl(id, true) + "')";
+        b.addEventListener('click', function () { paint(k); });
+        thumbs.appendChild(b);
+      });
+      var gal = [main];
+      if (shots.length > 1) gal.push(thumbs);
+      m.appendChild(el('div', { class: 'ttm-gal' }, gal));
+      paint(0);
+      m.appendChild(el('h3', { class: 'display ttm-title', text: o.title || 'Tickets' }));
+      var sub = [o.dateLine || o.when, o.venue].filter(Boolean).join(' · ');
+      if (sub) m.appendChild(el('p', { class: 'ttm-sub', text: sub }));
+
+      var perks = el('div', { class: 'ttm-perks' });
+      m.appendChild(perks);
+      var rows = el('div', { class: 'ttm-packs' });
+      var radios = [];
+      var buys = el('div', { class: 'ttm-buy' });
+
+      function select(i) {
+        var c = cards[i];
+        if (radios[i]) radios[i].checked = true;
+        Array.prototype.forEach.call(rows.children, function (row, j) { row.classList.toggle('on', j === i); });
+        perks.textContent = '';
+        perks.appendChild(el('div', { class: 'ttm-perks-head' }, [
+          el('b', { text: 'Includes' }), el('span', { text: c.name })
+        ]));
+        perks.appendChild(el('div', { class: 'ttm-perks-grid' }, tierPerks(c).map(function (p) {
+          return el('div', { class: 'ttm-perk' }, [ttIcon('check'), el('span', { text: p })]);
+        })));
+        buys.textContent = '';
+        var cash = ttBtn('tt-cash ttm-act', 'cash', 'Pay in cash');
+        cash.addEventListener('click', function () { cashForm(c); });
+        var table = el('a', { class: 'tt-btn tt-table ttm-act', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [ttIcon('table'), el('span', { text: 'Book a Table' })]);
+        var copy = ttBtn('tt-copy ttm-act', 'copy', 'Copy link');
+        copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
+        buys.appendChild(el('div', { class: 'tt-actions ttm-actions' }, [cash, table, copy]));
+      }
+
+      cards.forEach(function (c, i) {
+        var radio = el('input', { type: 'radio', name: 'ttm', value: String(i), 'aria-label': c.name });
+        radio.addEventListener('change', function () { if (radio.checked) select(i); });
+        radios.push(radio);
+        var sw = el('span', { class: 'ttm-sw' });
+        if (shots.length) sw.style.backgroundImage = "url('" + mediaUrl(shots[i % shots.length], true) + "')";
+        var txt = [
+          el('b', { class: 'ttm-pack-name', text: c.name }),
+          el('span', { class: 'ttm-pack-sub', text: c.pack > 1 ? c.pack + ' tickets' : '1 ticket' })
+        ];
+        if (i === pick && cards.length >= 3) txt.push(el('span', { class: 'ttm-pill', text: 'Most popular' }));
+        rows.appendChild(el('label', { class: 'ttm-pack' }, [
+          radio, sw, el('span', { class: 'ttm-pack-txt' }, txt),
+          el('b', { class: 'ttm-pack-price', text: tierPrice(c) })
+        ]));
+      });
+      m.appendChild(el('div', { class: 'ttm-head' }, [
+        el('b', { text: 'Choose your package' }),
+        el('span', { class: 'ttm-save', text: 'Pay in cash & save' })
+      ]));
+      m.appendChild(rows);
+      m.appendChild(buys);
+      select(pick);
+      return m;
     }
 
     // Pay in cash: name + WhatsApp number, then a real reservation. The order
@@ -1887,7 +2020,10 @@
             'Event: ' + (o.title || '') + (when ? ', ' + when : '') + (o.venue ? ' at ' + o.venue : '') + '\n' +
             'Package: ' + c.name + ' (' + tierPrice(c) + (c.pack > 1 ? ', ' + c.pack + ' tickets' : ', 1 ticket') + ')\n' +
             'Ticket reference: ' + ord.ref + '\n' +
-            'My ticket is reserved in your system. I will pay in cash — please confirm here once payment is received.';
+            'My name: ' + name.value.trim() + '\n' +
+            'My WhatsApp number: ' + phone.value.trim() + '\n' +
+            'My ticket is reserved in your system. I will pay in cash — please confirm here once payment is received.\n' +
+            'Get your tickets: ' + location.origin + location.pathname;
           window.open(waLink('', text), '_blank', 'noopener');
           showTicketOrder(ord, sh, function () { sh.close(); openTicketTiers(o); });
         }).catch(function (err) {
@@ -1904,8 +2040,8 @@
 
     function drawCards() {
       pickWrap.textContent = '';
-      pickWrap.appendChild(grid);
       pickWrap.appendChild(note);
+      pickWrap.appendChild(grid);
       var info = null, mt = o.tiers || null, evDetail = null;
       var jobs = [];
       if (o.eventId) {
@@ -1938,6 +2074,13 @@
           grid.appendChild(el('p', { class: 'pw-note', text: 'Tickets for this event are not on sale here yet.' }));
           return;
         }
+        // Phones get the package-chooser layout instead of the three-card row.
+        if (window.matchMedia && window.matchMedia('(max-width:760px)').matches) {
+          grid.className = 'tt-grid tt-mobile';
+          grid.appendChild(mobilePicker(cards, images));
+          return;
+        }
+        grid.className = 'tt-grid' + (cards.length === 3 ? ' tt-three' : cards.length === 2 ? ' tt-two' : '');
         cards.forEach(function (c, i) { grid.appendChild(cardEl(c, i, cards.length, images)); });
       });
     }
@@ -2105,7 +2248,7 @@
   // its own ?order= for merch).
   if (!EDIT && !/^\/(admin|shop)/.test(location.pathname)) {
     var wantOrder = new URLSearchParams(location.search).get('order');
-    if (wantOrder && /^RDL[0-9A-F]{8}$/.test(wantOrder)) {
+    if (wantOrder && /^RDL[0-9A-F]{8,64}$/.test(wantOrder)) {
       setTimeout(function () {
         api('/api/ticket-orders/' + wantOrder).then(function (ord) { openTicketOrder(ord); }, function () { /* not a ticket order */ });
       }, 600);
@@ -2287,7 +2430,7 @@
 
   window.RNB = {
     t: t, el: el, api: api, mediaUrl: mediaUrl, fmtLong: fmtLong, fmtDay: fmtDay, fmtMonth: fmtMonth,
-    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt, checkout: openPaywall, visitor: visitorP
+    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt, checkout: openPaywall, visitor: visitorP, waLink: waLink
   };
 
   renderHeader();

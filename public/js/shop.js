@@ -653,7 +653,7 @@
     render();
     updateFab();
     var ref = new URLSearchParams(location.search).get('order');
-    if (ref && /^RDL[0-9A-F]{8}$/.test(ref)) R.api('/api/orders/' + ref).then(function (o) { showOrder(o); }).catch(function () { /* unknown order */ });
+    if (ref && /^RDL[0-9A-F]{8,64}$/.test(ref)) R.api('/api/orders/' + ref).then(function (o) { showOrder(o); }).catch(function () { /* unknown order */ });
     var item = new URLSearchParams(location.search).get('item');
     if (item) { var p = product(parseInt(item, 10)); if (p) showItem(p); }
   }).catch(function () {

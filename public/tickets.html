@@ -31,6 +31,17 @@
     <p class="tkp-note">Already bought? Scan your ticket's QR code any time to check its status (<b>valid</b>, <b>not bought yet</b>, <b>already checked in</b>, <b>void</b> or <b>expired</b>) and see your next steps.</p>
   </section>
 
+  <section class="tkp-how">
+    <h2 class="sub-title">Check your ticket</h2>
+    <p class="tkp-note">Paying in cash? Type the reservation reference we sent on WhatsApp, or your ticket code, to see exactly where it is — from <b>not sold</b> to <b>held</b>, <b>sold</b> and <b>checked in</b>.</p>
+    <form class="tk-track" id="tkTrackForm" novalidate>
+      <input class="ckx-input" id="tkTrackInput" type="text" autocomplete="off" autocapitalize="characters"
+        placeholder="e.g. RNB7K3M9Q2X or RDL1A2B3C4D" aria-label="Reservation reference or ticket code">
+      <button class="btn btn-primary" type="submit">Check status</button>
+    </form>
+    <div id="tkTrackResult" class="tk-track-result" role="status"></div>
+  </section>
+
   <section>
     <h2 class="sub-title">Events on sale here</h2>
     <div class="event-grid" id="tkEvents"><p class="status-msg">Loading events…</p></div>

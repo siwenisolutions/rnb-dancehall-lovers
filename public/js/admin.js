@@ -351,6 +351,9 @@
     $$('[data-evm-panel]').forEach(function (p) { p.hidden = p.dataset.evmPanel !== v; });
     if (v === 'merch' && !evmLoaded.merch) { evmLoaded.merch = true; loadShop(); }
     if (v !== 'merch' && !evmLoaded.extra) loadEventExtras();
+    // Opening (or coming back to) the Tickets tab paints the codes we already
+    // have straight away, instead of showing a blank panel until a tab switch.
+    if (v === 'tickets' && tkState && tkState.data) renderTicketView();
   }
   $$('[data-evm-tab]').forEach(function (b) { b.addEventListener('click', function () { setEvmTab(b.dataset.evmTab); }); });
   function loadEventExtras() {
@@ -4647,11 +4650,12 @@
       emptyText.textContent = 'No events have a ticket link yet. Add a ticket link to an event, then come back.';
     }
     rows.forEach(function (r) { body.appendChild(r); });
-    if (dbState.visible) {
-      empty.hidden = rows.length > 0;
-      var wrap = body.closest('.ct-table-wrap');
-      if (wrap) wrap.hidden = rows.length === 0;
-    }
+    // Keep the table and the friendly empty note in step with the rows even
+    // when this runs before the tab is on screen — so opening "Codes & links"
+    // shows the codes at once instead of an empty panel until a tab switch.
+    var wrap = body.closest('.ct-table-wrap');
+    if (wrap) wrap.hidden = !dbState.visible || rows.length === 0;
+    if (empty) empty.hidden = !dbState.visible || rows.length > 0;
   }
   function downloadSvg(svg, name) {
     var url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
@@ -4675,6 +4679,17 @@
     busy(tkRefreshBtn, true, 'Refreshing…');
     Promise.all([loadTickets(), loadDatabase()]).then(function () { busy(tkRefreshBtn, false); toast('Ticket codes refreshed'); })
       .catch(function (err) { busy(tkRefreshBtn, false); toast(err.message); });
+  });
+  // Drop in one Held test ticket to scan at the door. Mark it Sold from the
+  // Held tab and the QR becomes a live, valid ticket.
+  var tkTestBtn = $('tkTest');
+  if (tkTestBtn) tkTestBtn.addEventListener('click', function () {
+    busy(tkTestBtn, true, 'Adding…');
+    call('POST', '/api/admin/tickets/test', {}).then(function (r) {
+      busy(tkTestBtn, false);
+      toast(r.created ? 'Test ticket ' + r.ticket.code + ' added (Held)' : 'Test ticket ' + r.ticket.code + ' is already in the list');
+      return Promise.all([loadTickets(), loadDatabase()]);
+    }).catch(function (err) { busy(tkTestBtn, false); toast(err.message); });
   });
   // ---------- tickets (sold on this site) ----------
   var tkState = { data: null, filter: '', open: {} };
@@ -4907,7 +4922,7 @@
   function renderTicketList() {
     var d = tkState.data, box = $('tkList');
     box.textContent = '';
-    if (!d) return;
+    if (!d) { box.appendChild(el('p', { class: 'empty', text: 'Loading ticket codes…' })); return; }
     var list = d.tickets.filter(function (t) { return !tkState.filter || t.status === tkState.filter; });
     if (!list.length) { box.appendChild(el('p', { class: 'empty', text: 'No ticket codes yet. Set a price and print some above.' })); return; }
     list.slice(0, 200).forEach(function (tk) {

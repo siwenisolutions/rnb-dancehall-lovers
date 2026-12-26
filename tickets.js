@@ -22,6 +22,15 @@ const MAX_QTY = 10;
 const BATCH = 20;          // "create more tickets" adds this many at a time
 const MAX_BATCH = 100;
 const TICKET_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
+// One continuous ticket code — letters and numbers, no dashes, easy to read out
+// and type at the door: "RNB" plus 8 characters that skip look-alikes (I, O, 0, 1).
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function newTicketCode() {
+  const bytes = crypto.randomBytes(8);
+  let out = 'RNB';
+  for (let i = 0; i < 8; i++) out += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+  return out;
+}
 
 module.exports = function tickets(app, admin, d) {
   const { pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer, currentAppBuyer, shop } = d;
@@ -94,6 +103,10 @@ module.exports = function tickets(app, admin, d) {
   // What the buy panel needs: the price, how many codes are left, and the ways
   // to pay (Cash always; EcoCash/InnBucks when Paynow is set up).
   app.get('/api/tickets/event/:id', wrap(async (req, res) => {
+    if (await security.limited('lookup', `${clientIp(req)}:tickets`)) {
+      security.log('tickets_event_rate_limited', { ip: clientIp(req) });
+      throw httpError(429, 'Too many requests. Please wait a minute and try again.');
+    }
     const e = await eventForSale(parseId(req.params.id));
     const s = await shop.shopSettings();
     const stock = await stockOf(e.id);
@@ -251,7 +264,10 @@ module.exports = function tickets(app, admin, d) {
     if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const total = unitCents * qty;
-    const ref = `RDL${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    // 16 hex characters (64 bits): the reference is the only key a cash buyer
+    // (or anyone with the link) needs to open their order, so it must not be
+    // guessable. Older 8-character references still validate on lookup.
+    const ref = `RDL${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     const ins = await pool.query(
       `INSERT INTO orders (ref, kind, event_id, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id, channel)
        VALUES ($1, 'ticket', $2, $3, $4, $5, '', '', '', $6, $7, $8, $9, $10, $11) RETURNING *`,
@@ -344,7 +360,7 @@ module.exports = function tickets(app, admin, d) {
       throw httpError(429, 'Too many requests. Please wait a minute and refresh.');
     }
     const ref = String(req.params.ref || '');
-    if (!/^RDL[0-9A-F]{8}$/.test(ref)) throw httpError(404, 'Order not found.');
+    if (!/^RDL[0-9A-F]{8,64}$/.test(ref)) throw httpError(404, 'Order not found.');
     const o = await fetchOrder(ref);
     if (!o || o.buyer_id !== buyer.id) throw httpError(404, 'Order not found.');
     res.set('Cache-Control', 'no-store');
@@ -357,7 +373,7 @@ module.exports = function tickets(app, admin, d) {
       security.log('ticket_lookup_rate_limited', { ip: clientIp(req) });
       throw httpError(429, 'Too many requests. Please wait a minute and refresh.');
     }
-    if (!/^RDL[0-9A-F]{8}$/.test(ref)) throw httpError(404, 'Order not found.');
+    if (!/^RDL[0-9A-F]{8,64}$/.test(ref)) throw httpError(404, 'Order not found.');
     res.set('Cache-Control', 'no-store');
     res.json(await ticketOrderView(ref));
   }));
@@ -486,10 +502,11 @@ module.exports = function tickets(app, admin, d) {
     }
     const codes = [];
     for (let i = 0; i < count; i++) {
-      // RNB-XXXX-XXXX: random, unique (the UNIQUE constraint catches a rare clash).
+      // RNBXXXXXXXX: one continuous string, random and unique (the UNIQUE
+      // constraint catches a rare clash).
       let code;
       for (let tries = 0; tries < 5; tries++) {
-        code = `RNB-${crypto.randomBytes(2).toString('hex').toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+        code = newTicketCode();
         const dup = await pool.query('SELECT 1 FROM tickets WHERE code = $1', [code]);
         if (!dup.rowCount) break;
       }
@@ -504,6 +521,26 @@ module.exports = function tickets(app, admin, d) {
     }
     security.log('tickets_generated', { event: id, event_title: ev.title, count, tier: tier ? tier.name : '', admin: req.admin && req.admin.id });
     res.status(201).json({ ok: true, added: codes.length, codes });
+  }));
+
+  // One "Held" test ticket, for checking that the door link really works:
+  // scanning its QR opens the check page, and once it is marked Sold the page
+  // turns to a valid ticket. Created once and then reused (idempotent), on the
+  // soonest upcoming event (or the most recent one if nothing is upcoming).
+  admin.post('/tickets/test', wrap(async (req, res) => {
+    const found = await pool.query(`SELECT id, code, status, event_id FROM tickets WHERE code = 'RNBTEST0001' LIMIT 1`);
+    if (found.rowCount) return res.json({ ok: true, ticket: found.rows[0], created: false });
+    const nxt = await pool.query(`SELECT id, title FROM events ORDER BY (starts_at > now()) DESC, starts_at LIMIT 1`);
+    if (!nxt.rowCount) throw httpError(400, 'Add an event first — the test ticket needs one to sit on.');
+    const ev = nxt.rows[0];
+    const { rows } = await pool.query(
+      `INSERT INTO tickets (event_id, code, status, buyer_name, buyer_phone)
+       VALUES ($1, 'RNBTEST0001', 'reserved', 'Test ticket', '+263771674200')
+       RETURNING id, code, status, event_id`,
+      [ev.id]);
+    security.log('ticket_test_created', { event: ev.id, event_title: ev.title, admin: req.admin && req.admin.id });
+    clearPublicCache();
+    res.status(201).json({ ok: true, ticket: rows[0], created: true });
   }));
 
   // Carry-over: unsold codes printed for events that already ended move to the

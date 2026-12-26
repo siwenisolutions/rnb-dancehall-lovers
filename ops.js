@@ -143,7 +143,17 @@ async function probe(key, cfg, secret) {
   }
   if (key === 'uptime') {
     if (!cfg.url) throw new Error('A status URL is needed');
-    const r = await get(cfg.url, secret ? { Authorization: `Bearer ${secret}` } : {});
+    // Only public https addresses: the probe runs on our server, so a saved
+    // URL must not be able to reach our own network or metadata services.
+    let target;
+    try { target = new URL(cfg.url); } catch (e) { throw new Error('That does not look like a web address'); }
+    const host = target.hostname.toLowerCase();
+    const privateHost = host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') ||
+      /^(127\.|0\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) ||
+      host === '[::1]' || host === '::1';
+    if (target.protocol !== 'https:') throw new Error('The status URL must start with https://');
+    if (privateHost) throw new Error('That address is not reachable from the internet');
+    const r = await get(target.href, secret ? { Authorization: `Bearer ${secret}` } : {});
     if (!r.ok) throw new Error(`Status page answered HTTP ${r.status}`);
     return 'Status page reachable';
   }

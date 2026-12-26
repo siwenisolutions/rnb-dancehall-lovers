@@ -915,7 +915,10 @@ app.post('/api/admin/login', express.json({ limit: '10kb' }), wrap(async (req, r
 }));
 
 app.post('/api/admin/logout', (req, res) => {
-  if (security.crossSite(req)) return res.status(403).json({ error: 'Request blocked.' });
+  // Same header requirement as every other admin write: a cross-site page
+  // cannot send it without a CORS preflight, which is never allowed, so this
+  // stops another site from silently logging the admin out.
+  if (req.get('X-RNB-Admin') !== '1' || security.crossSite(req)) return res.status(403).json({ error: 'Request blocked.' });
   setSessionCookie(res, '', 0);
   res.json({ ok: true });
 });

@@ -329,7 +329,9 @@ module.exports = function shop(app, admin, d) {
     if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const buyer = appBuyer || (currentBuyer ? await currentBuyer(req) : null);
-    const ref = `RDL${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    // 16 hex characters (64 bits) — same reasoning as ticket orders: the
+    // reference is the key to the order page, so it must not be guessable.
+    const ref = `RDL${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     const payMethod = reserve ? 'reserve' : cash ? 'cash' : online ? method : 'manual';
     const ins = await pool.query(
       `INSERT INTO orders (ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id, channel)
@@ -379,7 +381,7 @@ module.exports = function shop(app, admin, d) {
       security.log('order_lookup_rate_limited', { ip: d.clientIp(req) });
       throw httpError(429, 'Too many requests. Please wait a minute and refresh.');
     }
-    if (!/^RDL[0-9A-F]{8}$/.test(ref)) throw httpError(404, 'Order not found.');
+    if (!/^RDL[0-9A-F]{8,64}$/.test(ref)) throw httpError(404, 'Order not found.');
     res.set('Cache-Control', 'no-store');
     res.json(await orderView(ref));
   }));
