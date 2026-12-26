@@ -327,8 +327,10 @@ body.menu-open{overflow:hidden;}
 .intro-ctas{display:flex; gap:12px; margin-top:26px; flex-wrap:wrap; justify-content:center; width:100%;}
 .intro-ctas .btn{flex:1 1 140px; max-width:220px; justify-content:center; white-space:nowrap; padding:15px 12px;}
 @media (max-width: 760px){
-  .intro-cards{grid-template-columns:1fr; padding:40px 0 40px;}
-  .intro-card{padding:36px 20px;}
+  /* The two intro cards sit side by side in a swipeable row under the hero. */
+  .intro-cards{display:flex; gap:14px; overflow-x:auto; scroll-snap-type:x mandatory; padding:40px 0 44px; scrollbar-width:none;}
+  .intro-cards::-webkit-scrollbar{display:none;}
+  .intro-card{flex:0 0 82vw; scroll-snap-align:center; padding:36px 20px;}
 }
 
 /* CASE STUDIES */
@@ -1287,10 +1289,12 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 .cal-month .cal-list li{border-bottom:1px solid var(--line)}
 .cal-month .cal-list a{background:none; border:0; border-radius:0; padding:11px 0 11px 12px; border-left:3px solid var(--purple); margin:8px 0; font-size:15px}
 .cal-month .cal-list b{display:block; color:var(--muted); font-weight:600; font-size:12px; margin:0 0 2px}
-/* keep the site header (menu bar) visible above the full-screen product page */
+/* keep the site header (menu bar) visible above the full-screen product page —
+   the countdown bar pushes the header down by --promo-h, so the sheet's top
+   padding and close button have to clear both. */
 .shop-sheet.wide{z-index:45}
-.shop-sheet.wide .shop-sheet-box{padding-top:calc(96px + 14px)}
-.shop-sheet.wide .shop-x{top:104px}
+.shop-sheet.wide .shop-sheet-box{padding-top:calc(96px + 14px + var(--promo-h))}
+.shop-sheet.wide .shop-x{top:calc(104px + var(--promo-h))}
 body:has(.shop-sheet.wide) header{background:#fff}
 
 /* ---------- Your account: the RNB app profile, ported ---------- */

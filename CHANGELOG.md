@@ -23,6 +23,15 @@ All notable changes to this project are recorded here. The format follows
 - Operations → Activity & system logs: one newest-first feed merging website events (new
   `activity_log` table, written fire-and-forget by `audit.js`), app events and system errors, with
   the panel's time-range filter; pruned after 180 days.
+- Events page: removed the "Event calendar" heading.
+- Home intro cards on phones: "RnB Dancehall Lovers" and "Born in Zimbabwe" sit side by side in a
+  swipeable row under the hero.
+- Shop product page: top spacing now also clears the event countdown bar, so the site header no
+  longer covers the product header or close button.
+- Vibes gradients (story rings, featured banner, Create a post) moved from purple-pink to
+  blue-purple so they read as the brand's own, not Instagram's.
+- Vibes rail menu: the active item (Vibes / Explore / Reels) now gets the same pink pill as the
+  site header's active link instead of only a coloured icon.
 - Repository documentation (`docs/`), CI workflow, issue/PR templates, CODEOWNERS, `.env.example`,
   `CHANGELOG.md` and `LICENSE`.
 

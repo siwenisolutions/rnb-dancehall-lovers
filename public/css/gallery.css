@@ -64,8 +64,8 @@
 .ig-nav{display:flex; flex-direction:column; gap:2px; margin-top:16px; border-top:1px solid var(--line); padding-top:12px;}
 .ig-nav-item{display:flex; align-items:center; gap:14px; width:100%; padding:11px 10px; border:0; background:none; border-radius:12px; font:inherit; font-size:14px; font-weight:600; color:var(--text); cursor:pointer; text-align:left;}
 .ig-nav-item:hover{background:var(--bg-soft);}
-.ig-nav-item.is-active{font-weight:800;}
-.ig-nav-item.is-active .ig-i{color:var(--purple);}
+.ig-nav-item.is-active{font-weight:800; background:var(--pink); color:#fff;}
+.ig-nav-item.is-active .ig-i{color:#fff;}
 
 /* inline line icons */
 .ig-i{display:inline-flex; width:22px; height:22px; flex:none;}
@@ -104,14 +104,14 @@
 .ig-iconbtn:hover{background:var(--bg-soft);}
 .ig-iconbtn .ig-i{width:20px; height:20px;}
 .ig-dot{position:absolute; top:10px; right:12px; width:8px; height:8px; border-radius:50%; background:var(--pink); border:1.5px solid #fff;}
-.ig-create{display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 22px; border:0; border-radius:999px; cursor:pointer; font:inherit; font-weight:700; font-size:14px; color:#fff; white-space:nowrap; background:linear-gradient(120deg,var(--purple),var(--pink)); box-shadow:0 12px 22px -10px rgba(193,31,214,.6);}
+.ig-create{display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 22px; border:0; border-radius:999px; cursor:pointer; font:inherit; font-weight:700; font-size:14px; color:#fff; white-space:nowrap; background:linear-gradient(120deg,var(--blue),var(--purple)); box-shadow:0 12px 22px -10px rgba(79,168,255,.55);}
 .ig-create:hover{filter:brightness(1.06);}
 .ig-create .ig-i{width:17px; height:17px;}
 
 /* ---------- stories ---------- */
 .ig-stories{display:flex; gap:12px; overflow-x:auto; padding:4px 2px 14px;}
 .ig-story{display:flex; flex-direction:column; align-items:center; gap:8px; width:76px; flex:none; background:none; border:0; cursor:pointer; padding:0; font:inherit;}
-.ig-story-ring{position:relative; display:block; width:70px; height:70px; border-radius:50%; padding:3px; background:linear-gradient(135deg,var(--purple),var(--pink));}
+.ig-story-ring{position:relative; display:block; width:70px; height:70px; border-radius:50%; padding:3px; background:linear-gradient(135deg,var(--blue),var(--purple));}
 .ig-story-in{display:block; width:100%; height:100%; border-radius:50%; background:#fff; padding:2px; overflow:hidden;}
 .ig-story-in img{width:100%; height:100%; border-radius:50%; object-fit:cover;}
 .ig-story-plus{position:absolute; right:-1px; bottom:-1px; z-index:2; width:22px; height:22px; border-radius:50%; background:var(--text); color:#fff; display:flex; align-items:center; justify-content:center; border:2px solid #fff;}
@@ -121,7 +121,7 @@
 .ig-story.you .ig-story-name{color:var(--muted);}
 
 /* ---------- featured gradient banner ---------- */
-.ig-banner{position:relative; display:flex; align-items:center; min-height:190px; padding:30px 34px; border-radius:24px; overflow:hidden; background:linear-gradient(110deg,var(--purple) 0%,var(--pink) 100%); box-shadow:0 24px 50px -26px rgba(193,31,214,.6);}
+.ig-banner{position:relative; display:flex; align-items:center; min-height:190px; padding:30px 34px; border-radius:24px; overflow:hidden; background:linear-gradient(110deg,var(--blue) 0%,var(--purple) 100%); box-shadow:0 24px 50px -26px rgba(79,168,255,.55);}
 .ig-banner-copy{position:relative; z-index:1; max-width:54%;}
 .ig-banner-title{font-family:'Anton',sans-serif; text-transform:uppercase; letter-spacing:.01em; font-size:clamp(24px,3vw,36px); line-height:1.03; color:#fff; margin-bottom:22px; max-width:520px;}
 .ig-banner-actions{display:flex; gap:12px; flex-wrap:wrap;}
