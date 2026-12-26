@@ -20,6 +20,7 @@
 
 /* ---------- section headings ---------- */
 .ig-h2{font-size:20px; font-weight:800; letter-spacing:-.01em; margin:0;}
+.ig-mobtitle{display:none;}
 .ig-feedhead{display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;}
 
 /* ---------- left rail ---------- */
@@ -157,6 +158,7 @@
 }
 .ig-eventtags button[aria-pressed="true"]{background:var(--pink); border-color:var(--pink); color:#fff;}
 .ig-status{padding:20px 4px; color:var(--muted); font-size:14px; margin:0;}
+.ig-status:empty{display:none;}
 
 /* A search that matches the account shows the profile itself at the top of
    the feed (see profileResult in gallery-page.js). */
@@ -297,8 +299,9 @@ button.ig-media{cursor:zoom-in;}
   /* Mobile gallery: a photo-only explore feed — a pill search bar, a scrollable
      row of filter chips and a 3-column grid of portrait tiles. The social chrome
      (account rail, top-bar extras, stories and featured banner) is dropped. */
-  .ig-app{flex-direction:column; padding:92px 0 36px;}
-  .ig-main{margin:0; width:100%; background:none; border-radius:0; padding:0 0 26px; gap:14px;}
+  .ig-app{flex-direction:column; padding:92px 0 36px; gap:10px;}
+  .ig-main{margin:0; width:100%; background:none; border-radius:0; padding:0 0 26px; gap:12px;}
+  .ig-sec{gap:8px;}
   .ig-rail,.ig-socialonly{display:none;}
 
   /* pill search + notification, on one row */
@@ -307,9 +310,11 @@ button.ig-media{cursor:zoom-in;}
   .ig-search{height:46px; background:var(--bg-soft); border-color:transparent;}
   .ig-search-input{font-size:15px;}
 
+  .ig-mobtitle{display:block; padding:0 14px; font-size:19px;}
+
   /* filter chips: a single scrollable row */
   .ig-feedhead{padding:0 14px; gap:0;}
-  .ig-feedhead .ig-h2{font-size:17px;}
+  .ig-feedhead .ig-h2{display:none;}
   .ig-filters{flex-wrap:nowrap; overflow-x:auto; width:100%; padding:2px 0;}
   .ig-filters button{flex:0 0 auto; white-space:nowrap; background:var(--bg-soft); border-color:transparent;}
   .ig-filters button[aria-pressed="true"]{background:var(--pink); border-color:var(--pink); color:#fff;}
