@@ -287,6 +287,8 @@ button.ig-media{cursor:zoom-in;}
 .ig-toast{position:fixed; left:50%; bottom:30px; transform:translate(-50%,16px); z-index:150; background:var(--text); color:#fff; font-size:14px; font-weight:600; padding:12px 22px; border-radius:999px; opacity:0; pointer-events:none; transition:opacity .2s ease, transform .2s ease; max-width:88vw; text-align:center;}
 .ig-toast.show{opacity:1; transform:translate(-50%,0);}
 
+.ig-sub{display:none; font-size:15px; font-weight:800; letter-spacing:-.01em; margin:0; padding:0 14px;}
+
 /* ---------- responsive ---------- */
 @media (max-width:1000px){
   .ig-banner-photo{width:52%;}
@@ -323,6 +325,7 @@ button.ig-media{cursor:zoom-in;}
   .ig-eventtags button[aria-pressed="true"]{background:var(--pink); border-color:var(--pink); color:#fff;}
 
   .ig-status{padding:0 14px;}
+  .ig-sub{display:block;}
   .ig-loadmore{padding:16px 14px 0;}
 
   /* 3-column portrait grid, running edge to edge */

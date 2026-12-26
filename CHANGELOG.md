@@ -11,6 +11,7 @@ All notable changes to this project are recorded here. The format follows
 - Event tags now show on desktop too, and also narrow the Vibes feed (not just the photo grid).
 - Gallery search: matches pop up in a dropdown directly under the search bar.
 - Explore view: a stories-style row of real member profiles (new public `GET /api/members`) above the images.
+- Mobile Explore: "Suggested profiles" and "Gallery" subtitles over the member row and photo grid.
 - Buyer accounts (`/account`) with saved payment details and frequent contact information.
 - On-site ticket paywall on the event detail page (replacing the external ticket redirect).
 - Contacts CRM: per-contact WhatsApp links and consented broadcasts (WhatsApp + email).

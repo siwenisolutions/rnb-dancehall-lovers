@@ -68,6 +68,8 @@
   var accHandle = document.getElementById('accHandle');
   var sdropEl = document.getElementById('sdrop');
   var membersEl = document.getElementById('members');
+  var membersSub = document.getElementById('membersSub');
+  var gridSub = document.getElementById('gridSub');
 
   // ---------- small helpers ----------
   function zf(iso, opts) {
@@ -504,7 +506,10 @@
     feedEl.hidden = v !== 'feed';
     gridEl.hidden = v !== 'explore';
     reelsEl.hidden = v !== 'reels';
-    if (membersEl) membersEl.hidden = v !== 'explore' || !members.length;
+    var showMembers = v === 'explore' && members.length;
+    if (membersEl) membersEl.hidden = !showMembers;
+    if (membersSub) membersSub.hidden = !showMembers;
+    if (gridSub) gridSub.hidden = v !== 'explore';
     if (feedTitle) feedTitle.textContent = v === 'explore' ? 'Explore' : (v === 'reels' ? 'Reels' : 'Vibes');
     if (v === 'feed') renderFeed();
     else if (v === 'explore') renderExplore();
