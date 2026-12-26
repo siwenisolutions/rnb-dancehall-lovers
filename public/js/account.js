@@ -621,9 +621,7 @@
     main.textContent = '';
     if (!account) { authCard(authMode); return; }
 
-    var handle = '@' + handleOf(account);
-    var year = '2026';
-    try { if (account.created_at) year = String(new Date(account.created_at).getFullYear()); } catch (e) { /* keep default */ }
+    var handle = handleOf(account);
 
     function circ(name, label, onclick) {
       return el('button', { type: 'button', class: 'circ', 'aria-label': label, title: label, onclick: onclick }, [ico(name)]);
@@ -645,16 +643,17 @@
 
     // ---- avatar with its "add a photo" badge, then the stats ----
     var avInner = el('span', { class: 'profile-av-in' }, [
-      account.photo ? el('img', { src: account.photo, alt: '' })
-        : el('span', { class: 'profile-av-ini', text: initialsOf(account.name) })
+      el('img', { src: account.photo || '/img/logo.png', alt: '' })
     ]);
     var avatar = el('button', { type: 'button', class: 'profile-av', 'aria-label': 'Edit your profile photo', onclick: openSettings }, [
       avInner,
       el('span', { class: 'pplus', 'aria-hidden': 'true' }, [ico('plus')])
     ]);
-    var ordersStat = pstat('0', 'Orders', openActivity);
-    var itemsStat = pstat('0', 'Items', null);
-    var stats = el('div', { class: 'profile-stats' }, [ordersStat, itemsStat, pstat(year, 'Since', null)]);
+    var stats = el('div', { class: 'profile-stats' }, [
+      pstat('0', 'posts', null),
+      pstat('0', 'followers', null),
+      pstat('0', 'following', null)
+    ]);
 
     var hero = el('div', { class: 'profile-card' }, [
       el('div', { class: 'profile-cover' }, [
@@ -664,7 +663,7 @@
           el('div', { class: 'profile-meta' }, [
             el('div', { class: 'profile-name', text: account.name || 'You' }),
             el('div', { class: 'profile-cat', text: account.category || 'Music · Live events' }),
-            account.bio ? el('div', { class: 'profile-bio', text: account.bio }) : null,
+            el('div', { class: 'profile-bio', text: account.bio || 'R&B and dancehall.' }),
             account.link ? el('div', { class: 'profile-link' }, [
               el('a', { href: account.link, target: '_blank', rel: 'noopener nofollow', text: account.link.replace(/^https?:\/\//, '') })
             ]) : null
@@ -702,15 +701,10 @@
       el('div', { class: 'account-col' }, [hero, media])
     ]));
 
-    // Orders feed the stats and the "Your activity" sheet; load them once.
+    // Orders feed the "Your activity" sheet; load them once.
     R.api('/api/buyer/orders').then(function (d) {
       orders = d.orders || [];
-    }).catch(function () { orders = []; }).then(function () {
-      var items = 0;
-      orders.forEach(function (o) { (Array.isArray(o.items) ? o.items : []).forEach(function (i) { items += (i.qty || 0); }); });
-      ordersStat.querySelector('b').textContent = String(orders.length);
-      itemsStat.querySelector('b').textContent = String(items);
-    });
+    }).catch(function () { orders = []; });
   }
 
   function pstat(value, label, onclick) {

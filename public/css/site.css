@@ -1315,17 +1315,17 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .phero-top{position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:12px}
 .phero-id{display:flex; align-items:center; gap:10px; min-width:0}
 .phero-logo{height:30px; width:auto; object-fit:contain; flex:none}
-.phd{display:inline-flex; align-items:center; gap:5px; min-width:0; background:none; border:0; padding:0; font:inherit; font-weight:800; font-size:19px; letter-spacing:-.01em; color:#fff; cursor:pointer; text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.phd{display:inline-flex; align-items:center; gap:6px; min-width:0; background:none; border:0; padding:0; font:inherit; font-weight:800; font-size:23px; letter-spacing:-.02em; color:#fff; cursor:pointer; text-shadow:0 1px 6px rgba(0,0,0,.45)}
 .phd b{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .phd .bi{margin:0}
-.phd .bi svg{width:16px; height:16px}
-.phero-btns{display:flex; align-items:center; gap:8px; flex:none}
-.circ{width:42px; height:42px; flex:none; border-radius:50%; border:1px solid rgba(255,255,255,.6); background:rgba(20,18,16,.42); color:#fff; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px)}
-.circ:hover{background:rgba(20,18,16,.62)}
+.phd .bi svg{width:18px; height:18px}
+.phero-btns{display:flex; align-items:center; gap:10px; flex:none}
+.circ{width:48px; height:48px; flex:none; border-radius:50%; border:0; background:rgba(255,255,255,.86); color:var(--text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px)}
+.circ:hover{background:#fff}
 .circ .bi{margin:0}
-.circ .bi svg{width:20px; height:20px; stroke-width:2.2}
+.circ .bi svg{width:22px; height:22px; stroke-width:2.4}
 .phero-row{position:relative; z-index:2; margin-top:auto; display:flex; align-items:center; gap:18px}
-.profile-av{position:relative; flex:0 0 auto; width:92px; height:92px; border-radius:50%; padding:3px; background:var(--ig); border:0; cursor:pointer; box-shadow:0 8px 20px -8px rgba(0,0,0,.6)}
+.profile-av{position:relative; flex:0 0 auto; width:106px; height:106px; border-radius:50%; padding:3px; background:var(--ig); border:0; cursor:pointer; box-shadow:0 8px 20px -8px rgba(0,0,0,.6)}
 .profile-av.sm{width:72px; height:72px; padding:3px; background:var(--ig); cursor:default}
 .profile-av-in{display:grid; place-items:center; width:100%; height:100%; border-radius:50%; border:3px solid #fff; background:#161616; color:#fff; font-weight:800; font-size:30px; overflow:hidden}
 .profile-av.sm .profile-av-in{font-size:24px}
@@ -1336,13 +1336,13 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .pplus .bi svg{width:13px; height:13px; stroke-width:3}
 .profile-stats{display:flex; gap:26px; flex:1 1 auto; justify-content:space-around}
 .pstat{display:flex; flex-direction:column; align-items:center; gap:1px; background:none; border:0; font:inherit; color:#fff; padding:0; text-shadow:0 1px 6px rgba(0,0,0,.45)}
-.pstat b{font-size:19px; font-weight:800}
-.pstat span{font-size:12.5px; letter-spacing:.02em}
+.pstat b{font-size:22px; font-weight:800}
+.pstat span{font-size:13.5px; letter-spacing:.01em}
 button.pstat{cursor:pointer}
 button.pstat:hover b{text-decoration:underline}
 .phero-info{position:relative; z-index:2; display:grid; gap:14px; margin-top:20px}
 .profile-meta{display:grid; gap:2px; color:#fff}
-.profile-name{font-weight:800; font-size:19px}
+.profile-name{justify-self:start; display:inline-block; font-weight:800; font-size:20px; border-bottom:3px solid var(--green); padding-bottom:2px}
 .profile-cat{color:rgba(255,255,255,.8); font-size:13.5px}
 .profile-bio{font-size:14.5px; line-height:1.5; white-space:pre-line; margin-top:3px}
 .profile-link{margin-top:4px}
@@ -1361,16 +1361,16 @@ button.pstat:hover b{text-decoration:underline}
 
 /* The photos panel: the New circle, the grid / reel / tag pills, the camera
    and the empty-state caption. */
-.account-media{background:#f1f0ec; border:1px solid var(--line); border-radius:22px; padding:26px 22px 30px; display:grid; gap:24px; justify-items:center; transition:box-shadow .3s ease}
+.account-media{background:#f1f0ec; border-radius:22px; padding:30px 22px 34px; display:grid; gap:28px; justify-items:center; transition:box-shadow .3s ease}
 .account-media.is-flash{box-shadow:0 0 0 3px rgba(193,31,214,.25)}
-.media-new{display:flex; flex-direction:column; align-items:center; gap:8px}
-.media-new-circ{width:86px; height:86px; border-radius:50%; background:transparent; border:1.5px solid var(--text); color:var(--text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer}
+.media-new{display:flex; flex-direction:column; align-items:center; gap:10px}
+.media-new-circ{width:88px; height:88px; border-radius:50%; background:transparent; border:1.5px solid var(--pink); color:var(--pink); display:inline-flex; align-items:center; justify-content:center; cursor:pointer}
 .media-new-circ:hover{background:#fff}
 .media-new-circ .bi{margin:0}
 .media-new-circ .bi svg{width:34px; height:34px; stroke-width:1.6}
 .media-new-cap{font-weight:700; font-size:13.5px}
 .media-pills{display:flex; gap:12px; width:100%}
-.media-pill{flex:1 1 0; height:54px; border-radius:16px; border:1px solid var(--line); background:#fff; color:var(--text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease}
+.media-pill{flex:1 1 0; height:56px; border-radius:18px; border:1px solid var(--line); background:#fff; color:var(--text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease}
 .media-pill.is-on{background:var(--pink); border-color:var(--pink); color:#fff}
 .media-pill .bi{margin:0}
 .media-pill .bi svg{width:22px; height:22px; stroke-width:2}
@@ -1419,14 +1419,15 @@ body.sheet-on{overflow:hidden}
   .profile-form-grid{grid-template-columns:1fr 1fr; gap:0 14px}
 }
 @media(max-width:560px){
-  .profile-stats{gap:14px}
-  .pstat b{font-size:17px}
-  .profile-cover{min-height:320px; padding:12px 14px 18px}
-  .profile-av{width:78px; height:78px}
-  .phd{font-size:17px}
+  .profile-stats{gap:12px}
+  .pstat b{font-size:20px}
+  .profile-cover{min-height:330px; padding:12px 14px 18px}
+  .profile-av{width:92px; height:92px}
+  .phd{font-size:20px}
+  .circ{width:44px; height:44px}
   .profile-actions{gap:8px}
   .profile-follow{width:44px; height:44px}
-  .account-media{padding:22px 16px 26px}
+  .account-media{padding:24px 16px 28px}
 }
 .account-card{background:#fff; border:1px solid var(--line); border-radius:20px; padding:24px 22px}
 .account-h{font-family:'Archivo',sans-serif; font-weight:800; font-size:22px; letter-spacing:-.01em; margin:0 0 4px}
