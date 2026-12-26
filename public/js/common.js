@@ -1733,12 +1733,8 @@
   function tierPrice(c) { return c.priceCents > 0 ? '$' + (c.priceCents % 100 ? (c.priceCents / 100).toFixed(2) : String(c.priceCents / 100)) : 'See details'; }
   function tierSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
-  // Small stroke icons for the four card actions, in the mockup's style.
+  // The tick that leads each "Includes" line in the package cards.
   var TT_ICONS = {
-    checkout: '<svg viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.3h7.9a1.5 1.5 0 0 0 1.5-1.2L20.5 8H6"/></svg>',
-    cash: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5h.01M18 14.5h.01"/></svg>',
-    table: '<svg viewBox="0 0 24 24"><path d="M3 9h18M6 9v10M18 9v10M5 5h14"/></svg>',
-    copy: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>',
     check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8"/></svg>'
   };
   function ttIcon(n) {
@@ -1748,8 +1744,10 @@
     s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + TT_ICONS[n] + '</svg>';
     return s;
   }
-  function ttBtn(cls, icon, label) {
-    var b = el('button', { type: 'button', class: 'tt-btn ' + cls }, [ttIcon(icon), el('span', { text: label })]);
+  // Text-only action button. The card actions are words, not icon-over-label
+  // pills, so a row of four still reads cleanly instead of feeling cramped.
+  function ttBtn(cls, label) {
+    var b = el('button', { type: 'button', class: 'tt-btn ' + cls }, [el('span', { text: label })]);
     return b;
   }
   // Perk bullets for the card body. Everything the ticket type's note lists
@@ -1774,7 +1772,9 @@
     if (pwOpen || EDIT || !o) return;
     pwOpen = true;
     var sh = tkSheet();
-    sh.box.classList.add('tk-box-xwide');
+    // A full page rather than a popup: the packages take over the whole screen.
+    sh.wrap.classList.add('tk-full');
+    sh.box.classList.add('tk-box-page');
     sh.box.appendChild(sh.x());
     sh.box.appendChild(el('h3', { class: 'display', text: 'Get your tickets' }));
     sh.box.appendChild(el('p', { class: 'pw-price', text: [o.title, o.dateLine || o.when, o.venue].filter(Boolean).join(' · ') }));
@@ -1791,6 +1791,29 @@
     sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
     sh.open();
 
+    // The page sits on real photos from nights that already happened (the
+    // gallery only lists a night's photos once it is over), cross-fading like
+    // the card slideshows.
+    var backdrop = el('div', { class: 'slides tk-backdrop', 'aria-hidden': 'true' });
+    sh.wrap.insertBefore(backdrop, sh.wrap.firstChild);
+    api('/api/photos?category=event&limit=8').then(function (d) {
+      var ids = ((d && d.photos) || []).map(function (p) { return p.id; }).filter(Boolean);
+      if (!ids.length) return;
+      ids.forEach(function (id) {
+        var s = el('div', { class: 'slide' });
+        s.style.backgroundImage = "url('" + mediaUrl(id, true) + "')";
+        backdrop.appendChild(s);
+      });
+      var at = 0, cur = null;
+      (function step() {
+        var next = backdrop.children[at % backdrop.children.length];
+        if (cur) cur.classList.remove('on');
+        next.classList.add('on');
+        cur = next; at++;
+        sh.later(step, 5200);
+      })();
+    }, function () { /* no photos on file: the plain dark page stays */ });
+
     var when = o.dateLine || o.when || '';
     var tableHref = tableLink(o).href;
     function copyLink(btn, slug) {
@@ -1801,8 +1824,9 @@
     }
     // One card per package, laid out like the tier-card mockup: photo bleeding
     // off the top with a gradient fade into the white body, name, price, a full
-    // "Includes" list, then all four actions on a single line. The middle card
-    // is the "Most popular" one: taller, lifted, casting the others back.
+    // "Includes" list, then all four word-only actions on a single line. The
+    // middle card is the "Most popular" one: same row as the others, just
+    // outlined in violet with a soft glow so it leans forward a little.
     var storedBuyer = (function () {
       var v = null;
       try { v = JSON.parse(localStorage.getItem(TK_KEY) || 'null'); } catch (e) { v = null; }
@@ -1864,12 +1888,12 @@
           }))
         ]));
       }
-      var cash = ttBtn('tt-cash', 'cash', 'Pay in cash');
+      var cash = ttBtn('tt-cash', 'Pay in cash');
       cash.addEventListener('click', function () { cashForm(c); });
-      var table = el('a', { class: 'tt-btn tt-table', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [ttIcon('table'), el('span', { text: 'Book a Table' })]);
-      var copy = ttBtn('tt-copy', 'copy', 'Copy link');
+      var table = el('a', { class: 'tt-btn tt-table', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [el('span', { text: 'Book a Table' })]);
+      var copy = ttBtn('tt-copy', 'Copy link');
       copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
-      var checkout = ttBtn('tt-checkout', 'checkout', 'Checkout');
+      var checkout = ttBtn('tt-checkout', 'Checkout');
       checkout.disabled = true;
       body.push(el('div', { class: 'tt-actions' }, [checkout, cash, table, copy]));
       kids.push(el('div', { class: 'tt-body' }, body));
@@ -1923,10 +1947,10 @@
           return el('div', { class: 'ttm-perk' }, [ttIcon('check'), el('span', { text: p })]);
         })));
         buys.textContent = '';
-        var cash = ttBtn('tt-cash ttm-act', 'cash', 'Pay in cash');
+        var cash = ttBtn('tt-cash ttm-act', 'Pay in cash');
         cash.addEventListener('click', function () { cashForm(c); });
-        var table = el('a', { class: 'tt-btn tt-table ttm-act', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [ttIcon('table'), el('span', { text: 'Book a Table' })]);
-        var copy = ttBtn('tt-copy ttm-act', 'copy', 'Copy link');
+        var table = el('a', { class: 'tt-btn tt-table ttm-act', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [el('span', { text: 'Book a Table' })]);
+        var copy = ttBtn('tt-copy ttm-act', 'Copy link');
         copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
         buys.appendChild(el('div', { class: 'tt-actions ttm-actions' }, [cash, table, copy]));
       }
