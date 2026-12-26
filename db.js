@@ -611,6 +611,9 @@ const CRITICAL_REPAIRS = [
      last_login_at   timestamptz,
      created_at      timestamptz NOT NULL DEFAULT now()
    );`,
+  // events.door_options is in eventColumns, so every events query fails until
+  // this column exists — it must land on the first run, not a slice later.
+  "ALTER TABLE events ADD COLUMN IF NOT EXISTS door_options text NOT NULL DEFAULT '';",
 ];
 
 // The whole schema is ~95 statements, but a Worker invocation may only make
