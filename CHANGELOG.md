@@ -28,6 +28,14 @@ All notable changes to this project are recorded here. The format follows
   swipeable row under the hero.
 - Shop product page: top spacing now also clears the event countdown bar, so the site header no
   longer covers the product header or close button.
+- Member profile pages at `/u/:id`: tapping a member in the Explore row opens an Instagram-style
+  profile — the account page's app-style layout on phones, the gallery's rail + feed layout on
+  computers — with real follower/following counts, a "People to follow" banner with suggested
+  members, and an empty "No posts yet" state until members can post.
+- Following: `buyer_follows` table and `POST /api/members/:id/follow` (signed-in buyers only);
+  follow/unfollow is audit-logged.
+- Operations → Member accounts: search any website or app account by name, email, phone or handle
+  and remove it (`GET`/`DELETE /api/admin/ops/accounts`), for cleaning up test accounts.
 - Vibes gradients (story rings, featured banner, Create a post) moved from purple-pink to
   blue-purple so they read as the brand's own, not Instagram's.
 - Vibes rail menu: the active item (Vibes / Explore / Reels) now gets the same pink pill as the

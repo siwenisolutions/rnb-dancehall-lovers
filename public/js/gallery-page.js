@@ -430,8 +430,10 @@
         el('span', { class: 'ig-story-name', text: m.name })
       ]);
       btn.addEventListener('click', function () {
-        if (member && handleOf(member) === m.handle) { location.href = '/account'; return; }
-        toast('Member profiles are coming soon');
+        // Your own circle goes to your account page; everyone else gets their
+        // public Instagram-style profile at /u/<id>.
+        if (member && ((m.id != null && m.id === member.id) || (m.handle && handleOf(member) === m.handle))) { location.href = '/account'; return; }
+        location.href = '/u/' + m.id;
       });
       membersEl.appendChild(btn);
     });

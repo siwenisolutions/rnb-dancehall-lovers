@@ -1089,6 +1089,52 @@
     ]);
   }
 
+  // ---------- member accounts (Operations) ----------
+  // Search every buyers row and remove test or unwanted accounts. The list
+  // comes from GET /api/admin/ops/accounts; removal is DELETE on the same path.
+  var acctTimer = null;
+  function loadOpsAccounts() {
+    var q = ($('opsAcctQ') && $('opsAcctQ').value || '').trim();
+    var tb = $('opsAcctBody'), empty = $('opsAcctEmpty');
+    if (!tb) return;
+    if (!q) { tb.textContent = ''; empty.hidden = false; empty.textContent = 'Type a name, email, phone or handle to search.'; return; }
+    get('/api/admin/ops/accounts?q=' + encodeURIComponent(q)).then(function (d) {
+      var rows = d.accounts || [];
+      tb.textContent = '';
+      empty.hidden = rows.length > 0;
+      empty.textContent = rows.length ? '' : 'No accounts match that search.';
+      rows.forEach(function (b) {
+        var del = el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Remove' });
+        del.addEventListener('click', function () {
+          var who = b.name || b.email || ('#' + b.id);
+          if (!window.confirm('Remove the account for ' + who + '? Their orders are kept, but they will not be able to sign in.')) return;
+          del.disabled = true; del.textContent = 'Removing…';
+          call('DELETE', '/api/admin/ops/accounts/' + b.id).then(function () {
+            toast('Removed ' + who);
+            loadOpsAccounts();
+            loadOps();
+          }).catch(function (err) { toast(err.message); del.disabled = false; del.textContent = 'Remove'; });
+        });
+        tb.appendChild(el('tr', {}, [
+          el('td', {}, [el('b', { text: b.name || '(no name)' }), el('span', { class: 'muted', text: b.handle ? ' @' + b.handle : '' })]),
+          el('td', { text: [b.email, b.phone].filter(Boolean).join(' · ') || '—' }),
+          el('td', { text: b.channel === 'app' ? 'App' : b.channel === 'web' ? 'Website' : '—' }),
+          el('td', { text: fmtDate(b.created_at) }),
+          el('td', { text: b.last_login_at ? fmtDate(b.last_login_at) : 'Never' }),
+          el('td', {}, [del]),
+        ]));
+      });
+    }).catch(function (err) { toast(err.message); });
+  }
+  (function () {
+    var input = $('opsAcctQ');
+    if (!input) return;
+    input.addEventListener('input', function () {
+      clearTimeout(acctTimer);
+      acctTimer = setTimeout(loadOpsAccounts, 300);
+    });
+  })();
+
 
   function loadAll() {
     loadVisits();

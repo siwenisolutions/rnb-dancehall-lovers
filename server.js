@@ -1295,6 +1295,31 @@ admin.get('/ops/app', wrap(async (req, res) => {
   });
 }));
 
+// Member account management for Operations: find any website or app account
+// (search by name, email, phone or handle) and remove it — e.g. a test
+// account. Orders keep their records (buyer_id goes NULL); follows cascade.
+admin.get('/ops/accounts', wrap(async (req, res) => {
+  const q = String(req.query.q || '').trim().slice(0, 80);
+  const like = '%' + q.replace(/[%_\\]/g, (c) => '\\' + c) + '%';
+  const { rows } = await pool.query(
+    `SELECT b.id, b.name, b.email, b.phone, b.handle, b.channel, b.created_at, b.last_login_at,
+            (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders
+       FROM buyers b
+      WHERE $1 = '' OR b.name ILIKE $2 OR b.email ILIKE $2 OR b.phone ILIKE $2 OR b.handle ILIKE $2
+      ORDER BY b.last_login_at DESC NULLS LAST, b.created_at DESC
+      LIMIT 50`, [q, like]);
+  res.json({ accounts: rows });
+}));
+admin.delete('/ops/accounts/:id', wrap(async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!Number.isInteger(id) || id < 1) throw httpError(400, 'Bad account.');
+  const gone = await pool.query('DELETE FROM buyers WHERE id = $1 RETURNING name, email', [id]);
+  if (!gone.rowCount) throw httpError(404, 'That account does not exist.');
+  const who = gone.rows[0].name || gone.rows[0].email || ('#' + id);
+  audit.log('admin', 'account_removed', req.opsUser ? req.opsUser.email : 'admin', 'Removed account ' + who);
+  res.json({ ok: true });
+}));
+
 // ---------- Finance (sales, inventory and payments) ----------
 // Read-only numbers for the admin Finance page: money taken, money still
 // waiting, the best sellers and how each order was paid. Every figure is
@@ -2376,6 +2401,8 @@ const PAGES = {
 };
 for (const [route, file] of Object.entries(PAGES)) app.get(route, (req, res) => sendPage(res, file));
 app.get('/events/:id', (req, res) => sendPage(res, 'event.html'));
+// A member's public profile, Instagram-style (/u/123).
+app.get('/u/:id', (req, res) => sendPage(res, 'member.html'));
 // Scanning a ticket's QR opens /ticket/CODE — a status page for that code.
 app.get('/ticket/:code', (req, res) => sendPage(res, 'ticket.html'));
 // Pages are only sent through sendPage (which fills in their text).

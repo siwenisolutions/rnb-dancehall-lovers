@@ -388,6 +388,16 @@ CREATE TABLE IF NOT EXISTS buyer_otp (
 );
 CREATE INDEX IF NOT EXISTS buyer_otp_phone_idx ON buyer_otp (phone, created_at DESC);
 
+-- Who follows whom on the public member profiles (/u/:id). One row per
+-- follower → followee pair; deleting an account cascades both ways.
+CREATE TABLE IF NOT EXISTS buyer_follows (
+  follower_id integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  followee_id integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (follower_id, followee_id)
+);
+CREATE INDEX IF NOT EXISTS buyer_follows_followee_idx ON buyer_follows (followee_id);
+
 -- App activity feed for Admin → App (dev side: health, limits, errors).
 -- Written by the /api/app/* routes in buyers.js; never stores secrets.
 CREATE TABLE IF NOT EXISTS app_events (

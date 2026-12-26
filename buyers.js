@@ -129,7 +129,7 @@ function setCookie(res, token, maxAge) {
 }
 function accountView(b) {
   return {
-    email: b.email, name: b.name, phone: b.phone, city: b.city, address: b.address,
+    id: b.id, email: b.email, name: b.name, phone: b.phone, city: b.city, address: b.address,
     handle: b.handle || '', category: b.category || '', bio: b.bio || '',
     link: b.link || '', photo: b.photo || '', created_at: b.created_at,
   };
@@ -321,17 +321,79 @@ module.exports = function buyers(app, d) {
   app.get('/api/members', wrap(async (req, res) => {
     res.set('Cache-Control', 'public, max-age=60');
     const { rows } = await pool.query(
-      `SELECT name, handle, category,
+      `SELECT id, name, handle, category,
               CASE WHEN length(photo) <= 120000 THEN photo ELSE '' END AS photo
          FROM buyers
         WHERE name <> '' OR photo <> ''
         ORDER BY last_login_at DESC NULLS LAST, created_at DESC
         LIMIT 20`);
+    res.json({ members: rows.map(publicMember) });
+  }));
+
+  // One member's public profile page (/u/:id): the profile fields, their
+  // follow counts, whether the visitor is signed in and already follows them,
+  // and a few other members to suggest. Only public fields are returned —
+  // never email, phone or address. Members cannot post photos yet, so posts
+  // is an empty list the page already knows how to show.
+  function publicMember(b) {
+    return {
+      id: b.id, name: b.name || 'Member', handle: b.handle || '', category: b.category || '',
+      bio: b.bio || '', link: b.link || '',
+      photo: (b.photo && b.photo.length <= 120000) ? b.photo : '',
+      created_at: b.created_at || null,
+    };
+  }
+  app.get('/api/members/:id', wrap(async (req, res) => {
+    res.set('Cache-Control', 'no-store'); // viewer state (self/following) is per-person
+    const id = parseInt(req.params.id, 10);
+    if (!Number.isInteger(id) || id < 1) throw httpError(404, 'That profile does not exist.');
+    const { rows } = await pool.query(
+      `SELECT id, name, handle, category, bio, link, photo, created_at FROM buyers WHERE id = $1`, [id]);
+    const b = rows[0];
+    if (!b) throw httpError(404, 'That profile does not exist.');
+    const viewer = await currentBuyer(req).catch(() => null);
+    const [counts, following, suggested] = await Promise.all([
+      pool.query(
+        `SELECT (SELECT count(*)::int FROM buyer_follows WHERE followee_id = $1) AS followers,
+                (SELECT count(*)::int FROM buyer_follows WHERE follower_id = $1) AS following`, [id]),
+      pool.query('SELECT 1 FROM buyer_follows WHERE follower_id = $1 AND followee_id = $2', [viewer ? viewer.id : -1, id]),
+      pool.query(
+        `SELECT id, name, handle, category,
+                CASE WHEN length(photo) <= 120000 THEN photo ELSE '' END AS photo
+           FROM buyers WHERE id <> $1 AND (name <> '' OR photo <> '')
+          ORDER BY last_login_at DESC NULLS LAST, created_at DESC LIMIT 6`, [id]),
+    ]);
     res.json({
-      members: rows.map((b) => ({
-        name: b.name || 'Member', handle: b.handle || '', category: b.category || '', photo: b.photo || '',
-      })),
+      member: publicMember(b),
+      stats: { posts: 0, followers: counts.rows[0].followers, following: counts.rows[0].following },
+      viewer: { loggedIn: !!viewer, self: !!viewer && viewer.id === id, following: following.rowCount > 0 },
+      suggested: suggested.rows.map(publicMember),
+      posts: [],
     });
+  }));
+
+  // Follow / unfollow a member. Signed-in buyers only; one row per pair, so
+  // posting again simply removes the follow (Instagram's toggle behaviour).
+  app.post('/api/members/:id/follow', wrap(async (req, res) => {
+    if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
+    const me = await currentBuyer(req);
+    if (!me) throw httpError(401, 'Please log in to follow people.');
+    const id = parseInt(req.params.id, 10);
+    const target = Number.isInteger(id) && id > 0
+      ? await pool.query('SELECT id FROM buyers WHERE id = $1', [id]) : { rowCount: 0 };
+    if (!target.rowCount) throw httpError(404, 'That profile does not exist.');
+    if (id === me.id) throw httpError(400, 'You cannot follow yourself.');
+    const removed = await pool.query(
+      'DELETE FROM buyer_follows WHERE follower_id = $1 AND followee_id = $2 RETURNING followee_id', [me.id, id]);
+    const following = removed.rowCount === 0;
+    if (following) {
+      await pool.query(
+        'INSERT INTO buyer_follows (follower_id, followee_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [me.id, id]);
+    }
+    audit.log('web', following ? 'follow' : 'unfollow', me.email || me.name || 'member', 'Member #' + id);
+    const counts = await pool.query(
+      'SELECT count(*)::int AS n FROM buyer_follows WHERE followee_id = $1', [id]);
+    res.json({ ok: true, following, followers: counts.rows[0].n });
   }));
 
   async function requireBuyer(req, res, next) {

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script src="/js/guard.js"></script><!-- no "view source" / "inspect" menu or shortcuts on computers and Android (not iPhone/iPad) -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Profile · {{site_name}}</title>
+<meta name="description" content="A {{site_name}} member's public profile.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/gallery.css">
+<link rel="stylesheet" href="/css/member.css">
+</head>
+<body class="subpage account member-page">
+<header data-site class="is-scrolled"></header>
+
+<main class="wrap account-page">
+  <section class="account-main" id="memberMain" aria-live="polite">
+    <p class="status-msg">Loading profile…</p>
+  </section>
+</main>
+
+<footer data-site></footer>
+
+<script src="/js/turnstile.js"></script>
+<script src="/js/common.js"></script>
+<script src="/js/member.js"></script>
+</body>
+</html>
