@@ -1863,16 +1863,20 @@ body.has-promo{--promo-h:56px;}
 @media (max-width:700px){
   .promo-bar .pb-in{gap:10px; padding:0 14px;}
   /* The bar is too narrow for both, so the countdown and the event title share
-     the middle and swap every few seconds (common.js toggles .is-alt). The
-     button stays on the far right throughout. */
-  .promo-bar .pb-title{display:none; flex:1 1 auto; min-width:0; font-size:13px;}
-  .promo-bar .pb-count{flex:1 1 auto; gap:8px; justify-content:flex-start;}
-  .promo-bar.is-alt .pb-title{display:block;}
-  .promo-bar.is-alt .pb-count{display:none;}
+     the middle and crossfade every few seconds (common.js toggles .is-alt).
+     Both stay mounted and absolutely stacked, so the swap fades instead of
+     cutting; the button stays on the far right throughout. */
+  .promo-bar .pb-title{position:absolute; left:14px; right:88px; top:0; bottom:0; display:block; line-height:56px; min-width:0; font-size:13px; opacity:0; visibility:hidden; transition:opacity .45s ease, visibility .45s ease;}
+  .promo-bar .pb-count{position:absolute; left:14px; top:0; bottom:0; display:flex; align-items:center; gap:8px; justify-content:flex-start; opacity:1; transition:opacity .45s ease, visibility .45s ease;}
+  .promo-bar.is-alt .pb-title{opacity:1; visibility:visible;}
+  .promo-bar.is-alt .pb-count{opacity:0; visibility:hidden;}
   .promo-bar .pb-unit{min-width:24px;}
   .promo-bar .pb-unit b{font-size:16px;}
   .promo-bar .pb-unit i{font-size:9px; margin-top:2px;}
   .promo-bar .pb-btn{padding:8px 12px; font-size:12px; border-radius:999px;}
+}
+@media (prefers-reduced-motion: reduce){
+  .promo-bar .pb-title,.promo-bar .pb-count{transition:none;}
 }
 
 /* Book a Table button: orange */

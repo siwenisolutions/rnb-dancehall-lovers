@@ -35,6 +35,12 @@ All notable changes to this project are recorded here. The format follows
 - Home merch: the product cards moved into the left column as a sideways-scrolling strip above
   the "Shop merch" button — roughly half the section width on computers (overflow cards scroll
   into view) and above the colourful item pills on phones.
+- Vibes gradients (story rings, featured banner, Create a post) now use the brand's orange and
+  white instead of the Instagram-style purple-pink/blue.
+- Vibes featured banner headline uses the big Anton display style of the "Upcoming events"
+  section titles.
+- Countdown bar on phones: the event name and the countdown now crossfade when they swap
+  instead of cutting instantly.
 - Repository documentation (`docs/`), CI workflow, issue/PR templates, CODEOWNERS, `.env.example`,
   `CHANGELOG.md` and `LICENSE`.
 
