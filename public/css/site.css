@@ -27,6 +27,8 @@ body{
   font-family:'Archivo', sans-serif;
   -webkit-font-smoothing:antialiased;
   overflow-x:hidden;
+  /* Room for the event countdown bar, when one is on the page (see .promo-bar). */
+  padding-top:var(--promo-h);
 }
 .display{
   font-family:'Anton', sans-serif;
@@ -90,7 +92,7 @@ img{display:block; width:100%; height:100%; object-fit:cover;}
 
 /* HEADER */
 header{
-  position:fixed; top:0; left:0; right:0; z-index:50;
+  position:fixed; top:var(--promo-h); left:0; right:0; z-index:50;
   background:transparent;
   border-bottom:1px solid transparent;
   transition:background .25s ease, border-color .25s ease;
@@ -1289,7 +1291,7 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 body:has(.shop-sheet.wide) header{background:#fff}
 
 /* ---------- Your account: the RNB app profile, ported ---------- */
-.account-page{--ig:linear-gradient(45deg,#f09433,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888); --fill:#f0f0f5; --g:20px; max-width:432px; margin:0 auto; padding:104px var(--g) 64px}
+.account-page{--ig:linear-gradient(45deg,#f09433,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888); --fill:#f0f0f5; --g:20px; max-width:432px; margin:0 auto; padding:82px var(--g) 64px}
 .account-main{display:block}
 .row{display:flex; align-items:center}
 .row.between{justify-content:space-between}
@@ -1327,8 +1329,8 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .pplus{position:absolute; right:0; bottom:2px; width:26px; height:26px; border-radius:50%; background:#c11fd6; color:#fff; border:3px solid #fff; display:flex; align-items:center; justify-content:center; font-style:normal}
 .pplus .bi{margin:0}
 .pplus .bi svg{width:13px; height:13px; stroke-width:3}
-.pst{display:flex; flex-direction:column; align-items:center; gap:1px; background:none; border:0; font:inherit; padding:0; cursor:pointer}
-.pst b{font-size:20px; font-weight:800; letter-spacing:-.02em}
+.pst{display:flex; flex-direction:column; align-items:center; gap:1px; background:none; border:0; font:inherit; padding:0; cursor:pointer; color:#fff}
+.pst b{font-size:20px; font-weight:800; letter-spacing:-.02em; color:#fff}
 .pst span{font-size:13px; font-weight:600}
 .pname{font-weight:800; font-size:15px}
 .pcat{font-size:13px; margin-top:1px}
@@ -1402,8 +1404,13 @@ body.sheet-on{overflow:hidden}
 @media(min-width:820px){
   .profile-form-grid{grid-template-columns:1fr 1fr; gap:0 14px}
 }
+/* The profile cover sits flush under the header (a shorter logo makes the
+   header 72px below 980px). */
+@media(max-width:980px){
+  .account-page{padding-top:72px}
+}
 @media(max-width:560px){
-  .account-page{padding-top:96px}
+  .account-page{padding-top:72px}
   .phero{padding:18px var(--g) 42px}
   .plogo{height:30px}
   .phd b{font-size:18px}
@@ -1777,12 +1784,29 @@ body.account .account-auth .auth-panel{background:rgba(255,255,255,.74)}
 .tk-tier-side b{font-size:17px; font-weight:800; letter-spacing:-.02em;}
 .tk-tier-side small{font-size:11px; color:var(--muted); font-weight:700;}
 
-/* Header countdown to the next event */
-.nav-count{display:inline-flex; align-items:center; gap:9px; margin-left:14px; padding:8px 14px; border-radius:999px; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.28); color:#fff; text-decoration:none; backdrop-filter:blur(6px); transition:background .25s ease, color .25s ease, border-color .25s ease;}
-.nav-count .nc-label{font-weight:700; letter-spacing:.05em; text-transform:uppercase; font-size:10px; opacity:.85; white-space:nowrap;}
-.nav-count .nc-time{font-variant-numeric:tabular-nums; font-weight:800; font-size:13px; white-space:nowrap;}
-header.is-scrolled .nav-count{background:var(--bg-soft); border-color:var(--line); color:var(--text);}
-@media (max-width:900px){.nav-count .nc-label{display:none;} .nav-count{padding:8px 11px;}}
+/* Countdown bar to the next event, above the site header. The page only gets
+   one when there is an upcoming event (see renderHeader); with nothing on the
+   calendar it is never added and --promo-h stays 0. */
+:root{--promo-h:0px;}
+body.has-promo{--promo-h:56px;}
+.promo-bar{position:fixed; top:0; left:0; right:0; z-index:51; height:var(--promo-h); background:#e11d2a; color:#fff; overflow:hidden;}
+.promo-bar .pb-in{display:flex; align-items:center; gap:18px; width:100%; max-width:1280px; height:100%; margin:0 auto; padding:0 32px;}
+.promo-bar .pb-title{flex:1 1 auto; min-width:0; font-weight:800; font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.promo-bar .pb-count{display:flex; align-items:center; gap:14px; flex:0 0 auto;}
+.promo-bar .pb-unit{display:flex; flex-direction:column; align-items:center; line-height:1; min-width:32px;}
+.promo-bar .pb-unit b{font-size:20px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums;}
+.promo-bar .pb-unit i{font-style:normal; font-size:10px; font-weight:600; margin-top:3px; opacity:.92;}
+.promo-bar .pb-btn{flex:0 0 auto; background:var(--yellow); color:#141210; font-weight:800; font-size:13px; padding:9px 16px; border-radius:8px; white-space:nowrap;}
+.promo-bar .pb-btn:hover{background:#fff;}
+@media (max-width:700px){
+  .promo-bar .pb-in{gap:12px; padding:0 16px;}
+  .promo-bar .pb-title{display:none;}
+  .promo-bar .pb-count{gap:10px;}
+  .promo-bar .pb-unit{min-width:28px;}
+  .promo-bar .pb-unit b{font-size:17px;}
+  .promo-bar .pb-unit i{font-size:9px; margin-top:2px;}
+  .promo-bar .pb-btn{padding:8px 12px; font-size:12px; border-radius:7px;}
+}
 
 /* Book a Table button: orange */
 .btn-orange{background:#ff8a00; color:#241503; border:1px solid rgba(0,0,0,.12);}

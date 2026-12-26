@@ -245,30 +245,42 @@
       });
     });
 
-    var cta = header.querySelector('.nav-cta');
-    // Live countdown to the next upcoming event, in the header.
+    // A live countdown to the next event, in a red bar above the header. The
+    // bar is built only when there is an upcoming event, so with nothing on the
+    // calendar the header and every page look exactly as they do without it.
     api('/api/events').then(function (d) {
       var ev = (d.upcoming || [])[0];
-      if (!ev || !ev.starts_at || !cta) return;
+      if (!ev || !ev.starts_at) return;
       var target = Date.parse(ev.starts_at);
       if (isNaN(target)) return;
-      var pill = el('a', { class: 'nav-count', href: '/events/' + ev.id, title: ev.title || 'Next event' }, [
-        el('span', { class: 'nc-label', text: 'Next event' }),
-        el('b', { class: 'nc-time', 'aria-live': 'off' })
+      var nums = {};
+      function unit(key, label) {
+        var b = el('b', { text: '00' });
+        nums[key] = b;
+        return el('span', { class: 'pb-unit' }, [b, el('i', { text: label })]);
+      }
+      var bar = el('div', { class: 'promo-bar' }, [
+        el('div', { class: 'pb-in' }, [
+          el('span', { class: 'pb-title', text: ev.title || 'Next event' }),
+          el('span', { class: 'pb-count' }, [
+            unit('d', 'Days'), unit('h', 'Hours'), unit('m', 'Minutes'), unit('s', 'Seconds')
+          ]),
+          el('a', { class: 'pb-btn', href: '/events/' + ev.id, text: 'Shop now' })
+        ])
       ]);
-      cta.appendChild(pill);
-      var timeEl = pill.querySelector('.nc-time');
+      document.body.insertBefore(bar, header);
+      document.body.classList.add('has-promo');
       function pad(n) { return (n < 10 ? '0' : '') + n; }
       function tick() {
-        var ms = target - Date.now();
-        if (ms <= 0) { timeEl.textContent = 'Happening now'; return; }
-        var dd = Math.floor(ms / 864e5), hh = Math.floor(ms / 36e5) % 24, mm = Math.floor(ms / 6e4) % 60, ss = Math.floor(ms / 1e3) % 60;
-        timeEl.textContent = dd ? dd + 'd ' + pad(hh) + ':' + pad(mm) + ':' + pad(ss)
-          : hh ? pad(hh) + ':' + pad(mm) + ':' + pad(ss) : pad(mm) + ':' + pad(ss);
+        var ms = Math.max(0, target - Date.now());
+        nums.d.textContent = pad(Math.floor(ms / 864e5));
+        nums.h.textContent = pad(Math.floor(ms / 36e5) % 24);
+        nums.m.textContent = pad(Math.floor(ms / 6e4) % 60);
+        nums.s.textContent = pad(Math.floor(ms / 1e3) % 60);
       }
       tick();
       setInterval(tick, 1000);
-    }).catch(function () { /* countdown is a bonus, never break the header */ });
+    }).catch(function () { /* the countdown is a bonus, never break the page */ });
 
     var hero = document.querySelector('.hero');
     function onScroll() {
