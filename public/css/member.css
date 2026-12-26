@@ -2,6 +2,13 @@
    account/gallery styles don't cover. Everything else reuses site.css and
    gallery.css class names. */
 
+/* The page column: phones get the account page's narrow centered column;
+   computers get the full gallery shell, whose .ig-app carries its own
+   padding — so the gap above the profile matches Vibes exactly. */
+.member-main{--ig:linear-gradient(45deg,#f09433,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888); --fill:#f0f0f5; --g:20px; max-width:432px; margin:0 auto; padding:82px var(--g) 64px;}
+@media (max-width:980px){ .member-main{padding-top:72px;} }
+@media (min-width:881px){ .member-main{max-width:none; padding:0;} }
+
 /* The Instagram-style "People to follow" banner — same gradient language as
    the gallery's Discover banner (brand orange into white). */
 .mfollow{position:relative; display:flex; flex-direction:column; gap:18px; padding:26px 24px; border-radius:24px; overflow:hidden; background:linear-gradient(120deg,var(--orange) 45%,#fff 100%); box-shadow:0 24px 50px -26px rgba(242,153,74,.55); margin:6px 0 18px;}
