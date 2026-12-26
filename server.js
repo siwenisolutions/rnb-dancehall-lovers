@@ -314,7 +314,7 @@ function requireOps(req, res, next) {
 // (the Poster box in the admin panel, or Megaticket's flyer): the current one
 // (the cover) leads the card, older ones that were replaced are left out.
 const eventColumns = `e.id, e.title, e.venue, e.starts_at, e.description, e.ticket_url, e.tables_url, e.cover_media_id,
-  e.megaticket_slug, e.ends_at, e.ticket_price_cents,
+  e.megaticket_slug, e.ends_at, e.ticket_price_cents, e.door_options,
   (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.slot = 'tickets' ORDER BY m.id DESC LIMIT 1) AS tickets_flyer_id,
   (SELECT m.id FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.slot = 'tables' ORDER BY m.id DESC LIMIT 1) AS tables_flyer_id,
   (SELECT count(*)::int FROM media m WHERE m.event_id = e.id AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster') AS photo_count,
@@ -1626,6 +1626,7 @@ function eventFromBody(body) {
     description: cleanText(body.description, 5000, 'Description'),
     ticketUrl: cleanUrl(body.ticket_url, 'Where to buy tickets'),
     tablesUrl: cleanUrl(body.tables_url, 'Where to book tables'),
+    doorOptions: cleanText(body.door_options, 2000, 'Physical tickets'),
   };
 }
 function checkEnd(e) {
@@ -1647,9 +1648,9 @@ admin.post('/events', wrap(async (req, res) => {
     }
   }
   const { rows } = await pool.query(
-    `INSERT INTO events (title, venue, starts_at, description, ticket_url, tables_url, ends_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [e.title, e.venue, e.startsAt, e.description, e.ticketUrl, e.tablesUrl, e.endsAt]
+    `INSERT INTO events (title, venue, starts_at, description, ticket_url, tables_url, ends_at, door_options)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [e.title, e.venue, e.startsAt, e.description, e.ticketUrl, e.tablesUrl, e.endsAt, e.doorOptions]
   );
   res.status(201).json({ id: rows[0].id });
 }));
@@ -1773,9 +1774,9 @@ admin.put('/events/:id', wrap(async (req, res) => {
   const id = parseId(req.params.id);
   const e = checkEnd(eventFromBody(req.body || {}));
   const r = await pool.query(
-    `UPDATE events SET title = $1, venue = $2, starts_at = $3, description = $4, ticket_url = $5, tables_url = $6, ends_at = $8
+    `UPDATE events SET title = $1, venue = $2, starts_at = $3, description = $4, ticket_url = $5, tables_url = $6, ends_at = $8, door_options = $9
      WHERE id = $7`,
-    [e.title, e.venue, e.startsAt, e.description, e.ticketUrl, e.tablesUrl, id, e.endsAt]
+    [e.title, e.venue, e.startsAt, e.description, e.ticketUrl, e.tablesUrl, id, e.endsAt, e.doorOptions]
   );
   if (r.rowCount === 0) throw httpError(404, 'Event not found.');
   res.json({ ok: true });

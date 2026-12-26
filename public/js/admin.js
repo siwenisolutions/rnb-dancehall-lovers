@@ -1915,6 +1915,7 @@
       $('evVenue').value = ev.venue;
       $('evTicket').value = ev.ticket_url;
       $('evTables').value = ev.tables_url || '';
+      $('evDoor').value = ev.door_options || '';
       $('evDesc').value = ev.description;
       if (ev.cover_media_id) {
         $('evPosterName').textContent = 'Change';
@@ -1950,7 +1951,7 @@
     var times = evTimes();
     var body = {
       title: $('evTitle').value, starts_at: times.starts, ends_at: times.ends, venue: $('evVenue').value,
-      ticket_url: $('evTicket').value, tables_url: $('evTables').value, description: $('evDesc').value
+      ticket_url: $('evTicket').value, tables_url: $('evTables').value, door_options: $('evDoor').value, description: $('evDesc').value
     };
     var flyerFiles = { tickets: $('evFlyerTickets').files[0], tables: $('evFlyerTables').files[0] };
     var removeNow = Object.assign({}, flyerRemove);

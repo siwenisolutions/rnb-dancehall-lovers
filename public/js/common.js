@@ -475,7 +475,7 @@
   // plus the date and venue the paywall shows.
   function eventButtons(ev, cls, ticketText) {
     return ticketActions({ url: ev.ticket_url, tablesUrl: ev.tables_url, eventId: ev.id, title: ev.title,
-      onsite: ev.ticket_price_cents > 0,
+      onsite: ev.ticket_price_cents > 0, door: ev.door_options || '',
       when: ev.starts_at ? fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at) : '',
       dateLine: ev.starts_at ? fmtLong(ev.starts_at) : '', venue: ev.venue || '',
       tiers: ev.tiers || null,
@@ -885,6 +885,13 @@
       out.push(buy);
     }
     if (ticket) out.push(el('a', { class: 'btn ' + (onsite ? 'btn-outline' : 'btn-primary') + ' ' + (cls || ''), href: ticket, target: '_blank', rel: 'noopener', 'data-ticket': '', text: o.ticketText || t('ticket_btn') || 'Get Tickets' }));
+    // Physical tickets sold at the venue/stockists: the buyer picks an option
+    // and WhatsApp opens with a ready-made message (openDoorSale below).
+    if (o.detail && o.door) {
+      var door = el('button', { type: 'button', class: 'btn btn-outline ' + (cls || ''), text: o.doorText || 'Buy in person', 'aria-label': 'Buy physical tickets for ' + (o.title || t('site_name')) });
+      door.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openDoorSale(o); });
+      out.push(door);
+    }
     // List cards keep it simple: the poster, the date and one "Get Tickets"
     // button. The extra actions (pay, book a table, copy the link) belong on
     // the event's own page, so they only appear when the caller asks for the
@@ -1694,6 +1701,39 @@
       sh.box.appendChild(form);
       setTimeout(function () { name.focus({ preventScroll: true }); }, 40);
     }
+  }
+
+  // "Buy in person": physical tickets sold at the venue or stockists. The admin
+  // lists the options on the event (Admin → Physical tickets, one per line);
+  // the buyer picks one and WhatsApp opens with a message already naming the
+  // event and the ticket they want, so the chat starts halfway done.
+  function openDoorSale(o) {
+    if (pwOpen || EDIT) return;
+    var options = String(o.door || '').split(/\r?\n/).map(function (s) { return s.replace(/^[\s•\-–—*]+/, '').trim(); }).filter(Boolean);
+    if (!options.length) return;
+    pwOpen = true;
+    var sh = tkSheet();
+    sh.box.appendChild(sh.x());
+    sh.box.appendChild(el('h3', { class: 'display', text: 'Buy in person' }));
+    sh.box.appendChild(el('p', { class: 'pw-price', text: [o.title, o.when || o.dateLine, o.venue].filter(Boolean).join(' · ') }));
+    sh.box.appendChild(el('p', { class: 'pw-note', text: 'Pick your ticket — WhatsApp opens with the message ready to send.' }));
+    var list = el('div', { class: 'ckx-methods', role: 'radiogroup', 'aria-label': 'Ticket options' });
+    options.forEach(function (opt) {
+      var b = el('button', { type: 'button', role: 'radio', class: 'ckx-method', 'aria-checked': 'false' }, [
+        el('span', { class: 'ckx-mn', text: opt }),
+        el('span', { class: 'ckx-ms', text: 'Ask on WhatsApp' })
+      ]);
+      b.addEventListener('click', function () {
+        var when = o.dateLine || o.when || '';
+        var msg = 'Hi! I would like to buy a ' + opt + ' for ' + (o.title || t('site_name')) + (when ? ' on ' + when : '') + (o.venue ? ' at ' + o.venue : '') + '. Is it available?';
+        location.href = waLink('', msg);
+        sh.close();
+      });
+      list.appendChild(b);
+    });
+    sh.box.appendChild(list);
+    sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
+    sh.open();
   }
 
   // The order view: passes with QR + barcode once the codes are the buyer's,

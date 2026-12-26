@@ -320,6 +320,9 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS event_id integer;
 CREATE INDEX IF NOT EXISTS orders_kind_idx ON orders (kind, created_at DESC);
 -- Price in US cents for tickets sold on this site; NULL/0 = not sold here.
 ALTER TABLE events ADD COLUMN IF NOT EXISTS ticket_price_cents integer;
+-- Physical/door ticket options, one per line (e.g. "VVIP - $40 · Tiger's Milk").
+-- The event page offers a "Buy in person" button that asks on WhatsApp.
+ALTER TABLE events ADD COLUMN IF NOT EXISTS door_options text NOT NULL DEFAULT '';
 
 -- Website logins for ticket buyers and shop customers (buyers.js): they save
 -- their details once, then their info is ready at checkout and on every device.
@@ -575,7 +578,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-18';
+const SCHEMA_VERSION = 'cf-19';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer

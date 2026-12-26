@@ -617,6 +617,9 @@
           <label for="evTables">Where to book tables <small>(optional)</small></label>
           <input type="text" id="evTables" inputmode="url" autocomplete="off" placeholder="Paste the table booking page here">
           <p class="hint">A "Buy Tables" button appears next to "Get Tickets" and takes people to this page. A WhatsApp link works too, e.g. wa.me/263771674200</p>
+          <label for="evDoor">Physical tickets <small>(optional)</small></label>
+          <textarea id="evDoor" maxlength="2000" rows="3" placeholder="One option per line, e.g.&#10;VVIP - $40 at Tiger's Milk&#10;VIP - $25 at Clouds2You"></textarea>
+          <p class="hint">When online tickets are sold out, a "Buy in person" button appears on the event. Buyers pick an option and it opens WhatsApp with a ready-made message to you.</p>
           <label for="evDesc">About the event <small>(optional)</small></label>
           <textarea id="evDesc" maxlength="5000" rows="4" placeholder="Line-up, dress code, prices…"></textarea>
           <button class="btn btn-dark btn-block" type="submit" id="evSubmit">Add event</button>

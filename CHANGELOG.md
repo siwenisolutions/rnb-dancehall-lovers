@@ -12,6 +12,7 @@ All notable changes to this project are recorded here. The format follows
 - Gallery search: matches pop up in a dropdown directly under the search bar.
 - Explore view: a stories-style row of real member profiles (new public `GET /api/members`) above the images.
 - Mobile Explore: "Suggested profiles" and "Gallery" subtitles over the member row and photo grid.
+- Events can list physical/door ticket options (Admin → event form): a "Buy in person" button opens a picker that sends a ready-made WhatsApp message.
 - Buyer accounts (`/account`) with saved payment details and frequent contact information.
 - On-site ticket paywall on the event detail page (replacing the external ticket redirect).
 - Contacts CRM: per-contact WhatsApp links and consented broadcasts (WhatsApp + email).
