@@ -130,6 +130,9 @@
   }
 
   function mediaUrl(id, thumb) {
+    // The home page's own photos are plain paths (/img/p1.jpg …); anything
+    // else is a media id served from /media. Pass the paths straight through.
+    if (typeof id === 'string' && id.charAt(0) === '/') return id;
     return '/media/' + encodeURIComponent(id) + '.webp' + (thumb ? '?size=thumb' : '');
   }
 
@@ -1737,6 +1740,11 @@
   var TT_ICONS = {
     check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8"/></svg>'
   };
+  // The photos the home page shows (see .ph p1…p13 in site.css). The package
+  // cards use these same shots.
+  var HOME_PHOTOS = ['/img/p1.jpg', '/img/p2.jpg', '/img/p3.jpg', '/img/p4.jpg', '/img/p5.jpg',
+    '/img/p6.jpg', '/img/p7.jpg', '/img/p8.jpg', '/img/p9.jpg', '/img/p10.jpg',
+    '/img/p11.jpg', '/img/p12.jpg', '/img/p13.jpg'];
   function ttIcon(n) {
     var s = document.createElement('span');
     s.className = 'tt-ic';
@@ -2089,20 +2097,14 @@
       pickWrap.textContent = '';
       pickWrap.appendChild(note);
       pickWrap.appendChild(grid);
-      var info = null, mt = o.tiers || null, evDetail = null, pastIds = [];
+      var info = null, mt = o.tiers || null;
       var jobs = [];
       if (o.eventId) {
         jobs.push(api('/api/tickets/event/' + o.eventId).then(function (d) { info = d; }, function () { /* keep going */ }));
         jobs.push(api('/api/events/' + o.eventId).then(function (d) {
           mt = mt || (d && d.event && d.event.tiers) || (d && d.tiers) || mt;
-          evDetail = (d && d.event) || d || null;
         }, function () { /* keep going */ }));
       }
-      // Shots from nights that already happened — the gallery only lists a
-      // night's photos once it is over, so these are genuinely past events.
-      jobs.push(api('/api/photos?category=event&limit=8').then(function (d) {
-        pastIds = ((d && d.photos) || []).map(function (p) { return p.id; }).filter(Boolean);
-      }, function () { /* keep going */ }));
       Promise.all(jobs).then(function () {
         var cards = tierCardsOf(o, info, mt);
         // Only promise a reservation when the site actually holds codes for
@@ -2113,17 +2115,9 @@
           ? ' reserves your ticket — we confirm on WhatsApp, then your QR ticket unlocks here and in your account.'
           : ' — send your details on WhatsApp and we will hold your ticket for the night.';
         grid.textContent = '';
-        // Card photos: real shots from nights that already happened, not this
-        // event's poster, so each card shows a different one like the mockup.
-        // Only when the gallery is still empty does it fall back to the event's
-        // own pictures, so a card is never left blank.
-        var images = [];
-        var source = pastIds.length
-          ? pastIds
-          : [o.photo, evDetail && evDetail.cover_media_id].concat((evDetail && evDetail.photo_ids) || []);
-        source.forEach(function (id) {
-          if (id && images.indexOf(id) < 0) images.push(id);
-        });
+        // Card photos: the same shots the home page uses, so the packages
+        // look like the night itself. Each card starts on a different one.
+        var images = HOME_PHOTOS.slice();
         if (!cards.length) {
           // Nothing we can sell here: keep the old outside link as a last resort.
           var link = safeLink(o.url);
