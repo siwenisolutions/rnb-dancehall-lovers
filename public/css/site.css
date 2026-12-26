@@ -1843,7 +1843,7 @@ body.has-promo{--promo-h:56px;}
 .promo-bar .pb-unit b{font-size:20px; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; text-shadow:0 1px 3px rgba(0,0,0,.6);}
 .promo-bar .pb-unit i{font-style:normal; font-size:10px; font-weight:600; margin-top:3px; opacity:.92; text-shadow:0 1px 3px rgba(0,0,0,.6);}
 /* The button keeps the far right edge on every width. */
-.promo-bar .pb-btn{flex:0 0 auto; margin-left:auto; background:var(--yellow); color:#141210; font-weight:800; font-size:13px; padding:9px 16px; border-radius:8px; white-space:nowrap;}
+.promo-bar .pb-btn{flex:0 0 auto; margin-left:auto; background:var(--yellow); color:#141210; font-weight:800; font-size:13px; padding:9px 16px; border-radius:999px; white-space:nowrap;}
 .promo-bar .pb-btn:hover{background:#fff;}
 @media (max-width:700px){
   .promo-bar .pb-in{gap:10px; padding:0 14px;}
@@ -1857,7 +1857,7 @@ body.has-promo{--promo-h:56px;}
   .promo-bar .pb-unit{min-width:24px;}
   .promo-bar .pb-unit b{font-size:16px;}
   .promo-bar .pb-unit i{font-size:9px; margin-top:2px;}
-  .promo-bar .pb-btn{padding:8px 12px; font-size:12px; border-radius:7px;}
+  .promo-bar .pb-btn{padding:8px 12px; font-size:12px; border-radius:999px;}
 }
 
 /* Book a Table button: orange */
