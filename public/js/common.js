@@ -475,7 +475,7 @@
   // plus the date and venue the paywall shows.
   function eventButtons(ev, cls, ticketText) {
     return ticketActions({ url: ev.ticket_url, tablesUrl: ev.tables_url, eventId: ev.id, title: ev.title,
-      onsite: ev.ticket_price_cents > 0, door: ev.door_options || '',
+      onsite: ev.ticket_price_cents > 0, door: ev.door_options || '', photo: ev.cover_media_id,
       when: ev.starts_at ? fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at) : '',
       dateLine: ev.starts_at ? fmtLong(ev.starts_at) : '', venue: ev.venue || '',
       tiers: ev.tiers || null,
@@ -1733,6 +1733,37 @@
   function tierPrice(c) { return c.priceCents > 0 ? '$' + (c.priceCents % 100 ? (c.priceCents / 100).toFixed(2) : String(c.priceCents / 100)) : 'See details'; }
   function tierSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
+  // Small stroke icons for the four card actions, in the mockup's style.
+  var TT_ICONS = {
+    checkout: '<svg viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11.2a1.5 1.5 0 0 0 1.5 1.3h7.9a1.5 1.5 0 0 0 1.5-1.2L20.5 8H6"/></svg>',
+    cash: '<svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5h.01M18 14.5h.01"/></svg>',
+    table: '<svg viewBox="0 0 24 24"><path d="M3 9h18M6 9v10M18 9v10M5 5h14"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.4 2.4 4.6-4.8"/></svg>'
+  };
+  function ttIcon(n) {
+    var s = document.createElement('span');
+    s.className = 'tt-ic';
+    s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + TT_ICONS[n] + '</svg>';
+    return s;
+  }
+  function ttBtn(cls, icon, label) {
+    var b = el('button', { type: 'button', class: 'tt-btn ' + cls }, [ttIcon(icon), el('span', { text: label })]);
+    return b;
+  }
+  // Perk bullets for the card body: the pack size plus whatever the ticket
+  // type's note adds (VIP perks, what's included, and so on).
+  function tierPerks(c) {
+    var out = [];
+    String(c.note || '').split(/[\n·•|;]+/).map(function (x) { return x.trim(); })
+      .filter(function (x) { return x && !/^\d+\s*tickets?$/i.test(x); })
+      .forEach(function (x) { if (out.indexOf(x) < 0) out.push(x); });
+    var pack = c.pack > 1 ? c.pack + ' tickets included' : '1 ticket included';
+    if (out.indexOf(pack) < 0) out.unshift(pack);
+    return out.slice(0, 4);
+  }
+
   function openTicketTiers(o) {
     if (pwOpen || EDIT || !o) return;
     pwOpen = true;
@@ -1758,29 +1789,45 @@
       if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy this link:', link); });
       else window.prompt('Copy this link:', link);
     }
-    function cardEl(c) {
-      var sold = !!c.soldOut || (c.left != null && c.pack > 0 && c.left < c.pack);
-      var name = el('h4', { class: 'tt-name', text: c.name });
-      var price = el('p', { class: 'tt-price' }, [el('b', { text: tierPrice(c) }), el('span', { text: c.pack > 1 ? ' / ' + c.pack + ' tickets' : ' / 1 ticket' })]);
-      var note = el('p', { class: 'tt-desc', text: c.note || (c.pack > 1 ? c.pack + ' tickets included' : 'General admission') });
-      var left = el('p', { class: 'tt-left' + (sold ? ' sold' : ''), text: sold ? 'Sold out' : (c.left != null ? c.left + ' left' : '') });
-      var cash = el('button', { type: 'button', class: 'tt-btn tt-cash', disabled: sold, text: 'Pay in cash' });
-      cash.addEventListener('click', function () { cashForm(c, sold); });
-      var table = el('a', { class: 'tt-btn tt-table', href: tableHref, target: '_blank', rel: 'noopener', text: 'Book a Table' });
-      var copy = el('button', { type: 'button', class: 'tt-btn tt-copy', text: 'Copy link' });
+    // One card per package, laid out like the tier-card mockup: photo bleeding
+    // off the top with a gradient fade into the white body, name, price, perk
+    // list, then all four actions on a single line. Only Checkout is paused.
+    function cardEl(c, i, count, images) {
+      var featured = count > 1 && i === Math.floor(count / 2);
+      var kids = [];
+      var img = images && images.length ? images[i % images.length] : null;
+      if (img) kids.push(el('div', { class: 'tt-photo', role: 'img', 'aria-label': (o.title || 'Event') + ' photo', style: "background-image:url('" + mediaUrl(img, true) + "')" }));
+      if (featured) kids.push(el('span', { class: 'tt-badge', text: 'Most popular' }));
+      var body = [
+        el('h4', { class: 'tt-name', text: c.name }),
+        el('p', { class: 'tt-price' }, [el('b', { text: tierPrice(c) }), el('span', { text: c.pack > 1 ? ' / ' + c.pack + ' tickets' : ' / 1 ticket' })])
+      ];
+      var perks = tierPerks(c);
+      if (perks.length) {
+        body.push(el('div', { class: 'tt-divider', 'aria-hidden': 'true' }));
+        body.push(el('div', { class: 'tt-perks' }, [
+          el('p', { class: 'tt-perks-label', text: 'Includes' }),
+          el('ul', { class: 'tt-list' }, perks.map(function (p) {
+            return el('li', null, [ttIcon('check'), el('span', { text: p })]);
+          }))
+        ]));
+      }
+      var cash = ttBtn('tt-cash', 'cash', 'Pay in cash');
+      cash.addEventListener('click', function () { cashForm(c); });
+      var table = el('a', { class: 'tt-btn tt-table', href: tableHref, target: '_blank', rel: 'noopener' }, [ttIcon('table'), el('span', { text: 'Book a Table' })]);
+      var copy = ttBtn('tt-copy', 'copy', 'Copy link');
       copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
-      var checkout = el('button', { type: 'button', class: 'tt-btn tt-checkout', disabled: true, text: 'Checkout' });
-      return el('article', { class: 'tt-card' + (sold ? ' is-sold' : '') }, [
-        name, price, note, left,
-        el('div', { class: 'tt-actions' }, [checkout, cash, table, copy])
-      ]);
+      var checkout = ttBtn('tt-checkout', 'checkout', 'Checkout');
+      checkout.disabled = true;
+      body.push(el('div', { class: 'tt-actions' }, [checkout, cash, table, copy]));
+      kids.push(el('div', { class: 'tt-body' }, body));
+      return el('article', { class: 'tt-card' + (featured ? ' tt-featured' : '') }, kids);
     }
 
     // Pay in cash: name + WhatsApp number, then a real reservation. The order
     // holds printed codes 'reserved' until the admin marks it paid; the
     // WhatsApp message carries the order reference as the ticket serial.
-    function cashForm(c, sold) {
-      if (sold) return;
+    function cashForm(c) {
       pickWrap.textContent = '';
       pickWrap.appendChild(el('h3', { class: 'display', text: 'Pay in cash' }));
       pickWrap.appendChild(el('p', { class: 'pw-price', text: c.name + ' · ' + tierPrice(c) + (c.pack > 1 ? ' · ' + c.pack + ' tickets' : '') }));
@@ -1859,15 +1906,24 @@
       pickWrap.textContent = '';
       pickWrap.appendChild(grid);
       pickWrap.appendChild(note);
-      var info = null, mt = o.tiers || null;
+      var info = null, mt = o.tiers || null, evDetail = null;
       var jobs = [];
       if (o.eventId) {
         jobs.push(api('/api/tickets/event/' + o.eventId).then(function (d) { info = d; }, function () { /* keep going */ }));
-        if (!mt) jobs.push(api('/api/events/' + o.eventId).then(function (d) { mt = (d && d.event && d.tiers) || (d && d.tiers) || mt; }, function () { /* keep going */ }));
+        jobs.push(api('/api/events/' + o.eventId).then(function (d) {
+          mt = mt || (d && d.event && d.event.tiers) || (d && d.tiers) || mt;
+          evDetail = (d && d.event) || d || null;
+        }, function () { /* keep going */ }));
       }
       Promise.all(jobs).then(function () {
         var cards = tierCardsOf(o, info, mt);
         grid.textContent = '';
+        // Card photos: the event cover first, then its gallery photos, so each
+        // package card gets a different shot like the mockup.
+        var images = [];
+        [o.photo, evDetail && evDetail.cover_media_id].concat((evDetail && evDetail.photo_ids) || []).forEach(function (id) {
+          if (id && images.indexOf(id) < 0) images.push(id);
+        });
         if (!cards.length) {
           // Nothing we can sell here: keep the old outside link as a last resort.
           var link = safeLink(o.url);
@@ -1882,7 +1938,7 @@
           grid.appendChild(el('p', { class: 'pw-note', text: 'Tickets for this event are not on sale here yet.' }));
           return;
         }
-        cards.forEach(function (c) { grid.appendChild(cardEl(c)); });
+        cards.forEach(function (c, i) { grid.appendChild(cardEl(c, i, cards.length, images)); });
       });
     }
     drawCards();

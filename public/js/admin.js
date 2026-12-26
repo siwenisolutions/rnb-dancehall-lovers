@@ -883,6 +883,25 @@
 
   // The merged feed: activity_log (website + admin), app_events (the app) and
   // ops_errors (system). Newest first, capped server-side at 300 rows.
+  // Page hits land in the feed as raw paths ('/events/6'); swap in the event
+  // title so the log reads like the rest of the admin. Fetches the event list
+  // once if the overview hasn't loaded it yet.
+  var opsEventsTried = false;
+  function opsDetailText(detail) {
+    var m = /^\/(?:events|n)\/(\d+)/.exec(detail || '');
+    if (!m) return detail;
+    var id = m[1];
+    var ev = (events || []).filter(function (e) { return String(e.id) === id; })[0];
+    if (ev) return ev.title + detail.slice(m[0].length);
+    if (!opsEventsTried && !(events || []).length) {
+      opsEventsTried = true;
+      get('/api/events?past=all').then(function (d) {
+        events = (d.upcoming || []).map(function (e) { e.up = true; return e; }).concat(d.past || []);
+        renderOpsLogs();
+      }).catch(function () { opsEventsTried = false; });
+    }
+    return detail;
+  }
   function renderOpsLogs() {
     var tb = $('opsLogsBody');
     if (!tb) return;
@@ -893,7 +912,7 @@
     items.forEach(function (it) {
       var kind = String(it.kind || '');
       var who = it.actor || '';
-      var detail = it.detail || '';
+      var detail = opsDetailText(it.detail || '');
       // App events keep the person's name in `detail`, not `actor`.
       if (!who && it.source === 'app' && OPS_LOG_WHO[kind]) { who = detail; detail = ''; }
       var label = kind.indexOf('error:') === 0 ? 'System ' + kind.slice(6) + ' error' : (OPS_LOG_KIND[kind] || kind);
@@ -4920,6 +4939,16 @@
         if (tk.status !== 'available') st('Back to available', 'available', 'btn-light');
         if (tk.status !== 'void') st('Void', 'void', 'btn-ghost', 'Void ticket ' + tk.code + '? It will stop working at the door.');
         if (tk.status === 'void') st('Restore', 'available', 'btn-light');
+        // A code held for a cash reservation is approved or declined through
+        // its order: paid releases the QR to the buyer, cancelled returns the
+        // code to the pool (shop.syncTickets does both).
+        if (tk.status === 'reserved' && tk.order_ref) {
+          acts.push(el('button', { class: 'btn btn-green btn-sm', type: 'button', text: 'Approve — release tickets', onclick: function () { tkOrderAction(tk, 'paid'); } }));
+          acts.push(el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Decline', onclick: function () {
+            if (!confirm('Decline order ' + tk.order_ref + '? The held codes go back to available.')) return;
+            tkOrderAction(tk, 'cancelled');
+          } }));
+        }
         if (tk.status !== 'sold' && tk.status !== 'used') acts.push(el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Delete', onclick: function () {
           if (!confirm('Delete ticket ' + tk.code + ' for good? This cannot be undone.')) return;
           call('DELETE', '/api/admin/tickets/' + tk.id).then(function () { toast('Ticket ' + tk.code + ' deleted'); loadTickets(); loadDatabase(); })
@@ -4931,6 +4960,7 @@
             el('div', null, [el('b', { text: 'Code: ' }), tk.code]),
             el('div', null, [el('b', { text: 'Event: ' }), tk.event_title + (tk.order_ref ? ' · order ' + tk.order_ref : '')]),
             tk.buyer_name ? el('div', null, [el('b', { text: 'Buyer: ' }), tk.buyer_name + (tk.buyer_phone ? ' · ' + tk.buyer_phone : '')]) : el('div', { class: 'muted', text: 'Not sold yet' }),
+            tk.status === 'reserved' && tk.order_ref ? el('div', { class: 'muted', text: 'Held for order ' + tk.order_ref + ' — approve releases the QR codes to the buyer, decline returns them to the pool.' }) : null,
             tk.sold_at ? el('div', null, [el('b', { text: 'Sold: ' }), fmtDate(tk.sold_at) + ' ' + fmtTime(tk.sold_at)]) : null,
             tk.used_at ? el('div', null, [el('b', { text: 'Checked in: ' }), fmtDate(tk.used_at) + ' ' + fmtTime(tk.used_at) + (tk.used_by ? ' by ' + tk.used_by : '')]) : null,
             tk.price_cents > 0 ? el('div', null, [el('b', { text: 'Price: ' }), dollars(tk.price_cents)]) : null
@@ -4941,6 +4971,20 @@
       box.appendChild(row);
     });
     if (list.length > 200) box.appendChild(el('p', { class: 'hint', text: 'Showing the newest 200. Use the filters to narrow it down.' }));
+  }
+  // Approve or decline a cash ticket reservation from the ticket itself: find
+  // the order by its reference, then move it paid/cancelled so the held codes
+  // flip sold or go back to the pool.
+  function tkOrderAction(tk, status) {
+    get('/api/admin/shop/orders').then(function (r) {
+      var o = (r.orders || []).filter(function (x) { return x.ref === tk.order_ref; })[0];
+      if (!o) { toast('Order ' + tk.order_ref + ' not found.'); return; }
+      call('PUT', '/api/admin/shop/orders/' + o.id, { status: status }).then(function () {
+        toast(status === 'paid' ? 'Order ' + tk.order_ref + ' approved — tickets released' : 'Order ' + tk.order_ref + ' declined — codes back in the pool');
+        loadTickets();
+        if (typeof checkOrders === 'function') checkOrders();
+      }).catch(function (err) { toast(err.message); });
+    }).catch(function (err) { toast(err.message); });
   }
   $('tkCheckForm').addEventListener('submit', function (e) {
     e.preventDefault();

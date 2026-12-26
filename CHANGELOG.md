@@ -14,6 +14,10 @@ All notable changes to this project are recorded here. The format follows
 - Mobile Explore: "Suggested profiles" and "Gallery" subtitles over the member row and photo grid.
 - Events can list physical/door ticket options (Admin → event form): a "Buy in person" button opens a picker that sends a ready-made WhatsApp message.
 - "Get Tickets" opens an on-site package picker (own ticket types, or the event's ticket packages) instead of the external ticket site. Each card has Checkout (paused), Pay in cash, Book a Table and Copy link.
+- Ticket package cards rebuilt to the tier-card design: event photo bleeding off the top with a gradient fade, "Most popular" badge, perk list, and all four actions on one line in the mockup's colours. The sold-out state was removed — Checkout is the only paused button.
+- Admin → Tickets: codes held for a cash reservation now show "Approve — release tickets" and "Decline" right on the ticket, wired to the order so the buyer's QR unlocks (or the code returns to the pool) automatically.
+- Operations activity log: page hits on event pages show the event title instead of the raw `/events/6`-style path.
+- Door check: the "Scan a ticket QR code" idle panel now stacks icon, heading, hint and Start camera button on separate centred lines (the heading and hint used to run together).
 - Cash ticket orders now reserve their codes until the admin marks the order paid; the QR ticket unlocks only after confirmation, with a Download button on each pass.
 - Buyer accounts (`/account`) with saved payment details and frequent contact information.
 - On-site ticket paywall on the event detail page (replacing the external ticket redirect).

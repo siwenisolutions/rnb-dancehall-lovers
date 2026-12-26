@@ -1813,27 +1813,45 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
 /* ---------- "Get Tickets" package picker ---------- */
 .tk-box.tk-box-xwide{width:min(960px,100%);}
 .tt-pick{display:flex; flex-direction:column; gap:12px; margin:10px 0 4px;}
-.tt-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:14px;}
-.tt-card{display:flex; flex-direction:column; gap:8px; background:#fff; border:1px solid var(--line); border-radius:18px; padding:18px 16px 14px; box-shadow:0 8px 24px rgba(20,18,16,.06);}
-.tt-card.is-sold{opacity:.55;}
-.tt-name{font-family:'Anton',sans-serif; text-transform:uppercase; font-size:22px; line-height:1; letter-spacing:.01em;}
+.tt-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(215px,1fr)); gap:16px;}
+.tt-card{position:relative; display:flex; flex-direction:column; background:#fff; border:1px solid var(--line); border-radius:20px; overflow:hidden; box-shadow:0 10px 28px rgba(20,18,16,.08);}
+.tt-card.tt-featured{border-color:#d9c8f5; box-shadow:0 18px 44px rgba(139,47,214,.16);}
+/* Photo bleeding off the top, dissolving into the white card like the mockup */
+.tt-photo{height:120px; background-size:cover; background-position:center; flex:none;
+  -webkit-mask-image:linear-gradient(#000 30%,transparent); mask-image:linear-gradient(#000 30%,transparent);}
+.tt-badge{position:absolute; top:12px; left:14px; z-index:1; padding:5px 12px; border-radius:999px;
+  background:#8b2fd6; color:#fff; font:700 10.5px 'Archivo',sans-serif; letter-spacing:.08em; text-transform:uppercase;}
+.tt-body{display:flex; flex-direction:column; gap:10px; padding:16px 16px 16px; flex:1;}
+.tt-name{font-family:'Anton',sans-serif; text-transform:uppercase; font-size:24px; line-height:1; letter-spacing:.01em; margin:0;}
 .tt-price{display:flex; align-items:baseline; gap:6px; margin:0;}
-.tt-price b{font-size:30px; font-weight:800; letter-spacing:-.01em;}
+.tt-price b{font-size:32px; font-weight:800; letter-spacing:-.01em;}
 .tt-price span{font-size:13px; color:var(--muted);}
-.tt-desc{font-size:12.5px; color:var(--muted); line-height:1.45; min-height:34px;}
-.tt-left{font-size:11.5px; font-weight:700; color:var(--green-ink); margin:0;}
-.tt-left.sold{color:#b3261e;}
-.tt-left:empty{display:none;}
-.tt-actions{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:auto; padding-top:8px;}
-.tt-btn{display:flex; align-items:center; justify-content:center; min-height:38px; padding:8px 6px; border-radius:12px; border:1px solid var(--line); background:var(--cream); color:var(--text); font:inherit; font-size:11.5px; font-weight:700; line-height:1.2; text-align:center; cursor:pointer; text-decoration:none;}
-.tt-btn:hover{filter:brightness(.96);}
+.tt-divider{height:1px; background:linear-gradient(90deg,transparent,var(--line) 20%,var(--line) 80%,transparent);}
+.tt-perks{display:flex; flex-direction:column; gap:8px;}
+.tt-perks-label{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--purple); margin:0;}
+.tt-list{margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:7px;}
+.tt-list li{display:flex; gap:8px; align-items:flex-start; font-size:12.5px; line-height:1.45; color:var(--text);}
+.tt-ic{flex:none; width:16px; height:16px; margin-top:1px; display:inline-flex;}
+.tt-ic svg{width:100%; height:100%;}
+.tt-list .tt-ic{color:var(--purple);}
+/* Four actions on one line, mockup colours: Checkout paused (grey), cash lime,
+   table purple, copy orange — pill buttons with icon over label. */
+.tt-actions{display:flex; flex-wrap:nowrap; gap:5px; margin-top:auto; padding-top:10px;}
+.tt-btn{flex:1 1 auto; min-width:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  min-height:52px; padding:8px 5px; border-radius:16px; border:1px solid transparent;
+  font:inherit; font-size:10.5px; font-weight:700; line-height:1.15; text-align:center;
+  cursor:pointer; text-decoration:none; color:var(--text); background:#efece6;}
+.tt-btn span{max-width:100%; overflow-wrap:anywhere;}
+.tt-btn:hover{filter:brightness(.95);}
 .tt-btn:disabled{background:#e2e0db; color:var(--muted); cursor:not-allowed; filter:none;}
-.tt-checkout{grid-column:1 / -1; background:#fff;}
+.tt-checkout{background:var(--green); border-color:#8be03f; color:#0f2400;}
+.tt-checkout:disabled{background:#e2e0db; color:var(--muted); border-color:transparent;}
 .tt-cash{background:var(--green); border-color:#8be03f; color:#0f2400;}
-.tt-table{background:var(--purple); border-color:var(--purple); color:#fff;}
+.tt-table{background:#8b2fd6; border-color:#8b2fd6; color:#fff;}
 .tt-copy{background:var(--yellow); border-color:#e8c93c; color:#2b1800;}
-.tt-out{grid-column:1 / -1; text-align:center; gap:10px;}
-.tt-out .tt-btn{display:inline-flex;}
+.tt-desc{font-size:12.5px; color:var(--muted); line-height:1.45;}
+.tt-out{display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; padding:20px 16px;}
+.tt-out .tt-btn{display:inline-flex; flex-direction:row; gap:6px; min-height:40px; padding:8px 16px;}
 .tt-note{margin:10px 0 0;}
 
 /* /ticket/:code status page and /tickets sales page */

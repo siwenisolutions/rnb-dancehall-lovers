@@ -1306,7 +1306,8 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .mcard-actions .row-menu .menu-inline{top:auto;}
 /* Door scanner sits on top of the code box */
 .tk-scanner{border:1.5px dashed #d8d4cc; border-radius:18px; background:#faf9f7; min-height:170px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:18px; text-align:center;}
-.tk-scan-idle svg{width:30px; height:30px; stroke:var(--purple); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+.tk-scan-idle{display:flex; flex-direction:column; align-items:center; gap:8px; width:100%;}
+.tk-scan-idle svg{width:30px; height:30px; stroke:var(--purple); fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; display:block;}
 .tk-scan-idle b{font-size:15px;}
 .tk-scan-idle span{font-size:13px; color:var(--muted);}
 .tk-scanner video{width:100%; max-height:340px; border-radius:14px; background:#141210; display:block; object-fit:cover;}
