@@ -36,6 +36,11 @@ All notable changes to this project are recorded here. The format follows
   follow/unfollow is audit-logged.
 - Operations → Member accounts: search any website or app account by name, email, phone or handle
   and remove it (`GET`/`DELETE /api/admin/ops/accounts`), for cleaning up test accounts.
+- Public/private profiles: a "Public profile" toggle in Edit profile (`buyers.is_public`). Private
+  accounts leave the Explore member row, their `/u/:id` page answers "not found" to everyone but
+  the owner, and they cannot be followed. On by default.
+- Shop on phones: product cards now use the same dark photo-card design as the desktop version
+  (gradient overlay, price pill, Buy button) instead of the separate white card layout.
 - Vibes gradients (story rings, featured banner, Create a post) moved from purple-pink to
   blue-purple so they read as the brand's own, not Instagram's.
 - Vibes rail menu: the active item (Vibes / Explore / Reels) now gets the same pink pill as the

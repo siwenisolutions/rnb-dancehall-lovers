@@ -19,7 +19,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const COOKIE = 'rnb_buyer_id';
 const DAYS = 120;
-const FIELDS = 'id, email, name, phone, city, address, handle, category, bio, link, photo, session_version, password_changed_at, last_login_at, created_at';
+const FIELDS = 'id, email, name, phone, city, address, handle, category, bio, link, photo, is_public, session_version, password_changed_at, last_login_at, created_at';
 
 // The same wording the "Get event updates" prompt uses.
 const NEWS_TEXT = CONSENT_TEXT;
@@ -131,7 +131,7 @@ function accountView(b) {
   return {
     id: b.id, email: b.email, name: b.name, phone: b.phone, city: b.city, address: b.address,
     handle: b.handle || '', category: b.category || '', bio: b.bio || '',
-    link: b.link || '', photo: b.photo || '', created_at: b.created_at,
+    link: b.link || '', photo: b.photo || '', is_public: b.is_public !== false, created_at: b.created_at,
   };
 }
 
@@ -324,7 +324,7 @@ module.exports = function buyers(app, d) {
       `SELECT id, name, handle, category,
               CASE WHEN length(photo) <= 120000 THEN photo ELSE '' END AS photo
          FROM buyers
-        WHERE name <> '' OR photo <> ''
+        WHERE is_public AND (name <> '' OR photo <> '')
         ORDER BY last_login_at DESC NULLS LAST, created_at DESC
         LIMIT 20`);
     res.json({ members: rows.map(publicMember) });
@@ -348,10 +348,14 @@ module.exports = function buyers(app, d) {
     const id = parseInt(req.params.id, 10);
     if (!Number.isInteger(id) || id < 1) throw httpError(404, 'That profile does not exist.');
     const { rows } = await pool.query(
-      `SELECT id, name, handle, category, bio, link, photo, created_at FROM buyers WHERE id = $1`, [id]);
+      `SELECT id, name, handle, category, bio, link, photo, is_public, created_at FROM buyers WHERE id = $1`, [id]);
     const b = rows[0];
     if (!b) throw httpError(404, 'That profile does not exist.');
     const viewer = await currentBuyer(req).catch(() => null);
+    // A private profile is invisible to everyone but its owner.
+    if (b.is_public === false && !(viewer && viewer.id === id)) {
+      throw httpError(404, 'That profile does not exist.');
+    }
     const [counts, following, suggested] = await Promise.all([
       pool.query(
         `SELECT (SELECT count(*)::int FROM buyer_follows WHERE followee_id = $1) AS followers,
@@ -360,7 +364,7 @@ module.exports = function buyers(app, d) {
       pool.query(
         `SELECT id, name, handle, category,
                 CASE WHEN length(photo) <= 120000 THEN photo ELSE '' END AS photo
-           FROM buyers WHERE id <> $1 AND (name <> '' OR photo <> '')
+           FROM buyers WHERE id <> $1 AND is_public AND (name <> '' OR photo <> '')
           ORDER BY last_login_at DESC NULLS LAST, created_at DESC LIMIT 6`, [id]),
     ]);
     res.json({
@@ -380,8 +384,8 @@ module.exports = function buyers(app, d) {
     if (!me) throw httpError(401, 'Please log in to follow people.');
     const id = parseInt(req.params.id, 10);
     const target = Number.isInteger(id) && id > 0
-      ? await pool.query('SELECT id FROM buyers WHERE id = $1', [id]) : { rowCount: 0 };
-    if (!target.rowCount) throw httpError(404, 'That profile does not exist.');
+      ? await pool.query('SELECT id, is_public FROM buyers WHERE id = $1', [id]) : { rowCount: 0 };
+    if (!target.rowCount || target.rows[0].is_public === false) throw httpError(404, 'That profile does not exist.');
     if (id === me.id) throw httpError(400, 'You cannot follow yourself.');
     const removed = await pool.query(
       'DELETE FROM buyer_follows WHERE follower_id = $1 AND followee_id = $2 RETURNING followee_id', [me.id, id]);
@@ -488,9 +492,13 @@ module.exports = function buyers(app, d) {
     const bio = cleanText(b.bio, 300, 'Bio');
     const link = cleanProfileLink(b.link);
     const photo = cleanPhoto(b.photo);
+    // Public/private is optional in the payload: the app may not send it, and
+    // an absent value must leave the current setting alone.
+    const isPublic = typeof b.is_public === 'boolean' ? b.is_public : null;
     const r = await pool.query(
-      `UPDATE buyers SET name = $2, handle = $3, category = $4, bio = $5, link = $6, photo = $7
-       WHERE id = $1 RETURNING ${FIELDS}`, [req.buyer.id, name, handle, category, bio, link, photo]);
+      `UPDATE buyers SET name = $2, handle = $3, category = $4, bio = $5, link = $6, photo = $7,
+         is_public = COALESCE($8::boolean, is_public)
+       WHERE id = $1 RETURNING ${FIELDS}`, [req.buyer.id, name, handle, category, bio, link, photo, isPublic]);
     await logContact({ name, phone: req.buyer.phone, email: req.buyer.email, consent: false });
     audit.log('web', 'profile', req.buyer.email, 'Profile updated');
     res.json({ ok: true, account: accountView(r.rows[0]) });

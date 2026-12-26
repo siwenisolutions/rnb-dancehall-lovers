@@ -331,6 +331,18 @@
     form.appendChild(field('Category', 'category', { maxlength: '60', placeholder: 'Music · Live events' }, account));
     form.appendChild(field('Bio', 'bio', { rows: '3', maxlength: '300', placeholder: 'Tell people a little about you' }, account));
     form.appendChild(field('Link', 'link', { maxlength: '200', placeholder: 'yourwebsite.com', inputmode: 'url' }, account));
+    // Public or private profile: private hides the account from the Explore
+    // member row and its /u/ page (only the owner can still open it).
+    var pubInput = el('input', { type: 'checkbox', name: 'is_public' });
+    pubInput.checked = account.is_public !== false;
+    form.appendChild(el('label', { class: 'sf-toggle profile-vis' }, [
+      el('span', {}, [
+        el('b', { text: 'Public profile' }),
+        el('small', { text: 'Let people find you in Explore and follow you. Turn off to go private.' })
+      ]),
+      pubInput,
+      el('i', { 'aria-hidden': 'true' })
+    ]));
     form.appendChild(el('p', { class: 'account-divider', text: 'Delivery details' }));
     form.appendChild(field('Email', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }, account));
     form.appendChild(field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', placeholder: '0771 234 567' }, account));
@@ -346,6 +358,7 @@
       var profile = {};
       ['name', 'handle', 'category', 'bio', 'link'].forEach(function (k) { if (form.elements[k]) profile[k] = form.elements[k].value.trim(); });
       profile.photo = photo;
+      if (form.elements.is_public) profile.is_public = form.elements.is_public.checked;
       var contact = {};
       ['name', 'email', 'phone', 'city', 'address'].forEach(function (k) { if (form.elements[k]) contact[k] = form.elements[k].value.trim(); });
       submit.disabled = true; submit.textContent = 'Saving…';

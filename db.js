@@ -361,6 +361,9 @@ ALTER TABLE buyers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '' CHECK
 -- The member who invited this one, from an invite link (buyers.js inviteFriends
 -- sends ?ref=<handle>); empty for accounts that arrived on their own.
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS referred_by text NOT NULL DEFAULT '' CHECK (length(referred_by) <= 40);
+-- Public or private profile: a private account stays off the Explore member
+-- row and its /u/:id page answers "not found" to everyone but its owner.
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS is_public boolean NOT NULL DEFAULT true;
 
 -- Google, Apple and phone sign-ins (buyers.js). An account made this way has
 -- no password until the buyer sets one, and may have no email at all (phone
@@ -572,7 +575,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-17';
+const SCHEMA_VERSION = 'cf-18';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
