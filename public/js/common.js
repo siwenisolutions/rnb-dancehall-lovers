@@ -1781,11 +1781,14 @@
     var pickWrap = el('div', { class: 'tt-pick' });
     sh.box.appendChild(pickWrap);
     // The cash notice sits above the cards (all of them), so it reads first.
-    var note = el('p', { class: 'pw-note tt-note' }, [
-      el('b', { text: 'Pay in cash' }),
-      el('span', { text: ' reserves your ticket — we confirm on WhatsApp, then your QR ticket unlocks here and in your account.' })
-    ]);
+    // It is reworded once we know whether this event has codes to reserve here.
+    var noteText = el('span');
+    var note = el('p', { class: 'pw-note tt-note' }, [el('b', { text: 'Pay in cash' }), noteText]);
     pickWrap.appendChild(note);
+    // True when the site holds printed codes for this event, so a cash click can
+    // reserve a real code. When it is false (the packages only exist on
+    // Megaticket) the click still works: it sends the details on WhatsApp.
+    var canReserve = false;
     var grid = el('div', { class: 'tt-grid' });
     pickWrap.appendChild(grid);
     sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
@@ -1889,7 +1892,7 @@
         ]));
       }
       var cash = ttBtn('tt-cash', 'Pay in cash');
-      cash.addEventListener('click', function () { cashForm(c); });
+      cash.addEventListener('click', function () { cashForm(c, canReserve); });
       var table = el('a', { class: 'tt-btn tt-table', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [el('span', { text: 'Book a Table' })]);
       var copy = ttBtn('tt-copy', 'Copy link');
       copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
@@ -1948,7 +1951,7 @@
         })));
         buys.textContent = '';
         var cash = ttBtn('tt-cash ttm-act', 'Pay in cash');
-        cash.addEventListener('click', function () { cashForm(c); });
+        cash.addEventListener('click', function () { cashForm(c, canReserve); });
         var table = el('a', { class: 'tt-btn tt-table ttm-act', href: cardTableHref(c), target: '_blank', rel: 'noopener' }, [el('span', { text: 'Book a Table' })]);
         var copy = ttBtn('tt-copy ttm-act', 'Copy link');
         copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
@@ -1981,10 +1984,13 @@
       return m;
     }
 
-    // Pay in cash: name + WhatsApp number, then a real reservation. The order
-    // holds printed codes 'reserved' until the admin marks it paid; the
-    // WhatsApp message carries the order reference as the ticket serial.
-    function cashForm(c) {
+    // Pay in cash: name + WhatsApp number, then a real reservation when the
+    // site holds codes for this event — the order keeps those codes 'reserved'
+    // until the admin marks it paid, and the message carries the order
+    // reference. When the codes are not ours (the packages only exist on
+    // Megaticket) the click still works: the details go straight to WhatsApp so
+    // we can hold the ticket by hand.
+    function cashForm(c, reserve) {
       pickWrap.textContent = '';
       pickWrap.appendChild(el('h3', { class: 'display', text: 'Pay in cash' }));
       pickWrap.appendChild(el('p', { class: 'pw-price', text: c.name + ' · ' + tierPrice(c) + (c.pack > 1 ? ' · ' + c.pack + ' tickets' : '') }));
@@ -1994,9 +2000,9 @@
       var email = el('input', { class: 'ckx-input', type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com (optional)' });
       var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
       var tsBox = el('div', { class: 'ts-box' });
-      var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
+      var check = reserve && window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
       var back = el('button', { type: 'button', class: 'btn btn-outline btn-block', text: '← All tickets', onclick: function () { drawCards(); } });
-      var payLabel = el('span', { text: 'Reserve & send on WhatsApp' });
+      var payLabel = el('span', { text: reserve ? 'Reserve & send on WhatsApp' : 'Send my details on WhatsApp' });
       var payBtn = el('button', { type: 'submit', class: 'ckx-pay' }, [payLabel]);
       var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
         el('div', { class: 'ckx-fields' }, [
@@ -2018,11 +2024,43 @@
         refresh();
       });
       refresh();
+      function remember() {
+        try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
+      }
+      // The WhatsApp message: the event, the exact package and the buyer's
+      // details. With a reference it also says the code is already held.
+      function cashText(ref) {
+        return 'Hi! I would like to reserve a ticket and pay in cash.\n' +
+          'Event: ' + (o.title || '') + (when ? ', ' + when : '') + (o.venue ? ' at ' + o.venue : '') + '\n' +
+          'Package: ' + c.name + ' (' + tierPrice(c) + (c.pack > 1 ? ', ' + c.pack + ' tickets' : ', 1 ticket') + ')\n' +
+          (ref ? 'Ticket reference: ' + ref + '\n' : '') +
+          'My name: ' + name.value.trim() + '\n' +
+          'My WhatsApp number: ' + phone.value.trim() + '\n' +
+          (ref
+            ? 'My ticket is reserved in your system. I will pay in cash — please confirm here once payment is received.\n'
+            : 'Please hold my ticket — I will pay in cash.\n') +
+          'Get your tickets: ' + location.origin + location.pathname;
+      }
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         msg.textContent = '';
         if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
         if (!phoneOk(phone.value)) { msg.textContent = 'Please type a valid WhatsApp number, e.g. 0771 234 567.'; phone.focus(); return; }
+        remember();
+        if (!reserve) {
+          // Nothing of ours to hold: open WhatsApp with the details right away
+          // (straight from the tap, so the browser never treats it as a pop-up).
+          payBtn.disabled = true; payLabel.textContent = 'Opening WhatsApp…';
+          var href = waLink('', cashText(''));
+          var tab = window.open(href, '_blank');
+          if (tab) { try { tab.opener = null; } catch (err) { /* cross-origin */ } }
+          sentPanel(href);
+          return;
+        }
+        // Reserve for real. Open the WhatsApp tab now, before the request, so
+        // the browser keeps it; it gets its address once the order is saved.
+        var waTab = window.open('about:blank', '_blank');
+        if (waTab) { try { waTab.opener = null; } catch (err) { /* cross-origin */ } }
         payBtn.disabled = true; payLabel.textContent = 'Reserving…';
         (check ? check.token(8000) : Promise.resolve('')).then(function (tk) {
           return fetch('/api/ticket-orders', {
@@ -2039,18 +2077,12 @@
           return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; });
         }).then(function (ord) {
           if (check) check.reset();
-          try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
-          var text = 'Hi! I would like to reserve a ticket and pay in cash.\n' +
-            'Event: ' + (o.title || '') + (when ? ', ' + when : '') + (o.venue ? ' at ' + o.venue : '') + '\n' +
-            'Package: ' + c.name + ' (' + tierPrice(c) + (c.pack > 1 ? ', ' + c.pack + ' tickets' : ', 1 ticket') + ')\n' +
-            'Ticket reference: ' + ord.ref + '\n' +
-            'My name: ' + name.value.trim() + '\n' +
-            'My WhatsApp number: ' + phone.value.trim() + '\n' +
-            'My ticket is reserved in your system. I will pay in cash — please confirm here once payment is received.\n' +
-            'Get your tickets: ' + location.origin + location.pathname;
-          window.open(waLink('', text), '_blank', 'noopener');
+          var href = waLink('', cashText(ord.ref));
+          if (waTab && !waTab.closed) waTab.location.href = href;
+          else window.open(href, '_blank', 'noopener');
           showTicketOrder(ord, sh, function () { sh.close(); openTicketTiers(o); });
         }).catch(function (err) {
+          if (waTab && !waTab.closed) { try { waTab.close(); } catch (e2) { /* already gone */ } }
           msg.textContent = err.message;
           if (check) check.reset();
           payBtn.disabled = false;
@@ -2060,6 +2092,16 @@
       });
       pickWrap.appendChild(form);
       setTimeout(function () { name.focus({ preventScroll: true }); }, 40);
+
+      // After a plain WhatsApp hand-off: a short confirmation and a second way
+      // to open WhatsApp, in case the first tab was refused.
+      function sentPanel(href) {
+        pickWrap.textContent = '';
+        pickWrap.appendChild(el('h3', { class: 'display', text: 'Almost done' }));
+        pickWrap.appendChild(el('p', { class: 'pw-note', text: 'WhatsApp should have opened with your details and the ' + c.name + ' package. Send that message and we will hold your ticket — pay in cash on the night.' }));
+        pickWrap.appendChild(el('a', { class: 'btn btn-orange btn-block', href: href, target: '_blank', rel: 'noopener', text: 'Open WhatsApp again' }));
+        pickWrap.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: '← All tickets', onclick: function () { drawCards(); } }));
+      }
     }
 
     function drawCards() {
@@ -2077,6 +2119,13 @@
       }
       Promise.all(jobs).then(function () {
         var cards = tierCardsOf(o, info, mt);
+        // Only promise a reservation when the site actually holds codes for
+        // this event (its own tiers, or a single ticket price). Events sold
+        // purely on Megaticket still work — the details go to WhatsApp.
+        canReserve = !!(info && info.on_sale);
+        noteText.textContent = canReserve
+          ? ' reserves your ticket — we confirm on WhatsApp, then your QR ticket unlocks here and in your account.'
+          : ' — send your details on WhatsApp and we will hold your ticket for the night.';
         grid.textContent = '';
         // Card photos: the event cover first, then its gallery photos, so each
         // package card gets a different shot like the mockup.
