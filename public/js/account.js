@@ -668,7 +668,8 @@
         el('button', { type: 'button', class: 'pbtn dk', 'data-no-ic': '', onclick: openSettings }, [ico('edit'), el('span', { text: 'Edit profile' })]),
         el('button', { type: 'button', class: 'pbtn', 'data-no-ic': '', onclick: shareProfile }, [ico('share'), el('span', { text: 'Share profile' })]),
         el('button', { type: 'button', class: 'pbtn sq1', 'data-no-ic': '', 'aria-label': 'Discover people', title: 'Discover people', onclick: inviteFriends }, [ico('userplus')])
-      ])
+      ]),
+      el('div', { class: 'ovedge' })
     ]);
 
     // ---- the New highlight ----
