@@ -332,8 +332,8 @@ body.menu-open{overflow:hidden;}
   .intro-cards::-webkit-scrollbar{display:none;}
   .intro-card{flex:0 0 82vw; scroll-snap-align:center; padding:36px 20px;}
   /* The card's two buttons (Get tickets / Upcoming events) share one row. */
-  .intro-ctas{flex-wrap:nowrap; gap:10px;}
-  .intro-ctas .btn{flex:1 1 0; max-width:none; min-width:0; justify-content:center; padding:13px 8px; font-size:13px; white-space:nowrap;}
+  .intro-ctas{flex-wrap:nowrap; gap:8px;}
+  .intro-ctas .btn{flex:1 1 0; max-width:none; min-width:0; justify-content:center; padding:13px 6px; font-size:12.5px; letter-spacing:-.01em; white-space:nowrap;}
 }
 
 /* CASE STUDIES */
