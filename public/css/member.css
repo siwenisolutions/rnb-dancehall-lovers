@@ -33,6 +33,9 @@
 
 .mlink{display:block;}
 
+/* The back button above the profile (both layouts). */
+.mback{background:none; border:0; padding:0; font:inherit; cursor:pointer;}
+
 @media (max-width:880px){
   .mfollow{padding:22px 18px;}
   .mfollow-copy{max-width:100%;}

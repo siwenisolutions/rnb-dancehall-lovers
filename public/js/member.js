@@ -53,7 +53,8 @@
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
     feed: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
     explore: '<circle cx="12" cy="12" r="9"/><path d="m15.4 8.6-1.7 5.1-5.1 1.7 1.7-5.1z"/>',
-    home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v10h12V10"/>'
+    home: '<path d="M4 11.5 12 4l8 7.5"/><path d="M6 10v10h12V10"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>'
   };
   function ico(name) {
     var s = el('span', { class: 'bi', 'aria-hidden': 'true' });
@@ -292,6 +293,12 @@
   function render() {
     main.textContent = '';
     followButtons.length = 0;
+    // Back to wherever the member came from (Explore, a shared link, search);
+    // falls back to Vibes when there is no history.
+    main.appendChild(el('button', {
+      type: 'button', class: 'back-link mback', 'data-no-ic': '',
+      onclick: function () { if (history.length > 1) history.back(); else location.href = '/gallery'; }
+    }, [ico('left'), 'Back']));
     document.title = (data.member.name || 'Member') + ' (@' + handleOf(data.member) + ') · ' + (R.t('site_name') || 'RnB Dancehall Lovers');
     if (window.matchMedia('(min-width:881px)').matches) renderDesktop(); else renderMobile();
   }
