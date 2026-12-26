@@ -121,6 +121,12 @@
 .ig-filters{display:flex; gap:8px; flex-wrap:wrap;}
 .ig-filters button{border:1px solid var(--line); background:#fff; color:var(--text); font:inherit; font-size:13px; font-weight:600; padding:8px 16px; border-radius:999px; cursor:pointer;}
 .ig-filters button[aria-pressed="true"]{background:var(--text); color:#fff; border-color:var(--text);}
+
+/* Event tags: one chip per event with photos. Mobile only — on larger screens
+   the feed already groups photos by event, so the row stays hidden. */
+.ig-eventtags{display:none; gap:8px; overflow-x:auto; padding:2px 0; scrollbar-width:none;}
+.ig-eventtags::-webkit-scrollbar{display:none;}
+.ig-eventtags:empty{display:none;}
 .ig-status{padding:20px 4px; color:var(--muted); font-size:14px; margin:0;}
 
 /* A search that matches the account shows the profile itself at the top of
@@ -264,6 +270,16 @@ button.ig-media{cursor:zoom-in;}
   .ig-filters{flex-wrap:nowrap; overflow-x:auto; width:100%; padding:2px 0;}
   .ig-filters button{flex:0 0 auto; white-space:nowrap; background:var(--bg-soft); border-color:transparent;}
   .ig-filters button[aria-pressed="true"]{background:var(--text); border-color:var(--text); color:#fff;}
+
+  /* event tags: a second scrollable chip row under the category filters */
+  .ig-eventtags{display:flex; padding:0 14px 2px;}
+  .ig-eventtags button{
+    flex:0 0 auto; white-space:nowrap; cursor:pointer;
+    font:inherit; font-size:12.5px; font-weight:700;
+    padding:7px 13px; border-radius:999px;
+    background:#fff; border:1px solid var(--line); color:var(--text);
+  }
+  .ig-eventtags button[aria-pressed="true"]{background:var(--pink); border-color:var(--pink); color:#fff;}
 
   .ig-status{padding:0 14px;}
   .ig-loadmore{padding:16px 14px 0;}

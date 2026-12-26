@@ -7,6 +7,7 @@ All notable changes to this project are recorded here. The format follows
 ## [Unreleased]
 
 ### Added
+- Mobile gallery: a scrollable row of event tags under the filters — tap a night to see only its photos.
 - Buyer accounts (`/account`) with saved payment details and frequent contact information.
 - On-site ticket paywall on the event detail page (replacing the external ticket redirect).
 - Contacts CRM: per-contact WhatsApp links and consented broadcasts (WhatsApp + email).
@@ -18,6 +19,7 @@ All notable changes to this project are recorded here. The format follows
   `CHANGELOG.md` and `LICENSE`.
 
 ### Changed
+- The App workspace moved into Operations Centre, behind the same three-person sign-in (`/api/admin/app` is now `/api/admin/ops/app`).
 - Admin moved to the "Cavalry CRM" design; overview rebuilt as a balanced panel grid.
 - Event list cards now show only the date and "Get Tickets"; the remaining actions live on the event page.
 - Merchandise "Pay now" moved from the product grid to the product detail sheet.

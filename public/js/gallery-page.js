@@ -35,6 +35,7 @@
   var eventsById = {};      // event id -> event (for venue), from /api/events
   var storyPhotos = [];     // the newest photos, used for stories
   var category = '';
+  var eventTag = '';       // mobile event chip: 'e<id>' — filters the grid to one event
   var view = 'feed';        // feed | explore | reels
   var query = '';
   var request = 0;
@@ -53,6 +54,7 @@
   var storiesEl = document.getElementById('stories');
   var highlightsEl = document.getElementById('highlights');
   var filtersEl = document.getElementById('filters');
+  var eventTagsEl = document.getElementById('eventTags');
   var navEl = document.getElementById('nav');
   var searchEl = document.getElementById('search');
   var bannerPhoto = document.getElementById('bannerPhoto');
@@ -209,8 +211,47 @@
       el('span', { class: 'ig-pr-go', text: 'View' })
     ]);
   }
+  // The mobile event chips: one per event that has photos, so a guest can tap
+  // the night they were at and see only its pictures. Built from the loaded
+  // photos (event_id + title), newest event first; photos with no event are
+  // never tagged.
+  function eventKey(ph) { return ph.event_id != null ? 'e' + ph.event_id : ''; }
+  function eventLabel(ph) {
+    var ev = ph.event_id != null ? eventsById[String(ph.event_id)] : null;
+    return (ev && ev.title) || ph.event_title || 'Event';
+  }
+  function eventMatch(ph) { return !eventTag || eventKey(ph) === eventTag; }
+  function renderEventTags() {
+    if (!eventTagsEl) return;
+    eventTagsEl.textContent = '';
+    var seen = {}, order = [];
+    photos.forEach(function (ph) {
+      var k = eventKey(ph);
+      if (!k) return;
+      var t = seen[k];
+      if (!t) { t = seen[k] = { key: k, label: eventLabel(ph), count: 0 }; order.push(k); }
+      t.count++;
+    });
+    if (!order.length) return; // :empty keeps the row hidden
+    order.forEach(function (k) {
+      var t = seen[k];
+      eventTagsEl.appendChild(el('button', {
+        type: 'button', class: 'ig-evtag', 'data-ev': k,
+        'aria-pressed': k === eventTag ? 'true' : 'false',
+        text: t.label + ' · ' + t.count,
+        onclick: function () {
+          eventTag = eventTag === k ? '' : k;
+          Array.prototype.forEach.call(eventTagsEl.querySelectorAll('[data-ev]'), function (b) {
+            b.setAttribute('aria-pressed', b.getAttribute('data-ev') === eventTag ? 'true' : 'false');
+          });
+          renderView();
+        }
+      }));
+    });
+  }
   function photoMatches(ph) {
-    if (!query) return true;
+    if (!query) return eventMatch(ph);
+    if (!eventMatch(ph)) return false;
     var ev = ph.event_id != null ? eventsById[String(ph.event_id)] : null;
     return ((ph.event_title || '') + ' ' + ((ev && ev.venue) || '')).toLowerCase().indexOf(query) >= 0;
   }
@@ -390,7 +431,8 @@
   }
   function renderAll() {
     storyPhotos = photos.slice(0, 12);
-    if (!isCompact()) { renderStories(); renderHighlights(); updateBanner(); }
+    if (!isCompact()) { renderStories(); renderHighlights(); updateBanner(); eventTag = ''; }
+    renderEventTags();
     renderView();
     updateStat();
   }
@@ -656,6 +698,7 @@
   // ---------- controls ----------
   function selectCategory(cat) {
     category = ['experience', 'event', 'gallery'].indexOf(cat) >= 0 ? cat : '';
+    eventTag = ''; // a new category starts unfiltered by event
     Array.prototype.forEach.call(filtersEl.querySelectorAll('[data-cat]'), function (b) {
       b.setAttribute('aria-pressed', b.getAttribute('data-cat') === category ? 'true' : 'false');
     });

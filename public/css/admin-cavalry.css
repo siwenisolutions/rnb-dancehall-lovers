@@ -371,6 +371,10 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .tile-ic{flex:none; aspect-ratio:1/1; align-self:flex-start;}
 
 /* ---------- Operations Centre ---------- */
+/* The App section sits inside Operations, below the access card. */
+.ops-apphead{margin:36px 0 16px; padding-top:26px; border-top:1px solid var(--line)}
+.ops-apphead h2{font-size:20px; font-weight:600; line-height:1.2}
+.ops-apphead p{margin-top:6px; font-size:14px; max-width:680px; color:var(--muted)}
 .ops-toolbar{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
 .ops-updated{margin-left:auto; font-size:13px}
 .ops-tiles{grid-template-columns:repeat(3,1fr)}

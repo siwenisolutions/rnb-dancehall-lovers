@@ -341,7 +341,7 @@
 
   // ---------- tabs ----------
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', ops: 'Operations', events: 'Events, tickets & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', app: 'App', account: 'Account' };
+  var PAGE_TITLES = { overview: 'Overview', ops: 'Operations', events: 'Events, tickets & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
 
   // Events & merch share one section: two sub-tabs, each lazy-loaded. The
   // tickets and codes blocks live at the bottom of the Events tab.
@@ -362,6 +362,7 @@
     closeMenu();
     if (name === 'tickets' || name === 'database') { name = 'events'; evm = evm || 'tickets'; }
     else if (name === 'shop') name = 'finance';
+    else if (name === 'app') name = 'ops'; // the App section lives inside Operations now
     var title = PAGE_TITLES[name] || name;
     var pt = $('pageTitle'), pc = $('pageCrumb');
     if (pt) {
@@ -379,7 +380,6 @@
     if (name === 'events') { loadMegaticket(); loadEventExtras(); setEvmTab(evm || 'events'); }
     if (name === 'finance') { loadFinance(); loadShop(); }
     if (name === 'ops') loadOps();
-    if (name === 'app') loadApp();
     if (name === 'contacts') loadContacts();
     if (name === 'legal') loadLegal();
     if (name === 'account') loadAccount();
@@ -522,7 +522,7 @@
   // ---------- Operations Centre ----------
   // Everything here comes from real data: /api/admin/ops (errors, app events,
   // checks, integrations, sign-ins), the visitor numbers and the storage stats.
-  var opsState = { range: '24h', overview: null, integrations: [], visits: null, stats: null, access: null };
+  var opsState = { range: '24h', overview: null, integrations: [], visits: null, stats: null, access: null, app: null };
   // Operations has its own lock: a sign-in of its own (up to three people),
   // kept apart from the Website admin login. Nothing below shows until one of
   // them unlocks it.
@@ -549,14 +549,17 @@
         get('/api/admin/visits'),
         get('/api/admin/stats'),
         get('/api/admin/ops/access'),
+        get('/api/admin/ops/app'),
       ]).then(function (r) {
         opsState.overview = r[0];
         opsState.integrations = r[1].items || [];
         opsState.visits = r[2];
         opsState.stats = r[3];
         opsState.access = r[4];
+        opsState.app = r[5];
         renderOps();
         renderOpsAccess();
+        if (opsState.app) renderApp(opsState.app);
       }).catch(function (err) { toast(err.message); });
     }, function (err) { toast(err.message); });
   }
@@ -898,10 +901,11 @@
   }
 
 
-  // ---------- App (Admin → App) ----------
+  // ---------- App (inside Operations) ----------
   // Real records only: buyers (accounts), app_events (what the app did) and
   // orders (what was bought through the app). The deep-link files and the push
-  // service are reported exactly as a live check finds them.
+  // service are reported exactly as a live check finds them. The data comes
+  // from GET /api/admin/ops/app, which sits behind the Operations sign-in.
   var APP_KINDS = OPS_KINDS;
   var APP_LINK_STATE = {
     ok: { label: 'In place', cls: 'connected' },
@@ -909,10 +913,6 @@
     unknown: { label: 'Not checked', cls: 'error' },
   };
   var ORDER_KIND_LABEL = { ticket: 'Ticket', merch: 'Merch' };
-
-  function loadApp() {
-    return get('/api/admin/app').then(renderApp).catch(function (err) { toast(err.message); });
-  }
 
   function renderApp(a) {
     var acc = a.accounts || {};

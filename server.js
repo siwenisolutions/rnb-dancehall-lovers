@@ -1164,12 +1164,13 @@ admin.post('/ops/integrations/:key/test', wrap(async (req, res) => {
   res.json(await ops.testIntegration(req.params.key));
 }));
 
-// ---------- App (Admin → App) ----------
+// ---------- App (inside Operations) ----------
 // The RNB app shares the website's buyers, orders and activity tables, so
 // everything here is measured from real records: who signed up (and whether
 // through the app or the website), what the app did, what was bought through
 // it, and whether the deep-link files the app needs are actually deployed.
-admin.get('/app', wrap(async (req, res) => {
+// This sits behind the Operations sign-in like the rest of /ops.
+admin.get('/ops/app', wrap(async (req, res) => {
   const q = (sql, args) => pool.query(sql, args).then((r) => r.rows);
   const [acct, recentAcc, kinds, recentEv, orders, recentOrders, push] = await Promise.all([
     q(`SELECT
