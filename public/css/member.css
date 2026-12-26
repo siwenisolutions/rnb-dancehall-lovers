@@ -33,8 +33,14 @@
 
 .mlink{display:block;}
 
-/* The back button above the profile (both layouts). */
-.mback{background:none; border:0; padding:0; font:inherit; cursor:pointer;}
+/* The back button beside the profile photo (both layouts). */
+.mback{display:inline-flex; align-items:center; gap:5px; background:none; border:0; padding:0; margin:0; font:inherit; font-size:13px; font-weight:700; color:rgba(255,255,255,.9); cursor:pointer; text-shadow:0 1px 8px rgba(0,0,0,.4);}
+.mback .bi{margin:0;}
+.mback .bi svg{width:15px; height:15px;}
+.mback:hover{color:#fff;}
+.mback-wrap{align-self:flex-start; margin-bottom:4px;}
+.ig-rail .mback{color:var(--muted); text-shadow:none;}
+.ig-rail .mback:hover{color:var(--text);}
 
 @media (max-width:880px){
   .mfollow{padding:22px 18px;}

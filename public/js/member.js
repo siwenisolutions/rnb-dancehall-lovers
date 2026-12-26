@@ -174,6 +174,16 @@
     });
   }
 
+  // Back to wherever the member came from (Explore, a shared link, search);
+  // falls back to Vibes when there is no history. Sits to the left of the
+  // profile photo on both layouts.
+  function backBtn() {
+    return el('button', {
+      type: 'button', class: 'mback', 'data-no-ic': '', 'aria-label': 'Back',
+      onclick: function () { if (history.length > 1) history.back(); else location.href = '/gallery'; }
+    }, [ico('left'), el('span', { text: 'Back' })]);
+  }
+
   // ---------- phone layout: the account page's app-style profile ----------
   function renderMobile() {
     var m = data.member;
@@ -189,6 +199,7 @@
         ])
       ]),
       el('div', { class: 'row', style: 'gap:22px;margin-top:16px;align-items:center' }, [
+        backBtn(),
         el('span', { class: 'pavbtn', style: 'cursor:default' }, [
           el('span', { class: 'pav2', style: 'width:86px;height:86px' }, [
             el('span', { class: 'pnn' }, [avatarInner(m)])
@@ -238,6 +249,7 @@
     }
     var rail = el('aside', { class: 'ig-rail', 'aria-label': 'Profile' }, [
       el('div', { class: 'ig-profile' }, [
+        el('span', { class: 'mback-wrap' }, [backBtn()]),
         data.viewer.self
           ? el('a', { class: 'ig-avatar ig-avatar-xl', href: '/account', 'aria-label': 'Your profile' }, [avatarInner(m, 'ig-avini')])
           : el('span', { class: 'ig-avatar ig-avatar-xl' }, [avatarInner(m, 'ig-avini')]),
@@ -293,12 +305,6 @@
   function render() {
     main.textContent = '';
     followButtons.length = 0;
-    // Back to wherever the member came from (Explore, a shared link, search);
-    // falls back to Vibes when there is no history.
-    main.appendChild(el('button', {
-      type: 'button', class: 'back-link mback', 'data-no-ic': '',
-      onclick: function () { if (history.length > 1) history.back(); else location.href = '/gallery'; }
-    }, [ico('left'), 'Back']));
     document.title = (data.member.name || 'Member') + ' (@' + handleOf(data.member) + ') · ' + (R.t('site_name') || 'RnB Dancehall Lovers');
     if (window.matchMedia('(min-width:881px)').matches) renderDesktop(); else renderMobile();
   }
