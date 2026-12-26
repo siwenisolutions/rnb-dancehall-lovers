@@ -1461,7 +1461,7 @@
   // sells real codes from the printed batches: the buyer picks how many and
   // how to pay (Paynow or cash at the door), and each code comes back as a QR
   // code and a barcode for the door.
-  function tkSheet() {
+  function tkSheet(onClose) {
     var timers = [];
     var bg = el('div', { class: 'tk-bg' });
     var box = el('div', { class: 'tk-box tk-box-wide', role: 'dialog', 'aria-modal': 'true' });
@@ -1472,6 +1472,7 @@
       wrapEl.classList.remove('show');
       document.body.style.overflow = '';
       document.removeEventListener('keydown', onKey);
+      if (onClose) onClose();
       setTimeout(function () { wrapEl.remove(); pwOpen = false; }, 220);
     }
     return {
@@ -1779,11 +1780,22 @@
   function openTicketTiers(o) {
     if (pwOpen || EDIT || !o) return;
     pwOpen = true;
-    var sh = tkSheet();
-    // A full page rather than a popup: the packages take over the whole screen.
+    var sh = tkSheet(function () { document.body.classList.remove('tk-page'); });
+    // A full page rather than a popup: the packages take over the whole screen,
+    // from just under the site header down, so the header and its menu stay put.
     sh.wrap.classList.add('tk-full');
     sh.box.classList.add('tk-box-page');
-    sh.box.appendChild(sh.x());
+    document.body.classList.add('tk-page');
+    var hd = document.querySelector('header[data-site]');
+    if (hd) sh.wrap.style.top = Math.round(hd.getBoundingClientRect().bottom) + 'px';
+    // ← Back, in the page's top-right corner: it steps out of the cash form
+    // back to the packages, and out of the page when the packages are showing.
+    var inCash = false;
+    sh.box.appendChild(el('div', { class: 'tk-pagebar' }, [
+      el('button', { type: 'button', class: 'tk-back', text: '← Back', onclick: function () {
+        if (inCash) { inCash = false; drawCards(); } else sh.close();
+      } })
+    ]));
     sh.box.appendChild(el('h3', { class: 'display', text: 'Get your tickets' }));
     sh.box.appendChild(el('p', { class: 'pw-price', text: [o.title, o.dateLine || o.when, o.venue].filter(Boolean).join(' · ') }));
     var pickWrap = el('div', { class: 'tt-pick' });
@@ -1980,9 +1992,9 @@
     // Megaticket) the click still works: the details go straight to WhatsApp so
     // we can hold the ticket by hand.
     function cashForm(c, reserve) {
+      inCash = true;
       pickWrap.textContent = '';
       pickWrap.appendChild(el('h3', { class: 'display', text: 'Pay in cash' }));
-      pickWrap.appendChild(el('p', { class: 'pw-price', text: c.name + ' · ' + tierPrice(c) + (c.pack > 1 ? ' · ' + c.pack + ' tickets' : '') }));
       var msg = el('p', { class: 'upd-msg', role: 'status' });
       var name = el('input', { class: 'ckx-input', type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
       var phone = el('input', { class: 'ckx-input', type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
@@ -1990,7 +2002,7 @@
       var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
       var tsBox = el('div', { class: 'ts-box' });
       var check = reserve && window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
-      var back = el('button', { type: 'button', class: 'btn btn-outline btn-block', text: '← All tickets', onclick: function () { drawCards(); } });
+      var back = el('button', { type: 'button', class: 'btn btn-outline btn-pill', text: '← All tickets', onclick: function () { drawCards(); } });
       var payLabel = el('span', { text: reserve ? 'Reserve & send on WhatsApp' : 'Send my details on WhatsApp' });
       var payBtn = el('button', { type: 'submit', class: 'ckx-pay' }, [payLabel]);
       var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
@@ -2000,8 +2012,15 @@
           el('label', { class: 'ckx-field' }, [el('span', { text: 'Email (optional)' }), email])
         ]),
         trap, tsBox,
-        el('div', { class: 'ckx-actions' }, [msg, payBtn]),
-        back
+        el('div', { class: 'ckx-actions' }, [
+          msg,
+          // The package being bought, right where the send button is.
+          el('p', { class: 'ckx-pack' }, [
+            el('b', { text: c.name }),
+            el('span', { text: ' · ' + tierPrice(c) + (c.pack > 1 ? ' · ' + c.pack + ' tickets' : ' · 1 ticket') })
+          ]),
+          el('div', { class: 'ckx-cashrow' }, [payBtn, back])
+        ])
       ]);
       function refresh() { payBtn.disabled = !(name.value.trim() && phoneOk(phone.value)); }
       name.addEventListener('input', refresh); phone.addEventListener('input', refresh);
@@ -2094,6 +2113,7 @@
     }
 
     function drawCards() {
+      inCash = false;
       pickWrap.textContent = '';
       pickWrap.appendChild(note);
       pickWrap.appendChild(grid);
