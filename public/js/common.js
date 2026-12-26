@@ -879,12 +879,22 @@
     // and gets a QR code and barcode for the door. This is the main button
     // whenever the event sells tickets here; an outside ticket link becomes
     // the second choice.
-    if (onsite) {
+    var tiered = !!(o.tiers && o.tiers.length);
+    if (onsite && !tiered) {
       var buy = el('button', { type: 'button', class: 'btn btn-primary btn-buy ' + (cls || ''), 'data-ticket': '', text: o.buyText || 'Buy tickets', 'aria-label': 'Buy tickets to ' + (o.title || t('site_name')) });
       buy.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openTicketSale(o); });
       out.push(buy);
     }
-    if (ticket) out.push(el('a', { class: 'btn ' + (onsite ? 'btn-outline' : 'btn-primary') + ' ' + (cls || ''), href: ticket, target: '_blank', rel: 'noopener', 'data-ticket': '', text: o.ticketText || t('ticket_btn') || 'Get Tickets' }));
+    // "Get Tickets" never leaves the site: it opens the package picker
+    // (openTicketTiers). Online checkout is deactivated for now — every card
+    // offers Pay in cash, Book a Table and Copy link. Ticket cards without an
+    // event behind them (the settings' ticket1/ticket2) keep the outside link.
+    if (ticket && !o.eventId) out.push(el('a', { class: 'btn ' + (onsite ? 'btn-outline' : 'btn-primary') + ' ' + (cls || ''), href: ticket, target: '_blank', rel: 'noopener', 'data-ticket': '', text: o.ticketText || t('ticket_btn') || 'Get Tickets' }));
+    else if (ticket || tiered || o.eventId) {
+      var gt = el('button', { type: 'button', class: 'btn ' + (onsite && !tiered ? 'btn-outline' : 'btn-primary') + ' ' + (cls || ''), 'data-ticket': '', text: o.ticketText || t('ticket_btn') || 'Get Tickets', 'aria-label': 'Get tickets to ' + (o.title || t('site_name')) });
+      gt.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openTicketTiers(o); });
+      out.push(gt);
+    }
     // Physical tickets sold at the venue/stockists: the buyer picks an option
     // and WhatsApp opens with a ready-made message (openDoorSale below).
     if (o.detail && o.door) {
@@ -897,13 +907,6 @@
     // the event's own page, so they only appear when the caller asks for the
     // full set with o.detail.
     if (!o.detail) return out;
-    // "Pay" opens our own payment step on this site - never the ticket site.
-    // Events selling tickets here use the "Buy tickets" button instead.
-    if (!onsite && ticket) {
-      var pay = el('button', { type: 'button', class: 'btn btn-dark btn-pay ' + (cls || ''), text: 'Pay', 'aria-label': 'Pay for tickets to ' + (o.title || t('site_name')) });
-      pay.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openPaywall(o); });
-      out.push(pay);
-    }
     if (ticket || safeLink(o.tablesUrl)) {
       var tb = tableLink(o);
       var a = el('a', { class: 'btn btn-orange ' + (cls || ''), href: tb.href, target: '_blank', rel: 'noopener', text: t('tables_btn') || 'Book a Table' });
@@ -1703,6 +1706,188 @@
     }
   }
 
+  // "Get Tickets" opens the package picker: one card per ticket type (our own
+  // tiers when the admin printed them, the event's Megaticket packages
+  // otherwise). Every card carries the same four actions — Checkout (paused),
+  // Pay in cash (reserves a real code and confirms on WhatsApp), Book a Table
+  // and Copy link — so buyers never leave the site for the ticket page.
+  function tierCardsOf(o, info, mtTiers) {
+    var cards = [];
+    var own = info && info.tiers ? info.tiers.filter(function (x) { return x && x.name; }) : [];
+    if (own.length) {
+      own.forEach(function (t) {
+        cards.push({ key: 't' + t.id, name: t.name, note: t.note || '', pack: t.qty || 1,
+          priceCents: t.price_cents, left: t.left, soldOut: !!t.sold_out, tierId: t.id });
+      });
+    } else if (mtTiers && mtTiers.length) {
+      mtTiers.forEach(function (t, i) {
+        var m = /(\d+)\s*tickets?/i.exec(t.note || '');
+        cards.push({ key: 'm' + i, name: t.name, note: t.note || '', pack: m ? parseInt(m[1], 10) : 1,
+          priceCents: Math.round((Number(t.price) || 0) * 100), soldOut: !!t.sold_out, tierName: t.name });
+      });
+    } else if (info && info.price_cents > 0) {
+      cards.push({ key: 'single', name: 'General admission', note: '', pack: 1, priceCents: info.price_cents, left: info.available });
+    }
+    return cards;
+  }
+  function tierPrice(c) { return c.priceCents > 0 ? '$' + (c.priceCents % 100 ? (c.priceCents / 100).toFixed(2) : String(c.priceCents / 100)) : 'See details'; }
+  function tierSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+
+  function openTicketTiers(o) {
+    if (pwOpen || EDIT || !o) return;
+    pwOpen = true;
+    var sh = tkSheet();
+    sh.box.classList.add('tk-box-xwide');
+    sh.box.appendChild(sh.x());
+    sh.box.appendChild(el('h3', { class: 'display', text: 'Get your tickets' }));
+    sh.box.appendChild(el('p', { class: 'pw-price', text: [o.title, o.dateLine || o.when, o.venue].filter(Boolean).join(' · ') }));
+    var pickWrap = el('div', { class: 'tt-pick' });
+    sh.box.appendChild(pickWrap);
+    var grid = el('div', { class: 'tt-grid' });
+    pickWrap.appendChild(grid);
+    var note = el('p', { class: 'pw-note tt-note', text: 'Pay in cash reserves your ticket — we confirm on WhatsApp, then your QR ticket unlocks here and in your account.' });
+    pickWrap.appendChild(note);
+    sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
+    sh.open();
+
+    var when = o.dateLine || o.when || '';
+    var tableHref = tableLink(o).href;
+    function copyLink(btn, slug) {
+      var link = location.origin + location.pathname + '#' + slug;
+      var done = function () { btn.textContent = 'Copied'; sh.later(function () { btn.textContent = 'Copy link'; }, 2000); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(link).then(done, function () { window.prompt('Copy this link:', link); });
+      else window.prompt('Copy this link:', link);
+    }
+    function cardEl(c) {
+      var sold = !!c.soldOut || (c.left != null && c.pack > 0 && c.left < c.pack);
+      var name = el('h4', { class: 'tt-name', text: c.name });
+      var price = el('p', { class: 'tt-price' }, [el('b', { text: tierPrice(c) }), el('span', { text: c.pack > 1 ? ' / ' + c.pack + ' tickets' : ' / 1 ticket' })]);
+      var note = el('p', { class: 'tt-desc', text: c.note || (c.pack > 1 ? c.pack + ' tickets included' : 'General admission') });
+      var left = el('p', { class: 'tt-left' + (sold ? ' sold' : ''), text: sold ? 'Sold out' : (c.left != null ? c.left + ' left' : '') });
+      var cash = el('button', { type: 'button', class: 'tt-btn tt-cash', disabled: sold, text: 'Pay in cash' });
+      cash.addEventListener('click', function () { cashForm(c, sold); });
+      var table = el('a', { class: 'tt-btn tt-table', href: tableHref, target: '_blank', rel: 'noopener', text: 'Book a Table' });
+      var copy = el('button', { type: 'button', class: 'tt-btn tt-copy', text: 'Copy link' });
+      copy.addEventListener('click', function () { copyLink(copy, tierSlug(c.name) || 'tickets'); });
+      var checkout = el('button', { type: 'button', class: 'tt-btn tt-checkout', disabled: true, text: 'Checkout' });
+      return el('article', { class: 'tt-card' + (sold ? ' is-sold' : '') }, [
+        name, price, note, left,
+        el('div', { class: 'tt-actions' }, [checkout, cash, table, copy])
+      ]);
+    }
+
+    // Pay in cash: name + WhatsApp number, then a real reservation. The order
+    // holds printed codes 'reserved' until the admin marks it paid; the
+    // WhatsApp message carries the order reference as the ticket serial.
+    function cashForm(c, sold) {
+      if (sold) return;
+      pickWrap.textContent = '';
+      pickWrap.appendChild(el('h3', { class: 'display', text: 'Pay in cash' }));
+      pickWrap.appendChild(el('p', { class: 'pw-price', text: c.name + ' · ' + tierPrice(c) + (c.pack > 1 ? ' · ' + c.pack + ' tickets' : '') }));
+      var msg = el('p', { class: 'upd-msg', role: 'status' });
+      var name = el('input', { class: 'ckx-input', type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
+      var phone = el('input', { class: 'ckx-input', type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
+      var email = el('input', { class: 'ckx-input', type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com (optional)' });
+      var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
+      var tsBox = el('div', { class: 'ts-box' });
+      var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
+      var back = el('button', { type: 'button', class: 'btn btn-outline btn-block', text: '← All tickets', onclick: function () { drawCards(); } });
+      var payLabel = el('span', { text: 'Reserve & send on WhatsApp' });
+      var payBtn = el('button', { type: 'submit', class: 'ckx-pay' }, [payLabel]);
+      var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
+        el('div', { class: 'ckx-fields' }, [
+          el('label', { class: 'ckx-field' }, [el('span', { text: 'Your name' }), name]),
+          el('label', { class: 'ckx-field' }, [el('span', { text: 'WhatsApp number' }), phone]),
+          el('label', { class: 'ckx-field' }, [el('span', { text: 'Email (optional)' }), email])
+        ]),
+        trap, tsBox,
+        el('div', { class: 'ckx-actions' }, [msg, payBtn]),
+        back
+      ]);
+      function refresh() { payBtn.disabled = !(name.value.trim() && phoneOk(phone.value)); }
+      name.addEventListener('input', refresh); phone.addEventListener('input', refresh);
+      fillFromVisitor().then(function (v) {
+        if (!v) return;
+        if (v.name && !name.value) name.value = v.name;
+        if (v.phone && !phone.value) phone.value = v.phone;
+        if (v.email && !email.value) email.value = v.email;
+        refresh();
+      });
+      refresh();
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        msg.textContent = '';
+        if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
+        if (!phoneOk(phone.value)) { msg.textContent = 'Please type a valid WhatsApp number, e.g. 0771 234 567.'; phone.focus(); return; }
+        payBtn.disabled = true; payLabel.textContent = 'Reserving…';
+        (check ? check.token(8000) : Promise.resolve('')).then(function (tk) {
+          return fetch('/api/ticket-orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              event_id: o.eventId, qty: 1,
+              tier_id: c.tierId || undefined, tier: c.tierName || undefined,
+              name: name.value.trim(), phone: phone.value.trim(), email: email.value.trim(),
+              method: 'cash', turnstile: tk
+            })
+          });
+        }).then(function (r) {
+          return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; });
+        }).then(function (ord) {
+          if (check) check.reset();
+          try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
+          var text = 'Hi! I would like to reserve a ticket and pay in cash.\n' +
+            'Event: ' + (o.title || '') + (when ? ', ' + when : '') + (o.venue ? ' at ' + o.venue : '') + '\n' +
+            'Package: ' + c.name + ' (' + tierPrice(c) + (c.pack > 1 ? ', ' + c.pack + ' tickets' : ', 1 ticket') + ')\n' +
+            'Ticket reference: ' + ord.ref + '\n' +
+            'My ticket is reserved in your system. I will pay in cash — please confirm here once payment is received.';
+          window.open(waLink('', text), '_blank', 'noopener');
+          showTicketOrder(ord, sh, function () { sh.close(); openTicketTiers(o); });
+        }).catch(function (err) {
+          msg.textContent = err.message;
+          if (check) check.reset();
+          payBtn.disabled = false;
+          payLabel.textContent = 'Reserve & send on WhatsApp';
+          refresh();
+        });
+      });
+      pickWrap.appendChild(form);
+      setTimeout(function () { name.focus({ preventScroll: true }); }, 40);
+    }
+
+    function drawCards() {
+      pickWrap.textContent = '';
+      pickWrap.appendChild(grid);
+      pickWrap.appendChild(note);
+      var info = null, mt = o.tiers || null;
+      var jobs = [];
+      if (o.eventId) {
+        jobs.push(api('/api/tickets/event/' + o.eventId).then(function (d) { info = d; }, function () { /* keep going */ }));
+        if (!mt) jobs.push(api('/api/events/' + o.eventId).then(function (d) { mt = (d && d.event && d.tiers) || (d && d.tiers) || mt; }, function () { /* keep going */ }));
+      }
+      Promise.all(jobs).then(function () {
+        var cards = tierCardsOf(o, info, mt);
+        grid.textContent = '';
+        if (!cards.length) {
+          // Nothing we can sell here: keep the old outside link as a last resort.
+          var link = safeLink(o.url);
+          if (link) {
+            grid.appendChild(el('a', { class: 'tt-card tt-out', href: link, target: '_blank', rel: 'noopener', 'data-no-gate': '', 'aria-label': 'Buy tickets for ' + (o.title || '') }, [
+              el('h4', { class: 'tt-name', text: o.title || 'Tickets' }),
+              el('p', { class: 'tt-desc', text: 'Tickets for this event are sold on our ticket partner’s site.' }),
+              el('span', { class: 'tt-btn tt-cash', text: 'Get Tickets ↗' })
+            ]));
+            return;
+          }
+          grid.appendChild(el('p', { class: 'pw-note', text: 'Tickets for this event are not on sale here yet.' }));
+          return;
+        }
+        cards.forEach(function (c) { grid.appendChild(cardEl(c)); });
+      });
+    }
+    drawCards();
+  }
+
   // "Buy in person": physical tickets sold at the venue or stockists. The admin
   // lists the options on the event (Admin → Physical tickets, one per line);
   // the buyer picks one and WhatsApp opens with a message already naming the
@@ -1757,14 +1942,17 @@
       var word = TK_TICKET_WORDS[tk.status] || tk.status || '';
       var kids = [barcodeSvg(tk.code), el('code', { class: 'tk-code-text', text: tk.code })];
       var qr = qrImg(ticketCheckUrl(tk.code));
-      if (qr) kids.unshift(qr);
+      if (qr) {
+        kids.unshift(qr);
+        kids.push(el('a', { class: 'tk-dl', href: qr.src, download: tk.code + '.png', text: 'Download ticket' }));
+      }
       if (word) kids.push(el('small', { class: 'muted', text: word }));
       return el('div', { class: 'tk-pass' + (tk.status === 'used' || tk.status === 'void' ? ' used' : '') }, kids);
     }
     function codesView() {
       shell(ord.cash ? 'Your tickets' : 'Thank you!',
         ord.cash
-          ? 'Pay ' + tkDollars(ord.total_cents) + ' in cash at the door. Show these codes to get in.'
+          ? 'Payment confirmed. ' + tkDollars(ord.total_cents) + ' — pay in cash at the door. Show these codes to get in.'
           : 'Payment confirmed. ' + tkDollars(ord.total_cents) + '. Show these codes at the door.');
       var passes = el('div', { class: 'tk-passes' });
       sh.box.appendChild(passes);
@@ -1773,6 +1961,27 @@
       });
       sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Order ' + ord.ref + ' · ' + (ord.tickets || []).length + ((ord.tickets || []).length === 1 ? ' ticket' : ' tickets') + '. Keep this page handy on the night.' }));
       closeBtn();
+    }
+    // Cash reservation waiting on the admin: the codes are held, not issued.
+    // Poll slowly — confirmation usually happens long after the buyer leaves.
+    function cashWaiting() {
+      shell('Ticket reserved',
+        'Your ' + tkDollars(ord.total_cents) + ' ticket' + ((ord.tickets || []).length === 1 ? ' is' : 's are') +
+        ' held for you. Pay in cash and send your details on WhatsApp — the QR ticket unlocks here and in your account as soon as we confirm your payment.');
+      var marker = el('span');
+      sh.box.appendChild(marker);
+      sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Reservation ' + ord.ref + ' · keep this reference for WhatsApp' }));
+      closeBtn('Close');
+      var tries = 0;
+      function tick() {
+        if (!marker.isConnected || ++tries > 240) return;
+        api('/api/ticket-orders/' + ord.ref).then(function (n) {
+          if (!marker.isConnected) return;
+          if ((n.tickets && n.tickets.length) || n.status !== 'pending') { showTicketOrder(n, sh, retry); return; }
+          sh.later(tick, 30000);
+        }, function () { if (marker.isConnected) sh.later(tick, 60000); });
+      }
+      sh.later(tick, 15000);
     }
     function waitingView() {
       shell('Almost there',
@@ -1803,6 +2012,7 @@
     if (ord.tickets && ord.tickets.length) return codesView();
     if (ord.status === 'failed') return badView('Payment failed', 'The payment did not go through, so no tickets were issued.');
     if (ord.status === 'cancelled') return badView('Order cancelled', 'This order was cancelled.');
+    if (ord.cash && ord.status === 'pending') return cashWaiting();
     if (ord.waiting || ord.status === 'pending') return waitingView();
     badView('Order ' + (ord.status || ''), 'Something went wrong with this order.');
   }

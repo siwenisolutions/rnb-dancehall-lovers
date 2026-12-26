@@ -186,9 +186,11 @@ module.exports = function tickets(app, admin, d) {
     const s = await shop.shopSettings();
     const { rows: tix } = await pool.query(
       `SELECT code, status FROM tickets WHERE order_id = $1 ORDER BY id`, [o.id]);
-    // Codes are only shown once they are the buyer's to use: paid orders, and
-    // cash orders (paid at the door — the code is what they show to get in).
-    const showCodes = (o.status === 'paid' || o.pay_method === 'cash') && o.status !== 'failed' && o.status !== 'cancelled';
+    // Codes are only shown once payment is confirmed: Paynow orders flip to
+    // 'paid' by themselves, cash orders wait for the admin to mark them paid —
+    // until then the codes stay 'reserved' and the public check page shows the
+    // ticket as being purchased, not valid.
+    const showCodes = ['paid', 'sent', 'delivered'].includes(o.status) && o.status !== 'failed' && o.status !== 'cancelled';
     return {
       ref: o.ref, kind: 'ticket', status: o.status, total_cents: o.total_cents,
       name: o.name, pay_method: o.pay_method, method_name: METHODS[o.pay_method] || 'Cash',
@@ -283,10 +285,11 @@ module.exports = function tickets(app, admin, d) {
       await pool.query('DELETE FROM orders WHERE id = $1', [order.id]);
       throw httpError(400, 'Sorry, those tickets were just taken. Please try again.');
     }
-    // Cash tickets are the buyer's straight away (they pay at the door); online
-    // ones stay reserved until Paynow confirms the money.
+    // Every order keeps its codes 'reserved' until payment is confirmed:
+    // Paynow orders flip them sold when the money lands, cash orders when the
+    // admin marks the order paid (shop.syncTickets does both).
     if (cash) {
-      await pool.query("UPDATE tickets SET status = 'sold' WHERE order_id = $1 AND status = 'reserved'", [order.id]);
+      security.log('ticket_cash_reserved', { order: ref, event: e.id, qty, cents: total, ip, app });
     }
     // The buyer becomes a contact (ticket buyer), same as the old ticket step.
     await upsertBuyerContact({ name, phone, email, page: `/events/${e.id}` }).catch(() => {});

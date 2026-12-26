@@ -13,6 +13,8 @@ All notable changes to this project are recorded here. The format follows
 - Explore view: a stories-style row of real member profiles (new public `GET /api/members`) above the images.
 - Mobile Explore: "Suggested profiles" and "Gallery" subtitles over the member row and photo grid.
 - Events can list physical/door ticket options (Admin → event form): a "Buy in person" button opens a picker that sends a ready-made WhatsApp message.
+- "Get Tickets" opens an on-site package picker (own ticket types, or the event's ticket packages) instead of the external ticket site. Each card has Checkout (paused), Pay in cash, Book a Table and Copy link.
+- Cash ticket orders now reserve their codes until the admin marks the order paid; the QR ticket unlocks only after confirmation, with a Download button on each pass.
 - Buyer accounts (`/account`) with saved payment details and frequent contact information.
 - On-site ticket paywall on the event detail page (replacing the external ticket redirect).
 - Contacts CRM: per-contact WhatsApp links and consented broadcasts (WhatsApp + email).
