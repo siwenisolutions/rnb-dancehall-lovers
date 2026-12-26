@@ -13,12 +13,6 @@
   // /settings serves this same page; label it as Settings in the menu.
   if (/^\/settings\/?$/.test(location.pathname)) {
     document.title = 'Settings · RnB Dancehall Lovers';
-    var settingsH1 = document.querySelector('.account-head .display');
-    if (settingsH1) settingsH1.innerHTML = '<span class="outline">YOUR</span> SETTINGS';
-    var settingsCrumb = document.querySelector('.account-head .crumbs b');
-    if (settingsCrumb) settingsCrumb.textContent = 'Settings';
-    var settingsIntro = document.querySelector('.account-head .account-intro');
-    if (settingsIntro) settingsIntro.textContent = 'Your account settings: details, orders and password, all in one place.';
   }
 
   function money(c) { return R.money ? R.money(c) : '$' + (c / 100).toFixed(2); }
@@ -609,13 +603,17 @@
     { icon: 'logout', label: 'Log out', act: signOut }
   ];
 
-  function flashMedia() {
-    var m = document.getElementById('accountMedia');
-    if (!m) return;
-    try { m.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { m.scrollIntoView(); }
-    m.classList.add('is-flash');
-    setTimeout(function () { m.classList.remove('is-flash'); }, 1000);
-  }
+  // ---- signed in: the profile, ported from the RNB app ----------------------
+  // Same markup and class names as the app's profile screen (the cover with the
+  // logo, handle and round buttons; the avatar and stats; the name block and the
+  // action row; the New highlight; the Posts / Reels / Tagged tabs and the empty
+  // state). The app's edit / orders / password sheets open from the menu.
+  var EMPTY = {
+    posts: ['camera', 'Share photos', 'When you share photos, they appear on your profile.'],
+    reels: ['reel', 'Share reels', 'Short videos you share appear here.'],
+    tagged: ['tag', 'Photos and videos of you', 'When people tag you in photos and videos, they appear here.']
+  };
+  var TABS = [['posts', 'grid', 'Posts'], ['reels', 'reel', 'Reels'], ['tagged', 'tag', 'Tagged']];
 
   function render() {
     main.textContent = '';
@@ -624,82 +622,86 @@
     var handle = handleOf(account);
 
     function circ(name, label, onclick) {
-      return el('button', { type: 'button', class: 'circ', 'aria-label': label, title: label, onclick: onclick }, [ico(name)]);
+      return el('button', { type: 'button', class: 'circ', 'data-no-ic': '', 'aria-label': label, title: label, onclick: onclick }, [ico(name)]);
     }
 
-    // ---- the cover: logo, the handle, and the round + / menu buttons ----
-    var coverTop = el('div', { class: 'phero-top' }, [
-      el('div', { class: 'phero-id' }, [
-        el('img', { class: 'phero-logo', src: '/img/logo.png', alt: '' }),
-        el('button', { type: 'button', class: 'phd', 'aria-label': 'Account menu', onclick: openMenu }, [
-          el('b', { text: handle }), ico('chev', 'phd-chev')
-        ])
-      ]),
-      el('div', { class: 'phero-btns' }, [
-        circ('plus', 'Add a photo', openSettings),
-        circ('menu', 'Account menu', openMenu)
-      ])
-    ]);
-
-    // ---- avatar with its "add a photo" badge, then the stats ----
-    var avInner = el('span', { class: 'profile-av-in' }, [
-      el('img', { src: account.photo || '/img/logo.png', alt: '' })
-    ]);
-    var avatar = el('button', { type: 'button', class: 'profile-av', 'aria-label': 'Edit your profile photo', onclick: openSettings }, [
-      avInner,
-      el('span', { class: 'pplus', 'aria-hidden': 'true' }, [ico('plus')])
-    ]);
-    var stats = el('div', { class: 'profile-stats' }, [
-      pstat('0', 'posts', null),
-      pstat('0', 'followers', null),
-      pstat('0', 'following', null)
-    ]);
-
-    var hero = el('div', { class: 'profile-card' }, [
-      el('div', { class: 'profile-cover' }, [
-        coverTop,
-        el('div', { class: 'phero-row' }, [avatar, stats]),
-        el('div', { class: 'phero-info' }, [
-          el('div', { class: 'profile-meta' }, [
-            el('div', { class: 'profile-name', text: account.name || 'You' }),
-            el('div', { class: 'profile-cat', text: account.category || 'Music · Live events' }),
-            el('div', { class: 'profile-bio', text: account.bio || 'R&B and dancehall.' }),
-            account.link ? el('div', { class: 'profile-link' }, [
-              el('a', { href: account.link, target: '_blank', rel: 'noopener nofollow', text: account.link.replace(/^https?:\/\//, '') })
-            ]) : null
-          ]),
-          el('div', { class: 'profile-actions' }, [
-            el('button', { type: 'button', class: 'btn btn-pink btn-pill', 'data-no-ic': '', onclick: openSettings }, [ico('edit'), el('span', { text: 'Edit profile' })]),
-            el('button', { type: 'button', class: 'btn btn-white btn-pill', 'data-no-ic': '', onclick: shareProfile }, [ico('share'), el('span', { text: 'Share profile' })]),
-            el('button', { type: 'button', class: 'profile-follow', 'aria-label': 'Invite friends', title: 'Invite friends', onclick: inviteFriends }, [ico('userplus')])
+    // ---- the cover: the photo, the dark overlay, the logo and handle (which
+    // opens the menu) on the left, the round + / menu buttons on the right ----
+    var hero = el('div', { class: 'phero' }, [
+      el('div', { class: 'phl', style: 'background:#0A0A0F url(/img/p1.jpg) center 30%/cover no-repeat' }),
+      el('div', { class: 'phl', style: 'background:rgba(10,10,15,.42)' }),
+      el('div', { class: 'row between' }, [
+        el('div', { class: 'row', style: 'gap:10px;min-width:0' }, [
+          el('img', { class: 'plogo', src: '/img/logo.png', alt: '' }),
+          el('button', { type: 'button', class: 'phd', 'data-no-ic': '', 'aria-label': 'Account', onclick: openMenu }, [
+            el('b', { text: handle }), ico('chev')
           ])
+        ]),
+        el('div', { class: 'row', style: 'gap:6px' }, [
+          circ('plus', 'Create', openSettings),
+          circ('menu', 'Menu', openMenu)
         ])
+      ]),
+      // ---- avatar with its "add a photo" badge, then the stats ----
+      el('div', { class: 'row', style: 'gap:22px;margin-top:16px;align-items:center' }, [
+        el('button', { type: 'button', class: 'pavbtn', 'data-no-ic': '', 'aria-label': 'Edit your profile photo', onclick: openSettings }, [
+          el('span', { class: 'pav2', style: 'width:86px;height:86px' }, [
+            el('span', { class: 'pnn' }, [el('img', { src: account.photo || '/img/logo.png', alt: '' })])
+          ]),
+          el('i', { class: 'pplus' }, [ico('plus')])
+        ]),
+        el('div', { class: 'row', style: 'flex:1;justify-content:space-around' }, [
+          pstat('0', 'posts'),
+          pstat('0', 'followers'),
+          pstat('0', 'following')
+        ])
+      ]),
+      // ---- name, category, bio, link ----
+      el('div', { style: 'margin-top:12px' }, [
+        el('div', { class: 'pname', text: account.name || 'You' }),
+        el('div', { class: 'mute pcat', text: account.category || 'Music · Live events' }),
+        el('div', { class: 'pbio', text: account.bio || 'R&B and dancehall.' }),
+        account.link ? el('a', { class: 'plinkt', 'data-no-ic': '', href: /^https?:/i.test(account.link) ? account.link : 'https://' + account.link, target: '_blank', rel: 'noopener nofollow', text: account.link.replace(/^https?:\/\//, '') }) : null
+      ]),
+      // ---- edit / share / discover ----
+      el('div', { class: 'row', style: 'gap:8px;margin-top:16px' }, [
+        el('button', { type: 'button', class: 'pbtn dk', 'data-no-ic': '', onclick: openSettings }, [ico('edit'), el('span', { text: 'Edit profile' })]),
+        el('button', { type: 'button', class: 'pbtn', 'data-no-ic': '', onclick: shareProfile }, [ico('share'), el('span', { text: 'Share profile' })]),
+        el('button', { type: 'button', class: 'pbtn sq1', 'data-no-ic': '', 'aria-label': 'Discover people', title: 'Discover people', onclick: inviteFriends }, [ico('userplus')])
       ])
     ]);
 
-    // ---- the photos panel: New, the grid / reel / tag pills, and camera ----
-    function pill(name, label, on, onclick) {
-      return el('button', { type: 'button', class: 'media-pill' + (on ? ' is-on' : ''), 'aria-label': label, title: label, onclick: onclick }, [ico(name)]);
+    // ---- the New highlight ----
+    var hs = el('div', { class: 'hs' }, [
+      el('button', { type: 'button', class: 'hl', 'data-no-ic': '', onclick: openSettings }, [
+        el('span', { class: 'hlc new' }, [ico('plus')]),
+        el('span', { text: 'New' })
+      ])
+    ]);
+
+    // ---- Posts / Reels / Tagged tabs, each with its own empty state ----
+    var body = el('div', { class: 'pempty' });
+    var tabs = el('div', { class: 'ptabs' });
+    function setTab(key) {
+      var e = EMPTY[key] || EMPTY.posts;
+      body.textContent = '';
+      body.appendChild(el('span', { class: 'pcirc', 'data-no-ic': '' }, [ico(e[0])]));
+      body.appendChild(el('b', { text: e[1] }));
+      body.appendChild(el('span', { text: e[2] }));
+      var btns = tabs.querySelectorAll('button');
+      for (var i = 0; i < btns.length; i++) {
+        if (TABS[i][0] === key) btns[i].classList.add('on'); else btns[i].classList.remove('on');
+      }
     }
-    var media = el('section', { class: 'account-media', id: 'accountMedia' }, [
-      el('div', { class: 'media-new' }, [
-        el('button', { type: 'button', class: 'media-new-circ', 'aria-label': 'New', onclick: openSettings }, [ico('plus')]),
-        el('span', { class: 'media-new-cap', text: 'New' })
-      ]),
-      el('div', { class: 'media-pills' }, [
-        pill('grid', 'Grid', true, flashMedia),
-        pill('reel', 'Reels', false, flashMedia),
-        pill('tag', 'Tagged', false, flashMedia)
-      ]),
-      el('div', { class: 'media-empty' }, [
-        el('button', { type: 'button', class: 'media-cam', 'aria-label': 'Share photos', onclick: openSettings }, [ico('camera')]),
-        el('p', { class: 'media-empty-cap', text: 'When you share photos, they appear on your profile.' })
-      ])
-    ]);
+    TABS.forEach(function (tab) {
+      var on = tab[0] === 'posts';
+      var b = el('button', { type: 'button', class: on ? 'on' : '', 'data-no-ic': '', 'aria-label': tab[2], title: tab[2] }, [ico(tab[1])]);
+      b.addEventListener('click', function () { setTab(tab[0]); });
+      tabs.appendChild(b);
+    });
+    setTab('posts');
 
-    main.appendChild(el('div', { class: 'account-app' }, [
-      el('div', { class: 'account-col' }, [hero, media])
-    ]));
+    main.appendChild(el('div', { class: 'account-app' }, [hero, hs, tabs, body]));
 
     // Orders feed the "Your activity" sheet; load them once.
     R.api('/api/buyer/orders').then(function (d) {
@@ -707,11 +709,11 @@
     }).catch(function () { orders = []; });
   }
 
-  function pstat(value, label, onclick) {
-    var b = el(onclick ? 'button' : 'div', { type: onclick ? 'button' : null, class: 'pstat', onclick: onclick });
-    b.appendChild(el('b', { text: value }));
-    b.appendChild(el('span', { text: label }));
-    return b;
+  function pstat(value, label) {
+    return el('button', { type: 'button', class: 'pst', 'data-no-ic': '' }, [
+      el('b', { text: value }),
+      el('span', { text: label })
+    ]);
   }
 
   function signOut() {

@@ -1288,98 +1288,70 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 .shop-sheet.wide .shop-x{top:104px}
 body:has(.shop-sheet.wide) header{background:#fff}
 
-/* ---------- Your account: log in, register, and dashboard ---------- */
-.account-page{--ig:linear-gradient(45deg,#f09433,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888); padding-top:96px}
-.account-head{margin-bottom:26px; text-align:center}
-.account-head .crumbs{justify-content:center; color:var(--muted)}
-.account-head .crumbs a{color:var(--muted)}
-.account-head .crumbs a:hover{color:var(--text)}
-.account-head .crumbs b{color:var(--text)}
-.account-head .display{font-size:clamp(40px,8vw,76px); line-height:.92; margin:12px 0 0}
-.account-intro{color:var(--muted); max-width:620px; margin:12px auto 0; font-size:15px; line-height:1.6}
-.account-main{display:grid; gap:18px; max-width:1000px; margin:0 auto; padding-bottom:64px}
-/* Signed-in account: an app-style profile (a dark cover with the logo, handle
-   and round buttons; the avatar and stats over the bottom of it; the bio and
-   the action row beneath), then the photos panel. The account menu opens in a
-   bottom sheet, like the app. */
-.account-app{display:grid; gap:20px}
-.account-col{min-width:0; display:grid; gap:18px; align-self:start}
+/* ---------- Your account: the RNB app profile, ported ---------- */
+.account-page{--ig:linear-gradient(45deg,#f09433,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888); --fill:#f0f0f5; max-width:432px; margin:0 auto; padding:104px 0 64px}
+.account-main{display:block}
+.row{display:flex; align-items:center}
+.row.between{justify-content:space-between}
+.mute{color:var(--muted)}
+.account-app{display:block}
 
-/* The profile header: one dark cover holds the logo, handle, round buttons,
-   the avatar and stats, and the name / bio / action row - like the app. */
-.profile-card{background:#161616; border:1px solid var(--line); border-radius:22px; overflow:hidden}
-.profile-cover{min-height:340px; background:#161616 url('/img/p1.jpg') center 30%/cover no-repeat; position:relative; padding:14px 18px 22px; display:flex; flex-direction:column}
-.profile-cover::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(10,10,10,.2),rgba(10,10,10,.78))}
-/* The top row sits on the cover: the RNB logo and the handle (which opens the
-   account menu) on the left, the round + / menu buttons on the right. */
-.phero-top{position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:12px}
-.phero-id{display:flex; align-items:center; gap:10px; min-width:0}
-.phero-logo{height:30px; width:auto; object-fit:contain; flex:none}
-.phd{display:inline-flex; align-items:center; gap:6px; min-width:0; background:none; border:0; padding:0; font:inherit; font-weight:800; font-size:23px; letter-spacing:-.02em; color:#fff; cursor:pointer; text-shadow:0 1px 6px rgba(0,0,0,.45)}
-.phd b{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+/* The profile cover: a photo under the dark scrim, the logo and handle (which
+   opens the account menu) and the round buttons, the avatar with the stats, the
+   name block and the action row - the same layers the app stacks in .phero. */
+.phero{position:relative; isolation:isolate; overflow:hidden; border-radius:28px; background:#5fe3c0; color:#fff; text-shadow:0 2px 12px rgba(0,0,0,.45); padding:20px 20px 26px}
+.phl{position:absolute; inset:0; z-index:-1}
+.phero .mute, .phero .pst span, .phero .phd, .phero .plinkt{color:#fff !important}
+.phero .pbtn, .phero .circ, .phero .pav2, .phero .phd .bi{text-shadow:none}
+.plogo{display:block; height:34px; width:auto; object-fit:contain; flex:none}
+.phd{display:flex; align-items:center; gap:6px; min-width:0; background:none; border:0; padding:0; font:inherit; color:#fff; cursor:pointer}
+.phd b{font-weight:800; font-size:20px; letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .phd .bi{margin:0}
-.phd .bi svg{width:18px; height:18px}
-.phero-btns{display:flex; align-items:center; gap:10px; flex:none}
-.circ{width:48px; height:48px; flex:none; border-radius:50%; border:0; background:rgba(255,255,255,.86); color:var(--text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px)}
-.circ:hover{background:#fff}
+.phd .bi svg{width:16px; height:16px}
+.circ{width:44px; height:44px; flex:none; border-radius:22px; border:0; background:#fff; color:var(--text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04)}
 .circ .bi{margin:0}
-.circ .bi svg{width:22px; height:22px; stroke-width:2.4}
-.phero-row{position:relative; z-index:2; margin-top:auto; display:flex; align-items:center; gap:18px}
-.profile-av{position:relative; flex:0 0 auto; width:106px; height:106px; border-radius:50%; padding:3px; background:var(--ig); border:0; cursor:pointer; box-shadow:0 8px 20px -8px rgba(0,0,0,.6)}
-.profile-av.sm{width:72px; height:72px; padding:3px; background:var(--ig); cursor:default}
-.profile-av-in{display:grid; place-items:center; width:100%; height:100%; border-radius:50%; border:3px solid #fff; background:#161616; color:#fff; font-weight:800; font-size:30px; overflow:hidden}
-.profile-av.sm .profile-av-in{font-size:24px}
-.profile-av-in img{width:100%; height:100%; object-fit:cover; border-radius:50%}
-/* The little magenta "add a photo" badge, like the app. */
-.pplus{position:absolute; right:-2px; bottom:2px; width:26px; height:26px; border-radius:50%; background:#c11fd6; color:#fff; border:3px solid #fff; display:flex; align-items:center; justify-content:center}
+.circ .bi svg{width:22px; height:22px}
+.pavbtn{position:relative; flex:none; background:none; border:0; padding:0; cursor:pointer; line-height:0}
+.pav2{display:inline-flex; border-radius:50%; padding:3px; background:#fff; flex:none}
+.pav2 .pnn{display:flex; width:100%; height:100%; border-radius:50%; border:3px solid #fff; background:#0A0A0F; color:#fff; font-weight:800; align-items:center; justify-content:center; overflow:hidden}
+.pav2 .pnn img{width:100%; height:100%; object-fit:cover; border-radius:50%}
+.pplus{position:absolute; right:0; bottom:2px; width:26px; height:26px; border-radius:50%; background:#c11fd6; color:#fff; border:3px solid #fff; display:flex; align-items:center; justify-content:center; font-style:normal}
 .pplus .bi{margin:0}
 .pplus .bi svg{width:13px; height:13px; stroke-width:3}
-.profile-stats{display:flex; gap:26px; flex:1 1 auto; justify-content:space-around}
-.pstat{display:flex; flex-direction:column; align-items:center; gap:1px; background:none; border:0; font:inherit; color:#fff; padding:0; text-shadow:0 1px 6px rgba(0,0,0,.45)}
-.pstat b{font-size:22px; font-weight:800}
-.pstat span{font-size:13.5px; letter-spacing:.01em}
-button.pstat{cursor:pointer}
-button.pstat:hover b{text-decoration:underline}
-.phero-info{position:relative; z-index:2; display:grid; gap:14px; margin-top:20px}
-.profile-meta{display:grid; gap:2px; color:#fff}
-.profile-name{justify-self:start; display:inline-block; font-weight:800; font-size:20px; border-bottom:3px solid var(--green); padding-bottom:2px}
-.profile-cat{color:rgba(255,255,255,.8); font-size:13.5px}
-.profile-bio{font-size:14.5px; line-height:1.5; white-space:pre-line; margin-top:3px}
-.profile-link{margin-top:4px}
-.profile-link a{color:#cfe3ff; font-weight:600; font-size:14px; word-break:break-all}
-.profile-actions{display:flex; align-items:center; gap:10px}
-.profile-actions .btn{flex:1 1 0; justify-content:center; gap:7px; min-width:0}
-.profile-actions .bi svg{width:17px; height:17px}
-.btn-pink{background:var(--pink); color:#fff;}
-.btn-pink:hover{background:#ff7794;}
-.btn-white{background:#fff; color:var(--text); border:1px solid var(--line);}
-.btn-white:hover{background:var(--bg-soft);}
-.profile-follow{flex:0 0 auto; width:46px; height:46px; border-radius:50%; border:0; background:var(--green); color:var(--green-ink); display:inline-flex; align-items:center; justify-content:center; cursor:pointer}
-.profile-follow:hover{background:#bcff81}
-.profile-follow .bi{margin:0}
-.profile-follow .bi svg{width:22px; height:22px}
+.pst{display:flex; flex-direction:column; align-items:center; gap:1px; background:none; border:0; font:inherit; padding:0; cursor:pointer}
+.pst b{font-size:20px; font-weight:800; letter-spacing:-.02em}
+.pst span{font-size:13px; font-weight:600}
+.pname{font-weight:800; font-size:15px}
+.pcat{font-size:13px; margin-top:1px}
+.pbio{font-size:14px; margin-top:4px; line-height:1.35; white-space:pre-line}
+.plinkt{display:block; margin-top:3px; font-size:14px; font-weight:600; text-decoration:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pbtn{flex:1; height:42px; border-radius:21px; border:0; background:#fff; color:#0A0A0F; font:inherit; font-weight:700; font-size:14px; display:flex; align-items:center; justify-content:center; gap:7px; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04)}
+.pbtn.dk{background:#ff5c7e; color:#0A0A0F}
+.pbtn.sq1{flex:none; width:42px; background:#aaff5f}
+.pbtn .bi{margin:0}
+.pbtn .bi svg{width:17px; height:17px}
 
-/* The photos panel: the New circle, the grid / reel / tag pills, the camera
-   and the empty-state caption. */
-.account-media{background:#f1f0ec; border-radius:22px; padding:30px 22px 34px; display:grid; gap:28px; justify-items:center; transition:box-shadow .3s ease}
-.account-media.is-flash{box-shadow:0 0 0 3px rgba(193,31,214,.25)}
-.media-new{display:flex; flex-direction:column; align-items:center; gap:10px}
-.media-new-circ{width:88px; height:88px; border-radius:50%; background:transparent; border:1.5px solid var(--pink); color:var(--pink); display:inline-flex; align-items:center; justify-content:center; cursor:pointer}
-.media-new-circ:hover{background:#fff}
-.media-new-circ .bi{margin:0}
-.media-new-circ .bi svg{width:34px; height:34px; stroke-width:1.6}
-.media-new-cap{font-weight:700; font-size:13.5px}
-.media-pills{display:flex; gap:12px; width:100%}
-.media-pill{flex:1 1 0; height:56px; border-radius:18px; border:1px solid var(--line); background:#fff; color:var(--text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:background .15s ease, color .15s ease, border-color .15s ease}
-.media-pill.is-on{background:var(--pink); border-color:var(--pink); color:#fff}
-.media-pill .bi{margin:0}
-.media-pill .bi svg{width:22px; height:22px; stroke-width:2}
-.media-empty{display:flex; flex-direction:column; align-items:center; gap:10px; padding-top:8px}
-.media-cam{width:74px; height:74px; border-radius:50%; border:1.5px solid var(--text); background:transparent; color:var(--text); display:inline-flex; align-items:center; justify-content:center; cursor:pointer}
-.media-cam:hover{background:#fff}
-.media-cam .bi{margin:0}
-.media-cam .bi svg{width:26px; height:26px; stroke-width:1.6}
-.media-empty-cap{color:var(--muted); font-size:13.5px; text-align:center; max-width:34ch}
+/* The highlights row, the tabs and the empty state. */
+.hs{display:flex; gap:16px; overflow-x:auto; margin-top:16px; padding-bottom:2px; scrollbar-width:none}
+.hs::-webkit-scrollbar{display:none}
+.hl{display:flex; flex-direction:column; align-items:center; gap:6px; flex:none; font-size:12px; font-weight:600; width:68px; background:none; border:0; color:var(--text); cursor:pointer}
+.hlc{position:relative; width:64px; height:64px; border-radius:50%; overflow:hidden; border:2.5px solid #ff5c7e; box-sizing:border-box; display:flex; align-items:center; justify-content:center; background:#fff; padding:0}
+.hlc.new{color:#0A0A0F}
+.hlc .bi{margin:0}
+.hlc .bi svg{width:26px; height:26px}
+.ptabs{display:flex; gap:8px; margin-top:18px}
+.ptabs button{flex:1; height:46px; border-radius:23px; border:0; background:#fff; color:#6c6c70; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.04)}
+.ptabs button.on{background:#ff5c7e; color:#0A0A0F}
+.ptabs .bi{margin:0}
+.ptabs .bi svg{width:24px; height:24px}
+.pempty{display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; padding:38px 20px 10px}
+.pempty b{font-size:18px}
+.pempty span{color:var(--muted); font-size:14px; line-height:1.4; max-width:260px}
+.pcirc{width:64px; height:64px; border-radius:50%; border:2px solid #0A0A0F; background:#fff; display:flex; align-items:center; justify-content:center; margin-bottom:6px}
+.pcirc .bi{margin:0}
+.pcirc .bi svg{width:26px; height:26px}
+.pgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:12px}
+.pgrid>*{border-radius:18px; overflow:hidden; aspect-ratio:1; background:#ddd}
 
 /* The account bottom sheet: the menu, and the edit / activity cards. */
 .sheet-wrap{position:fixed; inset:0; z-index:120; display:flex; align-items:flex-end; justify-content:center}
@@ -1409,6 +1381,9 @@ body.sheet-on{overflow:hidden}
   .sheet-panel{border-radius:22px; margin-bottom:36px}
 }
 .profile-photo-row{display:flex; align-items:center; gap:14px; margin-bottom:16px}
+.profile-av{position:relative; flex:0 0 auto; width:72px; height:72px; border-radius:50%; padding:3px; background:var(--ig)}
+.profile-av-in{display:grid; place-items:center; width:100%; height:100%; border-radius:50%; border:3px solid #fff; background:#161616; color:#fff; font-weight:800; font-size:24px; overflow:hidden}
+.profile-av-in img{width:100%; height:100%; object-fit:cover; border-radius:50%}
 .profile-photo-side{display:flex; flex-direction:column; gap:4px; align-items:flex-start; min-width:0}
 .profile-photo-side b{font-size:14px}
 .profile-photo-side small{color:var(--muted); font-size:12px}
@@ -1419,15 +1394,11 @@ body.sheet-on{overflow:hidden}
   .profile-form-grid{grid-template-columns:1fr 1fr; gap:0 14px}
 }
 @media(max-width:560px){
-  .profile-stats{gap:12px}
-  .pstat b{font-size:20px}
-  .profile-cover{min-height:330px; padding:12px 14px 18px}
-  .profile-av{width:92px; height:92px}
-  .phd{font-size:20px}
-  .circ{width:44px; height:44px}
-  .profile-actions{gap:8px}
-  .profile-follow{width:44px; height:44px}
-  .account-media{padding:24px 16px 28px}
+  .account-page{padding:96px 14px 48px}
+  .phero{border-radius:24px; padding:18px 16px 22px}
+  .plogo{height:30px}
+  .phd b{font-size:18px}
+  .circ{width:40px; height:40px; border-radius:20px}
 }
 .account-card{background:#fff; border:1px solid var(--line); border-radius:20px; padding:24px 22px}
 .account-h{font-family:'Archivo',sans-serif; font-weight:800; font-size:22px; letter-spacing:-.01em; margin:0 0 4px}
@@ -1510,7 +1481,7 @@ body.sheet-on{overflow:hidden}
 /* Account & sign-in: a photo behind the whole page and on the sign-in card.
    Pictures only - no gradient backgrounds. The photo on the page is blended
    to stay light so the heading and card still read clearly. */
-body.account{background:#eceae5 url('/img/p6.jpg') center/cover no-repeat; background-blend-mode:screen; background-attachment:fixed}
+body.account{background:#F4F4F8}
 body.account .account-auth{background:#fff url('/img/p6.jpg') center/cover no-repeat}
 body.account .account-auth .auth-side,
 body.account .account-auth .auth-panel{background:rgba(255,255,255,.74)}
