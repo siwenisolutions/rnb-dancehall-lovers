@@ -32,6 +32,7 @@
 
   // Loaded data + view state.
   var photos = [];          // every photo loaded so far, newest first
+  var photoEvents = [];     // server-side: every event with photos in this filter + counts
   var eventsById = {};      // event id -> event (for venue), from /api/events
   var storyPhotos = [];     // the newest photos, used for stories
   var category = '';
@@ -219,9 +220,10 @@
       el('span', { class: 'ig-pr-go', text: 'View' })
     ]);
   }
-  // The mobile event chips: one per event that has photos, so a guest can tap
-  // the night they were at and see only its pictures. Built from the loaded
-  // photos (event_id + title), newest event first; photos with no event are
+  // The event chips: one per event that has photos, so a guest can tap the
+  // night they were at and see only its pictures. The list comes from the
+  // server (photoEvents — every event under the current filter, with totals),
+  // falling back to counting the loaded photos; photos with no event are
   // never tagged.
   function eventKey(ph) { return ph.event_id != null ? 'e' + ph.event_id : ''; }
   function eventLabel(ph) {
@@ -232,23 +234,31 @@
   function renderEventTags() {
     if (!eventTagsEl) return;
     eventTagsEl.textContent = '';
-    var seen = {}, order = [];
-    photos.forEach(function (ph) {
-      var k = eventKey(ph);
-      if (!k) return;
-      var t = seen[k];
-      if (!t) { t = seen[k] = { key: k, label: eventLabel(ph), count: 0 }; order.push(k); }
-      t.count++;
+    // Prefer the server's per-event totals (every event with photos, not just
+    // the ones whose pictures have been loaded so far); fall back to counting
+    // the loaded photos when an older API answer has no list.
+    var tags = photoEvents.map(function (e) {
+      return { key: 'e' + e.id, label: e.title || 'Event', count: e.n };
     });
-    if (!order.length) return; // :empty keeps the row hidden
-    order.forEach(function (k) {
-      var t = seen[k];
+    if (!tags.length) {
+      var seen = {}, order = [];
+      photos.forEach(function (ph) {
+        var k = eventKey(ph);
+        if (!k) return;
+        var t = seen[k];
+        if (!t) { t = seen[k] = { key: k, label: eventLabel(ph), count: 0 }; order.push(k); }
+        t.count++;
+      });
+      tags = order.map(function (k) { return seen[k]; });
+    }
+    if (!tags.length) return; // :empty keeps the row hidden
+    tags.forEach(function (t) {
       eventTagsEl.appendChild(el('button', {
-        type: 'button', class: 'ig-evtag', 'data-ev': k,
-        'aria-pressed': k === eventTag ? 'true' : 'false',
+        type: 'button', class: 'ig-evtag', 'data-ev': t.key,
+        'aria-pressed': t.key === eventTag ? 'true' : 'false',
         text: t.label + ' · ' + t.count,
         onclick: function () {
-          eventTag = eventTag === k ? '' : k;
+          eventTag = eventTag === t.key ? '' : t.key;
           Array.prototype.forEach.call(eventTagsEl.querySelectorAll('[data-ev]'), function (b) {
             b.setAttribute('aria-pressed', b.getAttribute('data-ev') === eventTag ? 'true' : 'false');
           });
@@ -766,6 +776,7 @@
       var got = (data && data.photos) || [];
       got.forEach(function (p) { photos.push(p); });
       if (data && data.totals) totals = data.totals;
+      if (data && data.events) photoEvents = data.events;
       hasMore = !!(data && data.more);
       loaded = true;
       renderAll();

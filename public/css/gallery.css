@@ -111,7 +111,7 @@
 /* ---------- stories ---------- */
 .ig-stories{display:flex; gap:12px; overflow-x:auto; padding:4px 2px 14px;}
 .ig-story{display:flex; flex-direction:column; align-items:center; gap:8px; width:76px; flex:none; background:none; border:0; cursor:pointer; padding:0; font:inherit;}
-.ig-story-ring{position:relative; display:block; width:70px; height:70px; border-radius:50%; padding:3px; background:linear-gradient(135deg,var(--orange),#fff);}
+.ig-story-ring{position:relative; display:block; width:70px; height:70px; border-radius:50%; padding:3px; background:linear-gradient(135deg,var(--pink),var(--yellow));}
 .ig-story-in{display:block; width:100%; height:100%; border-radius:50%; background:#fff; padding:2px; overflow:hidden;}
 .ig-story-in img{width:100%; height:100%; border-radius:50%; object-fit:cover;}
 .ig-story-plus{position:absolute; right:-1px; bottom:-1px; z-index:2; width:22px; height:22px; border-radius:50%; background:var(--text); color:#fff; display:flex; align-items:center; justify-content:center; border:2px solid #fff;}
@@ -141,7 +141,7 @@
 /* ---------- filters + status ---------- */
 .ig-filters{display:flex; gap:8px; flex-wrap:wrap;}
 .ig-filters button{border:1px solid var(--line); background:#fff; color:var(--text); font:inherit; font-size:13px; font-weight:600; padding:8px 16px; border-radius:999px; cursor:pointer;}
-.ig-filters button[aria-pressed="true"]{background:var(--text); color:#fff; border-color:var(--text);}
+.ig-filters button[aria-pressed="true"]{background:var(--pink); color:#fff; border-color:var(--pink);}
 
 /* Event tags: one chip per event with photos, under the category filters —
    on phones and computers alike (on larger screens the feed also groups by
@@ -155,7 +155,7 @@
   padding:8px 16px; border-radius:999px;
   background:#fff; border:1px solid var(--line); color:var(--text);
 }
-.ig-eventtags button[aria-pressed="true"]{background:var(--text); border-color:var(--text); color:#fff;}
+.ig-eventtags button[aria-pressed="true"]{background:var(--pink); border-color:var(--pink); color:#fff;}
 .ig-status{padding:20px 4px; color:var(--muted); font-size:14px; margin:0;}
 
 /* A search that matches the account shows the profile itself at the top of
@@ -310,7 +310,7 @@ button.ig-media{cursor:zoom-in;}
   .ig-feedhead .ig-h2{display:none;}
   .ig-filters{flex-wrap:nowrap; overflow-x:auto; width:100%; padding:2px 0;}
   .ig-filters button{flex:0 0 auto; white-space:nowrap; background:var(--bg-soft); border-color:transparent;}
-  .ig-filters button[aria-pressed="true"]{background:var(--text); border-color:var(--text); color:#fff;}
+  .ig-filters button[aria-pressed="true"]{background:var(--pink); border-color:var(--pink); color:#fff;}
 
   /* event tags: a second scrollable chip row under the category filters */
   .ig-eventtags{padding:0 14px 2px;}

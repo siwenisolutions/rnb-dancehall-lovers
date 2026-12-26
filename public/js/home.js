@@ -4,6 +4,35 @@
   var upcomingList = document.getElementById('upcomingList');
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // Autoplay is refused on some phones (Low Power Mode, data saver, a slow
+  // first byte): keep the video muted and try again on the first tap and
+  // whenever the page is looked at again, so it starts as soon as it can.
+  function playHeroVideo(v) {
+    if (!v) return;
+    v.muted = true;
+    v.setAttribute('muted', '');
+    var p = v.play();
+    if (p && p.catch) p.catch(function () { watchPlay(v); });
+    else if (v.paused) watchPlay(v);
+  }
+  function watchPlay(v) {
+    var done = false;
+    function go() {
+      if (done || !v.paused) { done = true; cleanup(); return; }
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {});
+      if (!v.paused) { done = true; cleanup(); }
+    }
+    function cleanup() {
+      window.removeEventListener('pointerdown', go, true);
+      window.removeEventListener('touchend', go, true);
+      document.removeEventListener('visibilitychange', go);
+    }
+    window.addEventListener('pointerdown', go, true);
+    window.addEventListener('touchend', go, true);
+    document.addEventListener('visibilitychange', go);
+  }
+
   // ---------- slideshows ----------
   // Puts up to 5 photos inside a box and fades between them. If a video is
   // given (header only), it plays muted on a loop instead.
@@ -14,8 +43,7 @@
     // keep it playing rather than starting it again.
     var ssr = box.querySelector(':scope > .slides[data-ssr-video]');
     if (ssr && opts.video && items.some(function (i) { return String(i.id) === ssr.getAttribute('data-ssr-video'); })) {
-      var sv = ssr.querySelector('video');
-      if (sv && sv.paused) { sv.muted = true; var pp = sv.play(); if (pp && pp.catch) pp.catch(function () {}); }
+      playHeroVideo(ssr.querySelector('video'));
       return;
     }
     var old = box.querySelector(':scope > .slides');
@@ -23,13 +51,11 @@
     var wrap = el('div', { class: 'slides', 'aria-hidden': 'true' });
     var video = opts.video && items.filter(function (i) { return /^video\//.test(i.mime || ''); })[0];
     if (video) {
-      var v = el('video', { class: 'slide on', src: (opts.videoBase || '') + '/media/' + video.id, autoplay: true, loop: true, playsinline: true, preload: 'auto' });
-      v.muted = true;
+      var v = el('video', { class: 'slide on', src: (opts.videoBase || '') + '/media/' + video.id, autoplay: true, muted: true, loop: true, playsinline: true, preload: 'auto' });
       wrap.appendChild(v);
       box.insertBefore(wrap, box.firstChild);
       box.classList.add('has-slides');
-      var p = v.play();
-      if (p && p.catch) p.catch(function () { /* autoplay blocked: first frame still shows */ });
+      playHeroVideo(v);
       return;
     }
     var photos = items.filter(function (i) { return !/^video\//.test(i.mime || ''); }).slice(0, 5);

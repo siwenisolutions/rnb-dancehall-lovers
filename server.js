@@ -850,7 +850,18 @@ app.get('/api/photos', wrap(async (req, res) => {
         ) g)::int AS posts`,
     [POST_PHOTOS]
   );
-  res.json({ photos: rows.slice(0, limit), more: rows.length > limit, totals });
+  // Every event that has photos under this filter, with its total — the Vibes
+  // event tags need the whole list up front, not just the events whose photos
+  // happen to be on the pages loaded so far.
+  const { rows: evRows } = await pool.query(
+    `SELECT m.event_id AS id, e.title, COUNT(*)::int AS n,
+            MAX(COALESCE(e.starts_at, m.created_at)) AS latest
+       FROM media m JOIN events e ON e.id = m.event_id
+       ${where} AND m.event_id IS NOT NULL
+       GROUP BY m.event_id, e.title
+       ORDER BY latest DESC`
+  );
+  res.json({ photos: rows.slice(0, limit), more: rows.length > limit, totals, events: evRows });
 }));
 
 // ---------- admin API ----------

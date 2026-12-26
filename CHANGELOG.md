@@ -41,6 +41,13 @@ All notable changes to this project are recorded here. The format follows
   section titles.
 - Countdown bar on phones: the event name and the countdown now crossfade when they swap
   instead of cutting instantly.
+- Home hero video: muted attribute is always set and playback retries on the first tap and on
+  tab focus, so phones that refuse autoplay (Low Power Mode, data saver) start it as soon as
+  they can.
+- Vibes event tags now list every event with photos right away — `/api/photos` returns per-event
+  totals instead of only tagging events whose pictures have been scrolled into view.
+- Vibes active filter chips (All photos etc.) and desktop event tags are pink instead of black;
+  story rings use the pink + Get-tickets-yellow gradient.
 - Repository documentation (`docs/`), CI workflow, issue/PR templates, CODEOWNERS, `.env.example`,
   `CHANGELOG.md` and `LICENSE`.
 
