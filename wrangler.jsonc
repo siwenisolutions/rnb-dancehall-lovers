@@ -4,6 +4,10 @@
   // Variables and Secrets), never here: DATABASE_URL, SESSION_SECRET,
   // AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, TURNSTILE_SECRET_KEY, and optionally
   // ADMIN_PASSWORD, ADMIN_RESET_PASSWORD, GOOGLE_API_KEY, PAYNOW_* . See README.md.
+  // The locked Operations Centre has its own sign-in (opsaccess.js, at most
+  // three people): OPS_PASSWORD creates the first one on the next run, with
+  // OPS_EMAIL / OPS_NAME naming it, and OPS_RESET_PASSWORD forces a one-time
+  // password reset for it.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rnb-dancehall-lovers",
   "main": "worker.js",

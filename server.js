@@ -19,6 +19,7 @@ const auth = require('./auth');
 const content = require('./content');
 const security = require('./security');
 const ops = require('./ops');
+const opsAccess = require('./opsaccess');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -255,6 +256,51 @@ function requireAdmin(req, res, next) {
     if (a.must_change && !BEFORE_PASSWORD_CHANGE.has(req.path)) {
       return next(Object.assign(httpError(403, 'Please choose your own password first.'), { code: 'must_change' }));
     }
+    next();
+  }, next);
+}
+
+// ---------- Operations access ----------
+// The Operations Centre is locked behind its own sign-in (opsaccess.js): at
+// most three people, kept apart from the website admins. The cookie is
+// separate from the admin's and signed with a different prefix, so being
+// logged into the panel still leaves Operations locked.
+const OPS_COOKIE = IS_PROD ? '__Host-rnb_ops' : 'rnb_ops';
+
+function makeOpsSession(user, remember) {
+  const ms = remember ? REMEMBER_DAYS * 86400 * 1000 : SESSION_HOURS * 3600 * 1000;
+  const payload = `ops1.${user.id}.${user.session_version}.${Date.now() + ms}`;
+  return { value: `${payload}.${sign('ops.' + payload)}`, maxAge: Math.floor(ms / 1000) };
+}
+function readOpsSession(token) {
+  if (typeof token !== 'string') return null;
+  const i = token.lastIndexOf('.');
+  if (i < 0) return null;
+  const payload = token.slice(0, i);
+  const expected = Buffer.from(sign('ops.' + payload));
+  const given = Buffer.from(token.slice(i + 1));
+  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return null;
+  const [v, id, version, exp] = payload.split('.');
+  if (v !== 'ops1' || !(Number(exp) > Date.now())) return null;
+  return { id: Number(id), version: Number(version) };
+}
+function setOpsCookie(res, value, maxAgeSeconds) {
+  const parts = [`${OPS_COOKIE}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Strict', `Max-Age=${maxAgeSeconds}`];
+  if (IS_PROD) parts.push('Secure');
+  res.append('Set-Cookie', parts.join('; '));
+}
+async function currentOpsUser(req) {
+  const sess = readOpsSession(readCookie(req, OPS_COOKIE));
+  if (!sess) return null;
+  const user = await opsAccess.find(sess.id);
+  return user && user.session_version === sess.version ? user : null;
+}
+// Runs after requireAdmin (so only a logged-in admin reaches it): the panel is
+// open, but Operations stays locked until one of the three signs in.
+function requireOps(req, res, next) {
+  currentOpsUser(req).then((u) => {
+    if (!u) return next(Object.assign(httpError(403, 'Operations is locked. Sign in to continue.'), { code: 'ops_locked' }));
+    req.opsUser = u;
     next();
   }, next);
 }
@@ -1014,6 +1060,86 @@ admin.get('/stats', wrap(async (req, res) => {
 }));
 
 // ---------- Operations Centre (Admin → Operations) ----------
+// The Operations Centre is locked: everything below needs its own sign-in
+// (one of three accounts, opsaccess.js) on top of the admin login. The gate
+// routes come first so they are reachable while Operations is still locked.
+admin.get('/ops/session', wrap(async (req, res) => {
+  const u = await currentOpsUser(req);
+  res.json(u ? { unlocked: true, user: opsAccess.publicUser(u) } : { unlocked: false });
+}));
+
+admin.post('/ops/session/login', wrap(async (req, res) => {
+  const ip = clientIp(req);
+  if (tooManyAttempts(ip) || await security.limited('login', ip)) {
+    security.log('ops_login_rate_limited', { ip });
+    throw httpError(429, 'Too many attempts. Try again in 15 minutes.');
+  }
+  const body = req.body || {};
+  const user = await opsAccess.authenticate(
+    auth.normaliseEmail(body.email),
+    typeof body.password === 'string' ? body.password.slice(0, 1000) : '',
+    body.token);
+  failedLogins.delete(ip);
+  const sess = makeOpsSession(user, true);
+  setOpsCookie(res, sess.value, sess.maxAge);
+  res.json({ ok: true, user: opsAccess.publicUser(user) });
+}));
+
+admin.post('/ops/session/logout', (req, res) => {
+  setOpsCookie(res, '', 0);
+  res.json({ ok: true });
+});
+
+// Everything past here is locked until one of the three signs in.
+admin.use('/ops', requireOps);
+
+// Who can unlock Operations (never more than three); the current sign-in's own
+// two-factor setting is stated so the panel can show it.
+admin.get('/ops/access', wrap(async (req, res) => {
+  const data = await opsAccess.list();
+  res.json({ users: data.users, max: data.max, current: opsAccess.publicUser(req.opsUser) });
+}));
+
+admin.post('/ops/access/users', wrap(async (req, res) => {
+  const b = req.body || {};
+  const user = await opsAccess.create({ name: cleanText(b.name, 100, 'Name'), email: b.email, password: b.password });
+  security.log('ops_user_added', { by: req.opsUser.id, ops: user.id });
+  res.json({ user });
+}));
+
+admin.delete('/ops/access/users/:id', wrap(async (req, res) => {
+  const id = parseId(req.params.id);
+  if (id === req.opsUser.id) throw httpError(400, 'You cannot remove the sign-in you are using.');
+  await opsAccess.remove(id);
+  security.log('ops_user_removed', { by: req.opsUser.id, ops: id });
+  res.json({ ok: true });
+}));
+
+// A person may change only their own password. Doing so signs out their other
+// browsers (the session version goes up); this browser is signed back in.
+admin.put('/ops/access/password', wrap(async (req, res) => {
+  await opsAccess.setPassword(req.opsUser.id, (req.body || {}).password);
+  const fresh = await opsAccess.find(req.opsUser.id);
+  const sess = makeOpsSession(fresh, true);
+  setOpsCookie(res, sess.value, sess.maxAge);
+  security.log('ops_password_changed', { ops: req.opsUser.id });
+  res.json({ ok: true });
+}));
+
+admin.post('/ops/access/2fa/setup', wrap(async (req, res) => {
+  res.json(await opsAccess.twoFactorSetup(req.opsUser.id));
+}));
+admin.post('/ops/access/2fa/enable', wrap(async (req, res) => {
+  await opsAccess.twoFactorEnable(req.opsUser.id, (req.body || {}).token);
+  security.log('ops_2fa_enabled', { ops: req.opsUser.id });
+  res.json({ ok: true });
+}));
+admin.post('/ops/access/2fa/disable', wrap(async (req, res) => {
+  await opsAccess.twoFactorDisable(req.opsUser.id, (req.body || {}).password);
+  security.log('ops_2fa_disabled', { ops: req.opsUser.id });
+  res.json({ ok: true });
+}));
+
 // One snapshot per view: errors in range, app activity, sign-ins, the Worker's
 // own checks (uptime) and the outside services' honest connection status.
 admin.get('/ops', wrap(async (req, res) => {

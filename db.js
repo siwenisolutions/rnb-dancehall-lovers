@@ -445,6 +445,27 @@ CREATE TABLE IF NOT EXISTS ops_checks (
 CREATE INDEX IF NOT EXISTS ops_checks_created_idx ON ops_checks (created_at DESC);
 CREATE INDEX IF NOT EXISTS ops_checks_name_idx ON ops_checks (name, created_at DESC);
 
+-- ---------- Operations access ----------
+-- The Operations Centre is locked behind its own sign-in, kept apart from the
+-- website admins: unlocking the admin panel is not enough to open Operations,
+-- and these people are not administrators of the site. At most three sign-ins
+-- exist (enforced by opsaccess.js). totp_secret is empty until that person sets
+-- up two-factor; totp_enabled says whether a code is required at sign-in.
+CREATE TABLE IF NOT EXISTS ops_users (
+  id              serial PRIMARY KEY,
+  email           text NOT NULL UNIQUE CHECK (email = lower(email) AND length(email) BETWEEN 3 AND 200),
+  name            text NOT NULL DEFAULT '' CHECK (length(name) <= 100),
+  password_hash   text NOT NULL,
+  totp_secret     text NOT NULL DEFAULT '',
+  totp_enabled    boolean NOT NULL DEFAULT false,
+  session_version integer NOT NULL DEFAULT 1,
+  failed_logins   integer NOT NULL DEFAULT 0,
+  locked_until    timestamptz,
+  password_changed_at timestamptz,
+  last_login_at   timestamptz,
+  created_at      timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS megaticket_seen (
   slug       text PRIMARY KEY,
   event_id   integer,
@@ -524,7 +545,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-14';
+const SCHEMA_VERSION = 'cf-15';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -539,6 +560,22 @@ const CRITICAL_REPAIRS = [
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '';",
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS link text NOT NULL DEFAULT '';",
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '';",
+  // The Operations sign-in table (opsaccess.js): the Operations routes select
+  // it, so it must exist before the first request after deploy.
+  `CREATE TABLE IF NOT EXISTS ops_users (
+     id              serial PRIMARY KEY,
+     email           text NOT NULL UNIQUE,
+     name            text NOT NULL DEFAULT '',
+     password_hash   text NOT NULL,
+     totp_secret     text NOT NULL DEFAULT '',
+     totp_enabled    boolean NOT NULL DEFAULT false,
+     session_version integer NOT NULL DEFAULT 1,
+     failed_logins   integer NOT NULL DEFAULT 0,
+     locked_until    timestamptz,
+     password_changed_at timestamptz,
+     last_login_at   timestamptz,
+     created_at      timestamptz NOT NULL DEFAULT now()
+   );`,
 ];
 
 // The whole schema is ~95 statements, but a Worker invocation may only make
@@ -558,6 +595,7 @@ async function migrate({ force = false } = {}) {
     const v = await client.query("SELECT value FROM settings WHERE key = '_schema_version'").catch(() => ({ rows: [] }));
     if (!force && v.rows[0] && v.rows[0].value === SCHEMA_VERSION) {
       await setUpAdmin(client);
+      await setUpOpsUsers(client);
       return false;
     }
     for (const repair of CRITICAL_REPAIRS) {
@@ -594,6 +632,7 @@ async function migrate({ force = false } = {}) {
       [String(step)]);
     if (step < total) return false; // more to do on the next run
     await setUpAdmin(client);
+    await setUpOpsUsers(client);
     if (!failed) {
       await client.query("INSERT INTO settings (key, value) VALUES ('_schema_version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [SCHEMA_VERSION]);
       await client.query("DELETE FROM settings WHERE key = '_schema_step'");
@@ -641,6 +680,46 @@ async function setUpAdmin(db = pool) {
       [target.rows[0].id, await auth.hashPassword(reset)]);
     await db.query("INSERT INTO settings (key, value) VALUES ('_admin_reset', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [tag]);
     console.log(`[admin] password reset for ${target.rows[0].email}. Remove ADMIN_RESET_PASSWORD in Cloudflare now.`);
+  }
+}
+
+// First start: one Operations sign-in from OPS_PASSWORD (+ OPS_EMAIL), so the
+// Operations Centre can be unlocked. Operations is limited to three people
+// (opsaccess.js); the rest are added from the panel, and each can switch on
+// two-factor. It is completely separate from the website admin login.
+// OPS_RESET_PASSWORD resets a forgotten Operations password once; remove it
+// again afterwards.
+async function setUpOpsUsers(db = pool) {
+  const { rows } = await db.query('SELECT count(*)::int AS n FROM ops_users');
+  if (rows[0].n === 0) {
+    const pw = process.env.OPS_PASSWORD || '';
+    // Not set up yet: leave it and ask again on the next run (no error, so the
+    // website keeps working without it).
+    if (pw.length < 10) { return; }
+    const r = await db.query("SELECT value FROM settings WHERE key = 'contact_email'");
+    const email = auth.normaliseEmail(process.env.OPS_EMAIL || process.env.ADMIN_EMAIL || (r.rows[0] && r.rows[0].value) || SETTING_DEFAULTS.contact_email);
+    const name = String(process.env.OPS_NAME || 'Operations').slice(0, 100);
+    await db.query('INSERT INTO ops_users (email, name, password_hash) VALUES ($1, $2, $3)',
+      [email, name, await auth.hashPassword(pw)]);
+    console.log(`[ops] created the Operations sign-in for ${email}`);
+  }
+  const reset = process.env.OPS_RESET_PASSWORD || '';
+  if (reset) {
+    if (reset.length < 10) { console.warn('[ops] OPS_RESET_PASSWORD ignored: use 10+ characters'); return; }
+    const tag = crypto.createHash('sha256').update(reset).digest('hex');
+    const done = await db.query("SELECT 1 FROM settings WHERE key = '_ops_reset' AND value = $1", [tag]);
+    if (done.rowCount) return; // this reset was already used
+    const email = auth.normaliseEmail(process.env.OPS_RESET_EMAIL || '');
+    const target = email
+      ? await db.query('SELECT id, email FROM ops_users WHERE email = $1', [email])
+      : await db.query('SELECT id, email FROM ops_users ORDER BY id LIMIT 1');
+    if (!target.rowCount) { console.warn(`[ops] OPS_RESET_PASSWORD: no Operations sign-in ${email}`); return; }
+    await db.query(
+      `UPDATE ops_users SET password_hash = $2, session_version = session_version + 1,
+              failed_logins = 0, locked_until = NULL WHERE id = $1`,
+      [target.rows[0].id, await auth.hashPassword(reset)]);
+    await db.query("INSERT INTO settings (key, value) VALUES ('_ops_reset', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [tag]);
+    console.log(`[ops] password reset for ${target.rows[0].email}. Remove OPS_RESET_PASSWORD in Cloudflare now.`);
   }
 }
 

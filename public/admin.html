@@ -300,6 +300,31 @@
         <p class="muted">System health, website &amp; app activity, errors and connected services — all measured from real data, nothing guessed.</p>
       </div>
 
+      <!-- Operations is locked: a sign-in of its own (up to three people), kept
+           apart from the admin login. Everything below stays hidden until one of
+           them signs in. -->
+      <div class="login" id="opsGate" hidden>
+        <div class="login-card ops-gate-card">
+          <img src="/img/logo.png" alt="RnB Dancehall Lovers" class="login-logo">
+          <h2 class="display">Operations</h2>
+          <p class="muted">This section is locked. Sign in with one of the three Operations accounts. It is separate from your Website admin login.</p>
+          <form id="opsGateForm">
+            <label for="opsEmail">Operations email</label>
+            <input type="email" id="opsEmail" autocomplete="username" required>
+            <label for="opsPassword">Password</label>
+            <div class="pw-field">
+              <input type="password" id="opsPassword" autocomplete="current-password" required>
+              <button type="button" class="pw-toggle" data-pw="opsPassword" aria-label="Show password">Show</button>
+            </div>
+            <label for="opsToken">Authenticator code <small>only if you turned on two-factor</small></label>
+            <input type="text" id="opsToken" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+            <button class="btn btn-dark btn-block" type="submit">Unlock Operations</button>
+            <div class="msg err" id="opsGateMsg" hidden></div>
+          </form>
+        </div>
+      </div>
+
+      <div id="opsBody" hidden>
       <div class="ops-toolbar">
         <div class="seg" role="group" aria-label="Time range">
           <button type="button" data-ops-range="1h">1h</button>
@@ -309,6 +334,7 @@
         </div>
         <span class="muted ops-updated" id="opsUpdated">Loading…</span>
         <button class="btn btn-light btn-sm" type="button" id="opsRunChecks">Run checks</button>
+        <button class="btn btn-ghost btn-sm" type="button" id="opsLock">Lock</button>
       </div>
 
       <div class="card tiles ops-tiles">
@@ -384,6 +410,18 @@
         </div>
         <div id="opsIntegrations" class="ops-int-grid"></div>
       </div>
+
+      <div class="card ops-access">
+        <div class="card-row wrap">
+          <div>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.4-3 7.6-7 9-4-1.4-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Operations access</h3>
+            <p class="muted">At most three people can unlock Operations. Two-factor is offered to each of them.</p>
+          </div>
+          <span class="chip" id="opsAccessCount">-</span>
+        </div>
+        <div id="opsAccessBody"></div>
+      </div>
+      </div><!-- /#opsBody -->
     </section>
 
     <!-- ===== EVENTS ===== -->

@@ -91,6 +91,25 @@ module.exports = function contacts(app, admin, d) {
     } catch (e) { return null; }
   }
 
+  // Signing up for event updates also creates a user profile, so the person
+  // exists in the app and the account system straight away (a profile they can
+  // fill in whenever). Passwordless rows are fine — buyers.js guards the login
+  // — and we only add one when they have no account yet. A failure here is
+  // logged but never blocks the signup itself.
+  async function ensureBuyerProfile({ name, phone, email }) {
+    try {
+      const found = await pool.query(
+        `SELECT 1 FROM buyers WHERE ($1 <> '' AND email = $1) OR ($2 <> '' AND phone = $2) LIMIT 1`,
+        [email || '', phone || '']);
+      if (found.rowCount) return;
+      await pool.query(
+        `INSERT INTO buyers (email, name, phone, last_login_at, channel) VALUES ($1, $2, $3, now(), 'web')`,
+        [email || null, name || '', phone || '']);
+    } catch (e) {
+      security.log('signup_profile_failed', { error: String((e && e.message) || e) });
+    }
+  }
+
   app.post('/api/contacts', express.json({ limit: '4kb' }), wrap(async (req, res) => {
     const b = req.body || {};
     const ip = d.clientIp(req);
@@ -132,6 +151,7 @@ module.exports = function contacts(app, admin, d) {
       contactId = ins.rows[0] && ins.rows[0].id;
     }
     if (contactId) rememberVisitor(res, contactId);
+    await ensureBuyerProfile({ name, phone, email });
     res.json({ ok: true });
   }));
 
@@ -176,15 +196,26 @@ module.exports = function contacts(app, admin, d) {
     res.json({ profile: { name: c.name, phone: c.phone || '', email: c.email || '' } });
   }));
 
-  // Signups, account holders, ticket buyers and shop customers together. Shop
-  // customers are listed once per phone; account holders keep the order and
-  // login details a shop legitimately needs for support.
+  // Signups, account holders, ticket buyers and shop customers together, one
+  // row per person. A website signup that also has a profile (or a registered
+  // account) is matched on phone or email, so it never lists twice: the row
+  // keeps the contact's consent and interests and borrows the account's order
+  // details. Shop customers whose phone is already a contact are left out too.
   async function everyone() {
     const { rows } = await pool.query(
-      `SELECT 'c' || id AS key, id, name, phone, email, source, interests, consent, consent_at, page, seen, created_at, updated_at,
-              NULL::int AS orders, NULL::bigint AS spent_cents, NULL::timestamptz AS last_login_at, NULL::timestamptz AS last_order_at,
-              '' AS city, '' AS address
-         FROM contacts
+      `SELECT 'c' || c.id AS key, c.id, c.name, c.phone, c.email, c.source, c.interests, c.consent, c.consent_at, c.page, c.seen, c.created_at, c.updated_at,
+              CASE WHEN b.id IS NULL THEN NULL::int ELSE (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) END AS orders,
+              CASE WHEN b.id IS NULL THEN NULL::bigint ELSE (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
+                WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) END AS spent_cents,
+              b.last_login_at,
+              CASE WHEN b.id IS NULL THEN NULL::timestamptz ELSE (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) END AS last_order_at,
+              COALESCE(b.city, '') AS city, COALESCE(b.address, '') AS address
+         FROM contacts c
+         LEFT JOIN LATERAL (
+           SELECT bx.id, bx.last_login_at, bx.city, bx.address FROM buyers bx
+            WHERE (c.phone <> '' AND bx.phone = c.phone) OR (c.email <> '' AND bx.email = c.email)
+            ORDER BY (bx.password_hash IS NOT NULL) DESC, bx.id LIMIT 1
+         ) b ON true
        UNION ALL
        SELECT * FROM (
          SELECT DISTINCT ON (o.phone) 'o' || o.id AS key, NULL::int AS id, o.name, o.phone, o.email, 'order' AS source,
@@ -205,7 +236,9 @@ module.exports = function contacts(app, admin, d) {
                 WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) AS spent_cents,
               b.last_login_at, (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) AS last_order_at,
               b.city, b.address
-         FROM buyers b`);
+         FROM buyers b
+        WHERE NOT EXISTS (SELECT 1 FROM contacts c
+                WHERE (c.phone <> '' AND c.phone = b.phone) OR (c.email <> '' AND c.email = b.email))`);
     return rows.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
   }
 

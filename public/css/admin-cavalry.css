@@ -424,3 +424,28 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
   .ops-int-grid{grid-template-columns:1fr}
   .ops-updated{margin-left:0; flex:1 1 100%}
 }
+
+/* ---------- Operations lock & access ---------- */
+#opsGate.login{min-height:0; align-items:flex-start; justify-content:center; padding:0}
+.ops-gate-card{max-width:480px; margin:0 auto; text-align:left}
+.ops-gate-card h2{font-size:26px}
+.ops-gate-card form{text-align:left}
+.ops-access{margin-top:18px}
+.ops-access-list{display:grid; gap:10px; margin-top:14px}
+.ops-access-row{display:flex; align-items:center; gap:12px; border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; flex-wrap:wrap}
+.ops-access-who{min-width:0; flex:1 1 180px}
+.ops-access-who b{display:block; font-size:14px}
+.ops-access-who small{color:var(--muted); font-size:12px}
+.ops-access-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:16px}
+.ops-access-block{margin-top:16px}
+.ops-access-block h4{font-size:13px; font-weight:700}
+.ops-access-block .muted{margin:4px 0 10px}
+.ops-field{margin-top:8px}
+.ops-field label{margin:0 0 4px; text-transform:none; letter-spacing:0; font-size:12px; font-weight:600; color:var(--muted)}
+.ops-field input{width:100%}
+.ops-access-flags{display:flex; align-items:center; gap:8px}
+.ops-access-flags .badge{background:var(--n100); color:var(--n600)}
+.ops-access-flags .badge.ok{background:var(--accent3); color:var(--green-ink)}
+.ops-you{margin-left:8px; background:var(--n100); color:var(--n600)}
+.ops-2fa-secret{display:block; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; letter-spacing:.06em; background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:10px 12px; word-break:break-all; margin:6px 0}
+@media (max-width:640px){ .ops-access-grid{grid-template-columns:1fr} }

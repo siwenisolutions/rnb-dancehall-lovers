@@ -117,8 +117,9 @@ header.is-scrolled .nav-links{color:#3a3733;}
 .nav-links a{position:relative;}
 .nav-links a.is-active{opacity:1; font-weight:800; background:var(--pink); color:#fff;}
 .nav-links a.is-active .nav-ic{color:#fff;}
-/* The profile card belongs to the phone menu only (see the ≤980px block). */
+/* The profile card and the panel logo belong to the phone menu only (see the ≤980px block). */
 .nav-profile{display:none;}
+.nav-brand{display:none;}
 .nav-cta{display:flex; align-items:center;}
 .burger{
   display:none; flex-direction:column; justify-content:center; align-items:center;
@@ -450,21 +451,26 @@ footer{padding:80px 0 40px; margin-top:90px; border-top:1px solid var(--line);}
 
 /* RESPONSIVE */
 @media (max-width: 980px){
-  /* Phone menu: a floating rounded panel that slides in from the left, with
-     the visitor's profile pinned at the bottom. */
+  /* Phone menu: a compact rounded panel that slides in from the right, hugging
+     its links (no taller than the last one), with the RNB logo at the top and
+     the visitor's profile pinned at the foot. */
   .nav-links{
     display:flex; flex-direction:column; gap:6px;
-    position:fixed; top:12px; bottom:12px; left:12px; z-index:60;
-    width:min(300px,84vw);
-    padding:22px 14px 14px;
+    position:fixed; top:12px; right:12px; z-index:60;
+    width:max-content; min-width:158px; max-width:min(230px,78vw);
+    max-height:calc(100vh - 24px);
+    padding:16px 12px 12px;
     background:#faf8f4; border:none; border-radius:22px;
     box-shadow:0 24px 60px rgba(20,18,16,.3);
     overflow-y:auto; overscroll-behavior:contain;
-    transform:translateX(calc(-100% - 30px));
+    transform:translateX(calc(100% + 30px));
     transition:transform .34s cubic-bezier(.4,0,.2,1);
     color:#3a3733;
   }
   .nav-links.is-open{transform:translateX(0);}
+  .nav-brand{display:flex; padding:2px 6px 10px; border-bottom:1px solid var(--line); margin-bottom:4px;}
+  .nav-brand img{width:auto; height:30px; object-fit:contain;}
+  .nav-links a{white-space:nowrap;}
   .nav-scrim{display:block; pointer-events:none;}
   .nav-scrim.is-open{opacity:1; pointer-events:auto;}
   .nav-links a{padding:14px 16px; border-radius:14px; opacity:1; display:flex; align-items:center; gap:12px; font-size:15px;}
@@ -1294,9 +1300,9 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .account-main{display:grid; gap:18px; max-width:1000px; margin:0 auto; padding-bottom:64px}
 /* Signed-in dashboard: an Instagram-style profile with the section menu
    (narrower, with the RNB logo) on the right. */
-.account-app{display:grid; gap:20px; align-items:start}
-.account-col{min-width:0; display:grid; gap:18px}
-.account-nav{display:grid; gap:6px; background:var(--bg-soft); border:1px solid var(--line); border-radius:20px; padding:12px}
+.account-app{display:grid; gap:20px; align-items:stretch}
+.account-col{min-width:0; display:grid; gap:18px; align-self:start}
+.account-nav{display:flex; flex-direction:column; gap:6px; background:var(--bg-soft); border:1px solid var(--line); border-radius:20px; padding:12px}
 .account-nav-brand{display:flex; align-items:center; gap:9px; padding:2px 4px 12px; border-bottom:1px solid var(--line); margin-bottom:2px}
 .account-nav-logo{width:auto; height:26px; object-fit:contain; flex:0 0 auto}
 .account-nav-cap{font-weight:800; font-size:13px; letter-spacing:-.01em; color:var(--muted)}
@@ -1306,7 +1312,7 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .account-nav-item.is-on{background:#fff; font-weight:800; box-shadow:0 1px 3px -2px rgba(20,18,16,.35)}
 .account-nav-item .bi{margin:0}
 .account-nav-ico svg{width:17px; height:17px; stroke-width:2}
-.account-nav-user{margin-top:4px; border-top:1px solid var(--line); padding:12px 4px 2px; display:flex; align-items:center; gap:10px}
+.account-nav-user{margin-top:auto; border-top:1px solid var(--line); padding:12px 4px 2px; display:flex; align-items:center; gap:10px}
 .account-nav-user .account-avatar{width:34px; height:34px; font-size:12px}
 .account-nav-who{min-width:0; flex:1 1 auto}
 .account-nav-who b{display:block; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
@@ -1315,18 +1321,37 @@ body:has(.shop-sheet.wide) header{background:#fff}
 .account-signout:hover{border-color:var(--text)}
 .account-signout .bi{margin:0}
 .account-pane{min-width:0}
+.account-nav.is-flash{border-color:var(--text); box-shadow:0 0 0 3px rgba(20,18,16,.08)}
 
 /* The profile header: cover, avatar with an Instagram ring, stats and bio. */
 .profile-card{background:#fff; border:1px solid var(--line); border-radius:22px; overflow:hidden}
 .profile-cover{height:132px; background:#161616 url('/img/p1.jpg') center 30%/cover no-repeat; position:relative}
 .profile-cover::after{content:""; position:absolute; inset:0; background:linear-gradient(180deg,rgba(10,10,10,.12),rgba(10,10,10,.42))}
+/* The top row sits on the cover, like the app: the RNB logo and the handle
+   (which opens the account menu) on the left, round buttons on the right. */
+.phero-top{position:absolute; left:16px; right:16px; top:14px; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:12px}
+.phero-id{display:flex; align-items:center; gap:10px; min-width:0}
+.phero-logo{height:30px; width:auto; object-fit:contain; flex:none}
+.phd{display:inline-flex; align-items:center; gap:5px; min-width:0; background:none; border:0; padding:0; font:inherit; font-weight:800; font-size:17px; letter-spacing:-.01em; color:#fff; cursor:pointer; text-shadow:0 1px 6px rgba(0,0,0,.35)}
+.phd b{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.phd .bi{margin:0}
+.phd .bi svg{width:16px; height:16px}
+.phero-btns{display:flex; align-items:center; gap:8px; flex:none}
+.circ{width:38px; height:38px; flex:none; border-radius:50%; border:1px solid rgba(255,255,255,.5); background:rgba(255,255,255,.22); color:#fff; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px)}
+.circ:hover{background:rgba(255,255,255,.34)}
+.circ .bi{margin:0}
+.circ .bi svg{width:18px; height:18px; stroke-width:2.2}
 .profile-body{padding:0 22px 22px}
 .profile-top{display:flex; gap:18px; align-items:flex-end; margin-top:-48px}
-.profile-av{position:relative; flex:0 0 auto; width:96px; height:96px; border-radius:50%; padding:3px; background:var(--ig); box-shadow:0 6px 18px -6px rgba(20,18,16,.5)}
-.profile-av.sm{width:72px; height:72px}
+.profile-av{position:relative; flex:0 0 auto; width:96px; height:96px; border-radius:50%; padding:3px; background:var(--ig); border:0; cursor:pointer; box-shadow:0 6px 18px -6px rgba(20,18,16,.5)}
+.profile-av.sm{width:72px; height:72px; padding:3px; background:var(--ig); cursor:default}
 .profile-av-in{display:grid; place-items:center; width:100%; height:100%; border-radius:50%; border:3px solid #fff; background:#161616; color:#fff; font-weight:800; font-size:30px; overflow:hidden}
 .profile-av.sm .profile-av-in{font-size:24px}
 .profile-av-in img{width:100%; height:100%; object-fit:cover; border-radius:50%}
+/* The little magenta "add a photo" badge, like the app. */
+.pplus{position:absolute; right:0; bottom:2px; width:26px; height:26px; border-radius:50%; background:#c11fd6; color:#fff; border:3px solid #fff; display:flex; align-items:center; justify-content:center}
+.pplus .bi{margin:0}
+.pplus .bi svg{width:13px; height:13px; stroke-width:3}
 .profile-stats{display:flex; gap:28px; flex:1 1 auto; padding-bottom:6px}
 .pstat{display:flex; flex-direction:column; align-items:center; gap:1px; background:none; border:0; font:inherit; color:inherit; padding:0}
 .pstat b{font-size:17px; font-weight:800}

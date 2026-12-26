@@ -179,6 +179,11 @@
       if (isHere(l[0])) { a.classList.add('is-active'); a.setAttribute('aria-current', 'page'); }
       return a;
     }));
+    // The panel opens with the RNB logo, then the links, then the visitor's
+    // own profile at the foot.
+    nav.insertBefore(el('a', { class: 'nav-brand', href: '/', 'aria-label': t('site_name') }, [
+      el('img', { src: '/img/logo.png', alt: '', width: '42', height: '34' })
+    ]), nav.firstChild);
     // The phone menu closes with the visitor's own profile. It is filled in the
     // first time the menu opens (GET /api/buyer), so the page load stays light.
     var profile = el('a', { class: 'nav-profile', href: '/account' }, [
@@ -1811,7 +1816,10 @@
     app: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>',
     ig: '<rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.4" cy="6.6" r=".6"/>',
     wa: '<path d="M4.2 19.8l1.1-3.9a8.2 8.2 0 1 1 3 2.9z"/><path d="M9.5 8.5c0 3 2.5 6 6 6"/>',
-    pin: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>'
+    pin: '<path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    chev: '<path d="M6 9l6 6 6-6"/>',
+    userplus: '<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6M18 9v6M15 12h6"/>'
   };
   var BI_RULES = [
     [function (h) { return /^tel:/.test(h); }, 'phone'],

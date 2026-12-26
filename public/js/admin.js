@@ -142,6 +142,7 @@
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (r.status === 401 && url !== '/api/admin/login') showLogin();
         if (r.status === 403 && data.code === 'must_change') showSetPassword(false);
+        if (r.status === 403 && data.code === 'ops_locked') showOpsGate();
         if (!r.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Please try again.'), { status: r.status, data: data });
         return data;
       });
@@ -413,6 +414,7 @@
   }
   $('opsRunChecks').addEventListener('click', function () { runOpsChecks(this); });
   $('opsRefreshChecks').addEventListener('click', function () { runOpsChecks(this); });
+  $('opsLock').addEventListener('click', function () { lockOps(); });
 
   // ---------- data ----------
   var events = [];
@@ -520,24 +522,211 @@
   // ---------- Operations Centre ----------
   // Everything here comes from real data: /api/admin/ops (errors, app events,
   // checks, integrations, sign-ins), the visitor numbers and the storage stats.
-  var opsState = { range: '24h', overview: null, integrations: [], visits: null, stats: null };
+  var opsState = { range: '24h', overview: null, integrations: [], visits: null, stats: null, access: null };
+  // Operations has its own lock: a sign-in of its own (up to three people),
+  // kept apart from the Website admin login. Nothing below shows until one of
+  // them unlocks it.
+  function showOpsGate() {
+    $('opsGate').hidden = false;
+    $('opsBody').hidden = true;
+    setTimeout(function () { ($('opsEmail').value ? $('opsPassword') : $('opsEmail')).focus(); }, 50);
+  }
+  function showOpsBody() {
+    $('opsGate').hidden = true;
+    $('opsBody').hidden = false;
+  }
   var OPS_RANGE_LABEL = { '1h': 'the last hour', '24h': 'the last 24 hours', '7d': 'the last 7 days', '30d': 'the last 30 days' };
   var OPS_KINDS = { login: 'Log-ins', login_failed: 'Failed log-ins', login_locked: 'Locked accounts', register: 'New registrations', rate_limited: 'Rate-limited requests', contact: 'Contact sign-ups' };
   var OPS_STATUS_LABEL = { not_configured: 'Not connected', configured: 'Configured', connected: 'Connected', error: 'Error' };
 
   function loadOps() {
-    return Promise.all([
-      get('/api/admin/ops?range=' + encodeURIComponent(opsState.range)),
-      get('/api/admin/ops/integrations'),
-      get('/api/admin/visits'),
-      get('/api/admin/stats'),
-    ]).then(function (r) {
-      opsState.overview = r[0];
-      opsState.integrations = r[1].items || [];
-      opsState.visits = r[2];
-      opsState.stats = r[3];
-      renderOps();
-    }).catch(function (err) { toast(err.message); });
+    return get('/api/admin/ops/session').then(function (s) {
+      if (!s.unlocked) { showOpsGate(); return; }
+      showOpsBody();
+      return Promise.all([
+        get('/api/admin/ops?range=' + encodeURIComponent(opsState.range)),
+        get('/api/admin/ops/integrations'),
+        get('/api/admin/visits'),
+        get('/api/admin/stats'),
+        get('/api/admin/ops/access'),
+      ]).then(function (r) {
+        opsState.overview = r[0];
+        opsState.integrations = r[1].items || [];
+        opsState.visits = r[2];
+        opsState.stats = r[3];
+        opsState.access = r[4];
+        renderOps();
+        renderOpsAccess();
+      }).catch(function (err) { toast(err.message); });
+    }, function (err) { toast(err.message); });
+  }
+
+  // The Operations sign-in itself, and who holds it. Kept out of the main admin
+  // login: only these people (no more than three) may open this section.
+  $('opsGateForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = this.querySelector('button[type="submit"]');
+    busy(btn, true, 'Unlocking…');
+    call('POST', '/api/admin/ops/session/login', {
+      email: $('opsEmail').value,
+      password: $('opsPassword').value,
+      token: $('opsToken').value.trim(),
+    }).then(function () {
+      $('opsPassword').value = '';
+      $('opsToken').value = '';
+      $('opsGateMsg').hidden = true;
+      showOpsBody();
+      return loadOps().then(function () { toast('Operations unlocked'); });
+    }).catch(function (err) { say($('opsGateMsg'), err.message, false); })
+      .then(function () { busy(btn, false); });
+  });
+
+  function lockOps() {
+    call('POST', '/api/admin/ops/session/logout').then(function () {
+      showOpsGate();
+      toast('Operations locked');
+    }, function () { showOpsGate(); });
+  }
+
+  function renderOpsAccess() {
+    var box = $('opsAccessBody');
+    var data = opsState.access;
+    if (!box || !data) return;
+    box.textContent = '';
+    var users = data.users || [];
+    var max = data.max || 3;
+    var current = data.current || {};
+    $('opsAccessCount').textContent = users.length + ' of ' + max;
+
+    // Everyone who can unlock Operations, and their two-factor state.
+    var list = el('div', { class: 'ops-access-list' });
+    users.forEach(function (u) {
+      var who = el('div', { class: 'ops-access-who' }, [
+        el('b', {}, [
+          document.createTextNode(u.name || 'Operations'),
+          u.id === current.id ? el('span', { class: 'badge ops-you', text: 'You' }) : null,
+        ]),
+        el('small', { text: u.email }),
+      ]);
+      var flags = el('div', { class: 'ops-access-flags' }, [
+        el('span', { class: 'badge ' + (u.twoFactor ? 'ok' : ''), text: u.twoFactor ? 'Two-factor on' : 'No two-factor' }),
+      ]);
+      var row = el('div', { class: 'ops-access-row' }, [who, flags]);
+      if (u.id !== current.id) {
+        var rm = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Remove' });
+        rm.addEventListener('click', function () { removeOpsUser(u, rm); });
+        row.appendChild(rm);
+      }
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+
+    // Add a person (up to the limit) and change your own password.
+    var grid = el('div', { class: 'ops-access-grid' });
+    grid.appendChild(opsAddForm(users.length >= max, max));
+    grid.appendChild(opsPasswordForm(lockOps));
+    box.appendChild(grid);
+
+    // Optional two-factor for the person who is signed in.
+    box.appendChild(opsTwoFactorBlock(current));
+  }
+
+  function removeOpsUser(u, btn) {
+    if (!window.confirm('Remove ' + (u.name || u.email) + ' from Operations access? They will no longer be able to sign in.')) return;
+    busy(btn, true, 'Removing…');
+    call('DELETE', '/api/admin/ops/access/users/' + u.id).then(function () {
+      toast('Access removed');
+      return loadOps();
+    }).catch(function (err) { busy(btn, false); toast(err.message); });
+  }
+
+  function opsAddForm(full, max) {
+    var name = el('input', { type: 'text', maxlength: '100', placeholder: 'Their name' });
+    var email = el('input', { type: 'email', placeholder: 'name@example.com' });
+    var pw = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'At least 10 characters' });
+    var btn = el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: full ? 'All places used' : 'Add person' });
+    if (full) btn.disabled = true;
+    btn.addEventListener('click', function () {
+      busy(btn, true, 'Adding…');
+      call('POST', '/api/admin/ops/access/users', { name: name.value, email: email.value, password: pw.value })
+        .then(function () {
+          name.value = email.value = pw.value = '';
+          toast('Person added');
+          return loadOps();
+        }).catch(function (err) { toast(err.message); })
+        .then(function () { busy(btn, false); });
+    });
+    return el('div', { class: 'ops-access-block' }, [
+      el('h4', { text: 'Add a person' }),
+      el('p', { class: 'muted', text: full ? 'All ' + max + ' Operations places are used. Remove someone first.' : 'Up to ' + max + ' people can unlock Operations.' }),
+      el('div', { class: 'ops-field' }, [el('label', { text: 'Name' }), name]),
+      el('div', { class: 'ops-field' }, [el('label', { text: 'Email' }), email]),
+      el('div', { class: 'ops-field' }, [el('label', { text: 'Password' }), pw]),
+      btn,
+    ]);
+  }
+
+  function opsPasswordForm(onDone) {
+    var pw = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'At least 10 characters' });
+    var btn = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Change my password' });
+    btn.addEventListener('click', function () {
+      busy(btn, true, 'Saving…');
+      call('PUT', '/api/admin/ops/access/password', { password: pw.value })
+        .then(function () { pw.value = ''; toast('Password changed'); if (onDone) onDone(); })
+        .catch(function (err) { toast(err.message); })
+        .then(function () { busy(btn, false); });
+    });
+    return el('div', { class: 'ops-access-block' }, [
+      el('h4', { text: 'My password' }),
+      el('p', { class: 'muted', text: 'Only you can change it. Changing it signs you out on every other browser.' }),
+      el('div', { class: 'ops-field' }, [el('label', { text: 'New password' }), pw]),
+      btn,
+    ]);
+  }
+
+  function opsTwoFactorBlock(current) {
+    var block = el('div', { class: 'ops-access-block ops-2fa' });
+    if (current.twoFactor) {
+      var pw = el('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Your password' });
+      var off = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Turn off two-factor' });
+      off.addEventListener('click', function () {
+        busy(off, true, 'Turning off…');
+        call('POST', '/api/admin/ops/access/2fa/disable', { password: pw.value })
+          .then(function () { toast('Two-factor turned off'); return loadOps(); })
+          .catch(function (err) { toast(err.message); })
+          .then(function () { busy(off, false); });
+      });
+      block.appendChild(el('h4', { text: 'Two-factor: on' }));
+      block.appendChild(el('p', { class: 'muted', text: 'A code from your authenticator app is asked for at every Operations sign-in.' }));
+      block.appendChild(el('div', { class: 'ops-field' }, [el('label', { text: 'Confirm with your password' }), pw]));
+      block.appendChild(off);
+      return block;
+    }
+    block.appendChild(el('h4', { text: 'Two-factor: off' }));
+    block.appendChild(el('p', { class: 'muted', text: 'Optional, and recommended. Add a code from an authenticator app (Google Authenticator, Authy, 1Password) on top of your password.' }));
+    var start = el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Set up two-factor' });
+    start.addEventListener('click', function () {
+      busy(start, true, 'Preparing…');
+      call('POST', '/api/admin/ops/access/2fa/setup').then(function (r) {
+        start.remove();
+        var code = el('input', { type: 'text', inputmode: 'numeric', maxlength: '6', placeholder: '123456' });
+        var enable = el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Turn on two-factor' });
+        enable.addEventListener('click', function () {
+          busy(enable, true, 'Turning on…');
+          call('POST', '/api/admin/ops/access/2fa/enable', { token: code.value.trim() })
+            .then(function () { toast('Two-factor is on'); return loadOps(); })
+            .catch(function (err) { toast(err.message); })
+            .then(function () { busy(enable, false); });
+        });
+        block.appendChild(el('p', { class: 'muted', text: 'In your authenticator app add an account, then enter this key:' }));
+        block.appendChild(el('code', { class: 'ops-2fa-secret', text: r.secret }));
+        block.appendChild(el('p', { class: 'muted' }, [document.createTextNode('Or open this link in the app: '), el('code', { class: 'ops-2fa-secret', text: r.url })]));
+        block.appendChild(el('div', { class: 'ops-field' }, [el('label', { text: 'Enter the 6-digit code it shows' }), code]));
+        block.appendChild(enable);
+      }).catch(function (err) { busy(start, false); toast(err.message); });
+    });
+    block.appendChild(start);
+    return block;
   }
 
   function renderOps() {

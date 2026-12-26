@@ -535,12 +535,18 @@
       pane.appendChild(s.build());
     }
 
-    // ---- the profile header: cover, avatar, stats, bio, buttons ----
+    // ---- the profile header, laid out like the app's profile ----
+    // The RNB logo and the handle sit on the cover with round buttons on the
+    // right; the avatar carries the little "add a photo" badge; the stats read
+    // Orders / Items / Since (the account's own numbers, not a social graph).
     var avInner = el('span', { class: 'profile-av-in' }, [
       account.photo ? el('img', { src: account.photo, alt: '' })
         : el('span', { class: 'profile-av-ini', text: initialsOf(account.name) })
     ]);
-    var avatar = el('span', { class: 'profile-av' }, [avInner]);
+    var avatar = el('button', { type: 'button', class: 'profile-av', 'aria-label': 'Edit your profile photo', onclick: function () { select('details'); } }, [
+      avInner,
+      R.icon2 ? el('i', { class: 'pplus' }, [R.icon2('plus')]) : null
+    ]);
     var ordersStat = pstat('0', 'Orders', function () { select('orders'); });
     var itemsStat = pstat('0', 'Items', null);
     var stats = el('div', { class: 'profile-stats' }, [ordersStat, itemsStat, pstat(sinceOf(account.created_at), 'Since', null)]);
@@ -561,8 +567,24 @@
         R.icon2 ? R.icon2('share') : null, el('span', { text: 'Share profile' })
       ])
     ]);
+    function circ(name, label, onclick) {
+      return el('button', { type: 'button', class: 'circ', 'aria-label': label, title: label, onclick: onclick }, [R.icon2 ? R.icon2(name) : null]);
+    }
+    var coverTop = el('div', { class: 'phero-top' }, [
+      el('div', { class: 'phero-id' }, [
+        el('img', { class: 'phero-logo', src: '/img/logo.png', alt: '' }),
+        el('button', { type: 'button', class: 'phd', 'aria-label': 'Account menu', onclick: focusNav }, [
+          el('b', { text: '@' + handleOf(account) }),
+          R.icon2 ? R.icon2('chev') : null
+        ])
+      ]),
+      el('div', { class: 'phero-btns' }, [
+        circ('share', 'Share profile', shareProfile),
+        circ('menu', 'Account menu', focusNav)
+      ])
+    ]);
     var hero = el('div', { class: 'profile-card' }, [
-      el('div', { class: 'profile-cover' }),
+      el('div', { class: 'profile-cover' }, [coverTop]),
       el('div', { class: 'profile-body' }, [el('div', { class: 'profile-top' }, [avatar, stats]), meta, actions])
     ]);
 
@@ -605,6 +627,17 @@
         ])
       ])
     ]);
+
+    // The cover's handle and menu buttons point at the section menu: bring it
+    // into view and flash it, so on a phone (where the menu sits at the top)
+    // tapping the handle shows where the sections are.
+    function focusNav() {
+      var box = nav || document.querySelector('.account-nav');
+      if (!box) return;
+      try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { box.scrollIntoView(); }
+      box.classList.add('is-flash');
+      setTimeout(function () { box.classList.remove('is-flash'); }, 1200);
+    }
 
     main.appendChild(el('div', { class: 'account-app' }, [
       el('div', { class: 'account-col' }, [hero, tabs, pane]),
