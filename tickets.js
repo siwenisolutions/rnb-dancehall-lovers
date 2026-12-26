@@ -16,6 +16,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const security = require('./security');
+const audit = require('./audit');
 
 const MAX_QTY = 10;
 const BATCH = 20;          // "create more tickets" adds this many at a time
@@ -256,6 +257,8 @@ module.exports = function tickets(app, admin, d) {
         JSON.stringify([{ name: (tierLabel ? tierLabel + ' · ' : '') + `Ticket · ${e.title}`, qty, price_cents: unitCents }]),
         total, cash ? 'cash' : method, payPhone, buyer ? buyer.id : null, app ? 'app' : 'web']);
     const order = ins.rows[0];
+    audit.log(app ? 'app' : 'web', 'order', (buyer && (buyer.email || buyer.name)) || email || name,
+      `${ref} · ${qty} ticket${qty === 1 ? '' : 's'} · ${e.title} · $${(total / 100).toFixed(2)}`);
 
     // Hold the next codes for this order — from the chosen tier's printed pool
     // when the event has types, otherwise the shared pool. The status check in

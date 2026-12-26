@@ -398,6 +398,20 @@ CREATE TABLE IF NOT EXISTS app_events (
 );
 CREATE INDEX IF NOT EXISTS app_events_created_idx ON app_events (created_at DESC);
 
+-- One row per notable event for Operations → Logs: who did what, and when —
+-- sign-ups, sign-ins, page entries, orders, admin and Operations changes.
+-- Written by audit.js (fire-and-forget); never stores passwords or keys.
+-- The app's own events stay in app_events and are merged into the same feed.
+CREATE TABLE IF NOT EXISTS activity_log (
+  id      bigserial PRIMARY KEY,
+  at      timestamptz NOT NULL DEFAULT now(),
+  source  text NOT NULL,
+  kind    text NOT NULL,
+  actor   text NOT NULL DEFAULT '',
+  detail  text NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS activity_log_at_idx ON activity_log (at DESC);
+
 -- ---------- Operations Centre (Admin → Operations) ----------
 -- One row per distinct error, grouped by fingerprint: a repeat bumps count and
 -- last_seen instead of filling the table. Written from the browser

@@ -434,6 +434,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .ops-gate-card{max-width:480px; margin:0 auto; text-align:left}
 .ops-gate-card h2{font-size:26px}
 .ops-gate-card form{text-align:left}
+.ops-gate-card .ops-mode{display:block; width:100%; margin-top:14px; padding:0; background:none; border:0; color:var(--brand); font:600 13px inherit; cursor:pointer; text-align:center}
+.ops-gate-card .ops-mode:hover{text-decoration:underline}
 .ops-access{margin-top:18px}
 .ops-access-list{display:grid; gap:10px; margin-top:14px}
 .ops-access-row{display:flex; align-items:center; gap:12px; border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; flex-wrap:wrap}

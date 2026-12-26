@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const express = require('express');
 const multer = require('multer');
 const { findDuplicateEvent } = require('./duplicates');
-const { pool, insertMedia, forgetMediaFiles, SETTING_DEFAULTS, SLOTS, SLOT_MAX } = require('./db');
+const { pool, insertMedia, forgetMediaFiles, later, SETTING_DEFAULTS, SLOTS, SLOT_MAX } = require('./db');
 const storage = require('./storage');
 const jobs = require('./jobs');
 const pages = require('./generated/pages');
@@ -20,6 +20,7 @@ const content = require('./content');
 const security = require('./security');
 const ops = require('./ops');
 const opsAccess = require('./opsaccess');
+const audit = require('./audit');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -460,6 +461,13 @@ app.post('/api/hit', express.text({ type: '*/*', limit: '2kb' }), wrap(async (re
   let body = {};
   try { body = JSON.parse(req.body || '{}'); } catch { return; }
   visits.record({ ip: clientIp(req), ua: req.get('user-agent') || '', path: body.p, ref: body.r, host: req.hostname });
+  // Signed-in members also land in Operations → Logs, so the team can see when
+  // each account was last on the site and which pages they opened. Anonymous
+  // visitors stay anonymous (the visit counters above are the only record).
+  const path = String(body.p || '/').slice(0, 120);
+  later(buyers.currentBuyer(req).then(function (b) {
+    if (b) audit.log('web', 'page', b.email || b.name || 'member', path);
+  }).catch(function () {}));
 }));
 
 // Content Security Policy violation reports from browsers: logged, so a
@@ -883,11 +891,13 @@ app.post('/api/admin/login', express.json({ limit: '10kb' }), wrap(async (req, r
       if (lock) security.log('login_lockout', { ip, admin: a.id, minutes: lock, fails });
     }
     security.log('login_failed', { ip, known: !!a, bot });
+    audit.log('admin', 'login_failed', email || 'unknown', 'Website admin sign-in');
     throw httpError(401, 'Wrong email or password.');
   }
   failedLogins.delete(ip);
   await pool.query('UPDATE admins SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [a.id]);
   security.log('login_ok', { ip, admin: a.id, previous_failures: a.failed_logins || 0 });
+  audit.log('admin', 'login', a.email || email, 'Website admin sign-in');
   const sess = makeSession(a, body.remember === true);
   setSessionCookie(res, sess.value, sess.maxAge);
   res.json({ ok: true, mustChange: a.must_change, email: a.email, name: a.name, temporary: !!a.expires_at, expiresAt: a.expires_at });
@@ -1075,14 +1085,41 @@ admin.post('/ops/session/login', wrap(async (req, res) => {
     throw httpError(429, 'Too many attempts. Try again in 15 minutes.');
   }
   const body = req.body || {};
-  const user = await opsAccess.authenticate(
-    auth.normaliseEmail(body.email),
-    typeof body.password === 'string' ? body.password.slice(0, 1000) : '',
-    body.token);
+  const email = auth.normaliseEmail(body.email);
+  let user;
+  try {
+    user = await opsAccess.authenticate(
+      email,
+      typeof body.password === 'string' ? body.password.slice(0, 1000) : '',
+      body.token);
+  } catch (err) {
+    audit.log('admin', 'ops_login_failed', email || 'unknown', 'Operations sign-in');
+    throw err;
+  }
   failedLogins.delete(ip);
   const sess = makeOpsSession(user, true);
   setOpsCookie(res, sess.value, sess.maxAge);
+  audit.log('admin', 'ops_login', user.email, 'Operations sign-in');
   res.json({ ok: true, user: opsAccess.publicUser(user) });
+}));
+
+// Create an Operations account straight from the gate — for the first person
+// in, or a spare slot. Still behind the website admin login and still capped
+// at three people (opsaccess.create enforces both). Signs the new account in.
+admin.post('/ops/session/signup', wrap(async (req, res) => {
+  const ip = clientIp(req);
+  if (tooManyAttempts(ip) || await security.limited('login', ip)) {
+    security.log('ops_signup_rate_limited', { ip });
+    throw httpError(429, 'Too many attempts. Try again in 15 minutes.');
+  }
+  const b = req.body || {};
+  const made = await opsAccess.create({ name: cleanText(b.name, 100, 'Name'), email: b.email, password: b.password });
+  const full = await opsAccess.find(made.id);
+  const sess = makeOpsSession(full, true);
+  setOpsCookie(res, sess.value, sess.maxAge);
+  security.log('ops_user_added', { by: 'gate', ops: made.id });
+  audit.log('admin', 'ops_signup', made.email, 'Operations account created');
+  res.json({ ok: true, user: opsAccess.publicUser(full) });
 }));
 
 admin.post('/ops/session/logout', (req, res) => {
@@ -1104,14 +1141,17 @@ admin.post('/ops/access/users', wrap(async (req, res) => {
   const b = req.body || {};
   const user = await opsAccess.create({ name: cleanText(b.name, 100, 'Name'), email: b.email, password: b.password });
   security.log('ops_user_added', { by: req.opsUser.id, ops: user.id });
+  audit.log('admin', 'ops_user_added', req.opsUser.email, 'Added ' + user.email + ' to Operations');
   res.json({ user });
 }));
 
 admin.delete('/ops/access/users/:id', wrap(async (req, res) => {
   const id = parseId(req.params.id);
   if (id === req.opsUser.id) throw httpError(400, 'You cannot remove the sign-in you are using.');
+  const gone = await opsAccess.find(id);
   await opsAccess.remove(id);
   security.log('ops_user_removed', { by: req.opsUser.id, ops: id });
+  audit.log('admin', 'ops_user_removed', req.opsUser.email, 'Removed ' + (gone ? gone.email : '#' + id) + ' from Operations');
   res.json({ ok: true });
 }));
 
@@ -1123,6 +1163,7 @@ admin.put('/ops/access/password', wrap(async (req, res) => {
   const sess = makeOpsSession(fresh, true);
   setOpsCookie(res, sess.value, sess.maxAge);
   security.log('ops_password_changed', { ops: req.opsUser.id });
+  audit.log('admin', 'ops_password', req.opsUser.email, 'Operations password changed');
   res.json({ ok: true });
 }));
 
@@ -1132,11 +1173,13 @@ admin.post('/ops/access/2fa/setup', wrap(async (req, res) => {
 admin.post('/ops/access/2fa/enable', wrap(async (req, res) => {
   await opsAccess.twoFactorEnable(req.opsUser.id, (req.body || {}).token);
   security.log('ops_2fa_enabled', { ops: req.opsUser.id });
+  audit.log('admin', 'ops_2fa', req.opsUser.email, 'Two-factor turned on');
   res.json({ ok: true });
 }));
 admin.post('/ops/access/2fa/disable', wrap(async (req, res) => {
   await opsAccess.twoFactorDisable(req.opsUser.id, (req.body || {}).password);
   security.log('ops_2fa_disabled', { ops: req.opsUser.id });
+  audit.log('admin', 'ops_2fa', req.opsUser.email, 'Two-factor turned off');
   res.json({ ok: true });
 }));
 
@@ -1144,6 +1187,12 @@ admin.post('/ops/access/2fa/disable', wrap(async (req, res) => {
 // own checks (uptime) and the outside services' honest connection status.
 admin.get('/ops', wrap(async (req, res) => {
   res.json(await ops.overview(String(req.query.range || '24h')));
+}));
+
+// The activity feed for Operations → Logs: website + app events and system
+// errors in the chosen range, newest first.
+admin.get('/ops/logs', wrap(async (req, res) => {
+  res.json(await ops.logs(String(req.query.range || '24h')));
 }));
 
 // Run the Worker's checks now (database, storage, home API) and return them.

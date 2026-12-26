@@ -15,6 +15,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const security = require('./security');
+const audit = require('./audit');
 
 const CONSENT_TEXT = 'I agree to receive event news and offers from RnB Dancehall Lovers by WhatsApp or email. I can ask to stop at any time.';
 const INTERESTS = ['events', 'tickets', 'merch', 'photos'];
@@ -152,6 +153,7 @@ module.exports = function contacts(app, admin, d) {
     }
     if (contactId) rememberVisitor(res, contactId);
     await ensureBuyerProfile({ name, phone, email });
+    audit.log('web', 'contact', name + (email ? ' · ' + email : phone ? ' · ' + phone : ''), 'Event updates signup' + (page ? ' · ' + page : ''));
     res.json({ ok: true });
   }));
 
@@ -179,6 +181,7 @@ module.exports = function contacts(app, admin, d) {
       contactId = ins.rows[0] && ins.rows[0].id;
     }
     if (contactId) rememberVisitor(res, contactId);
+    audit.log('web', 'contact', c.name + (c.email ? ' · ' + c.email : c.phone ? ' · ' + c.phone : ''), 'Ticket details form' + (c.page ? ' · ' + c.page : ''));
     res.json({ ok: true });
   }
 

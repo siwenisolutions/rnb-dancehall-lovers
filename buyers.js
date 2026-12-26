@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const express = require('express');
 const auth = require('./auth');
 const security = require('./security');
+const audit = require('./audit');
 const { CONSENT_TEXT } = require('./contacts');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
@@ -255,6 +256,7 @@ module.exports = function buyers(app, d) {
     await logContact({ name, phone, email, consent: b.news === true });
     if (ref) appEvent('referred', 'New account invited by ' + ref);
     security.log('buyer_register', { ip, buyer: buyer.id, news: b.news === true });
+    audit.log('web', 'register', email, name || 'New account');
     res.status(201).json({ ok: true, account: accountView(buyer) });
   }));
 
@@ -282,17 +284,22 @@ module.exports = function buyers(app, d) {
            WHERE id = $1`, [buyer.id, lock]);
       }
       security.log('buyer_login_failed', { ip, known: !!buyer });
+      audit.log('web', 'login_failed', email || 'unknown', 'Website sign-in');
       throw httpError(401, 'Wrong email or password.');
     }
     failed.delete(ip);
     await pool.query('UPDATE buyers SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [buyer.id]);
     setCookie(res, makeToken(buyer), DAYS * 86400);
     security.log('buyer_login_ok', { ip, buyer: buyer.id });
+    audit.log('web', 'login', buyer.email || email, 'Website sign-in');
     res.json({ ok: true, account: accountView(buyer) });
   }));
 
   app.post('/api/buyer/logout', (req, res) => {
     if (security.crossSite(req)) return res.status(403).json({ error: 'Request blocked.' });
+    currentBuyer(req).then(function (b) {
+      if (b) audit.log('web', 'logout', b.email || b.name || 'member', 'Website sign-out');
+    }).catch(function () {});
     setCookie(res, '', 0);
     res.json({ ok: true });
   });
@@ -362,6 +369,7 @@ module.exports = function buyers(app, d) {
     // Keep the stored contact in step (name and number, never the marketing
     // choice — that only changes when someone ticks the box).
     await logContact({ name, phone, email, consent: false });
+    audit.log('web', 'details', email || req.buyer.email, 'Delivery details updated');
     res.json({ ok: true, account: accountView(r.rows[0]) });
   }));
 
@@ -380,6 +388,7 @@ module.exports = function buyers(app, d) {
       `UPDATE buyers SET password_hash = $2, session_version = session_version + 1, password_changed_at = now()
        WHERE id = $1 RETURNING ${FIELDS}`, [req.buyer.id, await auth.hashPassword(next)]);
     setCookie(res, makeToken(r.rows[0]), DAYS * 86400);
+    audit.log('web', 'password', req.buyer.email, 'Password changed');
     res.json({ ok: true });
   }));
 
@@ -421,6 +430,7 @@ module.exports = function buyers(app, d) {
       `UPDATE buyers SET name = $2, handle = $3, category = $4, bio = $5, link = $6, photo = $7
        WHERE id = $1 RETURNING ${FIELDS}`, [req.buyer.id, name, handle, category, bio, link, photo]);
     await logContact({ name, phone: req.buyer.phone, email: req.buyer.email, consent: false });
+    audit.log('web', 'profile', req.buyer.email, 'Profile updated');
     res.json({ ok: true, account: accountView(r.rows[0]) });
   }));
 
@@ -541,6 +551,7 @@ module.exports = function buyers(app, d) {
     await logContact({ name: buyer.name, phone: buyer.phone, email: buyer.email, consent: false });
     setCookie(res, makeToken(buyer), DAYS * 86400);
     security.log('buyer_signin', { provider, ip, buyer: buyer.id });
+    audit.log('web', 'login', buyer.email || buyer.phone || 'member', provider + ' sign-in');
   }
 
   app.get('/api/buyer/oauth/google/callback', wrap(async (req, res) => {

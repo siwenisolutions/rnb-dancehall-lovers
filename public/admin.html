@@ -304,8 +304,12 @@
         <div class="login-card ops-gate-card">
           <img src="/img/logo.png" alt="RnB Dancehall Lovers" class="login-logo">
           <h2 class="display">Operations</h2>
-          <p class="muted">This section is locked. Sign in with one of the three Operations accounts. It is separate from your Website admin login.</p>
+          <p class="muted">This section is locked. Create an account or log into an existing one — Operations is limited to three people and is separate from your Website admin login.</p>
           <form id="opsGateForm">
+            <div id="opsSignupOnly" hidden>
+              <label for="opsName">Name</label>
+              <input type="text" id="opsName" autocomplete="name" maxlength="100">
+            </div>
             <label for="opsEmail">Operations email</label>
             <input type="email" id="opsEmail" autocomplete="username" required>
             <label for="opsPassword">Password</label>
@@ -313,10 +317,13 @@
               <input type="password" id="opsPassword" autocomplete="current-password" required>
               <button type="button" class="pw-toggle" data-pw="opsPassword" aria-label="Show password">Show</button>
             </div>
-            <label for="opsToken">Authenticator code <small>only if you turned on two-factor</small></label>
-            <input type="text" id="opsToken" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
-            <button class="btn btn-dark btn-block" type="submit">Unlock Operations</button>
+            <div id="opsTokenWrap">
+              <label for="opsToken">Authenticator code <small>only if you turned on two-factor</small></label>
+              <input type="text" id="opsToken" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
+            </div>
+            <button class="btn btn-dark btn-block" type="submit" id="opsGateBtn">Unlock Operations</button>
             <div class="msg err" id="opsGateMsg" hidden></div>
+            <button type="button" class="ops-mode" id="opsModeToggle">New here? Create an account</button>
           </form>
         </div>
       </div>
@@ -395,6 +402,21 @@
             <div><span class="dot dot-purple"></span><small>Rate limited</small><b id="opsRateLimited">0</b></div>
           </div>
         </div>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="card-row wrap">
+          <div>
+            <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/><path d="M9 2h6"/></svg>Activity &amp; system logs</h3>
+            <p class="muted">Who signed up, signed in, opened the site, placed orders and changed things — on the website and in the app — plus system errors. Newest first; the range buttons above apply here too.</p>
+          </div>
+          <span class="chip" id="opsLogsNote">-</span>
+        </div>
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>When</th><th>Source</th><th>Who</th><th>Event</th><th>Details</th></tr></thead>
+          <tbody id="opsLogsBody"></tbody>
+        </table></div>
+        <p class="empty" id="opsLogsEmpty" hidden>Nothing logged in this period yet.</p>
       </div>
 
       <div class="card ops-integrations">

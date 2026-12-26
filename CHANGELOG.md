@@ -18,6 +18,11 @@ All notable changes to this project are recorded here. The format follows
   persisted via `/api/admin/legal`.
 - Admin photo albums with bulk actions, a keyboard lightbox, ZIP export (`/api/admin/export`) and a
   Google Drive "send to" integration point.
+- Operations gate now offers "Create an account" as well as sign-in (still capped at three people,
+  still behind the website admin login) via `POST /api/admin/ops/session/signup`.
+- Operations → Activity & system logs: one newest-first feed merging website events (new
+  `activity_log` table, written fire-and-forget by `audit.js`), app events and system errors, with
+  the panel's time-range filter; pruned after 180 days.
 - Repository documentation (`docs/`), CI workflow, issue/PR templates, CODEOWNERS, `.env.example`,
   `CHANGELOG.md` and `LICENSE`.
 

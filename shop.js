@@ -14,6 +14,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const security = require('./security');
+const audit = require('./audit');
 
 const PAYNOW_INIT = process.env.PAYNOW_INIT_URL || 'https://www.paynow.co.zw/interface/remotetransaction';
 const METHODS = { ecocash: 'EcoCash', onemoney: 'OneMoney', innbucks: 'InnBucks', omari: "O'mari", zimswitch: 'ZimSwitch', card: 'Visa / Mastercard', cash: 'Cash' };
@@ -32,6 +33,10 @@ const PAY_METHODS = [
   { id: 'cash', name: 'Cash', kind: 'other', hint: 'Pay in cash: at the door for tickets, on delivery for merch' },
   { id: 'manual', name: 'Pay another way', kind: 'other', hint: 'We send you the payment details' },
 ];
+// Paying in cash: the order is saved as pending and only becomes paid (and a
+// ticket only becomes valid) when the admin confirms the money at the door.
+const CASH = 'cash';
+const CASH_METHOD = { id: CASH, name: 'Pay in cash', kind: 'cash', hint: 'Pay at the door or on delivery - we confirm the money first' };
 const STATUSES = ['pending', 'paid', 'failed', 'cancelled', 'sent', 'delivered'];
 const MAX_LINES = 10;
 const MAX_QTY = 20;
@@ -40,7 +45,7 @@ module.exports = function shop(app, admin, d) {
   const { pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor, httpError, wrap, cleanText, parseId, upload, siteUrl, clearPublicCache, currentBuyer, currentAppBuyer } = d;
 
   // ---------- settings ----------
-  const SETTINGS = ['shop_paynow_id', 'shop_paynow_key', 'shop_paynow_email', 'shop_manual_pay', 'shop_methods', 'shop_open'];
+  const SETTINGS = ['shop_paynow_id', 'shop_paynow_key', 'shop_paynow_email', 'shop_manual_pay', 'shop_methods', 'shop_open', 'shop_cash'];
   async function shopSettings() {
     const { rows } = await pool.query('SELECT key, value FROM settings WHERE key = ANY($1)', [SETTINGS.map((k) => `_${k}`)]);
     const s = {};
@@ -55,6 +60,8 @@ module.exports = function shop(app, admin, d) {
       manual: s.shop_manual_pay || '',
       methods: methods.length ? methods : ['ecocash'],
       open: s.shop_open !== 'no',
+      // "Pay in cash" can be switched off if the shop never takes it.
+      cash: s.shop_cash !== 'no',
     };
   }
   const paynowOn = (s) => !!(s.paynowId && s.paynowKey);
@@ -242,6 +249,7 @@ module.exports = function shop(app, admin, d) {
       categories: CATEGORIES,
       methods: s.methods.map((m) => ({ id: m, name: METHODS[m] })),
       pay_methods: PAY_METHODS,
+      cash: s.cash,
       online: paynowOn(s),
     });
   }));
@@ -336,6 +344,8 @@ module.exports = function shop(app, admin, d) {
     }
     const order = ins.rows[0];
     security.log('order_created', { order: ref, cents: total, lines: items.length, method: payMethod, ip });
+    audit.log(appBuyer ? 'app' : 'web', 'order', (buyer && (buyer.email || buyer.name)) || email || name,
+      `${ref} · ${items.length} item${items.length === 1 ? '' : 's'} · $${(total / 100).toFixed(2)}`);
     if (online && !cash) await startPayment(order, s);
     res.status(201).json(await orderView(ref));
   }));

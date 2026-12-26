@@ -522,7 +522,7 @@
   // ---------- Operations Centre ----------
   // Everything here comes from real data: /api/admin/ops (errors, app events,
   // checks, integrations, sign-ins), the visitor numbers and the storage stats.
-  var opsState = { range: '24h', overview: null, integrations: [], visits: null, stats: null, access: null, app: null };
+  var opsState = { range: '24h', overview: null, integrations: [], visits: null, stats: null, access: null, app: null, logs: null };
   // Operations has its own lock: a sign-in of its own (up to three people),
   // kept apart from the Website admin login. Nothing below shows until one of
   // them unlocks it.
@@ -550,6 +550,7 @@
         get('/api/admin/stats'),
         get('/api/admin/ops/access'),
         get('/api/admin/ops/app'),
+        get('/api/admin/ops/logs?range=' + encodeURIComponent(opsState.range)),
       ]).then(function (r) {
         opsState.overview = r[0];
         opsState.integrations = r[1].items || [];
@@ -557,8 +558,10 @@
         opsState.stats = r[3];
         opsState.access = r[4];
         opsState.app = r[5];
+        opsState.logs = r[6];
         renderOps();
         renderOpsAccess();
+        renderOpsLogs();
         if (opsState.app) renderApp(opsState.app);
       }).catch(function (err) { toast(err.message); });
     }, function (err) { toast(err.message); });
@@ -566,20 +569,46 @@
 
   // The Operations sign-in itself, and who holds it. Kept out of the main admin
   // login: only these people (no more than three) may open this section.
+  // The gate offers both: create an Operations account (up to three, enforced
+  // server-side) or sign into an existing one. Signup hides the authenticator
+  // field — a brand-new account has no two-factor yet.
+  var opsSignup = false;
+  function setOpsMode(signup) {
+    opsSignup = !!signup;
+    $('opsSignupOnly').hidden = !opsSignup;
+    $('opsTokenWrap').hidden = opsSignup;
+    $('opsGateBtn').textContent = opsSignup ? 'Create account' : 'Unlock Operations';
+    $('opsModeToggle').textContent = opsSignup ? 'Have an account? Log in' : 'New here? Create an account';
+    var pw = $('opsPassword');
+    pw.autocomplete = opsSignup ? 'new-password' : 'current-password';
+    pw.value = '';
+    $('opsGateMsg').hidden = true;
+  }
+  $('opsModeToggle').addEventListener('click', function () { setOpsMode(!opsSignup); });
+  setOpsMode(false);
+
   $('opsGateForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var btn = this.querySelector('button[type="submit"]');
-    busy(btn, true, 'Unlocking…');
-    call('POST', '/api/admin/ops/session/login', {
+    busy(btn, true, opsSignup ? 'Creating…' : 'Unlocking…');
+    var payload = {
       email: $('opsEmail').value,
       password: $('opsPassword').value,
-      token: $('opsToken').value.trim(),
-    }).then(function () {
+    };
+    var url = '/api/admin/ops/session/login';
+    if (opsSignup) {
+      url = '/api/admin/ops/session/signup';
+      payload.name = $('opsName').value;
+    } else {
+      payload.token = $('opsToken').value.trim();
+    }
+    call('POST', url, payload).then(function () {
       $('opsPassword').value = '';
       $('opsToken').value = '';
+      $('opsName').value = '';
       $('opsGateMsg').hidden = true;
       showOpsBody();
-      return loadOps().then(function () { toast('Operations unlocked'); });
+      return loadOps().then(function () { toast(opsSignup ? 'Operations account created' : 'Operations unlocked'); });
     }).catch(function (err) { say($('opsGateMsg'), err.message, false); })
       .then(function () { busy(btn, false); });
   });
@@ -834,6 +863,46 @@
         el('span', { class: 'ops-dot ' + (c.ok ? 'ok' : 'bad') }),
         el('b', { text: c.name }),
         el('span', { class: 'ops-check-detail', text: (c.detail || '') + ' · ' + fmtTime(c.created_at) }),
+      ]));
+    });
+  }
+
+  var OPS_LOG_KIND = {
+    page: 'Opened a page', register: 'Signed up', login: 'Signed in',
+    login_failed: 'Failed sign-in', login_locked: 'Locked out', referred: 'Invite sign-up',
+    rate_limited: 'Rate-limited', contact: 'Contact form', order: 'Placed an order',
+    logout: 'Signed out', details: 'Updated delivery details', password: 'Changed password',
+    profile: 'Updated profile',
+    ops_login: 'Operations sign-in', ops_login_failed: 'Failed Operations sign-in',
+    ops_signup: 'Operations account created', ops_user_added: 'Operations person added',
+    ops_user_removed: 'Operations person removed', ops_password: 'Operations password changed',
+    ops_2fa: 'Operations two-factor changed',
+  };
+  var OPS_LOG_SOURCE = { web: 'Website', app: 'App', admin: 'Admin', system: 'System' };
+  var OPS_LOG_WHO = { register: 1, login: 1, login_failed: 1, login_locked: 1, contact: 1 };
+
+  // The merged feed: activity_log (website + admin), app_events (the app) and
+  // ops_errors (system). Newest first, capped server-side at 300 rows.
+  function renderOpsLogs() {
+    var tb = $('opsLogsBody');
+    if (!tb) return;
+    tb.textContent = '';
+    var items = (opsState.logs && opsState.logs.items) || [];
+    $('opsLogsEmpty').hidden = items.length > 0;
+    $('opsLogsNote').textContent = items.length ? plural(items.length, 'event') + ' · newest first' : 'Nothing yet';
+    items.forEach(function (it) {
+      var kind = String(it.kind || '');
+      var who = it.actor || '';
+      var detail = it.detail || '';
+      // App events keep the person's name in `detail`, not `actor`.
+      if (!who && it.source === 'app' && OPS_LOG_WHO[kind]) { who = detail; detail = ''; }
+      var label = kind.indexOf('error:') === 0 ? 'System ' + kind.slice(6) + ' error' : (OPS_LOG_KIND[kind] || kind);
+      tb.appendChild(el('tr', {}, [
+        el('td', { class: 'ops-when', text: fmtDate(it.at) + ' · ' + fmtTime(it.at) }),
+        el('td', {}, [el('span', { class: 'badge', text: OPS_LOG_SOURCE[it.source] || it.source || '-' })]),
+        el('td', { text: who || '—' }),
+        el('td', { text: label }),
+        el('td', { text: detail || '—' }),
       ]));
     });
   }

@@ -290,10 +290,36 @@ async function overview(range = '24h') {
   };
 }
 
+// ---------- the activity feed ----------
+// One newest-first list for Operations → Logs: website/admin events from
+// activity_log (audit.js), the app's own feed (app_events), and system errors
+// (ops_errors, grouped rows shown at their last-seen time). Anonymous visitors
+// stay anonymous — only signed-in members and staff appear by name.
+async function logs(range = '24h') {
+  const iv = `${hours(range)} hours`;
+  const { rows } = await pool.query(
+    `SELECT at, source, kind, actor, detail FROM (
+       SELECT at, source, kind, actor, detail FROM activity_log
+        WHERE at > now() - $1::interval
+       UNION ALL
+       SELECT created_at, 'app', kind, '', detail FROM app_events
+        WHERE created_at > now() - $1::interval
+       UNION ALL
+       SELECT last_seen, 'system', 'error:' || level, source,
+              left(message, 200) || CASE WHEN page <> '' THEN ' · ' || left(page, 120) ELSE '' END
+         FROM ops_errors
+        WHERE last_seen > now() - $1::interval
+     ) feed
+     ORDER BY at DESC LIMIT 300`, [iv]);
+  return { range, items: rows };
+}
+
 // ---------- tidy (run by the Worker's timer) ----------
 async function tidy() {
   await pool.query("DELETE FROM ops_errors WHERE last_seen < now() - interval '90 days'");
   await pool.query("DELETE FROM ops_checks WHERE created_at < now() - interval '30 days'");
+  await pool.query("DELETE FROM activity_log WHERE at < now() - interval '180 days'");
+  await pool.query("DELETE FROM app_events WHERE created_at < now() - interval '180 days'");
 }
 
-module.exports = { reportError, reportInBackground, runChecks, overview, integrations, saveIntegration, testIntegration, tidy, INTEGRATIONS };
+module.exports = { reportError, reportInBackground, runChecks, overview, logs, integrations, saveIntegration, testIntegration, tidy, INTEGRATIONS };
