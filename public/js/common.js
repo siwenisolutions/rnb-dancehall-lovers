@@ -283,6 +283,9 @@
       }
       tick();
       setInterval(tick, 1000);
+      // On phones the bar is narrow, so the event title and the countdown take
+      // turns, swapping every few seconds (see the ≤700px rules in site.css).
+      setInterval(function () { bar.classList.toggle('is-alt'); }, 4000);
     }).catch(function () { /* the countdown is a bonus, never break the page */ });
 
     var hero = document.querySelector('.hero');

@@ -620,7 +620,14 @@
   function render() {
     main.textContent = '';
     if (!account) { authCard(authMode); return; }
+    // On a computer the account wears the same app shell as the gallery (a
+    // profile rail on the left, the feed column on the right). Phones keep the
+    // app-style profile cover.
+    if (window.matchMedia('(min-width:881px)').matches) { renderRail(); return; }
+    renderProfile();
+  }
 
+  function renderProfile() {
     var handle = handleOf(account);
 
     function circ(name, label, onclick) {
@@ -723,6 +730,96 @@
     ]);
   }
 
+  // ---- computers: the same app shell the gallery uses ----------------------
+  // A sticky profile rail (avatar, handle, stats, bio, the menu, the profile
+  // actions) beside the feed column, so the account reads like the gallery
+  // rather than the narrow phone profile. The rail markup reuses the gallery's
+  // ig-* classes; the tabs and empty state are the app's own.
+  function renderRail() {
+    var handle = handleOf(account);
+    function stat(v, label) {
+      return el('span', { class: 'ig-stat' }, [el('b', { text: v }), el('span', { text: label })]);
+    }
+
+    var rail = el('aside', { class: 'ig-rail', 'aria-label': 'Account' }, [
+      el('div', { class: 'ig-profile' }, [
+        el('button', { type: 'button', class: 'ig-avatar ig-avatar-xl acct-avbt', 'data-no-ic': '', title: 'Edit your profile photo', 'aria-label': 'Edit your profile photo', onclick: openSettings }, [
+          el('img', { src: account.photo || '/img/logo.png', alt: '' })
+        ]),
+        el('b', { class: 'ig-name', text: account.name || 'You' }),
+        el('button', { type: 'button', class: 'ig-handle acct-handle', 'data-no-ic': '', text: '@' + handle, onclick: shareProfile })
+      ]),
+      el('div', { class: 'ig-stats' }, [
+        stat('0', 'Posts'), el('i', { 'aria-hidden': 'true' }),
+        stat('0', 'Followers'), el('i', { 'aria-hidden': 'true' }),
+        stat('0', 'Following')
+      ]),
+      el('div', { class: 'ig-bio' }, [
+        el('b', { text: account.name || 'You' }),
+        el('span', { class: 'ig-role', text: (account.category || 'Music · Live events') + (account.bio ? ' · ' + account.bio : '') })
+      ]),
+      el('div', { class: 'acct-rail-act' }, [
+        el('button', { type: 'button', class: 'btn btn-primary btn-block', 'data-no-ic': '', onclick: openSettings, text: 'Edit profile' }),
+        el('button', { type: 'button', class: 'btn btn-outline btn-block', 'data-no-ic': '', onclick: shareProfile, text: 'Share profile' })
+      ]),
+      el('div', { class: 'ig-highlights' }, [
+        el('div', { class: 'ig-hl-head', text: 'Story Highlights' }),
+        el('div', { class: 'ig-hl-row' }, [
+          el('button', { type: 'button', class: 'ig-hl', 'data-no-ic': '', onclick: openSettings }, [
+            el('span', { class: 'ig-hl-new' }, [ico('plus', 'ig-i')]),
+            el('span', { class: 'ig-hl-name', text: 'New' })
+          ])
+        ])
+      ]),
+      el('nav', { class: 'ig-nav', 'aria-label': 'Account menu' }, MENU.map(function (m) {
+        var kids = [ico(m.icon, 'ig-i'), el('span', { text: m.label })];
+        if (m.href) return el('a', { class: 'ig-nav-item', href: m.href }, kids);
+        return el('button', { type: 'button', class: 'ig-nav-item', onclick: m.act }, kids);
+      }))
+    ]);
+
+    // The feed column: the Posts / Reels / Tagged views, the gallery's own
+    // filter pills driving the app's empty state.
+    var feedTitle = el('h2', { class: 'ig-h2', text: 'Posts' });
+    var filters = el('div', { class: 'ig-filters', role: 'group', 'aria-label': 'Profile views' });
+    var feedBody = el('div', { class: 'pempty' });
+    function setTab(key) {
+      var e = EMPTY[key] || EMPTY.posts;
+      feedBody.textContent = '';
+      feedBody.appendChild(el('span', { class: 'pcirc', 'data-no-ic': '' }, [ico(e[0])]));
+      feedBody.appendChild(el('b', { text: e[1] }));
+      feedBody.appendChild(el('span', { text: e[2] }));
+      var btns = filters.querySelectorAll('button');
+      var label = 'Posts';
+      for (var i = 0; i < btns.length; i++) {
+        var on = TABS[i][0] === key;
+        btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (on) label = TABS[i][2];
+      }
+      feedTitle.textContent = label;
+    }
+    TABS.forEach(function (tab) {
+      var b = el('button', { type: 'button', 'aria-pressed': tab[0] === 'posts' ? 'true' : 'false', text: tab[2] });
+      b.addEventListener('click', function () { setTab(tab[0]); });
+      filters.appendChild(b);
+    });
+    setTab('posts');
+
+    var col = el('main', { class: 'ig-main' }, [
+      el('section', { class: 'ig-sec' }, [
+        el('div', { class: 'ig-feedhead' }, [feedTitle, filters]),
+        feedBody
+      ])
+    ]);
+
+    main.appendChild(el('div', { class: 'ig-app acct-ig' }, [rail, col]));
+
+    // Orders feed the "Your activity" sheet; load them once.
+    R.api('/api/buyer/orders').then(function (d) {
+      orders = d.orders || [];
+    }).catch(function () { orders = []; });
+  }
+
   function signOut() {
     post('/api/buyer/logout', {}).then(function () {
       account = null;
@@ -730,6 +827,13 @@
       authCard('login');
     }).catch(function () { /* stay put */ });
   }
+
+  // Swap between the rail layout and the phone profile as the window crosses
+  // the breakpoint (only ever fires on the crossing, not on every resize).
+  var wide = window.matchMedia('(min-width:881px)');
+  function onWide() { if (account) render(); }
+  if (wide.addEventListener) wide.addEventListener('change', onWide);
+  else if (wide.addListener) wide.addListener(onWide);
 
   R.api('/api/buyer').then(function (d) {
     account = d && d.account ? d.account : null;
