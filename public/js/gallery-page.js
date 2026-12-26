@@ -125,6 +125,9 @@
     if (bioRole) bioRole.textContent = [a.category, a.bio].filter(Boolean).join(' · ') || 'RnB Dancehall Lovers member';
     var labels = document.querySelectorAll('.ig-stats .ig-stat span');
     if (labels.length === 3) { labels[0].textContent = 'Posts'; labels[1].textContent = 'Followers'; labels[2].textContent = 'Following'; }
+    // The member's rail has no site highlights — repaint the row now that we
+    // know who is signed in (the photos may already be rendered).
+    if (!isCompact()) renderHighlights();
     updateStat();
   }
 
@@ -529,6 +532,19 @@
   }
   function renderHighlights() {
     highlightsEl.textContent = '';
+    // Signed in, the rail is the member's own profile: the site's highlights
+    // are not theirs, so the row stays empty apart from the "New" tile (the
+    // same one the account page shows), which opens their profile.
+    if (member) {
+      highlightsEl.appendChild(el('button', {
+        type: 'button', class: 'ig-hl', 'aria-label': 'Add a highlight',
+        onclick: function () { location.href = '/account'; }
+      }, [
+        el('span', { class: 'ig-hl-new' }, [icon('plus', 'ig-i')]),
+        el('span', { class: 'ig-hl-name', text: 'New' })
+      ]));
+      return;
+    }
     if (!photos.length) return;
     var n = photos.length;
     var picks = [];
