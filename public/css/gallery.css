@@ -309,7 +309,7 @@ button.ig-media{cursor:zoom-in;}
 
   /* filter chips: a single scrollable row */
   .ig-feedhead{padding:0 14px; gap:0;}
-  .ig-feedhead .ig-h2{display:none;}
+  .ig-feedhead .ig-h2{font-size:17px;}
   .ig-filters{flex-wrap:nowrap; overflow-x:auto; width:100%; padding:2px 0;}
   .ig-filters button{flex:0 0 auto; white-space:nowrap; background:var(--bg-soft); border-color:transparent;}
   .ig-filters button[aria-pressed="true"]{background:var(--pink); border-color:var(--pink); color:#fff;}
