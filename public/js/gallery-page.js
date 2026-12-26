@@ -42,6 +42,7 @@
   var loading = false;
   var loaded = false;
   var totals = null;        // site-wide counts from the API (not just what is loaded)
+  var member = null;        // the signed-in member, when there is one (rail shows them)
 
   // DOM refs.
   var feedEl = document.getElementById('feed');
@@ -82,8 +83,47 @@
   function setHandle(name, url) {
     if (!accHandle) return;
     accHandle.textContent = '@' + (name || slug(OFFICIAL));
-    if (url) { accHandle.href = url; accHandle.target = '_blank'; accHandle.rel = 'noopener'; }
-    else accHandle.removeAttribute('href');
+    if (url) {
+      accHandle.href = url;
+      if (/^https?:/i.test(url)) { accHandle.target = '_blank'; accHandle.rel = 'noopener'; }
+      else { accHandle.removeAttribute('target'); accHandle.removeAttribute('rel'); }
+    } else {
+      accHandle.removeAttribute('href');
+    }
+  }
+
+  // The member's own initials and handle, for the rail when someone is signed
+  // in (the same rules the account page uses, so the two agree).
+  function initialsOf(name) { return (name || 'You').split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0); }).join('').toUpperCase(); }
+  function handleOf(a) {
+    if (a.handle) return a.handle;
+    var base = String(a.email || a.name || 'you').split('@')[0].replace(/[^a-zA-Z0-9._]/g, '').toLowerCase();
+    return base.slice(0, 30) || 'you';
+  }
+  // Signed in: the rail becomes the member's own profile (photo or initials,
+  // name, handle, bio) with their own - currently empty - counts. Signed out,
+  // it stays the brand: nothing below runs.
+  function applyMember(a) {
+    member = a || null;
+    if (!a) return;
+    var av = document.getElementById('accAvatar');
+    if (av) {
+      av.setAttribute('href', '/account');
+      av.removeAttribute('target');
+      av.removeAttribute('rel');
+      av.textContent = '';
+      if (a.photo) av.appendChild(el('img', { src: a.photo, alt: '' }));
+      else av.appendChild(el('span', { class: 'ig-avini', text: initialsOf(a.name || a.email) }));
+    }
+    if (accName) accName.textContent = a.name || a.email || 'Your profile';
+    setHandle(handleOf(a), '/account');
+    var bioName = document.getElementById('accBioName');
+    var bioRole = document.getElementById('accBioRole');
+    if (bioName) bioName.textContent = a.name || a.email || 'Your profile';
+    if (bioRole) bioRole.textContent = [a.category, a.bio].filter(Boolean).join(' · ') || 'RnB Dancehall Lovers member';
+    var labels = document.querySelectorAll('.ig-stats .ig-stat span');
+    if (labels.length === 3) { labels[0].textContent = 'Posts'; labels[1].textContent = 'Followers'; labels[2].textContent = 'Following'; }
+    updateStat();
   }
 
   // Fixed line-icon markup (never from user input), so innerHTML is safe here.
@@ -137,7 +177,7 @@
   }
   function makePost(g, slice, n, parts) {
     var ev = g.eventId != null ? eventsById[String(g.eventId)] : null;
-    var title = (ev && ev.title) || g.title || T('nav_gallery') || 'Gallery';
+    var title = (ev && ev.title) || g.title || 'Photos';
     var venue = (ev && ev.venue) || '';
     var date = (ev && ev.starts_at) || g.date;
     var cap = title + (parts > 1 ? ' (' + (n + 1) + ' of ' + parts + ')' : '');
@@ -153,6 +193,21 @@
     var posts = groupPosts();
     if (!query) return posts;
     return posts.filter(function (p) { return p.search.indexOf(query) >= 0; });
+  }
+  // The account's own profile is searchable too: a query that matches the site
+  // name (or its slug, so "rnb" and "dancehall" both work) shows it in the feed.
+  function profileMatches(q) {
+    return !!q && (OFFICIAL.toLowerCase().indexOf(q) >= 0 || slug(OFFICIAL).indexOf(q) >= 0);
+  }
+  function profileResult() {
+    return el('button', { type: 'button', class: 'ig-profile-result', onclick: function () { searchEl.value = ''; query = ''; renderView(); } }, [
+      el('span', { class: 'ig-avatar' }, [el('img', { src: LOGO, alt: '' })]),
+      el('div', { class: 'ig-pr-body' }, [
+        el('b', { text: OFFICIAL }),
+        el('span', { text: '@' + slug(OFFICIAL) + ' · Official profile' })
+      ]),
+      el('span', { class: 'ig-pr-go', text: 'View' })
+    ]);
   }
   function photoMatches(ph) {
     if (!query) return true;
@@ -267,11 +322,14 @@
   function renderFeed() {
     feedEl.textContent = '';
     var posts = visiblePosts();
-    if (!posts.length) {
+    var prof = profileMatches(query);
+    if (!posts.length && !prof) {
       if (loaded) setStatus(T('gallery_empty') || 'No photos here yet.');
       return;
     }
     setStatus('');
+    // A matching search shows the account's own profile first, then its photos.
+    if (prof) feedEl.appendChild(profileResult());
     // Three balanced columns of cards (a masonry feed), alternating a taller
     // "big" card for rhythm, like the reference layout.
     var cols = [[], [], []];
@@ -325,7 +383,7 @@
     feedEl.hidden = v !== 'feed';
     gridEl.hidden = v !== 'explore';
     reelsEl.hidden = v !== 'reels';
-    if (feedTitle) feedTitle.textContent = v === 'explore' ? 'Explore' : (v === 'reels' ? 'Reels' : 'Feed');
+    if (feedTitle) feedTitle.textContent = v === 'explore' ? 'Explore' : (v === 'reels' ? 'Reels' : 'Vibes');
     if (v === 'feed') renderFeed();
     else if (v === 'explore') renderExplore();
     else renderReels();
@@ -337,6 +395,13 @@
     updateStat();
   }
   function updateStat() {
+    // Signed in, the numbers are the member's own - currently empty.
+    if (member) {
+      statPosts.textContent = '0';
+      statPhotos.textContent = '0';
+      statEvents.textContent = '0';
+      return;
+    }
     // The numbers are the whole site's totals (from the API), not just the
     // photos loaded so far. The fallback keeps the rail sensible offline.
     if (totals) {
@@ -612,7 +677,7 @@
   function buildNav() {
     var here = location.pathname.replace(/\/+$/, '') || '/';
     var items = [
-      { icon: 'feed', label: 'Feed', href: '/gallery' },
+      { icon: 'feed', label: 'Vibes', href: '/gallery' },
       { icon: 'explore', label: 'Explore', href: '/explore' },
       { icon: 'reels', label: 'Reels', href: '/reels' },
       { icon: 'settings', label: 'Settings', href: '/settings' },
@@ -639,12 +704,18 @@
     if (createIcon) createIcon.appendChild(icon('plus'));
     document.getElementById('bell').appendChild(icon('bell'));
 
-    // The account name, handle and Instagram link come from the live site
+    // Signed in, the rail shows the member (see applyMember); otherwise the
+    // brand's name, handle and Instagram link come from the live site
     // settings, so nothing on the rail is hard-coded.
     var siteName = T('site_name');
     if (siteName && accName) accName.textContent = siteName;
     setHandle(slug(OFFICIAL), '');
+    api('/api/buyer').then(function (d) {
+      var a = d && d.account;
+      if (a) applyMember(a);
+    }).catch(function () { /* signed out: the rail stays the brand */ });
     api('/api/settings').then(function (s) {
+      if (member) return; // the member's own profile wins
       var url = (s && s.instagram_url) || '';
       if (!/^https?:\/\//.test(url)) return;
       var m = url.replace(/\/+$/, '').match(/([^\/?#]+)$/);

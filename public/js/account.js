@@ -7,6 +7,7 @@
   var account = null;
   var visitor = null;
   var orders = null;
+  var ready = false; // true once /api/buyer has answered (no sign-in flash before then)
   var authMode = 'login';
   try { if (new URLSearchParams(location.search).get('mode') === 'register') authMode = 'register'; } catch (e) { /* old browser */ }
 
@@ -120,6 +121,7 @@
         data.phone = form.elements.phone.value.trim();
         data.website = trap.value;
         data.news = newsBox && newsBox.checked === true;
+        try { var ref = localStorage.getItem('rnb_ref'); if (ref) data.ref = ref; } catch (e2) { /* no invite */ }
       }
       if (!login && !data.name) { msg.textContent = 'Please add your name.'; msg.hidden = false; return; }
       submit.disabled = true;
@@ -526,8 +528,37 @@
     if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(url).then(function () { alert('Link copied.'); }, function () {}); return; }
     window.prompt('Copy this link:', url);
   }
-  function shareProfile() { shareUrl(location.origin + '/account', 'RnB Dancehall Lovers'); }
-  function inviteFriends() { shareUrl(location.origin + '/', 'RnB Dancehall Lovers'); }
+  // The member's own invite link: it carries their handle as ?ref=, so anyone
+  // who joins through it is credited to them (see common.js and buyers.js).
+  function inviteLink(path) {
+    return location.origin + (path || '/') + '?ref=' + encodeURIComponent(handleOf(account));
+  }
+  function shareProfile() { shareUrl(inviteLink('/account'), 'RnB Dancehall Lovers'); }
+  function copyText(text, okNode) {
+    function done() { if (okNode) { okNode.hidden = false; setTimeout(function () { okNode.hidden = true; }, 2500); } }
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this link:', text); }); return; }
+    window.prompt('Copy this link:', text);
+  }
+  // Invite friends: the member's own link, ready to copy or share, so it is
+  // clear who is inviting who.
+  function inviteCard() {
+    var link = inviteLink('/');
+    var ok = el('p', { class: 'invite-ok', hidden: true, text: 'Link copied.' });
+    var input = el('input', { class: 'invite-link', type: 'text', readonly: true, 'aria-label': 'Your invite link', value: link });
+    return el('div', { class: 'account-card' }, [
+      el('h2', { class: 'account-h', text: 'Invite friends' }),
+      el('p', { class: 'account-sub', text: 'Share your personal link. Anyone who joins through it is credited to you, so you can see who you brought in.' }),
+      el('div', { class: 'invite-row' }, [
+        input,
+        el('button', { type: 'button', class: 'btn btn-primary', 'data-no-ic': '', onclick: function () { copyText(link, ok); }, text: 'Copy' })
+      ]),
+      el('div', { class: 'invite-row', style: 'margin-top:10px' }, [
+        el('button', { type: 'button', class: 'btn btn-outline', 'data-no-ic': '', onclick: function () { shareUrl(link, 'RnB Dancehall Lovers'); }, text: 'Share' })
+      ]),
+      ok
+    ]);
+  }
+  function inviteFriends() { openCard('Invite friends', el('div', { class: 'sheet-stack' }, [inviteCard()])); }
 
   // The bottom sheet: the account menu, and the edit/activity/settings cards.
   var overlay = null, sheetPanel = null, sheetOpen = false, sheetTitle = '';
@@ -594,17 +625,27 @@
 
   function openSettings() { openCard('Settings and privacy', el('div', { class: 'sheet-stack' }, [detailsCard(), securityCard()])); }
   function openActivity() { openCard('Your activity', orders === null ? loadingCard() : ordersCard(orders)); }
+  // Payments and refunds: the member's own payments (orders) plus a link on to
+  // the full Returns & Refunds policy.
+  function refundsCard() {
+    return el('div', { class: 'account-card' }, [
+      el('h2', { class: 'account-h', text: 'Refunds' }),
+      el('p', { class: 'account-sub', text: 'Tickets and merch are refunded under our Returns & Refunds policy. If something is not right with an order, get in touch and we will sort it out.' }),
+      el('a', { class: 'btn btn-outline', href: '/returns', target: '_blank', rel: 'noopener', text: 'Read the Returns & Refunds policy' })
+    ]);
+  }
+  function openPayments() { openCard('Payments and refunds', el('div', { class: 'sheet-stack' }, [orders === null ? loadingCard() : ordersCard(orders), refundsCard()])); }
   function openNotifications() { if (R.openUpdates) R.openUpdates(); }
 
   // The menu rows, in the same order as the app: some open a sheet, some link
-  // out to the tickets, returns, photos and events pages.
+  // out to the tickets, photos and events pages.
   var MENU = [
     { icon: 'sun', label: 'Settings and privacy', act: openSettings },
     { icon: 'clock', label: 'Your activity', act: openActivity },
     { icon: 'archive', label: 'Archive', href: '/gallery' },
     { icon: 'bookmark', label: 'Saved', href: '/events' },
     { icon: 'ticket', label: 'Your tickets', href: '/tickets' },
-    { icon: 'lock', label: 'Payments and refunds', href: '/returns' },
+    { icon: 'lock', label: 'Payments and refunds', act: openPayments },
     { icon: 'bell', label: 'Notifications', act: openNotifications },
     { icon: 'userplus', label: 'Invite friends', act: inviteFriends },
     { icon: 'flag', label: 'About', href: '/' },
@@ -626,6 +667,7 @@
   var HERO_IMAGES = ['/img/p1.jpg', '/img/p3.jpg', '/img/p5.jpg', '/img/p8.jpg', '/img/p11.jpg'];
 
   function render() {
+    if (!ready) return; // still checking: keep the "Loading your account…" line
     main.textContent = '';
     if (!account) { authCard(authMode); return; }
     // On a computer the account wears the same app shell as the gallery (a
@@ -845,12 +887,13 @@
 
   R.api('/api/buyer').then(function (d) {
     account = d && d.account ? d.account : null;
+    ready = true;
     render();
-  }).catch(function () { render(); });
+  }).catch(function () { ready = true; render(); });
   // Signed visitor cookie → their updates-signup profile (welcome-back card,
   // prefilled register form). Absent for brand-new browsers.
   Promise.resolve(R.visitor || R.api('/api/visitor')).then(function (v) {
     visitor = v && v.profile !== undefined ? v.profile : (v || null);
-    if (!account) render();
+    if (ready && !account) render();
   }).catch(function () { /* no profile */ });
 })();

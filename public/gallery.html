@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <script src="/js/guard.js"></script><!-- no "view source" / "inspect" menu or shortcuts on computers and Android (not iPhone/iPad) -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Gallery · {{site_name}}</title>
+<title>Vibes · {{site_name}}</title>
 <meta name="description" content="Photos from {{site_name}} events in Harare, Zimbabwe.">
 <link rel="icon" href="/img/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,7 +19,7 @@
 <div class="ig-app">
   <aside class="ig-rail" aria-label="Account">
     <div class="ig-profile">
-      <a class="ig-avatar ig-avatar-xl" href="/" aria-label="{{site_name}}"><img src="/img/logo.png" alt="{{site_name}}"></a>
+      <a class="ig-avatar ig-avatar-xl" id="accAvatar" href="/" aria-label="{{site_name}}"><img src="/img/logo.png" alt="{{site_name}}"></a>
       <b class="ig-name" id="accName">{{site_name}}</b>
       <a class="ig-handle" id="accHandle" href="#" target="_blank" rel="noopener"></a>
     </div>
@@ -33,8 +33,8 @@
     </div>
 
     <div class="ig-bio">
-      <b>{{site_name}}</b>
-      <span class="ig-role">R&amp;B &amp; Dancehall · Harare, Zimbabwe</span>
+      <b id="accBioName">{{site_name}}</b>
+      <span class="ig-role" id="accBioRole">R&amp;B &amp; Dancehall · Harare, Zimbabwe</span>
     </div>
 
     <div class="ig-highlights">
@@ -78,7 +78,7 @@
 
     <section class="ig-sec">
       <div class="ig-feedhead">
-        <h2 class="ig-h2" id="feedTitle">Feed</h2>
+        <h2 class="ig-h2" id="feedTitle">Vibes</h2>
         <div class="ig-filters" id="filters" role="group" aria-label="Filter photos">
           <button type="button" data-cat="" aria-pressed="true">{{gallery_tab_all}}</button>
           <button type="button" data-cat="experience" aria-pressed="false">{{gallery_tab_experience}}</button>

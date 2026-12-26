@@ -19,6 +19,13 @@
   var EDIT = !!document.querySelector('meta[name="rnb-edit"]');
   window.RNB_EDIT = EDIT;
 
+  // An invite link carries ?ref=<handle> (see Invite friends on the account
+  // page). Keep it so a later sign-up can credit the member who sent the link.
+  try {
+    var ref = new URLSearchParams(location.search).get('ref');
+    if (ref) localStorage.setItem('rnb_ref', String(ref).slice(0, 40));
+  } catch (e) { /* invite tracking is optional */ }
+
   // Count this page view (no cookies; see visits.js on the server).
   if (!EDIT) try {
     var hit = JSON.stringify({ p: location.pathname, r: document.referrer });

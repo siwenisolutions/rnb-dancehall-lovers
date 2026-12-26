@@ -358,6 +358,9 @@ ALTER TABLE buyers ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT '' CH
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '' CHECK (length(bio) <= 300);
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS link text NOT NULL DEFAULT '' CHECK (length(link) <= 200);
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '' CHECK (length(photo) <= 400000);
+-- The member who invited this one, from an invite link (buyers.js inviteFriends
+-- sends ?ref=<handle>); empty for accounts that arrived on their own.
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS referred_by text NOT NULL DEFAULT '' CHECK (length(referred_by) <= 40);
 
 -- Google, Apple and phone sign-ins (buyers.js). An account made this way has
 -- no password until the buyer sets one, and may have no email at all (phone
@@ -545,7 +548,7 @@ END $$;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-15';
+const SCHEMA_VERSION = 'cf-16';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -560,6 +563,8 @@ const CRITICAL_REPAIRS = [
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '';",
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS link text NOT NULL DEFAULT '';",
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '';",
+  // The inviter recorded on an account made through an invite link.
+  "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS referred_by text NOT NULL DEFAULT '';",
   // The Operations sign-in table (opsaccess.js): the Operations routes select
   // it, so it must exist before the first request after deploy.
   `CREATE TABLE IF NOT EXISTS ops_users (

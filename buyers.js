@@ -237,13 +237,15 @@ module.exports = function buyers(app, d) {
     if (problem) throw httpError(400, problem);
     const name = cleanText(b.name, 120, 'Your name');
     const phone = cleanText(b.phone, 30, 'Phone');
+    // The handle of the member whose invite link brought them here (optional).
+    const ref = String(b.ref || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 40);
     const taken = await pool.query('SELECT 1 FROM buyers WHERE email = $1', [email]);
     if (taken.rowCount) throw httpError(400, 'An account already uses that email. Please log in instead.');
     let buyer;
     try {
       const ins = await pool.query(
-        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel) VALUES ($1, $2, $3, $4, now(), 'web')
-         RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password)]);
+        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel, referred_by) VALUES ($1, $2, $3, $4, now(), 'web', $5)
+         RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password), ref]);
       buyer = ins.rows[0];
     } catch (err) {
       if (/duplicate key/i.test(err.message)) throw httpError(400, 'An account already uses that email. Please log in instead.');
@@ -251,6 +253,7 @@ module.exports = function buyers(app, d) {
     }
     setCookie(res, makeToken(buyer), DAYS * 86400);
     await logContact({ name, phone, email, consent: b.news === true });
+    if (ref) appEvent('referred', 'New account invited by ' + ref);
     security.log('buyer_register', { ip, buyer: buyer.id, news: b.news === true });
     res.status(201).json({ ok: true, account: accountView(buyer) });
   }));

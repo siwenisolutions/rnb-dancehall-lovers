@@ -1511,9 +1511,16 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
 
 /* Computers: the signed-in account wears the gallery's app shell (see
    renderRail in account.js) - a sticky profile rail beside the feed column -
-   instead of the narrow phone profile. */
-.acct-rail-act{display:grid; gap:10px; margin-top:18px}
-.acct-rail-act .btn{margin:0}
+   instead of the narrow phone profile. Edit profile and Share profile sit
+   side by side. */
+.acct-rail-act{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px}
+.acct-rail-act .btn{margin:0; padding-left:10px; padding-right:10px; font-size:13px}
+
+/* The invite link card (account menu -> Invite friends): the member's own
+   referral link, ready to copy or share. */
+.invite-row{display:flex; gap:8px; align-items:center}
+.invite-link{flex:1 1 auto; min-width:0; font:inherit; font-size:13px; padding:11px 12px; border:1px solid var(--line); border-radius:12px; background:var(--bg-soft); color:var(--text)}
+.invite-ok{color:var(--green); font-size:13px; font-weight:700; margin:10px 0 0}
 .acct-avbt{padding:0; border:0; cursor:pointer}
 /* The rail avatar shows the member's photo, or their initials - never the site
    logo, which stands for the brand rather than the person signed in. */

@@ -421,7 +421,7 @@
   var settings = {};
 
   // ---------- visitors ----------
-  var PAGE_NAMES = { '/': 'Home page', '/events': 'Events', '/gallery': 'Gallery', other: 'Other pages' };
+  var PAGE_NAMES = { '/': 'Home page', '/events': 'Events', '/gallery': 'Vibes', other: 'Other pages' };
   function n(x) { return Number(x || 0).toLocaleString('en-GB'); }
   function loadVisits() {
     get('/api/admin/visits').then(function (v) {
@@ -536,7 +536,7 @@
     $('opsBody').hidden = false;
   }
   var OPS_RANGE_LABEL = { '1h': 'the last hour', '24h': 'the last 24 hours', '7d': 'the last 7 days', '30d': 'the last 30 days' };
-  var OPS_KINDS = { login: 'Log-ins', login_failed: 'Failed log-ins', login_locked: 'Locked accounts', register: 'New registrations', rate_limited: 'Rate-limited requests', contact: 'Contact sign-ups' };
+  var OPS_KINDS = { login: 'Log-ins', login_failed: 'Failed log-ins', login_locked: 'Locked accounts', register: 'New registrations', referred: 'Invite sign-ups', rate_limited: 'Rate-limited requests', contact: 'Contact sign-ups' };
   var OPS_STATUS_LABEL = { not_configured: 'Not connected', configured: 'Configured', connected: 'Connected', error: 'Error' };
 
   function loadOps() {
@@ -3028,7 +3028,7 @@
     { name: 'Home', url: '/', ic: '<svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg>' },
     { name: 'Events', url: '/events', ic: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>' },
     { name: 'Event', url: '', dyn: true, ic: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg>' },
-    { name: 'Gallery', url: '/gallery', ic: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>' },
+    { name: 'Vibes', url: '/gallery', ic: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>' },
     { name: 'Shop', url: '/shop', ic: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>' },
     { name: 'Tickets', url: '/tickets', ic: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/></svg>' },
     { name: 'Account', url: '/account', ic: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>' }
@@ -3036,7 +3036,7 @@
   // Which content.js pages each live page covers, for the "changed" counts.
   var TX_PAGE_FIELDS = {
     Home: ['Home page', 'Every page'], Events: ['Events page', 'Every page'],
-    Gallery: ['Gallery page', 'Every page'], Shop: ['Shop page', 'Every page'],
+    Vibes: ['Gallery page', 'Every page'], Shop: ['Shop page', 'Every page'],
     Tickets: ['Every page'], Account: ['Every page']
   };
   var TX_W = { phone: 390, computer: 1280 };
@@ -3054,7 +3054,7 @@
     var list = events || [];
     var e = list.filter(function (x) { return x.up; })[0] || list[0];
     if (e && e.cover_media_id) evCover = media(e.cover_media_id, true);
-    var map = { Home: 'hero', Shop: 'shop', Gallery: 'promo', Account: 'join1' };
+    var map = { Home: 'hero', Shop: 'shop', Vibes: 'promo', Account: 'join1' };
     if (p.name === 'Events' || p.name === 'Event') return evCover || slotImg('promo');
     if (p.name === 'Tickets') return slotImg('ticket1') || slotImg('ticket2');
     return slotImg(map[p.name] || '');

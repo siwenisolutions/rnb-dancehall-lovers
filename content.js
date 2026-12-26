@@ -20,7 +20,7 @@ const FIELDS = [
   { key: 'nav_tickets', page: 'Every page', section: 'Menu', label: 'Menu: tickets', type: 'line', def: 'Tickets', client: true },
   { key: 'nav_upcoming', page: 'Every page', section: 'Menu', label: 'Menu: upcoming', type: 'line', def: 'Upcoming', client: true },
   { key: 'nav_events', page: 'Every page', section: 'Menu', label: 'Menu: events', type: 'line', def: 'Events', client: true },
-  { key: 'nav_gallery', page: 'Every page', section: 'Menu', label: 'Menu: gallery', type: 'line', def: 'Gallery', client: true },
+  { key: 'nav_gallery', page: 'Every page', section: 'Menu', label: 'Menu: gallery', type: 'line', def: 'Vibes', client: true },
   { key: 'nav_shop', page: 'Every page', section: 'Menu', label: 'Menu: shop', type: 'line', def: 'Shop', client: true },
   { key: 'nav_experiences', page: 'Every page', section: 'Menu', label: 'Menu: experiences', type: 'line', def: 'Experiences', client: true },
   { key: 'footer_events', page: 'Every page', section: 'Footer', label: 'Footer: events heading', type: 'line', def: 'Events', client: true },
