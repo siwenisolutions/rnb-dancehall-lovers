@@ -119,9 +119,10 @@ header.is-scrolled .nav-links{color:#3a3733;}
 .nav-links a{position:relative;}
 .nav-links a.is-active{opacity:1; font-weight:800; background:var(--pink); color:#fff;}
 .nav-links a.is-active .nav-ic{color:#fff;}
-/* The profile card and the panel logo belong to the phone menu only (see the ≤980px block). */
-.nav-profile{display:none;}
-.nav-brand{display:none;}
+/* The profile card and the panel logo belong to the phone menu only (see the ≤980px block).
+   Scoped under .nav-links so they outrank the .nav-links a{display:inline-flex} rule above. */
+.nav-links .nav-profile{display:none;}
+.nav-links .nav-brand{display:none;}
 .nav-cta{display:flex; align-items:center;}
 .burger{
   display:none; flex-direction:column; justify-content:center; align-items:center;
@@ -470,8 +471,8 @@ footer{padding:80px 0 40px; margin-top:90px; border-top:1px solid var(--line);}
     color:#3a3733;
   }
   .nav-links.is-open{transform:translateX(0);}
-  .nav-brand{display:flex; padding:2px 6px 10px; border-bottom:1px solid var(--line); margin-bottom:4px;}
-  .nav-brand img{width:auto; height:30px; object-fit:contain;}
+  .nav-links .nav-brand{display:flex; padding:2px 6px 10px; border-bottom:1px solid var(--line); margin-bottom:4px;}
+  .nav-links .nav-brand img{width:auto; height:30px; object-fit:contain;}
   .nav-links a{white-space:nowrap;}
   .nav-scrim{display:block; pointer-events:none;}
   .nav-scrim.is-open{opacity:1; pointer-events:auto;}
@@ -480,7 +481,7 @@ footer{padding:80px 0 40px; margin-top:90px; border-top:1px solid var(--line);}
   .nav-links a.is-active .nav-ic{color:var(--pink);}
   .nav-ic svg{width:18px; height:18px;}
   /* Profile card, pinned to the foot of the panel. */
-  .nav-profile{
+  .nav-links .nav-profile{
     margin-top:auto; display:flex; align-items:center; gap:12px;
     padding:12px; border-radius:16px; background:#fff;
     border:1px solid var(--line); color:var(--text);
