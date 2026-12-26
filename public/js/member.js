@@ -196,7 +196,8 @@
         el('div', { class: 'row', style: 'gap:10px;min-width:0' }, [
           el('img', { class: 'plogo', src: '/img/logo.png', alt: '' }),
           el('span', { class: 'phd', style: 'cursor:default' }, [el('b', { text: handleOf(m) })])
-        ])
+        ]),
+        backBtn()
       ]),
       el('div', { class: 'row', style: 'gap:22px;margin-top:16px;align-items:center' }, [
         el('span', { class: 'pavbtn', style: 'cursor:default' }, [
@@ -209,10 +210,7 @@
         ])
       ]),
       el('div', { style: 'margin-top:12px' }, [
-        el('div', { class: 'row between', style: 'align-items:center;gap:10px' }, [
-          el('div', { class: 'pname', text: m.name || 'Member', style: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }),
-          backBtn()
-        ]),
+        el('div', { class: 'pname', text: m.name || 'Member' }),
         m.category ? el('div', { class: 'mute pcat', text: m.category }) : null,
         m.bio ? el('div', { class: 'pbio', text: m.bio }) : null,
         m.link ? el('a', { class: 'plinkt', 'data-no-ic': '', href: /^https?:/i.test(m.link) ? m.link : 'https://' + m.link, target: '_blank', rel: 'noopener nofollow', text: m.link.replace(/^https?:\/\//, '') }) : null,
