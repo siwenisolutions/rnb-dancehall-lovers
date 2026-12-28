@@ -51,7 +51,9 @@
     "MEDIA_BUCKET": "rnb-media",
     // Cloudflare Turnstile site key (public; widget "RnB Dancehall Lovers
     // website forms"). Its secret key is the Worker secret TURNSTILE_SECRET_KEY.
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAG2MazxageXTkCok"
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAG2MazxageXTkCok",
+    // Where errors go in Sentry (org siweni, project rnb-website). It can only send, not read, so it is not a secret.
+    "SENTRY_DSN": "https://6e59fccbb1d330c65300d7e18bd37537@o4512679584137216.ingest.de.sentry.io/4512679588790352"
   },
   // Keep variables added in the dashboard (such as CANONICAL_HOST) on each deploy.
   "keep_vars": true,

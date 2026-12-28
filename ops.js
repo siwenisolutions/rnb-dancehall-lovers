@@ -11,6 +11,7 @@ const crypto = require('crypto');
 const { pool, later } = require('./db');
 const storage = require('./storage');
 const security = require('./security');
+const sentry = require('./sentry');
 
 // Time windows the panel offers. Only these values reach the SQL interval.
 const RANGES = { '1h': 1, '24h': 24, '7d': 168, '30d': 720 };
@@ -36,13 +37,19 @@ async function reportError({ source = 'web', level = 'error', message = '', page
   const msg = clean(message, 300) || 'Unknown error';
   const pg = clean(page, 200);
   const fp = fingerprintOf(src, msg, pg);
-  await pool.query(
+  const stack = clean(detail, 1000);
+  const agent = clean(ua, 200);
+  const from = clean(country, 8);
+  // Side by side: Sentry must still hear about it when the database is the thing that is down.
+  const [saved] = await Promise.allSettled([pool.query(
     `INSERT INTO ops_errors (source, level, message, page, detail, fingerprint, ua, country)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      ON CONFLICT (fingerprint) DO UPDATE SET
        count = ops_errors.count + 1, last_seen = now(), level = EXCLUDED.level,
        detail = EXCLUDED.detail, ua = EXCLUDED.ua, country = EXCLUDED.country`,
-    [src, lvl, msg, pg, clean(detail, 1000), fp, clean(ua, 200), clean(country, 8)]);
+    [src, lvl, msg, pg, stack, fp, agent, from]),
+  sentry.send({ source: src, level: lvl, message: msg, page: pg, detail: stack, ua: agent, country: from })]);
+  if (saved.status === 'rejected') throw saved.reason;
 }
 // Fire-and-forget version, used on the request paths (a lost error never
 // breaks the answer the visitor is waiting for). `later` keeps the Worker

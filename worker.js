@@ -130,6 +130,12 @@ function withDownload(res, id, dl, jpg) {
   return out;
 }
 
+// A timed job that failed: in the logs, and in Operations and Sentry.
+function jobFailed(name, err) {
+  console.warn(`[${name}]`, err.message);
+  return ops.reportInBackground({ source: 'worker', level: 'error', message: `${name}: ${err.message}`, page: 'timer', detail: err.stack || '' });
+}
+
 let schemaChecked = false;
 let merchSeeded = false;
 
@@ -147,7 +153,7 @@ async function tidyUp() {
     ['ops tidy', () => ops.tidy()],
   ];
   for (const [name, fn] of steps) {
-    try { await fn(); } catch (err) { console.warn(`[tidy] ${name} failed:`, err.message); }
+    try { await fn(); } catch (err) { jobFailed(name, err); }
   }
 }
 
@@ -160,7 +166,7 @@ export default {
     // 50-subrequest limit, which was leaving the merch import half-finished and rolled back.
     if (!schemaChecked) {
       schemaChecked = true;
-      ctx.waitUntil(migrate().catch((err) => console.warn('[schema]', err.message)));
+      ctx.waitUntil(migrate().catch((err) => jobFailed('schema', err)));
     } else if (!merchSeeded) {
       merchSeeded = true;
       ctx.waitUntil(seedMerch(env).then(clearPublicCache).catch((err) => console.warn('[merch]', err.message)));
@@ -187,7 +193,7 @@ export default {
     // Megaticket every 3 hours: 00:00, 03:00 … 21:00 Harare time (UTC+2), i.e. 22:00, 01:00 … 19:00 UTC.
     // Worked out from the clock alone, so the free database isn't woken every 5 minutes.
     if ((hour + 2) % 3 === 0 && minute < 5) {
-      await megaticket.check('schedule').catch((err) => console.warn('[megaticket]', err.message));
+      await megaticket.check('schedule').catch((err) => jobFailed('megaticket', err));
       return;
     }
     // Every 6 hours: schema, Drive folder checks, storage tidy-up.
@@ -197,7 +203,7 @@ export default {
     }
     // Otherwise: move a waiting Drive import one step on, if there is one.
     if (await jobs.mayHaveWork()) {
-      await jobs.processDriveImports().catch((err) => console.warn('[drive]', err.message));
+      await jobs.processDriveImports().catch((err) => jobFailed('drive', err));
     }
   },
 };
