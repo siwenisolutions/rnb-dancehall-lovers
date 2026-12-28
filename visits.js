@@ -63,7 +63,8 @@ async function summary() {
               (SELECT count(*)::int FROM visit_visitors v WHERE v.day = d::date) AS visitors,
               (SELECT COALESCE(sum(views), 0)::int FROM visit_views w WHERE w.day = d::date) AS views
          FROM generate_series($1::date - 29, $1::date, interval '1 day') AS d ORDER BY d`, [day]),
-    q(`SELECT path, sum(views)::int AS views FROM visit_views WHERE day > $1::date - 30 GROUP BY path ORDER BY 2 DESC LIMIT 8`, [day]),
+    q(`SELECT path, sum(views)::int AS views,
+              (SELECT e.title FROM events e WHERE '/events/' || e.id = path) AS title FROM visit_views WHERE day > $1::date - 30 GROUP BY path ORDER BY 2 DESC LIMIT 8`, [day]),
     q(`SELECT source, sum(visits)::int AS visits FROM visit_sources WHERE day > $1::date - 30 GROUP BY source ORDER BY 2 DESC LIMIT 8`, [day]),
     q(`SELECT (SELECT count(*)::int FROM visit_visitors) AS visits, (SELECT COALESCE(sum(views), 0)::int FROM visit_views) AS views,
               (SELECT min(day) FROM visit_views) AS since`),

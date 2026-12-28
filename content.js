@@ -37,7 +37,7 @@ const FIELDS = [
   { key: 'home_title', page: 'Home page', section: 'Browser tab and sharing', label: 'Title in the browser tab', type: 'line', def: 'RnB Dancehall Lovers | R&B & Dancehall Events in Zimbabwe' },
   { key: 'home_description', page: 'Home page', section: 'Browser tab and sharing', label: 'Description for Google and shared links', type: 'text', def: 'RnB Dancehall Lovers: R&B and dancehall events in Harare, Zimbabwe. See upcoming events, get tickets and browse photos from our nights.' },
 
-  { key: 'hero_title', page: 'Home page', section: 'Header', label: 'Big title', type: 'heading', def: '*OLD* *IS* *THE*\n*NEW* *VIBE*', hint: 'A new line starts a new line on the page. Put *stars* around a word to give it one of the brand colours, in turn.' },
+  { key: 'hero_title', page: 'Home page', section: 'Header', label: 'Big title', type: 'heading', def: '*OLD* *IS* *THE*\n*NEW* *VIBE*', hint: 'A new line starts a new line on the page. The colours stay as they are.' },
   { key: 'hero_btn1', page: 'Home page', section: 'Header', label: 'First button', type: 'line', def: 'Get Tickets' },
   { key: 'hero_btn2', page: 'Home page', section: 'Header', label: 'Second button', type: 'line', def: 'Upcoming Events' },
 
@@ -67,7 +67,7 @@ const FIELDS = [
   { key: 'exp_title1', page: 'Home page', section: 'The Experience', label: 'Title, first line (outlined)', type: 'line', def: 'THE' },
   { key: 'exp_title2', page: 'Home page', section: 'The Experience', label: 'Title, second line', type: 'line', def: 'EXPERIENCE' },
   { key: 'exp_link', page: 'Home page', section: 'The Experience', label: 'Link to the gallery', type: 'line', def: 'View all →' },
-  { key: 'promo_title', page: 'Home page', section: 'The Experience', label: 'Pink banner: title', type: 'heading', def: 'ANY VIBE,\n*ANY NIGHT.*', accent: 'dark', hint: 'Put *stars* around words to make them black.' },
+  { key: 'promo_title', page: 'Home page', section: 'The Experience', label: 'Pink banner: title', type: 'heading', def: 'ANY VIBE,\n*ANY NIGHT.*', accent: 'dark', hint: 'The black words stay black.' },
   { key: 'promo_text', page: 'Home page', section: 'The Experience', label: 'Pink banner: text', type: 'text', def: "Unleash infinite possibilities. Whether it's R&B slow jams or dancehall riddims, our lineups and sound are tailored to any crowd, any night. Let us find the perfect vibe to make your night unforgettable." },
 
   { key: 'merch_title', page: 'Home page', section: 'Merchandise', label: 'Title', type: 'heading', def: 'MERCHANDISE' },

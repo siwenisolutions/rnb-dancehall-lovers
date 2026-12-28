@@ -112,7 +112,7 @@
 /* ---------- stories ---------- */
 .ig-stories{display:flex; gap:12px; overflow-x:auto; padding:4px 2px 14px;}
 .ig-story{display:flex; flex-direction:column; align-items:center; gap:8px; width:76px; flex:none; background:none; border:0; cursor:pointer; padding:0; font:inherit;}
-.ig-story-ring{position:relative; display:block; width:70px; height:70px; border-radius:50%; padding:3px; background:linear-gradient(135deg,var(--pink),var(--yellow));}
+.ig-story-ring{position:relative; display:block; width:70px; height:70px; border-radius:50%; padding:3px; background:conic-gradient(from 200deg,#ff5c7e,#ffe95f,#5fe3c0,#4fa8ff,#c11fd6,#ff5c7e);}
 .ig-story-in{display:block; width:100%; height:100%; border-radius:50%; background:#fff; padding:2px; overflow:hidden;}
 .ig-story-in img{width:100%; height:100%; border-radius:50%; object-fit:cover;}
 .ig-story-plus{position:absolute; right:-1px; bottom:-1px; z-index:2; width:22px; height:22px; border-radius:50%; background:var(--text); color:#fff; display:flex; align-items:center; justify-content:center; border:2px solid #fff;}

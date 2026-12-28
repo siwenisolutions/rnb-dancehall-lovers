@@ -1477,8 +1477,15 @@ body.sheet-on{overflow:hidden}
    Pictures only - no gradient backgrounds. The photo on the page is blended
    to stay light so the heading and card still read clearly. */
 body.account{background:#F4F4F8}
-body.account .account-auth{background:#fff url('/img/p6.jpg') center/cover no-repeat}
-body.account .account-auth .auth-side{background:rgba(255,255,255,.9)}
+body.account .account-auth{background:#fff; margin-top:32px!important; margin-bottom:32px!important}
+/* The photo floats inside the card, with the words straight on it. */
+body.account .account-auth .auth-side{margin:16px; padding:24px 20px 20px; min-height:430px; border:0; border-radius:22px; color:#fff; background:linear-gradient(180deg,rgba(10,10,15,.5),rgba(10,10,15,.18) 45%,rgba(10,10,15,.55)),url('/img/p6.jpg') center/cover no-repeat; justify-content:flex-start}
+body.account .auth-pill{color:#0a0a0f}
+body.account .auth-side-p{color:#fff}
+body.account .auth-step{position:relative; min-height:136px; border:1.5px solid rgba(255,255,255,.75); color:#fff; background:#0a0a0f center/cover no-repeat}
+body.account .auth-step:nth-child(1){background-image:linear-gradient(180deg,rgba(10,10,15,.1),rgba(10,10,15,.8)),url('/img/p4.jpg')}
+body.account .auth-step:nth-child(2){background-image:linear-gradient(180deg,rgba(10,10,15,.1),rgba(10,10,15,.8)),url('/img/p8.jpg')}
+body.account .auth-step:nth-child(3){background-image:linear-gradient(180deg,rgba(10,10,15,.1),rgba(10,10,15,.8)),url('/img/p11.jpg')}
 body.account .account-auth .auth-panel{background:#fff}
 
 /* A full-width button, used by the sign-in form and the profile rail. */
@@ -1784,8 +1791,8 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
    whole screen on a plain white page. */
 .tk-wrap.tk-full{padding:0; background:var(--bg);}
 .tk-wrap.tk-full .tk-bg{background:transparent; backdrop-filter:none;}
-.tk-box.tk-box-page{position:relative; z-index:1; width:100%; max-width:1180px; height:100%; max-height:100%;
-  border-radius:0; padding:16px clamp(16px,4vw,48px) 50px; background:transparent; box-shadow:none;
+.tk-box.tk-box-page{position:relative; z-index:1; width:100%; max-width:none; height:100%; max-height:100%;
+  border-radius:0; padding:16px max(clamp(16px,4vw,48px),calc((100% - 1084px) / 2)) 50px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; background:transparent; box-shadow:none;
   transform:none; overflow-y:auto;}
 /* The section keeps the site header: the sheet opens under it (its height is
    measured in common.js) and the header wears its solid look while it is up,
@@ -1821,7 +1828,7 @@ body.tk-page .burger span{background:#3a3733;}
 .pk-tickmark{display:grid; place-items:center; width:58px; height:58px; border-radius:50%; background:var(--green); color:#0f2400;} .pk-tickmark .pk-ic{width:32px; height:32px;}
 .pk-text{margin:0; color:var(--muted); font-size:15px; line-height:1.5; white-space:pre-line;} .pk-sub{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0 0; font-family:'Archivo',sans-serif; font-size:19px; font-weight:800;}
 .pk-two{display:grid; grid-template-columns:1fr 1fr; gap:12px;} .pk-test{margin:0; padding:12px 14px; border-radius:14px; background:var(--yellow); color:#141210; font-size:14px; font-weight:700;}
-.pk-rel{grid-column:1/-1; margin-top:14px;} .pk-rel .pk-sub{margin:0 0 14px;} .pk-price[hidden]{display:none;} .pk-price{margin-bottom:12px;}
+.pk-rel{position:relative; z-index:1; grid-column:1/-1; margin-top:14px; padding-top:22px; background:var(--bg);} .pk:has(.pk-rel) .pk-media{position:static!important;} .pk-rel .pk-sub{margin:0 0 14px;} .pk-price[hidden]{display:none;} .pk-price{margin-bottom:12px;}
 @media (max-width:899px){ .pk-form>.pk-details{order:-1;} }
 .pk-details{display:grid; gap:14px; align-content:start;} .pk-details .ckx-fields{margin:0;}
 @media (min-width:900px){

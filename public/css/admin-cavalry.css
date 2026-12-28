@@ -48,7 +48,6 @@ input,textarea,select,button{font-family:var(--font)}
 .brand-pill img{width:36px; height:36px; flex:none; border-radius:8px; background:#fff; padding:3px; border:1px solid var(--n200)}
 .brand-name{display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0}
 .brand-name b{font-size:15px; font-weight:700; letter-spacing:-.01em; color:var(--n950)}
-.brand-name i{display:block; width:100%; max-width:150px; height:2px; border-radius:2px; background:linear-gradient(90deg,var(--sun),var(--lime),var(--mint),#4fa8ff)}
 .brand-name small{font-size:11px; font-weight:500; letter-spacing:.02em; color:var(--n500); white-space:nowrap}
 
 /* ---------- sidebar navigation ---------- */
@@ -509,3 +508,9 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .card h2:has(>svg.h-ic),.card h3:has(>svg.h-ic),.crm-card-head h3:has(>svg.h-ic){display:flex; align-items:center; gap:8px}
 .card h2>svg.h-ic,.card h3>svg.h-ic,.crm-card-head h3>svg.h-ic{flex:none; margin:0; vertical-align:0}
 [data-panel="vendors"] .crm-tools{flex-wrap:wrap} [data-panel="vendors"] .crm-tools .filter{flex:1 1 200px; max-width:280px; min-width:0} [data-panel="vendors"] .crm-seg{overflow:visible; flex-wrap:wrap}
+
+/* Vendor filters: separate coloured tags; the chosen one gets a dark ring and a tick. */
+.crm-seg.vn-tags{display:flex; flex-wrap:wrap; gap:10px;}
+.crm-seg.vn-tags button,.crm-seg.vn-tags button[aria-checked]{display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border:2px solid transparent; border-radius:999px; color:#141210; font-size:13px; font-weight:700;}
+.crm-seg.vn-tags button:nth-child(1){background:var(--sun);} .crm-seg.vn-tags button:nth-child(2){background:var(--lime);} .crm-seg.vn-tags button:nth-child(3){background:var(--mint);} .crm-seg.vn-tags button:nth-child(4){background:var(--orange);}
+.crm-seg.vn-tags button[aria-checked="true"]{border-color:#141210;} .crm-seg.vn-tags button[aria-checked="true"]::before{content:'';width:6px;height:11px;margin:-3px 2px 0 1px;border:solid #141210;border-width:0 2px 2px 0;transform:rotate(45deg);}

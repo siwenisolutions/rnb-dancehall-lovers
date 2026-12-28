@@ -427,7 +427,7 @@
   var settings = {};
 
   // ---------- visitors ----------
-  var PAGE_NAMES = { '/': 'Home page', '/events': 'Events', '/gallery': 'Vibes', other: 'Other pages' };
+  var PAGE_NAMES = { '/': 'Home page', '/events': 'Events', '/gallery': 'Vibes', '/shop': 'Shop', '/account': 'Account', '/tickets': 'Tickets', other: 'Other pages' };
   function n(x) { return Number(x || 0).toLocaleString('en-GB'); }
   function loadVisits() {
     get('/api/admin/visits').then(function (v) {
@@ -518,7 +518,7 @@
       }
       var titles = {};
       events.forEach(function (e) { titles['/events/' + e.id] = e.title; });
-      list($('visitPages'), v.pages, function (r) { return PAGE_NAMES[r.path] || titles[r.path] || r.path; }, 'views');
+      list($('visitPages'), v.pages, function (r) { return PAGE_NAMES[r.path] || r.title || titles[r.path] || (/^\/events\/\d+/.test(r.path) ? 'An event you removed' : r.path); }, 'views');
       list($('visitSources'), v.sources, function (r) { return r.source; }, 'visits');
       if (v.total && v.total.since) $('visitsNote').textContent = 'People who opened your website since ' + fmtDate(v.total.since) + '. Counted without cookies; you, logged in here, aren\'t counted.';
     }).catch(function () { /* the card stays as it is */ });
@@ -3133,6 +3133,28 @@
 
   function txField(key) { return tx.fields.filter(function (f) { return f.key === key; })[0]; }
   function txValue(f) { return f.value !== '' ? f.value : f.default; }
+  // Coloured words are marked with stars in the saved text. Nobody editing should see
+  // that: the stars are taken off for the box and put back on the same words when saved.
+  function txPlain(f, v) { return f.type === 'heading' ? String(v).replace(/\*/g, '') : v; }
+  function txMarked(f, v) {
+    var from = String(txValue(f));
+    if (f.type !== 'heading' || from.indexOf('*') < 0) return v;
+    // which words carry a colour, and which of them share one pair of stars
+    var on = false, group = 0, words = [];
+    from.split(/\s+/).filter(Boolean).forEach(function (w) {
+      if (w[0] === '*') { on = true; group += 1; }
+      words.push(on ? group : 0);
+      if (w.length > 1 && w[w.length - 1] === '*') on = false;
+    });
+    var i = 0, last = words[words.length - 1], extra = 1000;
+    return String(v).replace(/\*/g, '').split('\n').map(function (line) {
+      var list = line.split(/\s+/).filter(Boolean).map(function (w) { var g = i < words.length ? words[i] : last ? extra++ : 0; i += 1; return { w: w, g: g }; });
+      return list.map(function (x, n) {
+        var a = x.g && (!list[n - 1] || list[n - 1].g !== x.g), z = x.g && (!list[n + 1] || list[n + 1].g !== x.g);
+        return (a ? '*' : '') + x.w + (z ? '*' : '');
+      }).join(' ');
+    }).join('\n');
+  }
   function txPage() { return TX_PAGES.filter(function (p) { return p.name === tx.page; })[0] || TX_PAGES[0]; }
   // Small preview image for each page tab: the page's real hero/cover art.
   function txPageThumb(p) {
@@ -3148,6 +3170,11 @@
     if (p.name === 'Events' || p.name === 'Event') return evCover || slotImg('promo');
     if (p.name === 'Tickets') return slotImg('ticket1') || slotImg('ticket2');
     return slotImg(map[p.name] || '');
+  }
+  // Event pages carry the event's own name.
+  function txTabName(p) {
+    var list = events || [], e = p.dyn && (list.filter(function (x) { return x.up; })[0] || list[0]);
+    return !e ? p.name : p.buy ? 'Buy tickets: ' + e.title : e.title;
   }
   // The Event tab previews the next upcoming event (or the most recent one).
   function txPageUrl(p) {
@@ -3180,7 +3207,8 @@
     }
     if (f.type === 'heading') {
       var open = f.accent === 'dark' ? '<span style="color:#141108">' : '<span class="accent">';
-      return txLines(v).map(function (l) { return txEsc(l).replace(/\*([^*]+)\*/g, open + '$1</span>').replace(/\*/g, ''); }).join('<br>');
+      var nth = 0; // the same five brand colours as the page itself (content.js heading)
+      return txLines(v).map(function (l) { return txEsc(l).replace(/\*([^*]+)\*/g, function (m, w) { return (f.accent === 'dark' ? open : '<span class="accent c' + (nth++ % 5 + 1) + '">') + w + '</span>'; }).replace(/\*/g, ''); }).join('<br>');
     }
     if (f.type === 'text') return txLines(v).map(txEsc).join('<br>');
     if (f.type === 'list') return txLines(v).map(txEsc).join(', ');
@@ -3218,7 +3246,7 @@
       ic.innerHTML = p.ic;
       var b = el('button', { type: 'button', class: 'tx-page', role: 'tab', 'aria-selected': p.name === tx.page ? 'true' : 'false' }, [
         ic,
-        el('b', { text: p.name }),
+        el('b', { text: txTabName(p) }),
         changed ? el('span', { class: 'n', text: changed + ' changed' }) : null
       ]);
       b.addEventListener('click', function () {
@@ -3308,7 +3336,7 @@
     if (!f) return;
     tx.key = key;
     tx.from = tx.frame;
-    tx.before = txValue(f);
+    tx.before = txPlain(f, txValue(f));
     $('txWhereEdit').textContent = f.page + ' · ' + f.section;
     $('txLabel').textContent = f.label;
     var box = $('txInputBox');
@@ -3319,10 +3347,10 @@
       var rows = f.type === 'list' ? Math.min(12, Math.max(4, txLines(txValue(f)).length + 1)) : f.type === 'text' ? 5 : 3;
       input = el('textarea', { rows: String(rows), maxlength: f.type === 'heading' ? '200' : '2000', 'aria-labelledby': 'txLabel' });
     }
-    input.value = txValue(f);
+    input.value = txPlain(f, txValue(f));
     input.addEventListener('input', txTyped);
     box.appendChild(input);
-    var hint = f.hint || (f.type === 'list' ? 'One per line.' : f.type === 'heading' ? 'A new line starts a new line on the page. Put *stars* around words to colour them.' : '');
+    var hint = f.hint || (f.type === 'list' ? 'One per line.' : f.type === 'heading' ? 'A new line starts a new line on the page. The colours stay as they are.' : '');
     $('txHint').textContent = hint;
     $('txHint').hidden = !hint;
     $('txMsg').hidden = true;
@@ -3333,12 +3361,13 @@
   }
   function txMarkReset() {
     var f = txField(tx.key);
-    $('txReset').hidden = !f || txInput().value.trim() === f.default.trim();
+    $('txReset').hidden = !f || txInput().value.trim() === txPlain(f, f.default).trim();
   }
   function txTyped() {
     var f = txField(tx.key);
     var v = txInput().value;
     if (f.type === 'line') v = v.replace(/\s*\n\s*/g, ' ');
+    v = txMarked(f, v);
     txShowEverywhere(f, v.trim() === '' ? f.default : v);
     txMarkReset();
   }
@@ -3356,15 +3385,15 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('txSheet').hidden) txClose(false); });
   $('txReset').addEventListener('click', function () {
     var f = txField(tx.key);
-    txInput().value = f.default;
+    txInput().value = txPlain(f, f.default);
     txTyped();
     txInput().focus();
   });
   $('txForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = txField(tx.key);
-    var v = txInput().value;
-    if (v === txValue(f)) return txClose(true);
+    var v = txMarked(f, txInput().value);
+    if (txInput().value === tx.before) return txClose(true);
     var btn = $('txSave');
     var body = {};
     body[f.key] = v.trim() === f.default.trim() ? '' : v;
@@ -3558,7 +3587,7 @@
       if (document.activeElement === input) return;
       if (input.dataset.kind === 'content') {
         var f = txField(input.dataset.key);
-        input.value = f ? txValue(f) : '';
+        input.value = f ? txPlain(f, txValue(f)) : '';
       } else input.value = settings[input.dataset.key] || '';
     });
   }
