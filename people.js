@@ -6,6 +6,8 @@
 // The R&B account is one row in buyers (official = true) with no email and no password, so nobody
 // can log in to it. People the CRM puts on its team (team = true) act for it from their own login:
 // the app sends "X-RNB-As: official", and whatever they do is done by that account.
+// A business account works the same way ("X-RNB-As: business"): a row of its own with its own name, photo and
+// followers, run by the member in owner_id. The team invites them (organisers.js).
 
 const express = require('express');
 const security = require('./security');
@@ -23,11 +25,17 @@ const FRIENDLY = (col) => `NOT EXISTS (SELECT 1 FROM app_blocks x WHERE (x.buyer
 const AUTHOR = "b.id AS author_id, b.name AS author_name, b.handle AS author_handle, b.official AS author_official, CASE WHEN b.photo <> '' THEN left(md5(b.photo), 8) ELSE '' END AS author_photo";
 const author = (r) => ({ id: r.author_id, name: r.author_name || 'Member', handle: r.author_handle || '', official: !!r.author_official, photo: r.author_photo ? `/api/app/people/${r.author_id}/photo?v=${r.author_photo}` : '' });
 
-// Who is asking: the account itself, or R&B Dancehall Lovers when a team member switched to it.
+// Who is asking: the account itself, or the R&B or business account they switched to.
 function identity(pool, currentAppBuyer, httpError) {
   return async function who(req) {
     const me = await currentAppBuyer(req);
-    if (!me || req.get('X-RNB-As') !== 'official') return me;
+    const as = req.get('X-RNB-As');
+    if (me && as === 'business') {
+      const { rows } = await pool.query("SELECT b.* FROM buyers b JOIN organisers o ON o.buyer_id = b.owner_id WHERE b.owner_id = $1 AND o.status IN ('waiting', 'yes')", [me.id]);
+      if (!rows.length) throw Object.assign(httpError(403, 'This business account is not open any more.'), { code: 'not_team' });
+      return { ...rows[0], by: me };
+    }
+    if (!me || as !== 'official') return me;
     const { rows } = await pool.query('SELECT o.* FROM buyers o WHERE o.official AND EXISTS (SELECT 1 FROM buyers t WHERE t.id = $1 AND t.team)', [me.id]);
     if (!rows.length) throw Object.assign(httpError(403, 'You can no longer post as R&B Dancehall Lovers.'), { code: 'not_team' });
     return { ...rows[0], by: me };
@@ -179,7 +187,7 @@ function people(app, admin, d) {
   // ---------- the profile, one copy with the website's account page ----------
   app.put('/api/app/profile', cors, express.json({ limit: '600kb' }), member, wrap(async (req, res) => {
     const b = await saveProfile(req.me, req.body || {});
-    audit.log('web', 'profile', (req.me.by || req.me).email || 'member', req.me.official ? 'R&B Dancehall Lovers profile' : 'Profile updated');
+    audit.log('web', 'profile', (req.me.by || req.me).email || 'member', req.me.official ? 'R&B Dancehall Lovers profile' : req.me.owner_id ? 'Business profile: ' + b.name : 'Profile updated');
     res.json({ profile: (await mine({ ...req.me, ...b })).profile });
   }));
 
@@ -190,7 +198,7 @@ function people(app, admin, d) {
   }));
   admin.post('/app-team', wrap(async (req, res) => {
     const email = String((req.body || {}).email || '').trim().toLowerCase();
-    const { rows } = await pool.query('SELECT id, name, email_ok_at FROM buyers WHERE email = $1 AND NOT official', [email]);
+    const { rows } = await pool.query('SELECT id, name, email_ok_at FROM buyers WHERE email = $1', [email]);
     if (!rows.length) throw httpError(404, 'No account uses that email yet. Ask them to create one in the app first.');
     // Only the owner of the address can confirm it, so nobody gets in with someone else's email.
     if (!rows[0].email_ok_at) throw httpError(400, 'They still have to confirm their email. Ask them to press the button in the email we sent them.');

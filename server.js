@@ -1310,7 +1310,7 @@ admin.get('/ops/app', wrap(async (req, res) => {
          count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS new_7d,
          count(*) FILTER (WHERE created_at > now() - interval '30 days')::int AS new_30d,
          count(*) FILTER (WHERE last_login_at > now() - interval '7 days')::int AS active_7d
-       FROM buyers WHERE NOT official`),
+       FROM buyers WHERE NOT official AND owner_id IS NULL`),
     q(`SELECT id, name, email, phone, handle, channel, created_at, last_login_at
          FROM buyers WHERE channel = 'app'
         ORDER BY created_at DESC LIMIT 15`),
@@ -1373,7 +1373,7 @@ admin.get('/ops/accounts', wrap(async (req, res) => {
     `SELECT b.id, b.name, b.email, b.phone, b.handle, b.channel, b.created_at, b.last_login_at,
             (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders
        FROM buyers b
-      WHERE NOT b.official AND ($1 = '' OR b.name ILIKE $2 OR b.email ILIKE $2 OR b.phone ILIKE $2 OR b.handle ILIKE $2)
+      WHERE NOT b.official AND b.owner_id IS NULL AND ($1 = '' OR b.name ILIKE $2 OR b.email ILIKE $2 OR b.phone ILIKE $2 OR b.handle ILIKE $2)
       ORDER BY b.last_login_at DESC NULLS LAST, b.created_at DESC
       LIMIT 50`, [q, like]);
   res.json({ accounts: rows });
@@ -1494,7 +1494,7 @@ admin.get('/accounts', wrap(async (req, res) => {
             (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
               WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered') AND o.pay_method <> 'test') AS spent_cents,
             (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) AS last_order_at
-       FROM buyers b WHERE NOT b.official ORDER BY b.created_at DESC LIMIT 500`);
+       FROM buyers b WHERE NOT b.official AND b.owner_id IS NULL ORDER BY b.created_at DESC LIMIT 500`);
   res.json({
     accounts: rows.map((r) => ({
       ...r, spent_cents: Number(r.spent_cents),

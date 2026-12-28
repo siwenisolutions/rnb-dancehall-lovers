@@ -237,7 +237,7 @@ module.exports = function contacts(app, admin, d) {
               b.last_login_at, (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) AS last_order_at,
               b.city, b.address, b.id AS buyer_id, b.email AS buyer_email, b.credit_cents
          FROM buyers b
-        WHERE NOT b.official AND NOT EXISTS (SELECT 1 FROM contacts c
+        WHERE NOT b.official AND b.owner_id IS NULL AND NOT EXISTS (SELECT 1 FROM contacts c
                 WHERE (c.phone <> '' AND c.phone = b.phone) OR (c.email <> '' AND c.email = b.email))`);
     return rows.filter((r) => !OWN.includes(r.email) && !OWN.includes(r.buyer_email)).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
   }

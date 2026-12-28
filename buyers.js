@@ -677,6 +677,7 @@ module.exports = function buyers(app, d) {
   async function saveProfile(buyer, b) {
     const has = (k) => b[k] !== undefined;
     const name = has('name') ? cleanText(b.name, 120, 'Your name') : buyer.name;
+    if (buyer.owner_id && name.length < 2) throw httpError(400, 'Add the name of your business.');
     const handle = has('handle') ? cleanHandle(b.handle) : buyer.handle;
     const category = has('category') ? cleanText(b.category, 60, 'Category') : buyer.category;
     const bio = has('bio') ? cleanText(b.bio, 300, 'Bio') : buyer.bio;
@@ -686,12 +687,13 @@ module.exports = function buyers(app, d) {
     if (handle && handle !== buyer.handle && (await pool.query('SELECT 1 FROM buyers WHERE lower(handle) = $1 AND id <> $2', [handle, buyer.id])).rowCount) throw httpError(400, 'That username is taken. Please choose another one.');
     // Public/private is optional in the payload: the app may not send it, and
     // an absent value must leave the current setting alone.
-    const isPublic = typeof b.is_public === 'boolean' ? b.is_public : null;
+    const isPublic = typeof b.is_public === 'boolean' && !buyer.owner_id ? b.is_public : null; // a business is shown once the team approves it
     const r = await pool.query(
       `UPDATE buyers SET name = $2, handle = $3, category = $4, bio = $5, link = $6, photo = $7,
          is_public = COALESCE($8::boolean, is_public)
        WHERE id = $1 RETURNING ${FIELDS}`, [buyer.id, name, handle, category, bio, link, photo, isPublic]);
-    if (!buyer.official) await logContact({ name, phone: buyer.phone, email: buyer.email, consent: false });
+    if (buyer.owner_id) await pool.query('UPDATE organisers SET name = $2, category = $3, bio = $4 WHERE buyer_id = $1', [buyer.owner_id, name, category, bio]);
+    else if (!buyer.official) await logContact({ name, phone: buyer.phone, email: buyer.email, consent: false });
     return r.rows[0];
   }
 
@@ -1015,7 +1017,7 @@ module.exports = function buyers(app, d) {
   async function emailFrom(typed) {
     const v = String(typed || '').trim().replace(/^@+/, '');
     if (!v || v.includes('@')) return auth.normaliseEmail(v);
-    const { rows } = await pool.query("SELECT email FROM buyers WHERE handle <> '' AND lower(handle) = $1 AND NOT official ORDER BY id LIMIT 1", [cleanHandle(v)]);
+    const { rows } = await pool.query("SELECT email FROM buyers WHERE handle <> '' AND lower(handle) = $1 AND email IS NOT NULL ORDER BY id LIMIT 1", [cleanHandle(v)]);
     return rows.length ? rows[0].email : auth.normaliseEmail(v);
   }
   // A username chosen at sign-up; empty when none was given (people.js makes one from the name then).

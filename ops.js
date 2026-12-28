@@ -263,8 +263,8 @@ async function overview(range = '24h') {
          FROM ops_errors WHERE last_seen > now() - $1::interval GROUP BY 1`, [iv]),
     q(`SELECT kind, count(*)::int AS n FROM app_events WHERE created_at > now() - $1::interval GROUP BY 1`, [iv]),
     q(`SELECT
-         (SELECT count(*)::int FROM buyers WHERE NOT official AND created_at > now() - $1::interval) AS registrations,
-         (SELECT count(*)::int FROM buyers WHERE NOT official) AS buyers_total,
+         (SELECT count(*)::int FROM buyers WHERE NOT official AND owner_id IS NULL AND created_at > now() - $1::interval) AS registrations,
+         (SELECT count(*)::int FROM buyers WHERE NOT official AND owner_id IS NULL) AS buyers_total,
          (SELECT count(*)::int FROM contacts) AS contacts_total`, [iv]),
     q(`SELECT name, ok, ms, detail, created_at FROM ops_checks
          WHERE id IN (SELECT max(id) FROM ops_checks GROUP BY name) ORDER BY name`),

@@ -53,3 +53,4 @@ This is the website, the CRM (`/admin`), the vendor workspace (`/vendor`) and th
 - The R&B app reads the same API. Do not rename or remove a field without changing the app in the same piece of work.
 
 - R&B Dancehall Lovers is one account in `buyers` (`official`), with no email or password. People chosen in the CRM (Photos, "Who posts as R&B Dancehall Lovers") act for it from their own login: `people.js`. Never give it a password.
+- A business account is also a row in `buyers`, run by `owner_id` and with no email or password. Business accounts are by invitation only (CRM, Vendors, "Business accounts in the app"): `organisers.js`. Lists and counts of people leave these rows out (`owner_id IS NULL`).

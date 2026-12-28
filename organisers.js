@@ -1,12 +1,14 @@
 'use strict';
-// Organiser accounts in the app: a member asks for one, the team says yes or no in the CRM
-// (Vendors → Organisers from the app). An organiser sends in events and merch; each one waits
+// Business accounts in the app, by invitation: the team invites a member in the CRM (Vendors → Business
+// accounts), and the member fills in the details. The business is then its own account in the app, with its
+// own profile (people.js). It sends in events and merch; each one waits
 // until the team puts it live, and then it is an ordinary event or shop item on the website.
 const express = require('express');
 const security = require('./security');
 const audit = require('./audit');
 const mail = require('./mail');
 const { detectVideo } = require('./images');
+const { likeOfficial } = require('./people');
 
 const CATS = ['Event organiser', 'Venue', 'Artist', 'DJ', 'Brand'];
 const MERCH = ['clothing', 'headwear', 'accessories', 'drinkware'];
@@ -30,8 +32,10 @@ module.exports = function organisers(app, admin, d) {
   const body = express.json({ limit: '10kb' });
   app.options(/^\/api\/app\/organiser(\/|$)/, cors);
 
-  const mine = async (id) => (await pool.query('SELECT * FROM organisers WHERE buyer_id = $1', [id])).rows[0];
-  const orgOut = (o) => o && { name: o.name, category: o.category, bio: o.bio, status: o.status };
+  const mine = async (id) => (await pool.query(`SELECT o.*, b.id AS account_id, CASE WHEN b.photo <> '' THEN left(md5(b.photo), 8) ELSE '' END AS photo
+      FROM organisers o LEFT JOIN buyers b ON b.owner_id = o.buyer_id WHERE o.buyer_id = $1`, [id])).rows[0];
+  // Nothing for someone who was only invited, or whose business account was stopped.
+  const orgOut = (o) => (o && ['waiting', 'yes'].includes(o.status) ? { name: o.name, category: o.category, bio: o.bio, status: o.status, photo: o.photo ? `/api/app/people/${o.account_id}/photo?v=${o.photo}` : '' } : null);
   const ITEMS = `SELECT i.*, COALESCE((SELECT count(*)::int FROM tickets t WHERE t.event_id = i.event_id AND t.status IN ('sold', 'used')), 0) AS sold,
       (i.event_id IS NOT NULL OR i.product_id IS NOT NULL) AS on_site FROM organiser_items i`;
   const itemOut = (i) => ({ id: i.id, kind: i.kind, ...i.data, status: i.status === 'live' && !i.on_site ? 'removed' : i.status, note: i.note, photo: i.media_id ? `/media/${i.media_id}.webp` : '', event_id: i.event_id, product_id: i.product_id, sold: i.sold, at: i.created_at });
@@ -50,18 +54,19 @@ module.exports = function organisers(app, admin, d) {
   }
   app.get('/api/app/organiser', cors, member, wrap(async (req, res) => {
     const [o, items] = await Promise.all([mine(req.me.id), pool.query(`${ITEMS} WHERE i.buyer_id = $1 ORDER BY i.id DESC LIMIT 50`, [req.me.id])]);
-    res.json({ organiser: orgOut(o) || null, items: items.rows.map(itemOut), orders: o && o.status === 'yes' ? await salesOf(items.rows) : [] });
+    res.json({ organiser: orgOut(o), invited: !!o && o.status === 'invited', items: items.rows.map(itemOut), orders: o && o.status === 'yes' ? await salesOf(items.rows) : [] });
   }));
   app.post('/api/app/organiser', cors, body, member, wrap(async (req, res) => {
     const b = req.body || {}, name = cleanText(b.name, 60, 'The organisation name'), bio = cleanText(b.bio, 150, 'The bio');
     if (name.length < 2) throw httpError(400, 'Add the organisation name.');
     if (b.agree !== true) throw httpError(400, 'Confirm that you can run this account.');
-    const r = await pool.query(`INSERT INTO organisers (buyer_id, name, category, bio) VALUES ($1, $2, $3, $4)
-        ON CONFLICT (buyer_id) DO UPDATE SET name = $2, category = $3, bio = $4, status = 'waiting', created_at = now() WHERE organisers.status = 'no' RETURNING *`,
-      [req.me.id, name, CATS.includes(b.category) ? b.category : CATS[0], bio]);
-    if (!r.rowCount) throw httpError(400, 'You already have an organiser account.');
-    audit.log('web', 'organiser_asked', req.me.email || 'member', name);
-    res.status(201).json({ organiser: orgOut(r.rows[0]) });
+    if (likeOfficial(name)) throw httpError(400, 'That name is not available.');
+    const r = await pool.query(`WITH o AS (UPDATE organisers SET name = $2, category = $3, bio = $4, status = 'yes', created_at = now() WHERE buyer_id = $1 AND status = 'invited' RETURNING *),
+        b AS (INSERT INTO buyers (name, category, bio, owner_id) SELECT name, category, bio, buyer_id FROM o ON CONFLICT (owner_id) DO UPDATE SET name = EXCLUDED.name, category = EXCLUDED.category, bio = EXCLUDED.bio, is_public = true)
+        SELECT 1 FROM o`, [req.me.id, name, CATS.includes(b.category) ? b.category : CATS[0], bio]);
+    if (!r.rowCount) throw httpError(403, 'Business accounts are by invitation. Message our team if you would like one.');
+    audit.log('web', 'organiser_opened', req.me.email || 'member', name);
+    res.status(201).json({ organiser: orgOut(await mine(req.me.id)) });
   }));
 
   // What was typed, checked the way the CRM checks its own events and shop items.
@@ -89,7 +94,7 @@ module.exports = function organisers(app, admin, d) {
   }
   app.post('/api/app/organiser/items', cors, member, upload.single('photo'), wrap(async (req, res) => {
     const o = await mine(req.me.id), b = req.body || {}, kind = b.kind === 'merch' ? 'merch' : 'event';
-    if (!o || o.status !== 'yes') throw httpError(403, 'The team has to approve your organiser account first.');
+    if (!o || o.status !== 'yes') throw httpError(403, 'The team has to approve your business account first.');
     const data = kind === 'event' ? eventFrom(b) : merchFrom(b);
     const n = await pool.query("SELECT count(*)::int AS n FROM organiser_items WHERE buyer_id = $1 AND status = 'waiting'", [req.me.id]);
     if (n.rows[0].n >= MAX_WAITING) throw httpError(429, `You already have ${MAX_WAITING} waiting for the team.`);
@@ -118,14 +123,29 @@ module.exports = function organisers(app, admin, d) {
     res.json({ organisers: people.rows, items: items.rows.map((i) => ({ ...itemOut(i), organiser: i.organiser })) });
   }));
   const tell = (email, subject, lines) => { if (mail.on() && email) later(mail.sendNote({ to: email, subject, lines, site: siteUrl() }).catch((err) => security.log('organiser_mail_failed', { message: String(err.message).slice(0, 120) }))); };
+  admin.post('/organisers', wrap(async (req, res) => {
+    const typed = String((req.body || {}).who || '').trim().toLowerCase().replace(/^@/, '').slice(0, 200);
+    const { rows: [b] } = await pool.query(`SELECT id, name, email, email_ok_at FROM buyers WHERE owner_id IS NULL AND NOT official AND $1 <> '' AND ${typed.includes('@') ? 'email' : 'lower(handle)'} = $1 ORDER BY id LIMIT 1`, [typed]);
+    if (!b) throw httpError(404, 'Nobody in the app uses that yet. Ask them to make their own account first.');
+    if (typed.includes('@') && !b.email_ok_at) throw httpError(400, 'They still have to confirm their email. Ask them to press the button in the email we sent them, or invite them by username.');
+    const r = await pool.query(`INSERT INTO organisers (buyer_id, name, status) VALUES ($1, '', 'invited')
+        ON CONFLICT (buyer_id) DO UPDATE SET status = 'invited', created_at = now() WHERE organisers.status = 'no'`, [b.id]);
+    if (!r.rowCount) throw httpError(400, 'They are already on this list.');
+    audit.log('admin', 'organiser_invited', req.admin.email, b.name || typed);
+    tell(b.email, 'You are invited to open a business account', ['The R&B Dancehall Lovers team invited you to run a business account in the app. It has its own name, photo and followers, apart from your personal account.', 'Open the app, go to your profile and press Open your business account.']);
+    res.json({ ok: true, name: b.name || typed });
+  }));
   admin.post('/organisers/:id/:what', wrap(async (req, res) => {
     const id = parseId(req.params.id), what = req.params.what;
     if (!['yes', 'no'].includes(what)) throw httpError(404, 'Not found.');
-    const r = await pool.query('UPDATE organisers o SET status = $2 FROM buyers b WHERE b.id = o.buyer_id AND o.buyer_id = $1 AND o.status <> $2 RETURNING o.name, b.email', [id, what]);
+    // The business shows in the app from the moment it is approved, and is hidden when it is stopped.
+    const r = await pool.query(`WITH o AS (UPDATE organisers SET status = $2 WHERE buyer_id = $1 AND status <> $2 AND ($2 = 'no' OR name <> '') RETURNING buyer_id, name),
+        a AS (UPDATE buyers SET is_public = $2 = 'yes' WHERE owner_id = (SELECT buyer_id FROM o))
+        SELECT o.name, b.email FROM o JOIN buyers b ON b.id = o.buyer_id`, [id, what]);
     if (r.rowCount) {
-      audit.log('admin', 'organiser_' + what, req.admin.email, r.rows[0].name);
-      tell(r.rows[0].email, what === 'yes' ? 'Your organiser account is approved' : 'About your organiser account',
-        what === 'yes' ? ['You can now send in events and merch from the app: open your profile, then My business.', 'The team checks each one before it goes live.'] : ['The team could not approve your organiser account. Reply to this email if you have questions.']);
+      audit.log('admin', 'organiser_' + what, req.admin.email, r.rows[0].name || 'invitation');
+      if (r.rows[0].name) tell(r.rows[0].email, what === 'yes' ? 'Your business account is approved' : 'About your business account',
+        what === 'yes' ? ['You can now post as your business, and send in events and merch: open your profile in the app, then your business.', 'The team checks each event and product before it goes live.'] : ['Your business account is closed for now. Reply to this email if you have questions.']);
     }
     res.json({ ok: true });
   }));

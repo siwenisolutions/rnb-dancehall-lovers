@@ -53,12 +53,14 @@ module.exports = function appFeed(app, admin, d) {
     next();
   }
   // Everything that changes something needs an account, and is limited per person.
-  // member: the person, or R&B Dancehall Lovers when they switched to it. self: always the person.
+  // member: the person, or the R&B or business account they switched to. self: always the person.
   const who = social.identity(pool, currentAppBuyer, httpError);
   const needs = (ask) => wrap(async (req, res, next) => {
     const me = await ask(req);
     if (!me) throw httpError(401, 'Please log in.');
     if (await security.limited('lookup', 'app:' + (me.by || me).id)) throw httpError(429, 'You are going a little fast. Please wait a minute.');
+    // A business the team has not approved can set up its profile, and nothing else yet.
+    if (me.owner_id && !me.is_public && !/^\/api\/app\/(profile|alerts)/.test(req.path)) throw httpError(403, 'Our team is still checking your business.');
     req.me = me;
     next();
   });
@@ -138,7 +140,7 @@ module.exports = function appFeed(app, admin, d) {
   const COMMENTS = `SELECT c.id, c.body, c.created_at, c.buyer_id, ${AUTHOR},
       (SELECT count(*)::int FROM app_comment_likes l WHERE l.comment_id = c.id) AS likes,
       EXISTS (SELECT 1 FROM app_comment_likes l WHERE l.comment_id = c.id AND l.buyer_id = $2) AS liked,
-      EXISTS (SELECT 1 FROM organisers o WHERE o.buyer_id = c.buyer_id AND o.status = 'yes' AND o.category IN ('DJ', 'Artist')) AS dj
+      EXISTS (SELECT 1 FROM organisers o WHERE o.buyer_id = COALESCE(b.owner_id, b.id) AND o.status = 'yes' AND o.category IN ('DJ', 'Artist')) AS dj
      FROM app_comments c JOIN buyers b ON b.id = c.buyer_id`;
   // Passes a change on to everyone listening to that song right now. Never holds up or fails the request.
   const room = (k, msg) => { const r = globalThis.__env && globalThis.__env.ROOMS; if (r && k.startsWith('s-')) later(r.get(r.idFromName(k)).tell(msg).catch((err) => console.warn('[room]', err.message))); };
@@ -192,15 +194,16 @@ module.exports = function appFeed(app, admin, d) {
     await pool.query('DELETE FROM app_saves WHERE post = $1', ['u' + id]);
     await removeFiles(files.rows);
   }
-  // Before an account is deleted: its pictures and what others wrote under them go too.
+  // Before an account is deleted: its pictures and what others wrote under them go too, and those of its business account.
   async function removeMember(buyerId) {
-    const { rows } = await pool.query('SELECT id FROM app_posts WHERE buyer_id = $1', [buyerId]);
-    const files = await pool.query('SELECT pm.media_id FROM app_post_media pm JOIN app_posts p ON p.id = pm.post_id WHERE p.buyer_id = $1', [buyerId]);
+    const THEIRS = 'buyer_id IN (SELECT id FROM buyers WHERE id = $1 OR owner_id = $1)';
+    const { rows } = await pool.query(`SELECT id FROM app_posts WHERE ${THEIRS}`, [buyerId]);
+    const files = await pool.query(`SELECT pm.media_id FROM app_post_media pm JOIN app_posts p ON p.id = pm.post_id WHERE p.${THEIRS}`, [buyerId]);
     const sent = await pool.query("SELECT media_id FROM organiser_items WHERE buyer_id = $1 AND status <> 'live' AND media_id IS NOT NULL", [buyerId]);
     await removeFiles(sent.rows);
     const keys = rows.map((r) => 'u' + r.id);
     if (!keys.length) return;
-    await pool.query('DELETE FROM app_posts WHERE buyer_id = $1', [buyerId]);
+    await pool.query(`DELETE FROM app_posts WHERE ${THEIRS}`, [buyerId]);
     await pool.query('DELETE FROM app_likes WHERE post = ANY($1::text[])', [keys]);
     await pool.query('DELETE FROM app_comments WHERE post = ANY($1::text[])', [keys]);
     await pool.query('DELETE FROM app_mentions WHERE post = ANY($1::text[])', [keys]);

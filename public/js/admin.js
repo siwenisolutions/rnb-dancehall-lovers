@@ -2386,13 +2386,12 @@
     }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
   }
 
-  // Organiser accounts asked for in the app, and the events and merch they send in (organisers.js).
+  // Business accounts in the app: who is invited, and the events and merch they send in (organisers.js).
   // Nothing goes on the website until someone here says so.
   function loadOrganisers() {
     get('/api/admin/organisers').then(function (d) {
       var people = d.organisers.filter(function (o) { return o.status === 'waiting'; }), items = d.items.filter(function (i) { return i.status === 'waiting'; });
       var others = d.organisers.filter(function (o) { return o.status !== 'waiting'; });
-      $('orgCard').hidden = !d.organisers.length;
       $('orgCount').textContent = people.length + items.length ? (people.length + items.length) + ' waiting for you' : 'Nothing is waiting';
       var list = $('orgList');
       list.textContent = '';
@@ -2406,13 +2405,13 @@
       people.concat(others).forEach(function (o) {
         var url = '/api/admin/organisers/' + o.id + '/';
         list.appendChild(el('div', { class: 'app-post' }, [
-          el('strong', { text: o.name }),
-          el('p', { text: o.category + (o.bio ? '. ' + o.bio : '') }),
+          el('strong', { text: o.name || o.person || o.email }),
+          o.name ? el('p', { text: o.category + (o.bio ? '. ' + o.bio : '') }) : null,
           el('p', { class: 'muted', text: [o.person, o.phone, o.email].filter(Boolean).join(' · ') }),
-          el('p', { class: 'muted', text: { waiting: 'Wants an organiser account', yes: 'Approved', no: 'Not approved' }[o.status] }),
+          el('p', { class: 'muted', text: { invited: 'Invited. Waiting for them to fill in the details.', waiting: 'Wants a business account', yes: 'Open', no: 'Closed' }[o.status] }),
           row([
-            o.status !== 'yes' ? el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Approve', onclick: act(url + 'yes', 'Approved') }) : null,
-            o.status !== 'no' ? el('button', { class: 'btn btn-light btn-sm', type: 'button', text: o.status === 'yes' ? 'Stop' : 'Decline', onclick: act(url + 'no', 'Saved', o.status === 'yes' ? 'Stop ' + o.name + ' from sending in events and merch?' : '') }) : null
+            o.name && o.status !== 'yes' ? el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Approve', onclick: act(url + 'yes', 'Approved') }) : null,
+            o.status !== 'no' ? el('button', { class: 'btn btn-light btn-sm', type: 'button', text: { yes: 'Close', invited: 'Take back' }[o.status] || 'Decline', onclick: act(url + 'no', 'Saved', o.status === 'yes' ? 'Close ' + o.name + '? It is hidden in the app and can no longer post or send things in.' : '') }) : null
           ])
         ]));
       });
@@ -2433,6 +2432,12 @@
       });
     }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
   }
+
+  $('orgForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    call('POST', '/api/admin/organisers', { who: $('orgWho').value }).then(function (r) { $('orgWho').value = ''; toast(r.name + ' is invited'); loadOrganisers(); })
+      .catch(function (err) { RnbUI.toast(err.message, 'bad'); });
+  });
 
   // Who may post as R&B Dancehall Lovers in the app (people.js).
   function loadAppTeam() {

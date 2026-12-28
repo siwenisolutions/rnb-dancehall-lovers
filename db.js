@@ -262,6 +262,13 @@ CREATE TABLE IF NOT EXISTS organiser_items (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS organiser_items_buyer_idx ON organiser_items (buyer_id, id DESC);
+-- Business accounts are by invitation. Each is its own row in buyers, run by owner_id, with no email or password (people.js).
+ALTER TABLE organisers DROP CONSTRAINT IF EXISTS organisers_status_check;
+ALTER TABLE organisers ADD CONSTRAINT organisers_status_check CHECK (status IN ('invited', 'waiting', 'yes', 'no'));
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS owner_id integer REFERENCES buyers(id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX IF NOT EXISTS buyers_owner_idx ON buyers (owner_id);
+INSERT INTO buyers (name, category, bio, owner_id, is_public) SELECT o.name, o.category, o.bio, o.buyer_id, o.status = 'yes' FROM organisers o
+  WHERE o.name <> '' AND NOT EXISTS (SELECT 1 FROM buyers b WHERE b.owner_id = o.buyer_id);
 END $$;`;
 
 const SCHEMA = `
@@ -852,7 +859,7 @@ ${HOLD_TICKETS}
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-33';
+const SCHEMA_VERSION = 'cf-34';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
