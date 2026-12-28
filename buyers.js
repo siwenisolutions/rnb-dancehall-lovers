@@ -509,9 +509,13 @@ module.exports = function buyers(app, d) {
   app.get('/api/buyer/orders', requireBuyer, wrap(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const { rows } = await pool.query(
-      `SELECT ref, status, total_cents, items, pay_method, created_at, paid_at
-         FROM orders WHERE buyer_id = $1 ORDER BY created_at DESC LIMIT 50`, [req.buyer.id]);
-    res.json({ orders: rows });
+      `SELECT ref, kind, event_id, status, total_cents, items, pay_method, created_at, paid_at
+         FROM orders WHERE buyer_id = $1 AND pay_method <> 'test' ORDER BY created_at DESC LIMIT 50`, [req.buyer.id]);
+    const tickets = await pool.query(
+      `SELECT t.code, t.tier_name, t.status, t.price_cents, o.ref, e.id AS event_id, e.title, e.venue, e.starts_at, e.starts_at > now() - interval '12 hours' AS coming
+         FROM tickets t JOIN orders o ON o.id = t.order_id JOIN events e ON e.id = t.event_id
+        WHERE o.buyer_id = $1 AND o.pay_method <> 'test' AND t.status IN ('sold', 'used') ORDER BY e.starts_at, t.id LIMIT 100`, [req.buyer.id]);
+    res.json({ orders: rows, tickets: tickets.rows });
   }));
 
   // ---------- other ways to sign in ----------

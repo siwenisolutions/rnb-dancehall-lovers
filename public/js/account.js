@@ -328,7 +328,27 @@
     ]);
 
     main.textContent = '';
+    main.appendChild(headerVideo());
     main.appendChild(el('div', { class: 'account-auth' }, [side, panel]));
+  }
+  // The home page's header video, playing behind the login card.
+  var authBg = null;
+  function headerVideo() {
+    if (authBg) return authBg; // kept between Log in and Join Us, so it never restarts
+    authBg = el('div', { class: 'auth-bg', 'aria-hidden': 'true' });
+    if (window.matchMedia('(prefers-reduced-motion:reduce)').matches) return authBg;
+    R.api('/api/home').then(function (d) {
+      var hero = ((d.slots || {}).hero || []).filter(function (m) { return /^video\//.test(m.mime || ''); })[0];
+      if (!hero) return;
+      var v = el('video', { autoplay: true, loop: true, playsinline: true, preload: 'auto', disablepictureinpicture: true });
+      v.muted = true; v.setAttribute('muted', '');
+      v.src = window.matchMedia('(min-width:1025px)').matches ? '/video/home-desktop.mp4' : (d.video_base || '') + '/media/' + hero.id;
+      v.addEventListener('playing', function () { v.classList.add('on'); });
+      authBg.appendChild(v);
+      function play() { var p = v.play(); if (p && p.catch) p.catch(function () { document.addEventListener('pointerdown', play, { once: true }); }); }
+      play();
+    }).catch(function () { /* the photo stays */ });
+    return authBg;
   }
 
   // ---------- signed in: your details, orders, password, sign out ----------
@@ -469,7 +489,7 @@
       var items = Array.isArray(o.items) ? o.items : [];
       var count = items.reduce(function (n, i) { return n + (i.qty || 0); }, 0);
       var first = items[0] ? items[0].name : 'Order';
-      list.appendChild(el('a', { class: 'account-order', href: '/shop?order=' + encodeURIComponent(o.ref) }, [
+      list.appendChild(el('a', { class: 'account-order', href: orderLink(o) || null }, [
         el('div', { class: 'ao-main' }, [
           el('b', { text: first + (items.length > 1 ? ' +' + (items.length - 1) + ' more' : '') }),
           el('small', { text: o.ref + ' · ' + when(o.created_at) + (count ? ' · ' + count + ' item' + (count === 1 ? '' : 's') : '') })
@@ -530,6 +550,10 @@
     archive: '<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>',
     bookmark: '<path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1z"/>',
     ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    wallet: '<path d="M4 7h15a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12v3"/><path d="M16 13.500h1"/>',
+    card: '<rect x="3" y="5" width="18" height="14" rx="2.500"/><path d="M3 10h18M7 15h4"/>',
+    undo: '<path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-2"/>',
     lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
     flag: '<path d="M6 3v18"/><path d="M6 4h12l-2.5 4L18 12H6"/>',
@@ -656,51 +680,132 @@
 
   function openSettings() { openCard('Settings and privacy', el('div', { class: 'sheet-stack' }, [detailsCard(), securityCard()])); }
   function openActivity() { openCard('Your activity', orders === null ? loadingCard() : ordersCard(orders)); }
-  // Payments and refunds: the member's own payments (orders) plus a link on to
-  // the full Returns & Refunds policy.
-  function refundsCard() {
-    return el('div', { class: 'account-card' }, [
-      el('h2', { class: 'account-h', text: 'Refunds' }),
-      el('p', { class: 'account-sub', text: 'Tickets and merch are refunded under our Returns & Refunds policy. If something is not right with an order, get in touch and we will sort it out.' }),
-      el('a', { class: 'btn btn-outline', href: '/returns', target: '_blank', rel: 'noopener', text: 'Read the Returns & Refunds policy' })
-    ]);
+  // ---------- tickets and payments ----------
+  // One place for tickets, credit, payments and refunds, laid out like the
+  // overview in the CRM. It takes the place of the feed; Back returns to it.
+  var PAID = ['paid', 'sent', 'delivered'];
+  var KIND = { ticket: 'Tickets', merch: 'Merch', credit: 'Credit' };
+  var HOW = { card: 'Visa or Mastercard', credit: 'My credit', cash: 'Cash', manual: 'Agreed with the team', reserve: 'Reserved' };
+  function orderLink(o) { return o.kind === 'credit' ? '' : (o.kind === 'ticket' && o.event_id ? '/events/' + o.event_id : '/shop') + '?order=' + encodeURIComponent(o.ref); }
+  function orderName(o) {
+    var items = Array.isArray(o.items) ? o.items : [];
+    return (items[0] ? items[0].name : 'Order') + (items.length > 1 ? ' +' + (items.length - 1) + ' more' : '');
   }
-  function openPayments() { openCard('Payments and refunds', el('div', { class: 'sheet-stack' }, [orders === null ? loadingCard() : ordersCard(orders), refundsCard()])); }
-  // ---------- account credit ----------
-  // Load money once, then pay for tickets and merch with a tap.
-  function creditCard() {
-    var card = el('div', { class: 'account-card credit-card' }, [el('p', { class: 'account-sub', text: 'Loading your credit…' })]);
-    var WORDS = { topup: 'Added by card', spend: 'Spent', refund: 'Given back', team: 'From the R&B team' };
-    function draw() {
-      fetch('/api/buyer/credits', { credentials: 'same-origin' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); return j; }); }).then(function (c) {
-        card.textContent = '';
-        card.appendChild(el('div', { class: 'cr-top' }, [el('small', { text: 'Your credit' }), el('b', { text: money(c.balance_cents) }), el('span', { text: 'Use it for tickets and merch' })]));
-        if (c.cards) {
-          var amount = el('input', { type: 'text', inputmode: 'decimal', id: 'crAmount', placeholder: 'Another amount', 'aria-label': 'Amount in dollars' });
-          var picks = el('div', { class: 'cr-picks' }, [10, 20, 50].map(function (n) { return el('button', { type: 'button', text: '$' + n, onclick: function () { amount.value = String(n); } }); }));
-          var go = el('button', { type: 'submit', class: 'btn btn-primary btn-block', text: 'Checkout with Visa or Mastercard' });
-          var form = el('form', { class: 'co-form', novalidate: true }, [picks, amount, go]);
-          form.addEventListener('submit', function (e) {
-            e.preventDefault();
-            var v = amount.value.replace(/[$,\s]/g, '');
-            if (!/^\d+(\.\d{1,2})?$/.test(v)) { RnbUI.toast('Please choose or type an amount.', 'bad'); return; }
-            go.disabled = true;
-            post('/api/buyer/credits/topup', { cents: Math.round(Number(v) * 100) }).then(function (r) {
-              if (!/^https:\/\/([a-z0-9-]+\.)*paynow\.co\.zw\//i.test(r.pay_url || '')) throw new Error('The payment page could not open. Please try again.');
-              location.href = r.pay_url;
-            }).catch(function (err) { RnbUI.toast(err.message, 'bad'); go.disabled = false; });
-          });
-          card.appendChild(form);
-        } else card.appendChild(el('p', { class: 'account-sub', text: 'Adding credit by card opens soon. Until then the R&B team can add it for you.' }));
-        if (c.history.length) card.appendChild(el('div', { class: 'cr-list' }, c.history.map(function (h) {
-          return el('div', {}, [el('span', {}, [el('b', { text: h.kind === 'spend' && h.item ? h.item : WORDS[h.kind] || 'Credit' }), el('small', { text: [when(h.created_at), h.note].filter(Boolean).join(' · ') })]), el('b', { class: h.cents > 0 ? 'in' : '', text: (h.cents > 0 ? '+' : '-') + money(Math.abs(h.cents)) })]);
-        })));
-      }).catch(function (err) { card.textContent = ''; card.appendChild(el('p', { class: 'account-sub', text: err.message || 'Your credit could not load.' })); });
+  function openWallet() {
+    var box = main.querySelector('.ig-main') || main.querySelector('.account-app');
+    if (!box || box.dataset.wallet) return;
+    var before = Array.prototype.slice.call(box.childNodes);
+    box.dataset.wallet = '1';
+    var body = el('div', { class: 'wl' }, [el('p', { class: 'account-sub', text: 'Loading…' })]);
+    function back() { delete box.dataset.wallet; box.textContent = ''; before.forEach(function (n) { box.appendChild(n); }); history.replaceState(null, '', '/account'); window.scrollTo(0, 0); }
+    box.textContent = '';
+    box.appendChild(el('div', { class: 'wl-page' }, [
+      el('div', { class: 'wl-head' }, [
+        el('button', { type: 'button', class: 'wl-back', 'data-no-ic': '', 'aria-label': 'Back to your profile', onclick: back }, [ico('back')]),
+        el('h1', { text: 'Tickets and payments' })
+      ]), body]));
+    history.replaceState(null, '', '/account?view=payments');
+    window.scrollTo(0, 0);
+    function get(url) { return fetch(url, { credentials: 'same-origin' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); }); }
+    Promise.all([get('/api/buyer/orders'), get('/api/buyer/credits')]).then(function (r) {
+      orders = r[0].orders || [];
+      drawWallet(body, orders, r[0].tickets || [], r[1]);
+    }).catch(function (err) { body.textContent = ''; body.appendChild(el('p', { class: 'account-sub', text: err.message || 'This could not load. Please try again.' })); });
+  }
+  function drawWallet(body, list, tickets, credit) {
+    var coming = tickets.filter(function (t) { return t.coming && t.status === 'sold'; });
+    var spent = list.filter(function (o) { return o.kind !== 'credit' && PAID.indexOf(o.status) >= 0; }).reduce(function (n, o) { return n + o.total_cents; }, 0);
+    var back = credit.history.filter(function (h) { return h.kind === 'refund'; }).reduce(function (n, h) { return n + h.cents; }, 0);
+    function tile(icon, label, value, foot) {
+      return el('div', { class: 'wl-tile' }, [el('div', { class: 'wl-th' }, [el('span', { text: label }), ico(icon, 'wl-ic')]), el('b', { text: value }), el('small', { text: foot })]);
     }
-    draw();
-    return card;
+    function card(cls, icon, title, kids) { return el('section', { class: 'wl-card ' + cls }, [el('h2', {}, [ico(icon), el('span', { text: title })])].concat(kids)); }
+
+    // ---- the next night, with the way to its QR code ----
+    var nights = [];
+    coming.forEach(function (t) {
+      var n = nights.filter(function (x) { return x.ref === t.ref; })[0];
+      if (!n) nights.push(n = { ref: t.ref, event_id: t.event_id, title: t.title, venue: t.venue, starts_at: t.starts_at, tiers: {} });
+      n.tiers[t.tier_name || 'Ticket'] = (n.tiers[t.tier_name || 'Ticket'] || 0) + 1;
+    });
+    var mine = card('wl-tickets', 'ticket', 'Your tickets', nights.length ? nights.map(function (n) {
+      var days = Math.max(0, Math.ceil((new Date(n.starts_at) - Date.now()) / 864e5));
+      return el('div', { class: 'wl-night' }, [
+        el('div', { class: 'wl-row' }, [el('b', { text: n.title }), el('span', { class: 'wl-chip', text: days ? 'In ' + days + (days === 1 ? ' day' : ' days') : 'Today' })]),
+        el('p', { text: when(n.starts_at) + (n.venue ? ' · ' + n.venue : '') }),
+        el('p', { text: Object.keys(n.tiers).map(function (k) { return n.tiers[k] + ' x ' + k; }).join(', ') }),
+        el('a', { class: 'btn btn-primary', href: '/events/' + n.event_id + '?order=' + encodeURIComponent(n.ref), text: 'Show my QR code' })
+      ]);
+    }) : [
+      el('p', { class: 'wl-none', text: 'No tickets for a coming night.' }),
+      el('a', { class: 'btn btn-primary', href: '/events', text: 'Get tickets' }),
+      el('a', { class: 'btn btn-outline', href: '/tickets', text: 'Check a ticket' })
+    ]);
+
+    // ---- credit: the balance is in the tiles, this is how to add to it ----
+    var add;
+    if (credit.cards) {
+      var amount = el('input', { type: 'text', inputmode: 'decimal', id: 'crAmount', placeholder: 'Another amount', 'aria-label': 'Amount in dollars' });
+      var go = el('button', { type: 'submit', class: 'btn btn-primary btn-block', text: 'Checkout' });
+      add = el('form', { class: 'co-form', novalidate: true }, [el('div', { class: 'cr-picks' }, [10, 20, 50].map(function (n) { return el('button', { type: 'button', text: '$' + n, onclick: function () { amount.value = String(n); } }); })), amount, go]);
+      add.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var v = amount.value.replace(/[$,\s]/g, '');
+        if (!/^\d+(\.\d{1,2})?$/.test(v)) { RnbUI.toast('Please choose or type an amount.', 'bad'); return; }
+        go.disabled = true;
+        post('/api/buyer/credits/topup', { cents: Math.round(Number(v) * 100) }).then(function (r) {
+          if (!/^https:\/\/([a-z0-9-]+\.)*(paynow\.co\.zw|pesepay\.com)\//i.test(r.pay_url || '')) throw new Error('The payment page could not open. Please try again.');
+          location.href = r.pay_url;
+        }).catch(function (err) { RnbUI.toast(err.message, 'bad'); go.disabled = false; });
+      });
+    } else add = el('a', { class: 'btn btn-outline', href: R.waLink('', 'Hello, please add credit to my account: ' + (account.email || account.phone)), target: '_blank', rel: 'noopener', text: 'Ask the team to add credit' });
+    var WORDS = { topup: 'Added by card', spend: 'Spent', refund: 'Given back', team: 'From the R&B team' };
+    var creditCard = card('wl-credit', 'wallet', 'My credit', [add,
+      credit.history.length ? el('div', { class: 'cr-list' }, credit.history.slice(0, 6).map(function (h) {
+        return el('div', {}, [el('span', {}, [el('b', { text: h.kind === 'spend' && h.item ? h.item : WORDS[h.kind] || 'Credit' }), el('small', { text: [when(h.created_at), h.note].filter(Boolean).join(' · ') })]), el('b', { class: h.cents > 0 ? 'in' : '', text: (h.cents > 0 ? '+' : '-') + money(Math.abs(h.cents)) })]);
+      })) : null]);
+
+    // ---- every payment ----
+    var rows = el('div', { class: 'wl-list' });
+    var pick = el('div', { class: 'wl-tabs', role: 'group', 'aria-label': 'Show' });
+    function show(kind) {
+      var shown = list.filter(function (o) { return !kind || o.kind === kind; });
+      Array.prototype.forEach.call(pick.children, function (b) { b.setAttribute('aria-pressed', b.dataset.k === kind ? 'true' : 'false'); });
+      rows.textContent = '';
+      if (!shown.length) { rows.appendChild(el('p', { class: 'wl-none', text: 'Nothing here yet.' })); return; }
+      shown.forEach(function (o) {
+        var link = orderLink(o), kids = [
+          el('span', { class: 'wl-what' }, [el('b', { text: orderName(o) }), el('small', { text: HOW[o.pay_method] || 'Mobile money' })]),
+          el('span', { class: 'wl-date', text: when(o.created_at) }),
+          el('span', { class: 'ao-status ' + (o.status || ''), text: STATUS[o.status] || o.status }), el('b', { class: 'wl-sum', text: money(o.total_cents) })];
+        rows.appendChild(link ? el('a', { class: 'wl-pay', href: link }, kids) : el('div', { class: 'wl-pay' }, kids));
+      });
+    }
+    [['', 'All']].concat(Object.keys(KIND).map(function (k) { return [k, KIND[k]]; })).forEach(function (k) {
+      pick.appendChild(el('button', { type: 'button', 'data-no-ic': '', 'data-k': k[0], text: k[1], onclick: function () { show(k[0]); } }));
+    });
+    show('');
+
+    // ---- refunds: ask about one paid order ----
+    var can = list.filter(function (o) { return o.kind !== 'credit' && PAID.indexOf(o.status) >= 0; });
+    var which = el('select', { 'aria-label': 'Which order' }, can.map(function (o) { return el('option', { value: o.ref, text: orderName(o) + ' · ' + money(o.total_cents) }); }));
+    var ask = el('button', { type: 'button', class: 'btn btn-primary', text: 'Ask for a refund', onclick: function () { window.open(R.waLink('', 'Hello, I would like a refund for order ' + which.value + '.'), '_blank', 'noopener'); } });
+    var refunds = card('wl-refund', 'undo', 'Refunds', [
+      can.length ? which : el('p', { class: 'wl-none', text: 'No paid orders to refund.' }), can.length ? ask : null,
+      el('a', { class: 'btn btn-outline', href: '/returns', text: 'Refund policy' })]);
+
+    body.textContent = '';
+    body.appendChild(el('div', { class: 'wl-tiles' }, [
+      tile('wallet', 'My credit', money(credit.balance_cents), 'For tickets and merch'),
+      tile('ticket', 'Tickets', String(coming.length), coming.length ? 'For coming nights' : tickets.length + ' used before'),
+      tile('card', 'Payments', money(spent), can.length + (can.length === 1 ? ' paid order' : ' paid orders')),
+      tile('undo', 'Refunds', money(back), back ? 'Given back as credit' : 'None yet')
+    ]));
+    body.appendChild(el('div', { class: 'wl-grid' }, [
+      el('div', { class: 'wl-side' }, [mine, creditCard]),
+      el('div', { class: 'wl-side' }, [card('wl-pays', 'card', 'Payments', [pick, rows]), refunds])
+    ]));
   }
-  function openCredit() { openCard('My credit', creditCard()); }
 
   function openNotifications() { if (R.openUpdates) R.openUpdates(); }
 
@@ -711,9 +816,7 @@
     { icon: 'clock', label: 'Your activity', act: openActivity },
     { icon: 'archive', label: 'Archive', href: '/gallery' },
     { icon: 'bookmark', label: 'Saved', href: '/events' },
-    { icon: 'ticket', label: 'Your tickets', href: '/tickets' },
-    { icon: 'archive', label: 'My credit', act: openCredit },
-    { icon: 'lock', label: 'Payments and refunds', act: openPayments },
+    { icon: 'ticket', label: 'Tickets and payments', act: openWallet },
     { icon: 'bell', label: 'Notifications', act: openNotifications },
     { icon: 'userplus', label: 'Invite friends', act: inviteFriends },
     { icon: 'flag', label: 'About', href: '/' },
@@ -949,7 +1052,7 @@
   // Swap between the rail layout and the phone profile as the window crosses
   // the breakpoint (only ever fires on the crossing, not on every resize).
   var wide = window.matchMedia('(min-width:881px)');
-  function onWide() { if (account) render(); }
+  function onWide() { if (!account) return; var open = !!main.querySelector('.wl'); render(); if (open) openWallet(); }
   if (wide.addEventListener) wide.addEventListener('change', onWide);
   else if (wide.addListener) wide.addListener(onWide);
 
@@ -958,7 +1061,8 @@
     ready = true;
     render();
     // Back from the card page after adding credit.
-    if (account && /[?&]credit=/.test(location.search)) { history.replaceState(null, '', '/account'); openCredit(); }
+    if (account && /[?&]credit=/.test(location.search)) { history.replaceState(null, '', '/account'); openWallet(); }
+    else if (account && /[?&]view=payments/.test(location.search)) openWallet();
   }).catch(function () { ready = true; render(); });
   // Signed visitor cookie → their updates-signup profile (welcome-back card,
   // prefilled register form). Absent for brand-new browsers.

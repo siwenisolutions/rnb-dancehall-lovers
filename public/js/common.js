@@ -702,7 +702,7 @@
         el('h3', { text: p.name }),
         el('div', { class: 'mcard-meta' }, meta),
         el('div', { class: 'mcard-foot' }, [
-          el('span', { class: 'mcard-price' + (priced ? '' : ' soon'), text: priced ? mcMoney(p.price_cents) : 'Ask us' })
+          priced ? el('span', { class: 'mcard-price', text: mcMoney(p.price_cents) }) : null
         ])
       ]),
       link

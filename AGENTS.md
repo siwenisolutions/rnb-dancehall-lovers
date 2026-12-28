@@ -43,7 +43,7 @@ This is the website, the CRM (`/admin`), the vendor workspace (`/vendor`) and th
 
 ### Things that must stay as they are
 
-- Story rings are pink, orange and yellow: `#ff5c7e`, `#ff9a2e`, `#ffe95f`. One rule, `.ig-story-ring`.
+- Story rings are lime, mint and light blue. One value, `--ring` in `site.css`, used by every ring. Never pink, orange and yellow: that is Instagram's look and the owner refused it.
 - Items without a price show **Ask on WhatsApp**. Items with a price show **Checkout**.
 - Ticket phases change by date and by stock on their own (`tierstock.js`). There is no switch.
 - An order is paid only when the payment company itself confirms it, for the right order and the full amount.

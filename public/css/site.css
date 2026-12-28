@@ -16,6 +16,8 @@
   --cream:#efece6;
   --violet:#5b266c;
   --green-ink:#1d4a00;
+  /* The only story ring: lime, mint, light blue. Never pink, orange and yellow together (that is Instagram's). */
+  --ring:conic-gradient(from 200deg,#aaff5f,#5fe3c0,#5cc8ff,#aaff5f);
 }
 *{box-sizing:border-box; margin:0; padding:0;}
 html{scroll-behavior:smooth;}
@@ -1173,7 +1175,7 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
    padding and close button have to clear both. */
 
 /* ---------- Your account: the RNB app profile, ported ---------- */
-.account-page{--ig:linear-gradient(45deg,#f09433,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888); --fill:#f0f0f5; --g:20px; max-width:432px; margin:0 auto; padding:82px var(--g) 64px}
+.account-page{--fill:#f0f0f5; --g:20px; max-width:432px; margin:0 auto; padding:82px var(--g) 64px}
 .account-main{display:block}
 .row{display:flex; align-items:center}
 .row.between{justify-content:space-between}
@@ -1284,7 +1286,7 @@ body.sheet-on{overflow:hidden}
   .sheet-panel{max-height:84vh; max-height:84dvh}
 }
 .profile-photo-row{display:flex; align-items:center; gap:14px; margin-bottom:16px}
-.profile-av{position:relative; flex:0 0 auto; width:72px; height:72px; border-radius:50%; padding:3px; background:var(--ig)}
+.profile-av{position:relative; flex:0 0 auto; width:72px; height:72px; border-radius:50%; padding:3px; background:var(--ring)}
 .profile-av-in{display:grid; place-items:center; width:100%; height:100%; border-radius:50%; border:3px solid #fff; background:#161616; color:#fff; font-weight:800; font-size:24px; overflow:hidden}
 .profile-av-in img{width:100%; height:100%; object-fit:cover; border-radius:50%}
 .profile-photo-side{display:flex; flex-direction:column; gap:4px; align-items:flex-start; min-width:0}
@@ -1822,3 +1824,31 @@ body.has-promo{--promo-h:56px;}
 .credit-card .co-form .btn{margin-top:12px}
 .cr-list{display:grid; margin-top:18px} .cr-list>div{display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--line); font-size:14.5px} .cr-list small{display:block; margin-top:2px; color:var(--muted); font-size:12.5px} .cr-list .in{color:#1d6b00}
 html{overflow-x:clip}
+/* Login: the header video plays behind the card, the photo shows until it starts. */
+body.account .account-page:has(.auth-bg){position:relative}
+.auth-bg{position:absolute; top:0; bottom:0; left:50%; width:100vw; transform:translateX(-50%); overflow:hidden; background:#0a0a0f url('/img/p6.jpg') center/cover no-repeat}
+.auth-bg video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .5s} .auth-bg video.on{opacity:1}
+.auth-bg::after{content:""; position:absolute; inset:0; background:rgba(10,10,15,.45)}
+body.account .account-auth{position:relative}
+/* Tickets and payments: the same layout as the CRM overview. */
+.wl-page{display:grid; gap:18px; padding:4px 0 30px; text-align:left}
+.wl-head{display:flex; align-items:center; gap:12px} .wl-head h1{margin:0; font-size:24px; font-weight:800; letter-spacing:-.02em}
+.wl-back{width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:#fff; display:grid; place-items:center; cursor:pointer; flex:none; color:var(--text)}
+.wl .bi,.wl-back .bi{display:inline-flex; margin:0} .wl .bi svg,.wl-back .bi svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round}
+.wl-tiles{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px}
+.wl-tile,.wl-card{background:#fff; border:1px solid var(--line); border-radius:20px; padding:18px; min-width:0}
+.wl-th{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--muted)}
+.wl .wl-ic{width:32px; height:32px; border-radius:50%; align-items:center; justify-content:center; color:var(--text); flex:none; background:var(--yellow)} .wl .wl-ic svg{width:16px; height:16px}
+.wl-tile:nth-child(2) .wl-ic{background:var(--blue)} .wl-tile:nth-child(3) .wl-ic{background:var(--green)} .wl-tile:nth-child(4) .wl-ic{background:var(--orange)}
+.wl-tile>b{display:block; margin-top:12px; font-size:30px; line-height:1.1; letter-spacing:-.02em; font-variant-numeric:tabular-nums} .wl-tile>small{display:block; margin-top:6px; font-size:12.5px; color:var(--muted)}
+.wl-grid{display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:18px; margin-top:18px; align-items:start} .wl-side{display:grid; gap:18px; min-width:0}
+.wl-card h2{display:flex; align-items:center; gap:8px; margin:0 0 14px; font-size:16px; font-weight:800}
+.wl-card .btn{display:flex; width:100%; justify-content:center; margin:10px 0 0} .wl-none{margin:0 0 4px; color:var(--muted); font-size:14px}
+.wl-night+.wl-night{margin-top:16px; padding-top:16px; border-top:1px solid var(--line)} .wl-night p{margin:4px 0 0; font-size:13.5px; color:var(--muted)}
+.wl-row{display:flex; align-items:flex-start; justify-content:space-between; gap:10px} .wl-row b{font-size:17px; line-height:1.25} .wl-chip{flex:none; padding:5px 11px; border-radius:99px; background:var(--card); font-size:12px; font-weight:700}
+.wl .cr-picks{margin:0 0 10px} .wl select,.wl .co-form input{width:100%; height:48px; border:1px solid var(--line); border-radius:14px; background:#fff; padding:0 14px; font:600 16px 'Archivo',sans-serif; color:var(--text)}
+.wl-tabs{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px} .wl-tabs button{height:38px; padding:0 15px; border:1px solid var(--line); border-radius:99px; background:#fff; color:var(--text); font:700 13px 'Archivo',sans-serif; cursor:pointer} .wl-tabs [aria-pressed=true]{background:var(--text); border-color:var(--text); color:#fff}
+.wl-pay{display:grid; grid-template-columns:minmax(0,1fr) 88px 108px 62px; gap:10px; align-items:center; padding:13px 0; border-top:1px solid var(--line); color:var(--text); text-decoration:none; font-size:13.5px}
+.wl-what b{display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14.5px} .wl-what small{display:block; overflow:hidden; text-overflow:ellipsis; color:var(--muted); font-size:12px} .wl-date{color:var(--muted)} .wl-sum{text-align:right; font-variant-numeric:tabular-nums} .wl-pay .ao-status{justify-self:start; white-space:nowrap; font-size:10px}
+@media (max-width:1180px){.wl-grid{grid-template-columns:1fr} .wl-tiles{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){.wl-tiles{gap:10px} .wl-tile{padding:15px} .wl-tile>b{font-size:25px} .wl-th{font-size:11px} .wl-pay{grid-template-columns:minmax(0,1fr) auto; row-gap:4px} .wl-what{grid-column:1} .wl-sum{grid-column:2; grid-row:1; font-size:15px} .wl-date{grid-column:1} .wl-pay .ao-status{grid-column:2; grid-row:2; justify-self:end}}
