@@ -142,9 +142,11 @@ const siteUrl = () => (process.env.SITE_URL || 'https://rnbdancehalllovers.co.zw
 
 // Asks the key-value store first, so a new Worker instance does not wake the database just to hear
 // that its tables are already right (the free database has 100 compute hours a month).
+// Gives back true when there was nothing left to do.
 async function upToDate() {
-  if (env.FLAGS && (await env.FLAGS.get('schema-ok')) === SCHEMA_VERSION) return;
+  if (env.FLAGS && (await env.FLAGS.get('schema-ok')) === SCHEMA_VERSION) return true;
   if (await migrate() === 'current' && env.FLAGS) await env.FLAGS.put('schema-ok', SCHEMA_VERSION);
+  return false;
 }
 
 let schemaChecked = false;
@@ -222,6 +224,8 @@ export default {
       await backup.run().catch((err) => jobFailed('backup', err));
       return;
     }
+    // After a deploy, the next slice of the database update every 5 minutes until it is finished.
+    if (!await upToDate().catch((err) => { jobFailed('schema', err); return false; })) return;
     // Event news still waiting to go out.
     if (await news.mayHaveWork()) await news.work(siteUrl()).catch((err) => jobFailed('news', err));
     // Otherwise: move a waiting Drive import one step on, if there is one.
