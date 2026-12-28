@@ -107,7 +107,7 @@ const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).cat
 function cleanText(value, max, field) {
   if (value === undefined || value === null) return '';
   if (typeof value !== 'string') throw httpError(400, `${field} must be text.`);
-  const v = security.stripHidden(value).trim();
+  const v = security.stripHidden(value).trim().replace(/ *\u2014 */g, ' - '); // the site never shows long dashes
   if (v.length > max) throw httpError(400, `${field} is too long. Please shorten it to ${max} letters or fewer.`);
   return v;
 }
@@ -850,7 +850,7 @@ app.get('/api/photos', wrap(async (req, res) => {
         ) g)::int AS posts`,
     [POST_PHOTOS]
   );
-  // Every event that has photos under this filter, with its total — the Vibes
+  // Every event that has photos under this filter, with its total, the Vibes
   // event tags need the whole list up front, not just the events whose photos
   // happen to be on the pages loaded so far.
   const { rows: evRows } = await pool.query(
@@ -1117,7 +1117,7 @@ admin.post('/ops/session/login', wrap(async (req, res) => {
   res.json({ ok: true, user: opsAccess.publicUser(user) });
 }));
 
-// Create an Operations account straight from the gate — for the first person
+// Create an Operations account straight from the gate, for the first person
 // in, or a spare slot. Still behind the website admin login and still capped
 // at three people (opsaccess.create enforces both). Signs the new account in.
 admin.post('/ops/session/signup', wrap(async (req, res) => {
@@ -1265,7 +1265,7 @@ admin.get('/ops/app', wrap(async (req, res) => {
   ]);
 
   // Deep-link files the app needs so a shared link opens inside it. Checked
-  // live against the real website — "Not set up" when the file is not there.
+  // live against the real website, "Not set up" when the file is not there.
   async function wellKnown(path) {
     try {
       const r = await fetch(SITE_URL + path, { signal: AbortSignal.timeout(5000) });
@@ -1299,7 +1299,7 @@ admin.get('/ops/app', wrap(async (req, res) => {
 }));
 
 // Member account management for Operations: find any website or app account
-// (search by name, email, phone or handle) and remove it — e.g. a test
+// (search by name, email, phone or handle) and remove it, e.g. a test
 // account. Orders keep their records (buyer_id goes NULL); follows cascade.
 admin.get('/ops/accounts', wrap(async (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 80);
@@ -1404,7 +1404,7 @@ admin.get('/finance', wrap(async (req, res) => {
   const payments = (await pool.query(
     `SELECT ref, kind, name, total_cents, pay_method, paynow_ref, status, channel, paid_at, created_at
        FROM orders WHERE ${PAID_SQL} ORDER BY COALESCE(paid_at, created_at) DESC LIMIT 40`)).rows;
-  // The Paynow merchant as the shop sees it — never the key, only whether it
+  // The Paynow merchant as the shop sees it, never the key, only whether it
   // is set and which methods it collects.
   const ss = await shopApi.shopSettings();
   const paynow = {
@@ -1418,7 +1418,7 @@ admin.get('/finance', wrap(async (req, res) => {
 
 // ---------- Accounts (registered buyers) ----------
 // The business side of buyer accounts: who signed up and what they bought.
-// Only fields a shop legitimately needs for orders and support are exposed —
+// Only fields a shop legitimately needs for orders and support are exposed -
 // no password hashes, no session internals, no tracking data.
 admin.get('/accounts', wrap(async (req, res) => {
   const { rows } = await pool.query(
@@ -1547,7 +1547,7 @@ admin.delete('/legal/:id', wrap(async (req, res) => {
   res.json({ documents: list });
 }));
 
-// The document file itself (PDF, Word, Excel, image, text) — stored like media
+// The document file itself (PDF, Word, Excel, image, text), stored like media
 // so it is served from /media/<id> and the link never dies. Kept out of the
 // photo libraries by its 'document' category.
 const DOC_MIMES = new Set([
@@ -1803,7 +1803,7 @@ admin.post('/import-post', wrap(async (req, res) => {
 // ---------- per-event workspace (Admin → Events → Open) ----------
 // One place for everything already known about a single event: its details,
 // ticket types, printed codes, who bought them and who is in, the photos, the
-// money and the Google Drive imports. Every value is read from real rows —
+// money and the Google Drive imports. Every value is read from real rows -
 // empty parts say so instead of showing an invented figure.
 admin.get('/events/:id/workspace', wrap(async (req, res) => {
   const id = parseId(req.params.id);
@@ -1909,6 +1909,7 @@ require('./tickets')(app, admin, {
 });
 
 // Visitor contacts: "Get event updates" signups and shop customers (contacts.js).
+require('./vendors')(admin, { pool, httpError, wrap, cleanText, parseId });
 require('./contacts')(app, admin, { pool, httpError, wrap, cleanText, parseId, clientIp });
 
 // Upload one or more photos. category=event requires event_id.
@@ -2120,7 +2121,7 @@ admin.get('/albums', wrap(async (req, res) => {
   res.json({ albums: rows });
 }));
 
-// Mass photos: every picture that isn't part of an event album or a product —
+// Mass photos: every picture that isn't part of an event album or a product -
 // website picture spots, gallery uploads and anything else uploaded in bulk.
 admin.get('/photos/mass', wrap(async (req, res) => {
   const { rows } = await pool.query(
@@ -2407,7 +2408,7 @@ for (const [route, file] of Object.entries(PAGES)) app.get(route, (req, res) => 
 app.get('/events/:id', (req, res) => sendPage(res, 'event.html'));
 // A member's public profile, Instagram-style (/u/123).
 app.get('/u/:id', (req, res) => sendPage(res, 'member.html'));
-// Scanning a ticket's QR opens /ticket/CODE — a status page for that code.
+// Scanning a ticket's QR opens /ticket/CODE, a status page for that code.
 app.get('/ticket/:code', (req, res) => sendPage(res, 'ticket.html'));
 // Pages are only sent through sendPage (which fills in their text).
 app.use((req, res, next) => (/\.html$/i.test(req.path) ? next(httpError(404, 'Not found.')) : next()));

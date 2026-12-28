@@ -16,23 +16,16 @@ const express = require('express');
 const security = require('./security');
 const audit = require('./audit');
 
+// Cards are typed on Paynow's own page, never on ours, so no card number ever reaches this server.
+const PAYNOW_CARD = process.env.PAYNOW_CARD_URL || 'https://www.paynow.co.zw/interface/initiatetransaction';
 const PAYNOW_INIT = process.env.PAYNOW_INIT_URL || 'https://www.paynow.co.zw/interface/remotetransaction';
 const METHODS = { ecocash: 'EcoCash', onemoney: 'OneMoney', innbucks: 'InnBucks', omari: "O'mari", zimswitch: 'ZimSwitch', card: 'Visa / Mastercard', cash: 'Cash' };
-// The ways a ticket buyer can pay on the site's own checkout. This list mirrors
-// the app (RNB-App public/js/pay.js) so both show the same choices; METHODS
-// above is only about what Paynow collects for the merch shop. 'cash' and
-// 'manual' are not Paynow methods - the shared checkout offers them for
-// pay-on-delivery / pay-another-way orders and each flow filters them in.
 const PAY_METHODS = [
-  { id: 'ecocash', name: 'EcoCash', kind: 'mobile', hint: 'Approve the prompt on your phone' },
-  { id: 'onemoney', name: 'OneMoney', kind: 'mobile', hint: 'Approve the prompt on your phone' },
-  { id: 'innbucks', name: 'InnBucks', kind: 'mobile', hint: 'Get a code in the InnBucks app' },
-  { id: 'omari', name: "O'mari", kind: 'mobile', hint: 'Approve the prompt on your phone' },
-  { id: 'zimswitch', name: 'ZimSwitch', kind: 'card', hint: 'Enter your card details' },
-  { id: 'card', name: 'Visa / Mastercard', kind: 'card', hint: 'Enter your card details' },
-  { id: 'cash', name: 'Cash', kind: 'other', hint: 'Pay in cash: at the door for tickets, on delivery for merch' },
-  { id: 'manual', name: 'Pay another way', kind: 'other', hint: 'We send you the payment details' },
+  { id: 'card', name: 'Visa / Mastercard', kind: 'card', hint: 'You type your card on the secure payment page' },
 ];
+// What buyers can choose. The client takes cards only, from any country; the
+// other names in METHODS stay so that older orders still show how they were paid.
+const ACCEPTED = ['card'];
 // Paying in cash: the order is saved as pending and only becomes paid (and a
 // ticket only becomes valid) when the admin confirms the money at the door.
 const CASH = 'cash';
@@ -50,18 +43,20 @@ module.exports = function shop(app, admin, d) {
     const { rows } = await pool.query('SELECT key, value FROM settings WHERE key = ANY($1)', [SETTINGS.map((k) => `_${k}`)]);
     const s = {};
     for (const r of rows) s[r.key.slice(1)] = r.value;
-    const methods = (s.shop_methods || 'ecocash,innbucks').split(',').filter((m) => METHODS[m]);
+    const methods = (s.shop_methods || 'card').split(',').filter((m) => ACCEPTED.includes(m));
     // The key saved from the admin panel is stored encrypted (security.js).
     const savedKey = s.shop_paynow_key ? await security.decryptSecret(s.shop_paynow_key) : '';
+    const paynowId = s.shop_paynow_id || process.env.PAYNOW_INTEGRATION_ID || '';
+    const paynowKey = savedKey || process.env.PAYNOW_INTEGRATION_KEY || '';
     return {
-      paynowId: s.shop_paynow_id || process.env.PAYNOW_INTEGRATION_ID || '',
-      paynowKey: savedKey || process.env.PAYNOW_INTEGRATION_KEY || '',
+      paynowId,
+      paynowKey,
       paynowEmail: s.shop_paynow_email || process.env.PAYNOW_AUTH_EMAIL || '',
       manual: s.shop_manual_pay || '',
-      methods: methods.length ? methods : ['ecocash'],
+      methods: methods.length ? methods : ['card'],
       open: s.shop_open !== 'no',
-      // "Pay in cash" can be switched off if the shop never takes it.
-      cash: s.shop_cash !== 'no',
+      // Cash reservations only fill the gap until card payments are connected.
+      cash: s.shop_cash !== 'no' && !(paynowId && paynowKey),
     };
   }
   const paynowOn = (s) => !!(s.paynowId && s.paynowKey);
@@ -150,10 +145,12 @@ module.exports = function shop(app, admin, d) {
       method: order.pay_method,
       status: 'Message',
     };
+    const card = order.pay_method === 'card';
+    if (card) { delete fields.phone; delete fields.method; if (!fields.authemail) delete fields.authemail; }
     fields.hash = hash(fields, s.paynowKey);
     let reply;
     try {
-      reply = parseReply(await paynowPost(PAYNOW_INIT, fields));
+      reply = parseReply(await paynowPost(card ? PAYNOW_CARD : PAYNOW_INIT, fields));
     } catch (err) {
       throw httpError(502, 'We couldn’t reach the payment service. Please try again in a minute.');
     }
@@ -170,10 +167,15 @@ module.exports = function shop(app, admin, d) {
       security.log('paynow_bad_pollurl', { order: order.ref });
       throw httpError(502, 'The payment service sent an answer we couldn’t check. Please try again.');
     }
+    // The buyer is only ever sent to Paynow itself.
+    if (card && !paynowAddress(reply.browserurl || '')) {
+      security.log('paynow_bad_browserurl', { order: order.ref });
+      throw httpError(502, 'The payment service sent an answer we couldn’t check. Please try again.');
+    }
     security.log('payment_started', { order: order.ref, method: order.pay_method, cents: order.total_cents });
     await pool.query(
-      `UPDATE orders SET paynow_poll_url = $2, paynow_ref = $3, auth_code = $4, auth_expires = $5, updated_at = now() WHERE id = $1`,
-      [order.id, reply.pollurl || null, reply.paynowreference || null, reply.authorizationcode || null, reply.authorizationexpires || null]);
+      `UPDATE orders SET paynow_poll_url = $2, paynow_ref = $3, auth_code = $4, auth_expires = $5, pay_url = $6, updated_at = now() WHERE id = $1`,
+      [order.id, reply.pollurl || null, reply.paynowreference || null, reply.authorizationcode || null, reply.authorizationexpires || null, card ? reply.browserurl : null]);
   }
 
   // Returns true when the order changed. A paid order never goes back to
@@ -285,7 +287,7 @@ module.exports = function shop(app, admin, d) {
     if (!bearer && !await security.turnstile(req, 'checkout', { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
     const b = req.body || {};
     // A reservation: the buyer wants items that have no price yet (POA). It is
-    // saved like an order, but nothing is charged now — we confirm the amount
+    // saved like an order, but nothing is charged now, we confirm the amount
     // with them on WhatsApp first.
     const reserve = b.reserve === true;
     const s = await shopSettings();
@@ -322,14 +324,15 @@ module.exports = function shop(app, admin, d) {
     const online = paynowOn(s) && !reserve;
     const method = String(b.method || '');
     const cash = method === 'cash';
+    if (cash && online) throw httpError(400, 'Please pay with your Visa or Mastercard.');
     // Cash is always offered (pay on delivery / at pickup); the Paynow methods
     // only when online payments are set up.
     if (online && !cash && !s.methods.includes(method)) throw httpError(400, 'Choose how you want to pay.');
-    const payPhone = online && !cash && method !== 'innbucks' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
+    const payPhone = online && !cash && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
     if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const buyer = appBuyer || (currentBuyer ? await currentBuyer(req) : null);
-    // 16 hex characters (64 bits) — same reasoning as ticket orders: the
+    // 16 hex characters (64 bits), same reasoning as ticket orders: the
     // reference is the key to the order page, so it must not be guessable.
     const ref = `RDL${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     const payMethod = reserve ? 'reserve' : cash ? 'cash' : online ? method : 'manual';
@@ -367,6 +370,7 @@ module.exports = function shop(app, admin, d) {
       // Anyone with the order link sees this page: only part of the number is shown.
       pay_method: o.pay_method, method_name: METHODS[o.pay_method] || '', pay_phone: maskPhone(o.pay_phone),
       auth_code: o.status === 'pending' ? o.auth_code : null, auth_expires: o.status === 'pending' ? o.auth_expires : null,
+      pay_url: o.status === 'pending' ? o.pay_url || null : null,
       manual: o.pay_method === 'manual' ? s.manual : '', reserve: o.pay_method === 'reserve', cash: o.pay_method === 'cash',
       error: o.status === 'failed' ? o.error : null,
       created_at: o.created_at,

@@ -1,4 +1,4 @@
-/* Ticket check page (/ticket/CODE) — what a scanned QR code lands on.
+/* Ticket check page (/ticket/CODE), what a scanned QR code lands on.
    The ticket's status decides what the visitor sees: not bought yet, held for a
    cash payment, sold, already checked in, void, or the event has passed. A
    progress chain sits on top so the buyer can see exactly where in the ticket's
@@ -64,30 +64,30 @@
     var askBtn = R.el('a', { class: 'btn btn-ghost', href: R.waLink('', 'Hi! I would like to check my ticket ' + code + ' for ' + (ev.title || 'the event') + '.'), target: '_blank', rel: 'noopener', text: 'Ask on WhatsApp' });
     switch (v.word) {
       case 'valid':
-        card('valid', 'Sold — valid ticket', eventLines(ev).concat([
+        card('valid', 'Sold: valid ticket', eventLines(ev).concat([
           'This ticket is sold and ready. Show this page or your ticket pass at the door.',
           'One scan per person. It is marked as used the moment you are checked in.'
         ]), viewBtn, v.status);
         break;
       case 'used':
-        card('used', 'Active — already checked in', eventLines(ev).concat([
+        card('used', 'Active: already checked in', eventLines(ev).concat([
           'This ticket was used at the door and is now spent.',
           'If you believe this is a mistake, speak to a member of staff.'
         ]), null, v.status);
         break;
       case 'void':
-        card('void', 'Cancelled — not valid', eventLines(ev).concat([
+        card('void', 'Cancelled: not valid', eventLines(ev).concat([
           'This ticket has been cancelled and cannot be used.',
           'If you paid for it, message us and we will sort it out.'
         ]), askBtn, v.status);
         break;
       case 'expired':
-        card('expired', 'Expired — event has passed', eventLines(ev).concat([
+        card('expired', 'Expired: event has passed', eventLines(ev).concat([
           'This event already happened, so this ticket can no longer be used.'
         ]), null, v.status);
         break;
       case 'being_purchased':
-        card('being_purchased', 'Held — reserved for a buyer', eventLines(ev).concat([
+        card('being_purchased', 'Held: reserved for a buyer', eventLines(ev).concat([
           'This ticket is held while a cash payment is confirmed.',
           'It turns into a valid ticket as soon as we approve the payment. Check back shortly.'
         ]), askBtn, v.status);

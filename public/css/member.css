@@ -4,12 +4,12 @@
 
 /* The page column: phones get the account page's narrow centered column;
    computers get the full gallery shell, whose .ig-app carries its own
-   padding — so the gap above the profile matches Vibes exactly. */
+   padding, so the gap above the profile matches Vibes exactly. */
 .member-main{--ig:linear-gradient(45deg,#f09433,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888); --fill:#f0f0f5; --g:20px; max-width:432px; margin:0 auto; padding:82px var(--g) 64px;}
 @media (max-width:980px){ .member-main{padding-top:72px;} }
 @media (min-width:881px){ .member-main{max-width:none; padding:0;} }
 
-/* The Instagram-style "People to follow" banner — solid brand orange. */
+/* The Instagram-style "People to follow" banner, solid brand orange. */
 .mfollow{position:relative; display:flex; flex-direction:column; gap:18px; padding:22px 20px; border-radius:24px; overflow:hidden; background:var(--orange); box-shadow:0 24px 50px -26px rgba(242,153,74,.55); margin:6px 0 18px;}
 .mfollow-copy{position:relative; z-index:1; max-width:60%;}
 .mfollow-title{font-family:'Anton',sans-serif; text-transform:uppercase; letter-spacing:.01em; font-size:clamp(22px,3vw,36px); line-height:.98; color:#fff; margin-bottom:8px; text-shadow:0 2px 14px rgba(242,120,40,.35);}
@@ -31,7 +31,7 @@
 .mfollow-chip-btn.on{background:#fff; color:#0A0A0F;}
 .mfollow-chip-btn:disabled{opacity:.6; cursor:default;}
 
-/* Posts grid — used when a member has posts (none can be uploaded yet). */
+/* Posts grid, used when a member has posts (none can be uploaded yet). */
 .mposts{display:grid; grid-template-columns:repeat(3,1fr); gap:6px;}
 .mposts img{width:100%; aspect-ratio:1; object-fit:cover; border-radius:10px; display:block; background:#ececf1;}
 

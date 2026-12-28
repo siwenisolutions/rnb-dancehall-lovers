@@ -503,22 +503,29 @@
   // through the shop's own /api/orders endpoint, and the order-status screen
   // below takes over as soon as the order is placed. Cash on delivery is
   // always offered; without Paynow the buyer can also pay another way.
+  // One bag line as the checkout slip shows it: photo, size, how many, what it is.
+  function slipLine(p, size, qty) {
+    var ids = p.photo_ids || [];
+    return { product_id: p.id, size: size, qty: qty, name: p.name, price_cents: p.price_cents || 0,
+      photo: ids.length ? R.mediaUrl(ids[0], true) : '', about: p.description || '',
+      detail: [size ? 'Size ' + size : '', 'Quantity ' + qty].filter(Boolean).join(' · ') };
+  }
   function openMerch() {
     var lines = bagLines();
     if (!lines.length) return;
     close();
     var methods = (shop.methods || []).map(function (m) { return m.id; });
-    methods.push('cash');
+    if (shop.cash) methods.push('cash');
     if (!shop.online) methods.push('manual');
     R.checkout({
       mode: 'merch',
       title: tx('shop_checkout', 'Checkout'),
       items: lines.map(function (l) {
         var p = product(l.product_id);
-        return { product_id: p.id, size: l.size, qty: l.qty, name: p.name, price_cents: p.price_cents };
+        return slipLine(p, l.size, l.qty);
       }),
       totalCents: bagTotal(),
-      method: shop.methods[0] ? shop.methods[0].id : 'cash',
+      method: shop.methods[0] ? shop.methods[0].id : 'card',
       methods: methods,
       online: shop.online,
       saved: saved,
@@ -540,7 +547,7 @@
       reserve: true,
       title: tx('shop_checkout', 'Checkout'),
       priceText: 'POA',
-      items: [{ product_id: p.id, size: size, qty: qty, name: p.name, price_cents: 0 }],
+      items: [slipLine(p, size, qty)],
       totalCents: 0,
       methods: [],
       online: false,
@@ -558,6 +565,7 @@
     open([
       receipt({
         idLabel: 'RESERVATION', id: o.ref, amountText: 'POA', whenText: stamp(o.created_at),
+        photo: (p.photo_ids || []).length ? R.mediaUrl(p.photo_ids[0], true) : '',
         payer: who, payLine: qty + ' × ' + p.name + (size ? ' · ' + size : ''), code: o.ref,
         title: 'Reservation received', sub: 'We’ll confirm the price of the ' + p.name + ' with you on WhatsApp, then send you a payment link.'
       }),
@@ -616,6 +624,15 @@
       return;
     }
     // Waiting for the customer to approve the payment.
+    if (o.pay_url) {
+      open([el('p', { class: 'shop-desc', text: 'Your order is saved. Finish paying ' + money(o.total_cents) + ' with your Visa or Mastercard on the secure payment page.' }),
+        el('a', { class: 'btn btn-primary btn-block', href: o.pay_url, text: 'Pay with card' }),
+        el('p', { class: 'shop-note wait', text: 'This page updates by itself once you’ve paid.' }), ref, summary(o)], 'Finish your payment');
+      if (tries < 120) pollTimer = setTimeout(function () {
+        R.api('/api/orders/' + o.ref).then(function (n) { showOrder(n, tries + 1); }, function () { showOrder(o, tries + 1); });
+      }, 5000);
+      return;
+    }
     if (o.pay_method === 'innbucks' && o.auth_code) {
       var code = o.auth_code;
       nodes = [el('p', { class: 'shop-desc', text: 'Open InnBucks and approve the payment of ' + money(o.total_cents) + ' with this code:' }),

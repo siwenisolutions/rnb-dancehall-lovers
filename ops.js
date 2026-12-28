@@ -2,7 +2,7 @@
 // Operations Centre (Admin → Operations): one honest view of how the website,
 // the customer app, the database and the outside services are doing.
 //
-// Everything shown here is measured from real data — the database, the visitor
+// Everything shown here is measured from real data, the database, the visitor
 // counter, the app activity feed (app_events), the error rows below, and the
 // checks the Worker runs itself. Outside services (Sentry, PostHog, Cloudflare,
 // Google, Firebase, an uptime monitor) are shown exactly as they are: "Not
@@ -159,9 +159,9 @@ async function probe(key, cfg, secret) {
   }
   if (key === 'google' || key === 'firebase') {
     if (!secret) throw new Error('No access token saved');
-    throw new Error('No self-test for this service yet — it will report once real events arrive');
+    throw new Error('No self-test for this service yet. It will report once real events arrive');
   }
-  throw new Error('No self-test for this service yet — it will report once real events arrive');
+  throw new Error('No self-test for this service yet. It will report once real events arrive');
 }
 
 async function integrations() {
@@ -304,7 +304,7 @@ async function overview(range = '24h') {
 // One newest-first list for Operations → Logs: website/admin events from
 // activity_log (audit.js), the app's own feed (app_events), and system errors
 // (ops_errors, grouped rows shown at their last-seen time). Anonymous visitors
-// stay anonymous — only signed-in members and staff appear by name.
+// stay anonymous, only signed-in members and staff appear by name.
 async function logs(range = '24h') {
   const iv = `${hours(range)} hours`;
   const { rows } = await pool.query(

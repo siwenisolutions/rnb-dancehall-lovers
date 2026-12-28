@@ -1,4 +1,4 @@
-/* /tickets — the unlisted "sold out on Megaticket" page. Lists upcoming
+/* /tickets, the unlisted "sold out on Megaticket" page. Lists upcoming
    events that sell tickets on this site; each card's Buy tickets button opens
    the same checkout as everywhere else. It also carries the status check: a
    cash buyer types their reservation reference (RDL…) or a ticket code and
@@ -75,9 +75,9 @@
           if (o.event.venue) lines.push(o.event.venue);
         }
         if (bad) lines.push(o.error ? 'This order did not go through: ' + o.error : 'This order was cancelled.');
-        else if (step >= 2) lines.push('Payment confirmed — your ticket is sold and valid. Show it at the door.');
+        else if (step >= 2) lines.push('Payment confirmed. Your ticket is sold and valid. Show it at the door.');
         else lines.push(o.cash
-          ? 'Your ticket is held and reserved in your name. Pay in cash and we will confirm on WhatsApp — it unlocks the moment payment is received.'
+          ? 'Your ticket is held and reserved in your name. Pay in cash and we will confirm on WhatsApp. It unlocks the moment payment is received.'
           : 'Your ticket is held while we wait for your payment to be approved.');
         lines.push('Reference ' + o.ref);
         show(bad, bad ? null : step, (o.event && o.event.title) || 'Ticket order', lines);

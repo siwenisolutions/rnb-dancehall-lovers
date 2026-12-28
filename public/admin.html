@@ -24,9 +24,10 @@
     <p class="muted">Log in to update your website.</p>
     <form id="loginForm">
       <label for="loginEmail">Email</label>
-      <input type="email" id="loginEmail" autocomplete="username" required>
+      <div class="in-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><input type="email" id="loginEmail" autocomplete="username" placeholder="you@example.com" required></div>
       <label for="password">Password</label>
-      <div class="pw-field">
+      <div class="pw-field in-ic">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
         <input type="password" id="password" autocomplete="current-password" required>
         <button type="button" class="pw-toggle" data-pw="password" aria-label="Show password">Show</button>
       </div>
@@ -104,6 +105,8 @@
         <div class="nav-group">Business</div>
         <button role="tab" data-tab="finance" aria-selected="false" title="Finance: sales, orders, payments and stock">Finance <span class="tab-n" id="financeBadge" hidden></span></button>
 
+        <button role="tab" data-tab="vendors" aria-selected="false" title="Stalls and suppliers: bookings, fees and payments">Vendors <span class="tab-n" id="vendorsBadge" hidden></span></button>
+
         <div class="nav-group">Governance</div>
         <button role="tab" data-tab="legal" aria-selected="false" title="Legal &amp; compliance: keep your documents and permits in one place">Legal &amp; Compliance</button>
       </nav>
@@ -150,6 +153,12 @@
       <div class="page-head">
         <h1 id="greeting"><svg class="h-ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Good day</h1>
         <p class="muted">Keep the website fresh: add upcoming events, upload photos and check what's live.</p>
+      </div>
+
+      <!-- What is waiting for someone (vendors.js /attention) -->
+      <div class="card ov-todo" id="ovTodo" hidden>
+        <h2><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg>Needs your attention</h2>
+        <div class="todo-list" id="ovTodoList"></div>
       </div>
 
       <!-- Visitors -->
@@ -294,7 +303,7 @@
     <section data-panel="ops" hidden>
       <div class="page-head">
         <h1>Operations Centre</h1>
-        <p class="muted">System health, website &amp; app activity, errors and connected services — all measured from real data, nothing guessed.</p>
+        <p class="muted">System health, website &amp; app activity, errors and connected services, all measured from real data, nothing guessed.</p>
       </div>
 
       <!-- Operations is locked: a sign-in of its own (up to three people), kept
@@ -304,7 +313,7 @@
         <div class="login-card ops-gate-card">
           <img src="/img/logo.png" alt="RnB Dancehall Lovers" class="login-logo">
           <h2 class="display">Operations</h2>
-          <p class="muted">This section is locked. Create an account or log into an existing one — Operations is limited to three people and is separate from your Website admin login.</p>
+          <p class="muted">This section is locked. Create an account or log into an existing one. Operations is limited to three people and is separate from your Website admin login.</p>
           <form id="opsGateForm">
             <div id="opsSignupOnly" hidden>
               <label for="opsName">Name</label>
@@ -316,10 +325,6 @@
             <div class="pw-field">
               <input type="password" id="opsPassword" autocomplete="current-password" required>
               <button type="button" class="pw-toggle" data-pw="opsPassword" aria-label="Show password">Show</button>
-            </div>
-            <div id="opsTokenWrap">
-              <label for="opsToken">Authenticator code <small>only if you turned on two-factor</small></label>
-              <input type="text" id="opsToken" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456">
             </div>
             <button class="btn btn-dark btn-block" type="submit" id="opsGateBtn">Unlock Operations</button>
             <div class="msg err" id="opsGateMsg" hidden></div>
@@ -408,7 +413,7 @@
         <div class="card-row wrap">
           <div>
             <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/><path d="M9 2h6"/></svg>Activity &amp; system logs</h3>
-            <p class="muted">Who signed up, signed in, opened the site, placed orders and changed things — on the website and in the app — plus system errors. Newest first; the range buttons above apply here too.</p>
+            <p class="muted">Who signed up, signed in, opened the site, placed orders and changed things, on the website and in the app, plus system errors. Newest first; the range buttons above apply here too.</p>
           </div>
           <span class="chip" id="opsLogsNote">-</span>
         </div>
@@ -495,7 +500,7 @@
         <div class="card-row wrap">
           <div>
             <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>App links &amp; setup</h3>
-            <p class="muted">The files the app needs so a link shared to it opens inside the app, plus the push-notification service. Each one is checked live — nothing says “In place” until it is really deployed.</p>
+            <p class="muted">The files the app needs so a link shared to it opens inside the app, plus the push-notification service. Each one is checked live: nothing says “In place” until it is really deployed.</p>
           </div>
           <span class="chip" id="appLinksSummary">-</span>
         </div>
@@ -506,7 +511,7 @@
         <div class="card-row wrap">
           <div>
             <h3><svg class="h-ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.3-3.3"/></svg>Member accounts</h3>
-            <p class="hint" style="margin-top:4px">Find any website or app account by name, email, phone or handle, and remove it — for example a test account. Orders keep their records; the account and its sign-ins are gone.</p>
+            <p class="hint" style="margin-top:4px">Find any website or app account by name, email, phone or handle, and remove it, for example a test account. Orders keep their records; the account and its sign-ins are gone.</p>
           </div>
         </div>
         <input class="input" id="opsAcctQ" type="search" placeholder="Search accounts…" autocomplete="off" style="max-width:380px">
@@ -1010,7 +1015,45 @@
       </div>
     </section>
 
-    <!-- ===== APP ===== -->
+    <!-- ===== VENDORS (vendors.js) ===== -->
+    <section data-panel="vendors" class="crm" hidden>
+      <div class="crm-head">
+        <div>
+          <h1>Vendors</h1>
+          <p>Stalls that pay you to trade at your nights, and the suppliers you pay. Keep their contacts, bookings and money in one place.</p>
+        </div>
+        <button class="btn btn-dark" type="button" id="vnAdd">Add vendor</button>
+      </div>
+      <div class="crm-stats">
+        <div class="crm-stat"><span><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M10 20v-6h4v6"/></svg>Vendors</span><b id="vnAll">0</b><small id="vnAllNote"></small></div>
+        <div class="crm-stat"><span><svg class="h-ic" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>Next event</span><b id="vnNext">0</b><small id="vnNextNote"></small></div>
+        <div class="crm-stat"><span><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 4v13M6 11l6 6 6-6M4 21h16"/></svg>Stalls owe you</span><b id="vnIn">$0</b><small id="vnInNote"></small></div>
+        <div class="crm-stat"><span><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 20V7M6 13l6-6 6 6M4 3h16"/></svg>You owe suppliers</span><b id="vnOut">$0</b><small id="vnOutNote"></small></div>
+      </div>
+      <div class="crm-card">
+        <div class="crm-card-head">
+          <div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M10 20v-6h4v6"/></svg>All vendors</h3><p id="vnCount"></p></div>
+          <div class="crm-tools">
+            <label class="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="vnSearch" placeholder="Search name, type or number" aria-label="Search vendors"></label>
+            <select class="filter" id="vnEvent" aria-label="Show one event"><option value="">Every event</option></select>
+            <div class="crm-seg" role="radiogroup" id="vnSeg">
+              <button type="button" role="radio" aria-checked="true" data-val="">Everyone</button>
+              <button type="button" role="radio" aria-checked="false" data-val="in">Stalls</button>
+              <button type="button" role="radio" aria-checked="false" data-val="out">Suppliers</button>
+              <button type="button" role="radio" aria-checked="false" data-val="pending">To approve</button>
+            </div>
+          </div>
+        </div>
+        <div class="ct-table-wrap">
+          <table class="ct-table vn-table">
+            <thead><tr><th>Vendor</th><th>Type</th><th>Next booking</th><th>Fee</th><th>Paid</th><th>Status</th><th></th></tr></thead>
+            <tbody id="vnBody"></tbody>
+          </table>
+        </div>
+        <div class="crm-empty" id="vnEmpty" hidden><b>No vendors yet</b><p>Add the first food stall, bar, ticket outlet or supplier. You can then book them for an event and track what is paid.</p></div>
+      </div>
+    </section>
+
     <!-- ===== FINANCE ===== -->
     <section data-panel="finance" hidden>
       <div class="page-head row">
@@ -1131,8 +1174,8 @@
           <div class="card-head"><h3><svg viewBox="0 0 24 24"><path d="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>Payments</h3></div>
           <p class="hint" id="payState"></p>
           <label class="check"><input type="checkbox" id="payOpen"> The shop is open</label>
-          <p class="shop-label-admin">Online payments with Paynow (EcoCash, InnBucks)</p>
-          <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Copy the Integration ID and Integration Key here. Ask Paynow to switch on EcoCash and InnBucks for it.</p>
+          <p class="shop-label-admin">Card payments with Paynow (Visa, Mastercard)</p>
+          <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Copy the Integration ID and Integration Key here. Ask Paynow to switch on Visa and Mastercard, and to switch the other methods off.</p>
           <div class="form-row">
             <div><label for="payId">Integration ID</label><input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345"></div>
             <div><label for="payKey">Integration key</label><input type="password" id="payKey" autocomplete="off" placeholder="Paste the key"></div>
@@ -1141,16 +1184,11 @@
           <input type="email" id="payEmail" autocomplete="off" placeholder="e.g. payments@rnbdancehalllovers.co.zw">
           <p class="shop-label-admin">Ways to pay</p>
           <div class="pay-methods">
-            <label class="check"><input type="checkbox" value="ecocash" name="payMethod"> EcoCash</label>
-            <label class="check"><input type="checkbox" value="onemoney" name="payMethod"> OneMoney</label>
-            <label class="check"><input type="checkbox" value="innbucks" name="payMethod"> InnBucks</label>
-            <label class="check"><input type="checkbox" value="omari" name="payMethod"> O'mari</label>
-            <label class="check"><input type="checkbox" value="zimswitch" name="payMethod"> ZimSwitch</label>
-            <label class="check"><input type="checkbox" value="card" name="payMethod"> Visa / Mastercard</label>
+            <label class="check"><input type="checkbox" value="card" name="payMethod" checked> Visa / Mastercard, from any country</label>
           </div>
           <p class="shop-label-admin">Until Paynow is set up</p>
           <label for="payManual">How to pay (shown after someone orders)</label>
-          <textarea id="payManual" rows="3" maxlength="1000" placeholder="e.g. Send the total to EcoCash 0771 674 200 (RnB Dancehall Lovers) and WhatsApp us the order number."></textarea>
+          <textarea id="payManual" rows="3" maxlength="1000" placeholder="e.g. We will send you a card payment link on WhatsApp."></textarea>
           <div class="btn-row" style="margin-top:14px">
             <button class="btn btn-dark" type="submit" id="paySave">Save payments</button>
             <button class="btn btn-ghost" type="button" id="payClear" hidden>Remove Paynow</button>
@@ -1331,6 +1369,49 @@
   </div>
 
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+
+<!-- ============ VENDOR ============ -->
+<aside class="drawer" id="vendorDrawer" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="vnTitle">
+  <div class="drawer-head"><h2 id="vnTitle">Add vendor</h2><button class="icon-btn" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="drawer-body">
+  <form id="vendorForm" class="vn-form" novalidate>
+    <label for="vnName">Vendor or business name</label>
+    <input type="text" id="vnName" maxlength="120" required>
+    <div class="vn-two">
+      <div><label for="vnKind">Type</label><select id="vnKind"></select></div>
+      <div><label for="vnStatus">Status</label><select id="vnStatus"><option value="pending">To approve</option><option value="approved">Approved</option><option value="blocked">Blocked</option></select></div>
+    </div>
+    <label>Who pays?</label>
+    <div class="crm-seg vn-money" role="radiogroup" id="vnMoney">
+      <button type="button" role="radio" aria-checked="true" data-val="in">They pay us (stall)</button>
+      <button type="button" role="radio" aria-checked="false" data-val="out">We pay them (supplier)</button>
+    </div>
+    <div class="vn-two">
+      <div><label for="vnContact">Contact person</label><input type="text" id="vnContact" maxlength="120"></div>
+      <div><label for="vnPhone">WhatsApp number</label><input type="tel" id="vnPhone" maxlength="30" placeholder="0771 234 567"></div>
+      <div><label for="vnEmail">Email</label><input type="email" id="vnEmail" maxlength="200"></div>
+      <div><label for="vnCity">City</label><input type="text" id="vnCity" maxlength="80"></div>
+    </div>
+    <label for="vnNotes">Notes</label>
+    <textarea id="vnNotes" rows="3" maxlength="2000" placeholder="Menu, power needed, documents, anything to remember"></textarea>
+    <div class="msg err" id="vnMsg" hidden></div>
+    <div class="btn-row"><button class="btn btn-dark" type="submit" id="vnSave">Save vendor</button><button class="btn btn-danger" type="button" id="vnDelete" hidden>Delete</button></div>
+  </form>
+  <div class="vn-bookings" id="vnBookings" hidden>
+    <h3>Bookings</h3>
+    <div id="vnBookList"></div>
+    <form id="vnBookForm" class="vn-book-new" novalidate>
+      <h4>Book for an event</h4>
+      <div class="vn-two">
+        <div class="wide"><label for="vbEvent">Event</label><select id="vbEvent"></select></div>
+        <div><label for="vbStall">Stall or role</label><input type="text" id="vbStall" maxlength="60" placeholder="Stall 4"></div>
+        <div><label for="vbFee">Fee (USD)</label><input type="text" inputmode="decimal" id="vbFee" placeholder="50"></div>
+      </div>
+      <button class="btn btn-light" type="submit">Add booking</button>
+    </form>
+  </div>
+  </div>
+</aside>
   <!-- ===== DRAWER: event photos ===== -->
   <aside class="drawer drawer-wide" id="photosDrawer" aria-hidden="true" aria-labelledby="eventPhotosTitle" role="dialog">
     <div class="drawer-head">

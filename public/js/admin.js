@@ -19,7 +19,8 @@
       else if (k.slice(0, 2) === 'on') node.addEventListener(k.slice(2), v);
       else node.setAttribute(k, v === true ? '' : v);
     });
-    (children || []).forEach(function (c) {
+    // Lists inside the list are allowed (one chip per ticket type, for example).
+    [].concat.apply([], children || []).forEach(function (c) {
       if (c) node.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
     });
     return node;
@@ -252,6 +253,7 @@
     loadAll();
     checkOrders();
     checkContacts();
+    loadAttention();
     // The welcome video never opens on its own any more: it's only shown when
     // someone taps Help or "Watch the welcome video" in the profile menu.
   }
@@ -341,7 +343,7 @@
 
   // ---------- tabs ----------
   var loadedText = false;
-  var PAGE_TITLES = { overview: 'Overview', ops: 'Operations', events: 'Events, tickets & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', legal: 'Legal & Compliance', account: 'Account' };
+  var PAGE_TITLES = { overview: 'Overview', ops: 'Operations', events: 'Events, tickets & merch', photos: 'Photos', details: 'Website details', finance: 'Finance', contacts: 'Contacts', vendors: 'Vendors', legal: 'Legal & Compliance', account: 'Account' };
 
   // Events & merch share one section: two sub-tabs, each lazy-loaded. The
   // tickets and codes blocks live at the bottom of the Events tab.
@@ -384,6 +386,8 @@
     if (name === 'finance') { loadFinance(); loadShop(); }
     if (name === 'ops') loadOps();
     if (name === 'contacts') loadContacts();
+    if (name === 'vendors') loadVendors();
+    if (name === 'overview') loadAttention();
     if (name === 'legal') loadLegal();
     if (name === 'account') loadAccount();
     $$('[data-tab]').forEach(function (t) { t.setAttribute('aria-selected', t.dataset.tab === name ? 'true' : 'false'); });
@@ -429,7 +433,7 @@
   function loadVisits() {
     get('/api/admin/visits').then(function (v) {
       $('vNow').textContent = '● ' + n(v.now) + ' on the site now';
-      var SPARK_COLORS = ['#c11fd6', '#3b82f6', '#0e9f6e', '#e08a00'];
+      var SPARK_COLORS = ['#2f7fd6', '#e08a00', '#0e9f6e', '#d9a800'];
       [['vToday', 'vTodayViews', v.today, 1, 0], ['vYesterday', 'vYesterdayViews', v.yesterday, 1, 1], ['v7', 'v7Views', v.last7, 7, 0], ['v30', 'v30Views', v.last30, 30, 0]].forEach(function (r, ri) {
         $(r[0]).textContent = n(r[2].visitors);
         $(r[1]).textContent = n(r[2].views) + ' page views';
@@ -447,8 +451,8 @@
       var hasVisits = v.daily.some(function (d) { return d.visitors > 0 || d.views > 0; });
       // Where visitors came from: one stacked area per top source, plus a
       // page-views line on the right axis.
-      var SRC_COLORS = { instagram: '#e1306c', facebook: '#1877f2', whatsapp: '#25d366', google: '#f59e0b', tiktok: '#ff5c7e', x: '#1d9bf0', twitter: '#1d9bf0' };
-      var SRC_FALLBACK = ['#7b2ff7', '#ff5c7e', '#0e9f6e', '#e08a00', '#5b8def', '#b8b2a7'];
+      var SRC_COLORS = { instagram: '#f2994a', facebook: '#1877f2', whatsapp: '#25d366', google: '#f59e0b', tiktok: '#141210', x: '#1d9bf0', twitter: '#1d9bf0' };
+      var SRC_FALLBACK = ['#4fa8ff', '#f2994a', '#0e9f6e', '#e08a00', '#5b8def', '#b8b2a7'];
       function srcColor(name, i) { return SRC_COLORS[String(name).toLowerCase()] || SRC_FALLBACK[i % SRC_FALLBACK.length]; }
       var dayIdx = {};
       v.daily.forEach(function (d, i) { dayIdx[String(d.day).slice(0, 10)] = i; });
@@ -469,14 +473,14 @@
       if (!srcSets.length) srcSets.push({
         label: 'Visitors', data: v.daily.map(function (d) { return d.visitors; }), stack: 'src', fill: true, tension: 0.3,
         pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.5,
-        backgroundColor: 'rgba(193,31,214,.10)', borderColor: '#c11fd6'
+        backgroundColor: 'rgba(47,127,214,.10)', borderColor: '#2f7fd6'
       });
       mkChart('visitChart', {
         type: 'line',
         data: {
           labels: v.daily.map(function (d) { return fmtDate(d.day); }),
           datasets: srcSets.concat([
-            { label: 'Page views', data: v.daily.map(function (d) { return d.views; }), borderColor: '#c11fd6', backgroundColor: 'rgba(193,31,214,.08)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5, yAxisID: 'y1' }
+            { label: 'Page views', data: v.daily.map(function (d) { return d.views; }), borderColor: '#2f7fd6', backgroundColor: 'rgba(47,127,214,.08)', fill: false, tension: 0.35, pointRadius: 0, pointHoverRadius: 4, borderWidth: 2.5, yAxisID: 'y1' }
           ])
         },
         options: {
@@ -573,13 +577,11 @@
   // The Operations sign-in itself, and who holds it. Kept out of the main admin
   // login: only these people (no more than three) may open this section.
   // The gate offers both: create an Operations account (up to three, enforced
-  // server-side) or sign into an existing one. Signup hides the authenticator
-  // field — a brand-new account has no two-factor yet.
+  // server-side) or sign into an existing one, with an email and a password.
   var opsSignup = false;
   function setOpsMode(signup) {
     opsSignup = !!signup;
     $('opsSignupOnly').hidden = !opsSignup;
-    $('opsTokenWrap').hidden = opsSignup;
     $('opsGateBtn').textContent = opsSignup ? 'Create account' : 'Unlock Operations';
     $('opsModeToggle').textContent = opsSignup ? 'Have an account? Log in' : 'New here? Create an account';
     var pw = $('opsPassword');
@@ -602,12 +604,9 @@
     if (opsSignup) {
       url = '/api/admin/ops/session/signup';
       payload.name = $('opsName').value;
-    } else {
-      payload.token = $('opsToken').value.trim();
     }
     call('POST', url, payload).then(function () {
       $('opsPassword').value = '';
-      $('opsToken').value = '';
       $('opsName').value = '';
       $('opsGateMsg').hidden = true;
       showOpsBody();
@@ -644,7 +643,6 @@
         el('small', { text: u.email }),
       ]);
       var flags = el('div', { class: 'ops-access-flags' }, [
-        el('span', { class: 'badge ' + (u.twoFactor ? 'ok' : ''), text: u.twoFactor ? 'Two-factor on' : 'No two-factor' }),
       ]);
       var row = el('div', { class: 'ops-access-row' }, [who, flags]);
       if (u.id !== current.id) {
@@ -663,7 +661,6 @@
     box.appendChild(grid);
 
     // Optional two-factor for the person who is signed in.
-    box.appendChild(opsTwoFactorBlock(current));
   }
 
   function removeOpsUser(u, btn) {
@@ -719,51 +716,6 @@
     ]);
   }
 
-  function opsTwoFactorBlock(current) {
-    var block = el('div', { class: 'ops-access-block ops-2fa' });
-    if (current.twoFactor) {
-      var pw = el('input', { type: 'password', autocomplete: 'current-password', placeholder: 'Your password' });
-      var off = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Turn off two-factor' });
-      off.addEventListener('click', function () {
-        busy(off, true, 'Turning off…');
-        call('POST', '/api/admin/ops/access/2fa/disable', { password: pw.value })
-          .then(function () { toast('Two-factor turned off'); return loadOps(); })
-          .catch(function (err) { toast(err.message); })
-          .then(function () { busy(off, false); });
-      });
-      block.appendChild(el('h4', { text: 'Two-factor: on' }));
-      block.appendChild(el('p', { class: 'muted', text: 'A code from your authenticator app is asked for at every Operations sign-in.' }));
-      block.appendChild(el('div', { class: 'ops-field' }, [el('label', { text: 'Confirm with your password' }), pw]));
-      block.appendChild(off);
-      return block;
-    }
-    block.appendChild(el('h4', { text: 'Two-factor: off' }));
-    block.appendChild(el('p', { class: 'muted', text: 'Optional, and recommended. Add a code from an authenticator app (Google Authenticator, Authy, 1Password) on top of your password.' }));
-    var start = el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Set up two-factor' });
-    start.addEventListener('click', function () {
-      busy(start, true, 'Preparing…');
-      call('POST', '/api/admin/ops/access/2fa/setup').then(function (r) {
-        start.remove();
-        var code = el('input', { type: 'text', inputmode: 'numeric', maxlength: '6', placeholder: '123456' });
-        var enable = el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Turn on two-factor' });
-        enable.addEventListener('click', function () {
-          busy(enable, true, 'Turning on…');
-          call('POST', '/api/admin/ops/access/2fa/enable', { token: code.value.trim() })
-            .then(function () { toast('Two-factor is on'); return loadOps(); })
-            .catch(function (err) { toast(err.message); })
-            .then(function () { busy(enable, false); });
-        });
-        block.appendChild(el('p', { class: 'muted', text: 'In your authenticator app add an account, then enter this key:' }));
-        block.appendChild(el('code', { class: 'ops-2fa-secret', text: r.secret }));
-        block.appendChild(el('p', { class: 'muted' }, [document.createTextNode('Or open this link in the app: '), el('code', { class: 'ops-2fa-secret', text: r.url })]));
-        block.appendChild(el('div', { class: 'ops-field' }, [el('label', { text: 'Enter the 6-digit code it shows' }), code]));
-        block.appendChild(enable);
-      }).catch(function (err) { busy(start, false); toast(err.message); });
-    });
-    block.appendChild(start);
-    return block;
-  }
-
   function renderOps() {
     var o = opsState.overview;
     if (!o) return;
@@ -778,7 +730,7 @@
     $('opsStatus').style.color = probes.length && bad.length ? 'var(--red)' : '';
     $('opsStatusFoot').textContent = probes.length
       ? (bad.length ? bad.length + ' of ' + probes.length + ' checks failing' : 'All checks passing')
-      : 'No checks yet — press Run checks';
+      : 'No checks yet. Press Run checks';
 
     // 7-day uptime of the public website check.
     var up = (o.checks.uptime || []).filter(function (c) { return c.name === 'website'; })[0];
@@ -922,9 +874,9 @@
       tb.appendChild(el('tr', {}, [
         el('td', { class: 'ops-when', text: fmtDate(it.at) + ' · ' + fmtTime(it.at) }),
         el('td', {}, [el('span', { class: 'badge', text: OPS_LOG_SOURCE[it.source] || it.source || '-' })]),
-        el('td', { text: who || '—' }),
+        el('td', { text: who || '-' }),
         el('td', { text: label }),
-        el('td', { text: detail || '—' }),
+        el('td', { text: detail || '-' }),
       ]));
     });
   }
@@ -951,7 +903,7 @@
     it.fields.forEach(function (f) {
       var input = el('input', {
         type: f.secret ? 'password' : 'text',
-        placeholder: f.secret ? (it.hasSecret ? 'Saved — type to replace' : 'Paste key') : (f.hint || ''),
+        placeholder: f.secret ? (it.hasSecret ? 'Saved. Type to replace' : 'Paste key') : (f.hint || ''),
         value: f.value || '',
         autocomplete: 'off',
       });
@@ -1031,9 +983,9 @@
     rows.forEach(function (b) {
       tb.appendChild(el('tr', {}, [
         el('td', {}, [el('b', { text: b.name || '(no name)' }), el('span', { class: 'muted', text: b.email || b.phone || '' })]),
-        el('td', { text: b.handle ? '@' + b.handle : '—' }),
+        el('td', { text: b.handle ? '@' + b.handle : '-' }),
         el('td', { text: fmtDate(b.created_at) }),
-        el('td', { text: b.last_login_at ? fmtDate(b.last_login_at) : '—' }),
+        el('td', { text: b.last_login_at ? fmtDate(b.last_login_at) : '-' }),
       ]));
     });
 
@@ -1071,7 +1023,7 @@
     ords.forEach(function (r) {
       ob.appendChild(el('tr', {}, [
         el('td', { text: r.ref }),
-        el('td', { text: r.name || '—' }),
+        el('td', { text: r.name || '-' }),
         el('td', { text: ORDER_KIND_LABEL[r.kind] || r.kind }),
         el('td', { text: dollars(r.total_cents) }),
         el('td', {}, [el('span', { class: 'badge', text: r.status })]),
@@ -1139,8 +1091,8 @@
         });
         tb.appendChild(el('tr', {}, [
           el('td', {}, [el('b', { text: b.name || '(no name)' }), el('span', { class: 'muted', text: b.handle ? ' @' + b.handle : '' })]),
-          el('td', { text: [b.email, b.phone].filter(Boolean).join(' · ') || '—' }),
-          el('td', { text: b.channel === 'app' ? 'App' : b.channel === 'web' ? 'Website' : '—' }),
+          el('td', { text: [b.email, b.phone].filter(Boolean).join(' · ') || '-' }),
+          el('td', { text: b.channel === 'app' ? 'App' : b.channel === 'web' ? 'Website' : '-' }),
           el('td', { text: fmtDate(b.created_at) }),
           el('td', { text: b.last_login_at ? fmtDate(b.last_login_at) : 'Never' }),
           el('td', {}, [del]),
@@ -1276,7 +1228,7 @@
       data: {
         labels: MONTHS,
         datasets: [
-          { label: 'Upcoming', data: counts.map(function (c) { return c.up; }), backgroundColor: '#ff5c7e', stack: 'events', borderRadius: 5, maxBarThickness: 26 },
+          { label: 'Upcoming', data: counts.map(function (c) { return c.up; }), backgroundColor: '#f2994a', stack: 'events', borderRadius: 5, maxBarThickness: 26 },
           { label: 'Past', data: counts.map(function (c) { return c.past; }), backgroundColor: '#3a3733', stack: 'events', borderRadius: 5, maxBarThickness: 26 }
         ]
       },
@@ -1476,7 +1428,7 @@
   // ---------- per-event workspace (drawer) ----------
   // Brought together from records that already exist for one event: its
   // details, ticket types, printed codes, buyers and check-in, photos, money
-  // and Google Drive imports. Nothing here is invented — empty parts say so.
+  // and Google Drive imports. Nothing here is invented, empty parts say so.
   var WS_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
   var WS_PLATFORM = { app: 'App', web: 'Website' };
   function wsIcon(d) { var s = svgIcon(d); s.setAttribute('class', 'h-ic'); return s; }
@@ -1543,7 +1495,7 @@
     if (ev.ends_at) detailRows.push(wsLine('Ends', fmtLong(ev.ends_at) + ' at ' + fmtTime(ev.ends_at)));
     detailRows.push(wsLine('Venue', ev.venue || 'Not set'));
     detailRows.push(wsLine('Status', ev.upcoming ? 'Upcoming' : 'Past'));
-    detailRows.push(wsLine('Added', ev.created_at ? fmtDate(ev.created_at) : '—'));
+    detailRows.push(wsLine('Added', ev.created_at ? fmtDate(ev.created_at) : '-'));
     body.appendChild(wsCard('M4 5h16v14H4zM8 3v4M16 3v4M4 10h16', 'Details', [
       el('div', null, detailRows),
       el('p', { class: 'hint', text: ev.description || 'No description yet.' }),
@@ -1590,11 +1542,11 @@
         else if (t.status === 'sold' || t.status === 'reserved') action = el('button', { class: 'btn btn-green btn-sm', type: 'button', text: 'Check in', onclick: function () { wsSet(t.id, 'used', ev); } });
         return el('tr', null, [
           el('td', null, [el('code', { text: t.code })]),
-          el('td', { text: t.tier_name || '—' }),
+          el('td', { text: t.tier_name || '-' }),
           el('td', { text: t.buyer_name || 'Not sold yet' }),
-          el('td', { text: WS_PLATFORM[t.channel] || '—' }),
+          el('td', { text: WS_PLATFORM[t.channel] || '-' }),
           el('td', null, [el('span', { class: 'tk-status ' + t.status, text: words[t.status] || t.status })]),
-          el('td', { text: t.used_at ? 'In ' + fmtDate(t.used_at) : (t.sold_at ? 'Sold ' + fmtDate(t.sold_at) : '—') }),
+          el('td', { text: t.used_at ? 'In ' + fmtDate(t.used_at) : (t.sold_at ? 'Sold ' + fmtDate(t.sold_at) : '-') }),
           el('td', { style: 'text-align:right' }, [action])
         ]);
       });
@@ -1623,9 +1575,9 @@
         el('thead', null, [el('tr', null, ['Person', 'Contact', 'Platform', 'Order', 'Tickets', 'Checked in'].map(function (h) { return el('th', { text: h }); }))]),
         el('tbody', null, orderList.map(function (o) {
           return el('tr', null, [
-            el('td', { text: o.name || '—' }),
-            el('td', { text: [o.phone, o.email].filter(Boolean).join(' · ') || '—' }),
-            el('td', { text: WS_PLATFORM[o.channel] || '—' }),
+            el('td', { text: o.name || '-' }),
+            el('td', { text: [o.phone, o.email].filter(Boolean).join(' · ') || '-' }),
+            el('td', { text: WS_PLATFORM[o.channel] || '-' }),
             el('td', null, [el('code', { text: o.ref })]),
             el('td', { text: String(o.codes) }),
             el('td', { text: o.used + ' of ' + o.codes })
@@ -1707,7 +1659,7 @@
 
   // ---------- event photos drop zone (in the event form) ----------
   // Big drag-and-drop area above the flyer boxes: drops pictures straight into
-  // the event's album. Needs a saved event first — a new one has no id yet.
+  // the event's album. Needs a saved event first, a new one has no id yet.
   var evPhotoDrop = $('evPhotoDrop'), evPhotoInput = $('evPhotoInput'), evPhotoMsg = $('evPhotoMsg');
   function evPhotoFiles(files) {
     var id = $('evId').value;
@@ -2371,7 +2323,7 @@
   // ---------- photos page: uploads go to the next event by themselves ----------
   // There is no "where should they go" picker any more: the website already
   // knows how to place an event's photos (event page, gallery and the picture
-  // spots under the header), so uploads land on the next upcoming event — or
+  // spots under the header), so uploads land on the next upcoming event, or
   // the most recent one when nothing is coming up.
   function photoTargetEvent() {
     var up = events.filter(function (e) { return e.up; });
@@ -2420,7 +2372,7 @@
     renderMassGrid();
   }
 
-  // v4 layout: each event is a titled section with a grid of photo tiles —
+  // v4 layout: each event is a titled section with a grid of photo tiles -
   // the first picture is big. Events with no photos yet show grey "Photo"
   // placeholders, like the mockup, so it's clear where uploads will land.
   function albumSection(a) {
@@ -3635,6 +3587,186 @@
       .then(function () { busy(btn, false); });
   }
 
+  // ---------- Vendors (vendors.js on the server) ----------
+  var vn = { list: [], events: [], kinds: [], filter: '', id: 0, money: 'in' };
+  var VN_STATUS = { pending: 'To approve', approved: 'Approved', blocked: 'Blocked' };
+  var VB_STATUS = { requested: 'Requested', confirmed: 'Confirmed', arrived: 'Arrived', cancelled: 'Cancelled' };
+  function vnCents(text, field) {
+    var v = String(text || '').replace(/[$,\s]/g, '');
+    if (!v) return 0;
+    if (!/^\d+(\.\d{1,2})?$/.test(v)) throw new Error(field + ' must be an amount of money, for example 50 or 50.00.');
+    return Math.round(Number(v) * 100);
+  }
+  function vnTake(r) {
+    vn.list = r.vendors; vn.events = r.events; vn.kinds = r.kinds;
+    renderVendors();
+    if (vn.id) renderBookings();
+    return r;
+  }
+  function loadVendors() { return get('/api/admin/vendors').then(vnTake).catch(function (err) { toast(err.message); }); }
+  function vnLive(b) { return b.status !== 'cancelled'; }
+  function vnBooking(v) {
+    var ev = $('vnEvent').value;
+    var mine = v.bookings.filter(function (b) { return ev ? String(b.event_id) === ev : true; });
+    var coming = mine.filter(function (b) { return new Date(b.starts_at).getTime() > Date.now() - 432e5; }).sort(function (a, b) { return new Date(a.starts_at) - new Date(b.starts_at); });
+    return coming[0] || mine[0] || null;
+  }
+  function vnTone(s) { return s === 'approved' || s === 'arrived' ? 'ok' : s === 'pending' || s === 'requested' ? 'wait' : s === 'blocked' || s === 'cancelled' ? 'bad' : 'info'; }
+  function renderVendors() {
+    var evSel = $('vnEvent'), keep = evSel.value;
+    evSel.textContent = '';
+    evSel.appendChild(el('option', { value: '', text: 'Every event' }));
+    vn.events.forEach(function (e) { evSel.appendChild(el('option', { value: String(e.id), text: e.title + ' · ' + fmtDate(e.starts_at) })); });
+    evSel.value = keep;
+    var q = ($('vnSearch').value || '').trim().toLowerCase(), ev = evSel.value;
+    var rows = vn.list.filter(function (v) {
+      if (vn.filter === 'pending' ? v.status !== 'pending' : vn.filter && v.money !== vn.filter) return false;
+      if (ev && !v.bookings.some(function (b) { return String(b.event_id) === ev; })) return false;
+      return !q || [v.name, v.kind, v.contact_name, v.phone, v.email, v.city].join(' ').toLowerCase().indexOf(q) !== -1;
+    });
+    var body = $('vnBody');
+    body.textContent = '';
+    rows.forEach(function (v) {
+      var b = vnBooking(v), left = b ? b.fee_cents - b.paid_cents : 0;
+      var tr = el('tr', {}, [
+        el('td', {}, [el('div', { class: 'crm-who' }, [
+          el('span', { class: 'crm-av vn-av vn-' + v.money, text: v.name.charAt(0).toUpperCase() }),
+          el('span', { class: 'crm-nm' }, [el('b', { text: v.name }), el('small', { text: [v.contact_name, v.phone].filter(Boolean).join(' · ') || 'No contact yet' })])
+        ])]),
+        el('td', {}, [el('span', { class: 'crm-badge', text: v.kind }), el('small', { class: 'vn-dir', text: v.money === 'in' ? 'Pays you' : 'You pay' })]),
+        el('td', {}, b ? [el('b', { class: 'vn-ev', text: b.event_title }), el('small', { class: 'vn-dir', text: [fmtDate(b.starts_at), b.stall].filter(Boolean).join(' · ') })] : [el('span', { class: 'muted', text: 'Not booked' })]),
+        el('td', { text: b ? dollars(b.fee_cents) : '-' }),
+        el('td', {}, b ? [el('span', { text: dollars(b.paid_cents) }), left > 0 && vnLive(b) ? el('small', { class: 'vn-dir due', text: dollars(left) + ' left' }) : null] : [document.createTextNode('-')]),
+        el('td', {}, [el('span', { class: 'crm-badge ' + vnTone(v.status), text: VN_STATUS[v.status] })]),
+        el('td', { class: 'crm-act' }, [
+          v.phone ? el('a', { class: 'crm-del crm-chat', href: 'https://wa.me/' + (v.phone.charAt(0) === '+' ? v.phone.slice(1) : '263' + v.phone.replace(/^0/, '')), target: '_blank', rel: 'noopener', text: 'Chat' }) : null,
+          el('button', { class: 'crm-del crm-chat', type: 'button', text: 'Open', onclick: function () { openVendor(v); } })
+        ])
+      ]);
+      body.appendChild(tr);
+    });
+    var bookings = [];
+    vn.list.forEach(function (v) { v.bookings.filter(vnLive).forEach(function (b) { bookings.push({ v: v, b: b }); }); });
+    function owed(money) { return bookings.filter(function (x) { return x.v.money === money && x.b.status !== 'requested'; }).reduce(function (a, x) { a.n += x.b.fee_cents > x.b.paid_cents ? 1 : 0; a.c += x.b.fee_cents - x.b.paid_cents; return a; }, { n: 0, c: 0 }); }
+    var next = vn.events.filter(function (e) { return new Date(e.starts_at).getTime() > Date.now() - 432e5; }).sort(function (a, b) { return new Date(a.starts_at) - new Date(b.starts_at); })[0];
+    var i = owed('in'), o = owed('out'), wait = vn.list.filter(function (v) { return v.status === 'pending'; }).length;
+    $('vnAll').textContent = String(vn.list.length);
+    $('vnAllNote').textContent = wait ? wait + ' to approve' : 'All reviewed';
+    $('vnNext').textContent = String(next ? bookings.filter(function (x) { return x.b.event_id === next.id; }).length : 0);
+    $('vnNextNote').textContent = next ? next.title : 'No event coming up';
+    $('vnIn').textContent = dollars(i.c); $('vnInNote').textContent = i.n ? i.n + ' not fully paid' : 'Nothing outstanding';
+    $('vnOut').textContent = dollars(o.c); $('vnOutNote').textContent = o.n ? o.n + ' still to pay' : 'Nothing outstanding';
+    $('vnCount').textContent = rows.length + ' shown';
+    $('vnEmpty').hidden = vn.list.length > 0;
+    $('vendorsBadge').hidden = !wait; $('vendorsBadge').textContent = String(wait);
+  }
+  function vnSetMoney(v) {
+    vn.money = v;
+    $$('#vnMoney button').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.val === v ? 'true' : 'false'); });
+  }
+  function openVendor(v) {
+    vn.id = v ? v.id : 0;
+    $('vnTitle').textContent = v ? v.name : 'Add vendor';
+    $('vnKind').textContent = '';
+    vn.kinds.forEach(function (k) { $('vnKind').appendChild(el('option', { value: k, text: k })); });
+    $('vnName').value = v ? v.name : ''; $('vnKind').value = v ? v.kind : vn.kinds[0]; $('vnStatus').value = v ? v.status : 'approved';
+    $('vnContact').value = v ? v.contact_name : ''; $('vnPhone').value = v ? v.phone : ''; $('vnEmail').value = v ? v.email : '';
+    $('vnCity').value = v ? v.city : ''; $('vnNotes').value = v ? v.notes : '';
+    vnSetMoney(v ? v.money : 'in');
+    $('vnMsg').hidden = true;
+    $('vnDelete').hidden = !v;
+    $('vnBookings').hidden = !v;
+    if (v) renderBookings();
+    openDrawer('vendorDrawer');
+  }
+  function renderBookings() {
+    var v = vn.list.filter(function (x) { return x.id === vn.id; })[0];
+    if (!v) return;
+    var box = $('vnBookList');
+    box.textContent = '';
+    if (!v.bookings.length) box.appendChild(el('p', { class: 'muted', text: 'Not booked for any event yet.' }));
+    v.bookings.forEach(function (b) {
+      var stall = el('input', { type: 'text', value: b.stall, maxlength: '60', 'aria-label': 'Stall or role' });
+      var fee = el('input', { type: 'text', inputmode: 'decimal', value: String(b.fee_cents / 100), 'aria-label': 'Fee in USD' });
+      var paid = el('input', { type: 'text', inputmode: 'decimal', value: String(b.paid_cents / 100), 'aria-label': 'Paid in USD' });
+      var st = el('select', { 'aria-label': 'Booking status' }, Object.keys(VB_STATUS).map(function (k) { return el('option', { value: k, text: VB_STATUS[k] }); }));
+      st.value = b.status;
+      function save(btn, whole) {
+        var out;
+        try { out = { stall: stall.value, fee_cents: vnCents(fee.value, 'The fee'), paid_cents: whole ? vnCents(fee.value, 'The fee') : vnCents(paid.value, 'The amount paid'), status: st.value, note: b.note }; }
+        catch (err) { toast(err.message); return; }
+        busy(btn, true, 'Saving…');
+        call('PUT', '/api/admin/vendors/bookings/' + b.id, out).then(vnTake).then(function () { toast('Booking saved'); }).catch(function (err) { toast(err.message); busy(btn, false); });
+      }
+      box.appendChild(el('div', { class: 'vn-book' }, [
+        el('div', { class: 'vn-book-head' }, [el('b', { text: b.event_title }), el('span', { class: 'crm-badge ' + vnTone(b.status), text: VB_STATUS[b.status] })]),
+        el('small', { class: 'muted', text: fmtDate(b.starts_at) }),
+        el('div', { class: 'vn-four' }, [
+          el('div', {}, [el('label', { text: 'Stall or role' }), stall]), el('div', {}, [el('label', { text: 'Status' }), st]),
+          el('div', {}, [el('label', { text: 'Fee (USD)' }), fee]), el('div', {}, [el('label', { text: 'Paid (USD)' }), paid])
+        ]),
+        el('div', { class: 'btn-row' }, [
+          el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Save', onclick: function () { save(this); } }),
+          b.paid_cents < b.fee_cents ? el('button', { class: 'btn btn-green btn-sm', type: 'button', text: 'Mark fully paid', onclick: function () { save(this, true); } }) : null,
+          b.paid_cents ? null : el('button', { class: 'btn btn-danger btn-sm', type: 'button', text: 'Remove', onclick: function () {
+            call('DELETE', '/api/admin/vendors/bookings/' + b.id).then(vnTake).catch(function (err) { toast(err.message); });
+          } })
+        ])
+      ]));
+    });
+    var sel = $('vbEvent'), booked = v.bookings.map(function (b) { return b.event_id; });
+    sel.textContent = '';
+    vn.events.filter(function (e) { return booked.indexOf(e.id) === -1; }).forEach(function (e) { sel.appendChild(el('option', { value: String(e.id), text: e.title + ' · ' + fmtDate(e.starts_at) })); });
+    $('vnBookForm').hidden = !sel.options.length;
+  }
+  $('vnAdd').addEventListener('click', function () { openVendor(null); });
+  $('vnSearch').addEventListener('input', renderVendors);
+  $('vnEvent').addEventListener('change', renderVendors);
+  $$('#vnSeg button').forEach(function (b) { b.addEventListener('click', function () {
+    vn.filter = b.dataset.val;
+    $$('#vnSeg button').forEach(function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
+    renderVendors();
+  }); });
+  $$('#vnMoney button').forEach(function (b) { b.addEventListener('click', function () { vnSetMoney(b.dataset.val); }); });
+  $('vendorForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = $('vnSave'), isNew = !vn.id;
+    busy(btn, true, 'Saving…');
+    call(isNew ? 'POST' : 'PUT', '/api/admin/vendors' + (isNew ? '' : '/' + vn.id), {
+      name: $('vnName').value, kind: $('vnKind').value, status: $('vnStatus').value, money: vn.money, contact_name: $('vnContact').value,
+      phone: $('vnPhone').value, email: $('vnEmail').value, city: $('vnCity').value, notes: $('vnNotes').value
+    }).then(function (r) {
+      if (isNew) vn.id = r.id;
+      vnTake(r);
+      $('vnMsg').hidden = true; $('vnTitle').textContent = $('vnName').value; $('vnDelete').hidden = false; $('vnBookings').hidden = false;
+      toast(isNew ? 'Vendor added. You can book them for an event below.' : 'Vendor saved');
+    }).catch(function (err) { say($('vnMsg'), err.message, false); }).then(function () { busy(btn, false); });
+  });
+  $('vnDelete').addEventListener('click', function () {
+    if (!confirm('Delete ' + $('vnName').value + ' and their bookings? This can’t be undone.')) return;
+    call('DELETE', '/api/admin/vendors/' + vn.id).then(function (r) { vn.id = 0; vnTake(r); closeDrawers(); toast('Vendor deleted'); }).catch(function (err) { say($('vnMsg'), err.message, false); });
+  });
+  $('vnBookForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var fee;
+    try { fee = vnCents($('vbFee').value, 'The fee'); } catch (err) { toast(err.message); return; }
+    call('POST', '/api/admin/vendors/' + vn.id + '/bookings', { event_id: Number($('vbEvent').value), stall: $('vbStall').value, fee_cents: fee, status: 'confirmed' })
+      .then(function (r) { vnTake(r); $('vbStall').value = ''; $('vbFee').value = ''; toast('Booked'); }).catch(function (err) { toast(err.message); });
+  });
+
+  // Overview: what is waiting for someone.
+  function loadAttention() {
+    get('/api/admin/attention').then(function (r) {
+      var list = $('ovTodoList');
+      list.textContent = '';
+      $('ovTodo').hidden = !r.items.length;
+      r.items.forEach(function (i) {
+        list.appendChild(el('div', { class: 'todo ' + i.level }, [el('i', { 'aria-hidden': 'true' }), el('span', { text: i.text }),
+          el('button', { class: 'btn btn-light btn-sm', type: 'button', text: i.action, onclick: function () { goTo(i.goto, i.evm); } })]));
+      });
+    }).catch(function () { $('ovTodo').hidden = true; });
+  }
+
   // ---------- Contacts ----------
   var ctState = { list: [], filter: '' };
   function ctBadge(n) { $('contactsBadge').hidden = !n; $('contactsBadge').textContent = String(n); }
@@ -4187,7 +4319,7 @@
   if (itemSearch) itemSearch.addEventListener('input', function () { itemQuery = this.value; renderProducts(); });
 
   // ---------- store overview (the v4 "Store overview" layout) ----------
-  // Sales summary, order pipeline, recent orders and activity — all worked
+  // Sales summary, order pipeline, recent orders and activity, all worked
   // out from the same shop orders/products the rest of this tab uses.
   var SO_PAID = ['paid', 'sent', 'delivered'];
   function renderStoreOverview() {
@@ -4241,7 +4373,7 @@
       });
     }
 
-    // Recent orders table (merch only — tickets live on the Tickets tab).
+    // Recent orders table (merch only, tickets live on the Tickets tab).
     var tb = $('soOrdersBody');
     if (tb) {
       tb.textContent = '';
@@ -4325,7 +4457,7 @@
     });
   }
   // Guarantee the two chart boxes always show their placeholder instead of a
-  // blank mount — used when the data call or the renderer fails partway.
+  // blank mount, used when the data call or the renderer fails partway.
   function finEmptyCharts() {
     var cfg = function () { return { type: 'bar', data: { labels: [], datasets: [] }, options: { responsive: true, maintainAspectRatio: false } }; };
     mkChart('finCash', cfg(), false, 'No sales yet. Paid orders show here month by month.');
@@ -4337,7 +4469,7 @@
   // the platform was recorded) simply show no tag.
   var FN_PLATFORM = { app: 'App', web: 'Website' };
   function finPlatform(ch) { return FN_PLATFORM[ch] || ''; }
-  var FN_COLORS = { ticket: '#c11fd6', merch: '#0e9f6e' };
+  var FN_COLORS = { ticket: '#2f7fd6', merch: '#0e9f6e' };
   function finKindName(k) { return FN_KIND[k] || (k ? String(k).charAt(0).toUpperCase() + String(k).slice(1) : 'Other'); }
   function finKindColor(k) { return FN_COLORS[k] || '#8a8a8a'; }
   var MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -4355,7 +4487,7 @@
       k.orders += m.orders || 0;
     });
     var months = Object.keys(by).sort();
-    var kinds = [['ticket', '#c11fd6'], ['merch', '#0e9f6e'], ['other', '#9a8f80']].filter(function (p) {
+    var kinds = [['ticket', '#2f7fd6'], ['merch', '#0e9f6e'], ['other', '#9a8f80']].filter(function (p) {
       return months.some(function (m) { return by[m][p[0]] > 0; });
     });
     return {
@@ -4651,7 +4783,7 @@
     }
     rows.forEach(function (r) { body.appendChild(r); });
     // Keep the table and the friendly empty note in step with the rows even
-    // when this runs before the tab is on screen — so opening "Codes & links"
+    // when this runs before the tab is on screen, so opening "Codes & links"
     // shows the codes at once instead of an empty panel until a tab switch.
     var wrap = body.closest('.ct-table-wrap');
     if (wrap) wrap.hidden = !dbState.visible || rows.length === 0;
@@ -4737,7 +4869,7 @@
       box.textContent = '';
       var head = el('div', { class: 'tk-tiers-head' }, [
         el('b', { text: 'Ticket types' }),
-        el('span', { class: 'muted', text: draft.length ? 'Each type sells its own printed codes.' : 'No types yet — the single price above is used.' })
+        el('span', { class: 'muted', text: draft.length ? 'Each type sells its own printed codes.' : 'No types yet. The single price above is used.' })
       ]);
       var actions = el('div', { class: 'btn-row', style: 'margin:0 0 8px' }, [
         el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: '+ Add type', onclick: function () {
@@ -4814,7 +4946,7 @@
       priceIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); priceIn.blur(); } });
       var qty = el('input', { type: 'number', class: 'qty-input', min: '1', max: '100', value: String(d.batch || 20), 'aria-label': 'How many codes to print for ' + ev.title });
       var gen = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Print codes' });
-      if ((ev.tiers || []).length) { gen.disabled = true; gen.title = 'This event has ticket types — print codes per type in the list below'; }
+      if ((ev.tiers || []).length) { gen.disabled = true; gen.title = 'This event has ticket types. Print codes per type in the list below'; }
       gen.addEventListener('click', function () {
         var n = Math.min(Math.max(parseInt(qty.value, 10) || d.batch || 20, 1), 100);
         busy(gen, true, 'Printing…');
@@ -4958,7 +5090,7 @@
         // its order: paid releases the QR to the buyer, cancelled returns the
         // code to the pool (shop.syncTickets does both).
         if (tk.status === 'reserved' && tk.order_ref) {
-          acts.push(el('button', { class: 'btn btn-green btn-sm', type: 'button', text: 'Approve — release tickets', onclick: function () { tkOrderAction(tk, 'paid'); } }));
+          acts.push(el('button', { class: 'btn btn-green btn-sm', type: 'button', text: 'Approve and release tickets', onclick: function () { tkOrderAction(tk, 'paid'); } }));
           acts.push(el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Decline', onclick: function () {
             if (!confirm('Decline order ' + tk.order_ref + '? The held codes go back to available.')) return;
             tkOrderAction(tk, 'cancelled');
@@ -4975,7 +5107,7 @@
             el('div', null, [el('b', { text: 'Code: ' }), tk.code]),
             el('div', null, [el('b', { text: 'Event: ' }), tk.event_title + (tk.order_ref ? ' · order ' + tk.order_ref : '')]),
             tk.buyer_name ? el('div', null, [el('b', { text: 'Buyer: ' }), tk.buyer_name + (tk.buyer_phone ? ' · ' + tk.buyer_phone : '')]) : el('div', { class: 'muted', text: 'Not sold yet' }),
-            tk.status === 'reserved' && tk.order_ref ? el('div', { class: 'muted', text: 'Held for order ' + tk.order_ref + ' — approve releases the QR codes to the buyer, decline returns them to the pool.' }) : null,
+            tk.status === 'reserved' && tk.order_ref ? el('div', { class: 'muted', text: 'Held for order ' + tk.order_ref + '. Approve releases the QR codes to the buyer, decline returns them to the pool.' }) : null,
             tk.sold_at ? el('div', null, [el('b', { text: 'Sold: ' }), fmtDate(tk.sold_at) + ' ' + fmtTime(tk.sold_at)]) : null,
             tk.used_at ? el('div', null, [el('b', { text: 'Checked in: ' }), fmtDate(tk.used_at) + ' ' + fmtTime(tk.used_at) + (tk.used_by ? ' by ' + tk.used_by : '')]) : null,
             tk.price_cents > 0 ? el('div', null, [el('b', { text: 'Price: ' }), dollars(tk.price_cents)]) : null
@@ -4995,7 +5127,7 @@
       var o = (r.orders || []).filter(function (x) { return x.ref === tk.order_ref; })[0];
       if (!o) { toast('Order ' + tk.order_ref + ' not found.'); return; }
       call('PUT', '/api/admin/shop/orders/' + o.id, { status: status }).then(function () {
-        toast(status === 'paid' ? 'Order ' + tk.order_ref + ' approved — tickets released' : 'Order ' + tk.order_ref + ' declined — codes back in the pool');
+        toast(status === 'paid' ? 'Order ' + tk.order_ref + ' approved, tickets released' : 'Order ' + tk.order_ref + ' declined, codes back in the pool');
         loadTickets();
         if (typeof checkOrders === 'function') checkOrders();
       }).catch(function (err) { toast(err.message); });
@@ -5119,6 +5251,8 @@
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
     edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    store: '<path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M10 20v-6h4v6"/>',
+    pulse: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
     upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
     folder: '<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
     refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
@@ -5142,7 +5276,7 @@
     ticket: '<path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>',
     cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/>',
   };
-  var TAB = { overview: 'grid', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', tickets: 'ticket', finance: 'card', database: 'data', contacts: 'users', legal: 'shield', account: 'key' };
+  var TAB = { overview: 'grid', events: 'calendar', photos: 'image', details: 'sliders', text: 'type', shop: 'bag', tickets: 'ticket', finance: 'card', database: 'data', contacts: 'users', vendors: 'store', ops: 'pulse', legal: 'shield', account: 'key' };
   var RULES = [
     [/log ?in\b/, 'login'], [/log out/, 'logout'], [/password/, 'key'],
     [/google drive/, 'drive'], [/folder/, 'folder'],

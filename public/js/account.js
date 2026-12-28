@@ -47,7 +47,7 @@
 
   // ---------- signed out: log in or create an account ----------
   // Two panels: the brand side (theme colours, with the three steps) and the
-  // form. No admin sign-in is ever shown here — that lives at its own address
+  // form. No admin sign-in is ever shown here, that lives at its own address
   // and is not linked.
   var STEPS = [
     ['1', 'Register your account'],
@@ -55,7 +55,7 @@
     ['3', 'Tickets and merch, ready to go']
   ];
 
-  // The other ways in — Google, Apple, phone — appear only for the methods
+  // The other ways in, Google, Apple, phone, appear only for the methods
   // switched on for this site (the Worker's settings; see buyers.js), so the
   // page looks exactly as before until they are. Fixed, hand-written marks:
   // innerHTML is safe here (never anything a visitor typed).
@@ -85,6 +85,24 @@
     var email = field('Email', 'email', { type: 'email', autocomplete: 'email', maxlength: '200', required: true }, saved);
     var phoneField = field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', inputmode: 'tel', placeholder: '0771 234 567' }, saved);
     var password = field('Password', 'password', { type: 'password', autocomplete: login ? 'current-password' : 'new-password', required: true, minlength: '10' });
+    // An icon in each box, and a way to check the password before sending it.
+    var ICON = { email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', name: '<circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>', phone: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>', password: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>' };
+    [[nameField, 'name'], [email, 'email'], [phoneField, 'phone'], [password, 'password']].forEach(function (x) {
+      var input = x[0].querySelector('input'), box = document.createElement('div');
+      box.className = 'auth-ic' + (x[1] === 'password' ? ' pw' : '');
+      box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[x[1]] + '</svg>';
+      input.parentNode.insertBefore(box, input);
+      box.appendChild(input);
+      if (x[1] !== 'password') return;
+      var show = el('button', { type: 'button', class: 'auth-show', text: 'Show', 'aria-label': 'Show password' });
+      show.addEventListener('click', function () {
+        var on = input.type === 'password';
+        input.type = on ? 'text' : 'password';
+        show.textContent = on ? 'Hide' : 'Show';
+        show.setAttribute('aria-label', on ? 'Hide password' : 'Show password');
+      });
+      box.appendChild(show);
+    });
     var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
     var tsBox = el('div', { class: 'ts-box' });
     var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, login ? 'buyer_login' : 'buyer_register') : null;
@@ -316,7 +334,7 @@
   // ---------- signed in: your details, orders, password, sign out ----------
   // The profile (photo, username, category, bio, link) and the delivery details
   // are saved together: PUT /api/buyer/profile then PUT /api/buyer/account.
-  // The profile is the same one the RNB app shows — one account, both places.
+  // The profile is the same one the RNB app shows, one account, both places.
   function detailsCard() {
     var msg = el('p', { class: 'shop-msg', hidden: true });
     var okMsg = el('p', { class: 'account-ok', hidden: true, text: 'Saved.' });
@@ -495,7 +513,7 @@
 
   // ---------- signed in: an app-style profile with a menu sheet ----------
   // The profile (photo, name, category, bio, link) is the same one the RNB app
-  // shows — one account, both places. Editing, orders and password open in a
+  // shows, one account, both places. Editing, orders and password open in a
   // sheet from the menu, the way the app's bottom sheet works.
 
   // Line icons used only on this page (the shared set lives in common.js).

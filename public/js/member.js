@@ -1,4 +1,4 @@
-/* Member profile page (/u/:id) — Instagram-style. Phones get the same
+/* Member profile page (/u/:id), Instagram-style. Phones get the same
    app-style profile the account page uses; computers get the gallery's rail
    layout. Data comes from GET /api/members/:id (public fields only). */
 (function () {
@@ -100,7 +100,7 @@
     });
   }
 
-  // "Suggested for you" — the Instagram-style follow banner: the brand
+  // "Suggested for you", the Instagram-style follow banner: the brand
   // gradient card with the profile's own Follow button and a row of other
   // members to follow. Shown in the feed column on both layouts.
   function followBanner() {
@@ -108,7 +108,7 @@
     var copy = el('div', { class: 'mfollow-copy' }, [
       el('h2', { class: 'mfollow-title', text: 'People to follow' }),
       el('p', { class: 'mfollow-sub', text: data.viewer.self
-        ? 'This is your profile — share it so people can find you.'
+        ? 'This is your profile. Share it so people can find you.'
         : 'Follow ' + (data.member.name || 'this member') + ' and the rest of the ' + (R.t('site_name') || 'community') + ' crew.' })
     ]);
     if (!data.viewer.self) {

@@ -1116,7 +1116,7 @@ video.slide{width:100%; height:100%; object-fit:cover;}
 @media (max-width:640px){
   /* Two cards per row, but each card keeps the desktop design: the photo
      covers the card, the gradient overlay carries the details, and the
-     price pill and Buy button sit on top — same as on a computer. */
+     price pill and Buy button sit on top, same as on a computer. */
   .shop-grid{grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px;}
   .shop-grid .mcard{border-radius:18px;}
   .shop-grid .mcard-img.empty span{font-size:18px;}
@@ -1287,7 +1287,7 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 .cal-month .cal-list li{border-bottom:1px solid var(--line)}
 .cal-month .cal-list a{background:none; border:0; border-radius:0; padding:11px 0 11px 12px; border-left:3px solid var(--purple); margin:8px 0; font-size:15px}
 .cal-month .cal-list b{display:block; color:var(--muted); font-weight:600; font-size:12px; margin:0 0 2px}
-/* keep the site header (menu bar) visible above the full-screen product page —
+/* keep the site header (menu bar) visible above the full-screen product page -
    the countdown bar pushes the header down by --promo-h, so the sheet's top
    padding and close button have to clear both. */
 .shop-sheet.wide{z-index:45}
@@ -1463,7 +1463,7 @@ body.sheet-on{overflow:hidden}
 /* Sign in / sign up: the brand panel beside the form - the reference
    two-column "join us" screen in our own colours (never a black background).
    Customer accounts only (staff sign in at their own address, never linked). */
-.account-auth{display:grid; grid-template-columns:1fr; border:1px solid var(--line); border-radius:26px; overflow:hidden; background:#fff; box-shadow:0 18px 50px -30px rgba(20,18,16,.5)}
+.account-auth{display:grid; grid-template-columns:1fr; border:1px solid var(--line); border-radius:26px; overflow:hidden; background:#fff}
 .auth-side{position:relative; overflow:hidden; margin:12px; border-radius:18px; background:var(--bg-soft); border:1px solid var(--line); color:var(--text); padding:30px 26px; display:flex; flex-direction:column; gap:14px}
 .auth-pill{align-self:flex-start; font-size:12px; font-weight:700; letter-spacing:.02em; padding:7px 14px; border-radius:999px; background:#fff; border:1px solid var(--line)}
 .auth-side-h{font-family:'Anton',sans-serif; text-transform:uppercase; font-size:clamp(28px,4.4vw,40px); line-height:1.02; margin:8px 0 0; position:relative}
@@ -1479,8 +1479,11 @@ body.sheet-on{overflow:hidden}
 .auth-sub{color:var(--muted); font-size:13.5px; margin:0 0 24px; text-align:center; line-height:1.5}
 .auth-form .co-field{margin-bottom:16px}
 .auth-form .co-field label{font-size:12.5px; font-weight:700; color:var(--text)}
-.auth-form .co-field input, .auth-form .co-field textarea{background:var(--bg-soft); border:1.5px solid transparent; border-radius:12px; padding:14px 16px; font-size:15px}
-.auth-form .co-field input:focus, .auth-form .co-field textarea:focus{border-color:var(--pink); background:#fff; outline:none}
+.auth-form .co-field input, .auth-form .co-field textarea{background:#fff; border:1px solid #cfccc5; border-radius:14px; height:52px; padding:0 16px; font-size:16px}
+.auth-form .co-field input:focus, .auth-form .co-field textarea:focus{border-color:var(--text); box-shadow:0 0 0 3px rgba(255,233,95,.75); outline:none}
+.auth-ic{position:relative} .auth-ic>svg{position:absolute; left:16px; top:50%; transform:translateY(-50%); width:19px; height:19px; fill:none; stroke:#8a867e; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; pointer-events:none}
+.auth-form .auth-ic input{padding-left:46px !important} .auth-form .auth-ic.pw input{padding-right:72px !important}
+.auth-show{position:absolute; right:8px; top:50%; transform:translateY(-50%); border:0; background:none; padding:8px 10px; font:inherit; font-size:13px; font-weight:700; color:var(--text); cursor:pointer}
 .auth-form .co-hint{margin:-4px 0 12px}
 .auth-check{display:flex; gap:10px; align-items:flex-start; font-size:13px; line-height:1.45; color:var(--muted); margin:2px 0 14px; cursor:pointer}
 .auth-check input{width:18px; height:18px; flex:0 0 auto; margin-top:1px; accent-color:var(--pink)}
@@ -1517,8 +1520,8 @@ body.sheet-on{overflow:hidden}
    to stay light so the heading and card still read clearly. */
 body.account{background:#F4F4F8}
 body.account .account-auth{background:#fff url('/img/p6.jpg') center/cover no-repeat}
-body.account .account-auth .auth-side,
-body.account .account-auth .auth-panel{background:rgba(255,255,255,.74)}
+body.account .account-auth .auth-side{background:rgba(255,255,255,.9)}
+body.account .account-auth .auth-panel{background:#fff}
 
 /* A full-width button, used by the sign-in form and the profile rail. */
 body.account .btn-block{display:flex; width:100%; justify-content:center}
@@ -1765,10 +1768,12 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
 }
 
 /* ---------- Receipt (tickets and shop orders), after the reference design ---------- */
-.rc{position:relative; width:100%; max-width:400px; margin:6px auto 14px; background:#fff; border:1px solid var(--line); border-radius:20px; overflow:hidden; box-shadow:0 10px 30px rgba(20,18,16,.08); text-align:left;}
+.rc{position:relative; width:100%; max-width:400px; margin:6px auto 14px; background:#fff; border:1px solid var(--line); border-radius:20px; overflow:hidden; text-align:left;}
 .rc-top{padding:26px 22px 16px; text-align:center}
-.rc-badge{display:inline-flex; align-items:center; justify-content:center; font-size:34px; line-height:1; margin-bottom:8px}
-.rc-badge::before{content:"\1F389"}
+.rc-photo{display:block; width:calc(100% + 44px); max-width:none; height:190px; margin:-26px -22px 18px; object-fit:cover}
+.rc-items{display:grid; gap:10px; margin-bottom:16px}
+.rc-item{display:flex; align-items:center; gap:12px; font-size:14px} .rc-item img{flex:none; width:52px; height:52px; border-radius:12px}
+.rc-item span{flex:1; min-width:0} .rc-item small{display:block; color:var(--muted); font-size:12.5px; margin-top:2px}
 .rc-thanks{font-family:'Archivo',sans-serif; font-weight:800; font-size:22px; letter-spacing:-.01em; margin:0}
 .rc-sub{color:var(--muted); font-size:13.5px; line-height:1.5; margin:6px auto 0; max-width:30ch}
 .rc-tear{position:relative; height:0; border-top:2px dashed var(--line)}
@@ -1850,11 +1855,11 @@ body.tk-page .burger span{background:#3a3733;}
   transition:transform .3s ease, box-shadow .3s ease, opacity .3s ease;}
 /* "Most popular" keeps its place on the line and only leans forward a little:
    a pink outline (the pink the menu uses for the page you are on), a soft glow
-   and a pink-tinted head — no lift, no overlap. */
+   and a pink-tinted head, no lift, no overlap. */
 .tt-card.tt-featured{border-color:var(--pink); border-width:2px;
   box-shadow:0 0 0 4px rgba(255,92,126,.14), 0 20px 42px rgba(255,92,126,.24);}
-/* Photo band with a cross-fading slideshow. It is framed inside the card — it
-   does not touch the edges — and no longer fades out at the bottom. */
+/* Photo band with a cross-fading slideshow. It is framed inside the card, it
+   does not touch the edges, and no longer fades out at the bottom. */
 .tt-photo{position:relative; height:140px; flex:none; margin:12px 12px 0; border-radius:16px; overflow:hidden;}
 .tt-photo-l{position:absolute; inset:0; background-size:cover; background-position:center; opacity:0; transition:opacity .9s ease;}
 .tt-photo-l.on{opacity:1;}
@@ -1878,7 +1883,7 @@ body.tk-page .burger span{background:#3a3733;}
 .tt-ic svg{width:100%; height:100%;}
 .tt-list .tt-ic{color:var(--purple);}
 /* Four actions on one line, colours from the mockup: Checkout paused (grey),
-   cash lime, table orange, copy yellow. Words only — no icons stacked on top —
+   cash lime, table orange, copy yellow. Words only, no icons stacked on top -
    so the row breathes instead of feeling crammed. */
 .tt-actions{display:flex; flex-wrap:wrap; gap:5px; margin-top:auto; padding-top:12px;}
 /* Each label stays on one line (no wrapping inside a button); the row fills the
@@ -2021,3 +2026,7 @@ body.has-promo{--promo-h:56px;}
 /* Book a Table button: orange */
 .btn-orange{background:#ff8a00; color:#241503; border:1px solid rgba(0,0,0,.12);}
 .btn-orange:hover{background:#ff9d1f;}
+
+/* one clear button per ticket package */
+.tt-one{width:100%; height:50px; margin-top:18px; border:0; border-radius:999px; background:var(--green); color:var(--green-ink); font-size:16px; font-weight:800} .tt-one:disabled{background:var(--card); color:var(--muted)}
+.tt-note{display:flex; align-items:center; gap:12px}

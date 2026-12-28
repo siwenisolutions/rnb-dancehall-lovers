@@ -22,7 +22,7 @@ const MAX_QTY = 10;
 const BATCH = 20;          // "create more tickets" adds this many at a time
 const MAX_BATCH = 100;
 const TICKET_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
-// One continuous ticket code — letters and numbers, no dashes, easy to read out
+// One continuous ticket code, letters and numbers, no dashes, easy to read out
 // and type at the door: "RNB" plus 8 characters that skip look-alikes (I, O, 0, 1).
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function newTicketCode() {
@@ -123,7 +123,7 @@ module.exports = function tickets(app, admin, d) {
     const onSale = !!e.upcoming && (saleTiers.length ? saleTiers.some((t) => !t.sold_out) : e.ticket_price_cents > 0);
     const methods = [];
     if (paynowOn(s)) for (const m of s.methods) methods.push({ id: m, name: METHODS[m] });
-    methods.push({ id: 'cash', name: 'Cash' }); // pay on the night / at pickup
+    else if (s.cash) methods.push({ id: 'cash', name: 'Cash' }); // only until card payments are connected
     res.json({
       on_sale: onSale,
       price_cents: onSale ? cheapest : 0,
@@ -132,12 +132,12 @@ module.exports = function tickets(app, admin, d) {
       max_per_order: MAX_QTY,
       event: { id: e.id, title: e.title, venue: e.venue, starts_at: e.starts_at },
       methods,
-      online: methods.length > 1,
+      online: paynowOn(s),
     });
   }));
 
   // Public ticket check: scanning a ticket's QR opens /ticket/CODE, which asks
-  // this for the state to show. It deliberately returns no buyer details —
+  // this for the state to show. It deliberately returns no buyer details -
   // only whether the code is good and which event it belongs to.
   app.get('/api/tickets/verify/:code', wrap(async (req, res) => {
     const code = String(req.params.code || '').trim().toUpperCase().slice(0, 40);
@@ -200,7 +200,7 @@ module.exports = function tickets(app, admin, d) {
     const { rows: tix } = await pool.query(
       `SELECT code, status FROM tickets WHERE order_id = $1 ORDER BY id`, [o.id]);
     // Codes are only shown once payment is confirmed: Paynow orders flip to
-    // 'paid' by themselves, cash orders wait for the admin to mark them paid —
+    // 'paid' by themselves, cash orders wait for the admin to mark them paid -
     // until then the codes stay 'reserved' and the public check page shows the
     // ticket as being purchased, not valid.
     const showCodes = ['paid', 'sent', 'delivered'].includes(o.status) && o.status !== 'failed' && o.status !== 'cancelled';
@@ -209,6 +209,7 @@ module.exports = function tickets(app, admin, d) {
       name: o.name, pay_method: o.pay_method, method_name: METHODS[o.pay_method] || 'Cash',
       pay_phone: o.pay_phone ? o.pay_phone.replace(/\d(?=\d{4})/g, '•') : '',
       auth_code: o.status === 'pending' ? o.auth_code : null, auth_expires: o.status === 'pending' ? o.auth_expires : null,
+      pay_url: o.status === 'pending' ? o.pay_url || null : null,
       manual: o.pay_method === 'manual' ? s.manual : '', cash: o.pay_method === 'cash',
       error: o.status === 'failed' ? o.error : null,
       event: { id: o.event_id, title: o.event_title, starts_at: o.event_starts, venue: o.event_venue },
@@ -254,13 +255,14 @@ module.exports = function tickets(app, admin, d) {
 
     const method = String(b.method || 'cash');
     const cash = method === 'cash';
+    if (cash && online) throw httpError(400, 'Please pay with your Visa or Mastercard.');
     if (!cash && !(online && s.methods.includes(method))) throw httpError(400, 'Choose how you want to pay.');
     const name = cleanText(b.name, 120, 'Name') || (buyer && buyer.name) || '';
     if (!name) throw httpError(400, 'Please type your name.');
     const phone = cleanPhone(cleanText(b.phone, 30, 'Phone') || (buyer && buyer.phone) || '', 'Phone');
     const email = cleanText(b.email, 200, 'Email') || (buyer && buyer.email) || '';
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'That email address looks wrong.');
-    const payPhone = online && !cash && method !== 'innbucks' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
+    const payPhone = online && !cash && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
     if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const total = unitCents * qty;
@@ -278,7 +280,7 @@ module.exports = function tickets(app, admin, d) {
     audit.log(app ? 'app' : 'web', 'order', (buyer && (buyer.email || buyer.name)) || email || name,
       `${ref} · ${qty} ticket${qty === 1 ? '' : 's'} · ${e.title} · $${(total / 100).toFixed(2)}`);
 
-    // Hold the next codes for this order — from the chosen tier's printed pool
+    // Hold the next codes for this order, from the chosen tier's printed pool
     // when the event has types, otherwise the shared pool. The status check in
     // the UPDATE keeps two buyers from ever holding the same code.
     const held = tier
@@ -485,7 +487,7 @@ module.exports = function tickets(app, admin, d) {
 
   // Print more codes: `count` new available tickets (default 20, max 100).
   // When the event has ticket types, `tier_id` says which type the codes are
-  // for — each type keeps its own stock.
+  // for, each type keeps its own stock.
   admin.post('/tickets/events/:id/generate', wrap(async (req, res) => {
     const id = parseId(req.params.id);
     const ev = await eventForSale(id);
@@ -498,7 +500,7 @@ module.exports = function tickets(app, admin, d) {
       if (!tier) throw httpError(404, 'Ticket type not found for this event.');
     } else {
       const { rows } = await pool.query('SELECT count(*)::int AS n FROM ticket_tiers WHERE event_id = $1 AND active', [id]);
-      if (rows[0].n > 0) throw httpError(400, 'This event has ticket types — choose which type to print codes for.');
+      if (rows[0].n > 0) throw httpError(400, 'This event has ticket types. Choose which type to print codes for.');
     }
     const codes = [];
     for (let i = 0; i < count; i++) {
@@ -531,7 +533,7 @@ module.exports = function tickets(app, admin, d) {
     const found = await pool.query(`SELECT id, code, status, event_id FROM tickets WHERE code = 'RNBTEST0001' LIMIT 1`);
     if (found.rowCount) return res.json({ ok: true, ticket: found.rows[0], created: false });
     const nxt = await pool.query(`SELECT id, title FROM events ORDER BY (starts_at > now()) DESC, starts_at LIMIT 1`);
-    if (!nxt.rowCount) throw httpError(400, 'Add an event first — the test ticket needs one to sit on.');
+    if (!nxt.rowCount) throw httpError(400, 'Add an event first, the test ticket needs one to sit on.');
     const ev = nxt.rows[0];
     const { rows } = await pool.query(
       `INSERT INTO tickets (event_id, code, status, buyer_name, buyer_phone)
@@ -599,7 +601,7 @@ module.exports = function tickets(app, admin, d) {
   }));
 
   // Delete a printed code for good. Sold and checked-in tickets are records of
-  // a payment/entry, so they can't be deleted — void them instead.
+  // a payment/entry, so they can't be deleted, void them instead.
   admin.delete('/tickets/:id', wrap(async (req, res) => {
     const id = parseId(req.params.id);
     const t = await pool.query('SELECT code, status FROM tickets WHERE id = $1', [id]);

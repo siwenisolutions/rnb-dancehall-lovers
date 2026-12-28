@@ -55,7 +55,7 @@ module.exports = function contacts(app, admin, d) {
   // browser keeps a cookie): the cookie is set by this server, so Safari and the
   // in-app browsers keep it when they clear page storage. It only says "this
   // browser already gave its details"; the details stay in the database.
-  // (The website's own question — is this browser known or logged in? — is
+  // (The website's own question, is this browser known or logged in?, is
   // answered by buyers.js at GET /api/buyer.)
   const BUYER_COOKIE = 'rnb_buyer';
   function rememberBuyer(res) {
@@ -94,8 +94,8 @@ module.exports = function contacts(app, admin, d) {
 
   // Signing up for event updates also creates a user profile, so the person
   // exists in the app and the account system straight away (a profile they can
-  // fill in whenever). Passwordless rows are fine — buyers.js guards the login
-  // — and we only add one when they have no account yet. A failure here is
+  // fill in whenever). Passwordless rows are fine, buyers.js guards the login
+  //, and we only add one when they have no account yet. A failure here is
   // logged but never blocks the signup itself.
   async function ensureBuyerProfile({ name, phone, email }) {
     try {

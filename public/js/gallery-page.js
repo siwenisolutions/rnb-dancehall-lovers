@@ -2,7 +2,7 @@
    API. Photos come from GET /api/photos (paged with limit/offset/category) and
    are grouped into posts by their event, ~15 photos per post (a swipeable
    carousel, like the mobile app). Event titles, venues and dates are real data
-   from the photos and GET /api/events — nothing here is hard-coded.
+   from the photos and GET /api/events, nothing here is hard-coded.
 
    The layout mirrors a social app: an account rail on the left and a feed
    column on the right (top bar, stories, a gradient banner and a three-column
@@ -36,7 +36,7 @@
   var eventsById = {};      // event id -> event (for venue), from /api/events
   var storyPhotos = [];     // the newest photos, used for stories
   var category = '';
-  var eventTag = '';       // mobile event chip: 'e<id>' — filters the grid to one event
+  var eventTag = '';       // mobile event chip: 'e<id>', filters the grid to one event
   var view = 'feed';        // feed | explore | reels
   var query = '';
   var request = 0;
@@ -85,7 +85,7 @@
   function isCompact() { return !!(window.matchMedia && window.matchMedia('(max-width:880px)').matches); }
 
   // The account handle is derived from the live Instagram link in the site
-  // settings (falling back to a slug of the account name) — never hard-coded.
+  // settings (falling back to a slug of the account name), never hard-coded.
   function slug(v) { return String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
   function setHandle(name, url) {
     if (!accHandle) return;
@@ -130,7 +130,7 @@
     if (bioRole) bioRole.textContent = [a.category, a.bio].filter(Boolean).join(' · ') || 'RnB Dancehall Lovers member';
     var labels = document.querySelectorAll('.ig-stats .ig-stat span');
     if (labels.length === 3) { labels[0].textContent = 'Posts'; labels[1].textContent = 'Followers'; labels[2].textContent = 'Following'; }
-    // The member's rail has no site highlights — repaint the row now that we
+    // The member's rail has no site highlights, repaint the row now that we
     // know who is signed in (the photos may already be rendered).
     if (!isCompact()) renderHighlights();
     updateStat();
@@ -224,7 +224,7 @@
   }
   // The event chips: one per event that has photos, so a guest can tap the
   // night they were at and see only its pictures. The list comes from the
-  // server (photoEvents — every event under the current filter, with totals),
+  // server (photoEvents, every event under the current filter, with totals),
   // falling back to counting the loaded photos; photos with no event are
   // never tagged.
   function eventKey(ph) { return ph.event_id != null ? 'e' + ph.event_id : ''; }
@@ -416,7 +416,7 @@
   }
 
   // ---------- explore members ----------
-  // Real registered accounts (GET /api/members — every buyers row is a live
+  // Real registered accounts (GET /api/members, every buyers row is a live
   // account, there is no pending state) shown as a stories-style row above the
   // explore images.
   var members = [];

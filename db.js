@@ -414,7 +414,7 @@ CREATE TABLE IF NOT EXISTS app_events (
 );
 CREATE INDEX IF NOT EXISTS app_events_created_idx ON app_events (created_at DESC);
 
--- One row per notable event for Operations → Logs: who did what, and when —
+-- One row per notable event for Operations → Logs: who did what, and when -
 -- sign-ups, sign-ins, page entries, orders, admin and Operations changes.
 -- Written by audit.js (fire-and-forget); never stores passwords or keys.
 -- The app's own events stay in app_events and are merged into the same feed.
@@ -575,10 +575,45 @@ DO $$ BEGIN
       FOREIGN KEY (cover_media_id) REFERENCES media(id) ON DELETE SET NULL;
   END IF;
 END $$;
+
+-- The gateway's own card page for an unpaid order.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_url text;
+
+-- Vendors (vendors.js): stalls that pay us ('in') and suppliers we pay ('out').
+CREATE TABLE IF NOT EXISTS vendors (
+  id           serial PRIMARY KEY,
+  name         text NOT NULL,
+  kind         text NOT NULL DEFAULT 'Other',
+  money        text NOT NULL DEFAULT 'in' CHECK (money IN ('in', 'out')),
+  contact_name text NOT NULL DEFAULT '',
+  phone        text NOT NULL DEFAULT '',
+  email        text NOT NULL DEFAULT '',
+  city         text NOT NULL DEFAULT '',
+  notes        text NOT NULL DEFAULT '',
+  status       text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'blocked')),
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  updated_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS vendor_bookings (
+  id          serial PRIMARY KEY,
+  vendor_id   integer NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+  event_id    integer NOT NULL REFERENCES events(id) ON DELETE CASCADE,
+  stall       text NOT NULL DEFAULT '',
+  fee_cents   integer NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+  paid_cents  integer NOT NULL DEFAULT 0 CHECK (paid_cents >= 0 AND paid_cents <= fee_cents),
+  status      text NOT NULL DEFAULT 'requested' CHECK (status IN ('requested', 'confirmed', 'arrived', 'cancelled')),
+  note        text NOT NULL DEFAULT '',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (vendor_id, event_id)
+);
+CREATE INDEX IF NOT EXISTS vendor_bookings_event_idx ON vendor_bookings (event_id);
+-- Already on the live database (added by a version that never reached this repository).
+ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '';
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-19';
+const SCHEMA_VERSION = 'cf-21';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -611,8 +646,10 @@ const CRITICAL_REPAIRS = [
      last_login_at   timestamptz,
      created_at      timestamptz NOT NULL DEFAULT now()
    );`,
+  // Starting a card payment writes this column.
+  'ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_url text;',
   // events.door_options is in eventColumns, so every events query fails until
-  // this column exists — it must land on the first run, not a slice later.
+  // this column exists, it must land on the first run, not a slice later.
   "ALTER TABLE events ADD COLUMN IF NOT EXISTS door_options text NOT NULL DEFAULT '';",
 ];
 
@@ -622,7 +659,7 @@ const CRITICAL_REPAIRS = [
 // it stopped in settings._schema_step; the next run (first request after a
 // deploy, or the 5-minute tidy-up) resumes from there. The version is only
 // stamped once every step has run, and a failed step retries the whole list
-// next time — same as before, just in slices.
+// next time, same as before, just in slices.
 const MIGRATE_BUDGET = 15;
 
 // Creates or updates tables, default settings and the first admin login.

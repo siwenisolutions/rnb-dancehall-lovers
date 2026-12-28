@@ -315,7 +315,7 @@ module.exports = function buyers(app, d) {
   // The gallery's Explore view shows a row of real member profiles, like the
   // stories row. Every buyers row is a completed sign-up (there is no pending
   // or approval state), so this lists accounts that actually exist. Only the
-  // profile fields the row needs are returned — never email, phone or address.
+  // profile fields the row needs are returned, never email, phone or address.
   // Photos are data URLs kept small by the 256px resize at upload; oversized
   // ones fall back to initials.
   app.get('/api/members', wrap(async (req, res) => {
@@ -332,7 +332,7 @@ module.exports = function buyers(app, d) {
 
   // One member's public profile page (/u/:id): the profile fields, their
   // follow counts, whether the visitor is signed in and already follows them,
-  // and a few other members to suggest. Only public fields are returned —
+  // and a few other members to suggest. Only public fields are returned -
   // never email, phone or address. Members cannot post photos yet, so posts
   // is an empty list the page already knows how to show.
   function publicMember(b) {
@@ -433,7 +433,7 @@ module.exports = function buyers(app, d) {
       `UPDATE buyers SET name = $2, phone = $3, city = $4, address = $5, email = $6 WHERE id = $1
        RETURNING ${FIELDS}`, [req.buyer.id, name, phone, city, address, email]);
     // Keep the stored contact in step (name and number, never the marketing
-    // choice — that only changes when someone ticks the box).
+    // choice, that only changes when someone ticks the box).
     await logContact({ name, phone, email, consent: false });
     audit.log('web', 'details', email || req.buyer.email, 'Delivery details updated');
     res.json({ ok: true, account: accountView(r.rows[0]) });

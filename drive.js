@@ -209,7 +209,7 @@ function dateFromName(name) {
 // Bringing photos *in* from Drive works with no setup (a folder shared "Anyone
 // with the link"). Sending photos *to* Drive is different: it needs a Google
 // account or service account with upload access, which the website does not
-// have yet. This is the single integration point — when those credentials are
+// have yet. This is the single integration point, when those credentials are
 // configured, sendToDrive() is where the upload would go. Until then
 // writeEnabled() is false and the panel says plainly what is missing.
 const DRIVE_WRITE_READY = !!(process.env.GOOGLE_DRIVE_CLIENT_EMAIL && process.env.GOOGLE_DRIVE_PRIVATE_KEY);

@@ -10,8 +10,9 @@
   --n50:#f7f7f7; --n100:#efefef; --n200:#e4e4e4; --n300:#d0d0d0; --n400:#9e9e9e;
   --n500:#717171; --n600:#525252; --n700:#3a3a3a; --n800:#262626; --n900:#171717; --n950:#0b0b0b;
   --canvas:#ebebeb; --card:#fff; --line:#e5e5e5;
-  /* RNB Dancehall Lovers brand colours - purple leads, pink + lime accent */
-  --brand:#c11fd6; --brand-fg:#fff; --accent2:#ff5c7e; --accent3:#aaff5f; --brand-ink:#0a0a0f;
+  /* The website's own colours, without the pink: black leads, then blue, orange, lime, yellow and mint */
+  --brand:#141210; --brand-fg:#fff; --accent2:#f2994a; --accent3:#aaff5f; --brand-ink:#0a0a0f;
+  --blue:#2f7fd6; --mint:#5fe3c0; --orange:#f2994a; --lime:#aaff5f; --sun:#ffe95f;
   --side:16.5rem; --radius:1.375rem;
   --shadow-card:0 0 0 1px rgba(15,15,15,.05),0 1px 2px rgba(15,15,15,.06),0 6px 16px -6px rgba(15,15,15,.10),0 18px 40px -20px rgba(15,15,15,.16);
   --shadow-pop:0 18px 44px rgba(15,15,15,.18);
@@ -20,8 +21,8 @@
   /* keep the base sheet's variable names pointing at the Cavalry palette */
   --page:var(--canvas); --shell:#fff; --soft:var(--n50);
   --text:var(--n950); --muted:var(--n500);
-  --green:var(--accent3); --green-ink:#123000; --pink:var(--accent2); --purple:var(--brand);
-  --violet:#5b266c; --yellow:#ffe95f; --red:#d93a3a;
+  --green:var(--accent3); --green-ink:#123000; --pink:var(--accent2); --purple:var(--blue);
+  --violet:#141210; --yellow:#ffe95f; --red:#d93a3a;
 }
 body{background:var(--canvas); color:var(--text); font-family:var(--font); font-size:14px; -webkit-font-smoothing:antialiased; font-feature-settings:'cv11','ss01'}
 input,textarea,select,button{font-family:var(--font)}
@@ -30,9 +31,8 @@ input,textarea,select,button{font-family:var(--font)}
 .display,.page-head h1,.next-title,.tile-num,.avatar,.section-head-admin h2,.drawer-head h2,.video-head h2,.gauge-in b,.ev-date,.ev-noposter{font-family:var(--font); text-transform:none; letter-spacing:-.01em}
 
 /* ---------- login ---------- */
-.login-bg{background:#0a0a0a !important}
-.login-bg *{display:none}
-.login-card{border-radius:var(--radius); box-shadow:0 12px 40px rgba(0,0,0,.35)}
+/* the photo or video from the website sits behind the login; the card itself is flat */
+.login-card{border-radius:var(--radius); box-shadow:none}
 .login-card h1{font-size:24px; font-weight:600}
 .login-logo{width:84px}
 
@@ -48,7 +48,7 @@ input,textarea,select,button{font-family:var(--font)}
 .brand-pill img{width:36px; height:36px; flex:none; border-radius:8px; background:#fff; padding:3px; border:1px solid var(--n200)}
 .brand-name{display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0}
 .brand-name b{font-size:15px; font-weight:700; letter-spacing:-.01em; color:var(--n950)}
-.brand-name i{display:block; width:100%; max-width:150px; height:2px; border-radius:2px; background:linear-gradient(90deg,var(--brand),var(--accent2))}
+.brand-name i{display:block; width:100%; max-width:150px; height:2px; border-radius:2px; background:linear-gradient(90deg,var(--sun),var(--lime),var(--mint),#4fa8ff)}
 .brand-name small{font-size:11px; font-weight:500; letter-spacing:.02em; color:var(--n500); white-space:nowrap}
 
 /* ---------- sidebar navigation ---------- */
@@ -105,7 +105,7 @@ input,textarea,select,button{font-family:var(--font)}
 .btn{padding:9px 16px; border-radius:12px; font-size:14px; font-weight:500; gap:8px; box-shadow:0 1px 2px rgba(15,15,15,.08)}
 .btn:hover{transform:none}
 .btn svg{width:16px; height:16px}
-.btn-dark{background:var(--brand); color:#fff} .btn-dark:hover{background:#a417b6}
+.btn-dark{background:var(--brand); color:#fff} .btn-dark:hover{background:#33302c}
 .btn-light{background:#fff; color:var(--n950); border-color:var(--line)} .btn-light:hover{background:var(--soft)}
 .btn-ghost{background:#fff; border-color:var(--line)} .btn-ghost:hover{background:var(--soft)}
 .btn-green{background:var(--accent3); color:var(--brand-ink)}
@@ -129,7 +129,7 @@ input:focus,textarea:focus,select:focus{outline:0; border-color:var(--n950); box
 .chip{border-radius:999px; font-size:12px; background:#fff}
 .sub-card{background:var(--soft); border:1px solid var(--line); border-radius:12px}
 .mini-stats div{border:1px solid var(--line); border-radius:10px}
-.dot-purple{background:var(--brand)} .dot-pink{background:var(--accent2)} .dot-green{background:var(--accent3)}
+.dot-purple{background:#4fa8ff} .dot-pink{background:var(--accent2)} .dot-green{background:var(--accent3)}
 .next-title{font-size:22px; font-weight:600; line-height:1.2}
 
 /* stat tiles, in the same style as the CRM stat cards */
@@ -144,8 +144,8 @@ input:focus,textarea:focus,select:focus{outline:0; border-color:var(--n950); box
 .tile-hot .trend{background:var(--n800); color:#fff; border-color:var(--n800)}
 .progress{background:var(--n200); border-radius:99px} .progress span{background:var(--brand)}
 
-/* charts, status and dots: black and grey only */
-.lg-up{background:var(--brand) !important} .lg-past{background:var(--accent2) !important}
+/* charts, status and dots */
+.lg-up{background:var(--accent2) !important} .lg-past{background:var(--n950) !important}
 .chart *[class*="up"],.chart .bar-up{background:var(--brand) !important}
 .chart *[class*="past"],.chart .bar-past{background:var(--accent2) !important}
 .status.up{color:var(--n950)} .status.past{color:var(--muted)}
@@ -455,3 +455,55 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .ops-you{margin-left:8px; background:var(--n100); color:var(--n600)}
 .ops-2fa-secret{display:block; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; letter-spacing:.06em; background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:10px 12px; word-break:break-all; margin:6px 0}
 @media (max-width:640px){ .ops-access-grid{grid-template-columns:1fr} }
+
+/* ---------- one website colour per section, so each page is easy to spot ---------- */
+.nav-pill [data-tab="overview"]{--c:#ffe95f} .nav-pill [data-tab="ops"]{--c:#5fe3c0} .nav-pill [data-tab="events"]{--c:#f2994a}
+.nav-pill [data-tab="photos"]{--c:#4fa8ff} .nav-pill [data-tab="details"]{--c:#aaff5f} .nav-pill [data-tab="contacts"]{--c:#5fe3c0}
+.nav-pill [data-tab="finance"]{--c:#aaff5f} .nav-pill [data-tab="vendors"]{--c:#ffe95f} .nav-pill [data-tab="legal"]{--c:#4fa8ff}
+.nav-pill button[aria-selected="true"]::before{background:var(--c,var(--brand))}
+.nav-pill button[aria-selected="true"] .bi{width:26px; height:26px; margin:0 -4px; display:inline-grid; place-items:center; border-radius:8px; background:var(--c,var(--n100)); color:#141210}
+.tile:nth-child(6n+1) .tile-ic{background:#ffe95f} .tile:nth-child(6n+2) .tile-ic{background:#4fa8ff} .tile:nth-child(6n+3) .tile-ic{background:#aaff5f}
+.tile:nth-child(6n+4) .tile-ic{background:#5fe3c0} .tile:nth-child(6n+5) .tile-ic{background:#f2994a} .tile:nth-child(6n) .tile-ic{background:#efece6}
+.tile .tile-ic{border-color:transparent; color:#141210}
+.crm-stat>span{display:flex; align-items:center; gap:8px}
+.crm-stat>span svg{box-sizing:border-box; width:28px; height:28px; padding:6px; border-radius:9px; background:#ffe95f; color:#141210; opacity:1; flex:none}
+.crm-stat:nth-child(2)>span svg{background:#4fa8ff} .crm-stat:nth-child(3)>span svg{background:#aaff5f} .crm-stat:nth-child(4)>span svg{background:#f2994a}
+.avatar{background:#ffe95f; color:#141210}
+.crm-badge.ok{background:#e6f9d5; color:#1d4a00} .crm-badge.wait{background:#fff6c4; color:#5c4a00} .crm-badge.bad{background:#fdeaea; color:#a32a1c} .crm-badge.info{background:#e3f0fd; color:#174a80}
+
+/* ---------- login fields ---------- */
+.in-ic{position:relative}
+.in-ic>svg{position:absolute; left:14px; top:50%; transform:translateY(-50%); width:18px; height:18px; fill:none; stroke:var(--n400); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; pointer-events:none}
+.login-card input[type=email],.login-card input[type=password],.login-card input[type=text]:not(.hp-trap){height:50px; padding:0 14px; border:1px solid var(--n300); border-radius:14px; background:#fff; font-size:16px}
+.login-card .in-ic input{padding-left:44px !important}
+.login-card .pw-field input{padding-right:70px !important}
+.login-card input:focus{border-color:#141210; box-shadow:0 0 0 3px rgba(255,233,95,.65)}
+.login-card label:not(.check){text-transform:none; letter-spacing:0; font-size:13px; color:var(--n800)}
+.login-card .btn-block{height:50px; margin-top:14px; border-radius:999px; font-size:15px; font-weight:600; box-shadow:none}
+
+/* ---------- needs your attention ---------- */
+.todo-list{display:grid; gap:8px; margin-top:12px}
+.todo{display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:14px; font-size:14px; line-height:1.4}
+.todo i{flex:none; width:10px; height:10px; border-radius:50%; background:#4fa8ff} .todo.high i{background:#d93a3a} .todo.mid i{background:#f2994a}
+.todo span{flex:1 1 auto; min-width:0} .todo .btn{flex:none; box-shadow:none}
+
+/* ---------- vendors ---------- */
+.vn-av.vn-in{background:#aaff5f; color:#1d4a00} .vn-av.vn-out{background:#4fa8ff; color:#0b2a4a}
+.vn-dir{display:block; margin-top:3px; font-size:12px; color:var(--muted)} .vn-dir.due{color:#9a5a00; font-weight:600}
+.vn-ev{display:block; max-width:220px; overflow:hidden; text-overflow:ellipsis; font-weight:500}
+.vn-two,.vn-four{display:grid; grid-template-columns:1fr 1fr; gap:0 14px} .vn-two .wide{grid-column:1/-1}
+.vn-form select,.vn-bookings select,.vn-form input,.vn-bookings input,.vn-form textarea{width:100%; box-sizing:border-box}
+.vn-form .btn-row,.vn-book .btn-row{margin-top:16px} .vn-money button{flex:1} .vn-money{display:flex}
+.vn-bookings{margin-top:26px; padding-top:20px; border-top:1px solid var(--line)}
+.vn-bookings h3{font-size:16px; font-weight:600; margin-bottom:12px} .vn-bookings h4{font-size:14px; font-weight:600}
+.vn-book,.vn-book-new{border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px}
+.vn-book-new{background:var(--soft)} .vn-book-new .btn{margin-top:14px}
+.vn-book-head{display:flex; justify-content:space-between; align-items:center; gap:10px}
+@media (max-width:640px){ .todo{flex-wrap:wrap} .todo span{flex:1 1 calc(100% - 30px)} .todo .btn{margin-left:22px} #vendorDrawer .vn-money{flex-direction:column} }
+
+#vnMoney{gap:6px; padding:4px; border:1px solid var(--line); border-radius:14px; background:#fff}
+#vnMoney button{padding:9px 10px; border:0; border-radius:10px; background:none; color:var(--n600); font-size:13px; font-weight:600; cursor:pointer}
+#vnMoney button[aria-checked="true"]{background:#141210; color:#fff}
+.card h2:has(>svg.h-ic),.card h3:has(>svg.h-ic),.crm-card-head h3:has(>svg.h-ic){display:flex; align-items:center; gap:8px}
+.card h2>svg.h-ic,.card h3>svg.h-ic,.crm-card-head h3>svg.h-ic{flex:none; margin:0; vertical-align:0}
+[data-panel="vendors"] .crm-tools{flex-wrap:wrap} [data-panel="vendors"] .crm-tools .filter{flex:1 1 200px; max-width:280px; min-width:0} [data-panel="vendors"] .crm-seg{overflow:visible; flex-wrap:wrap}

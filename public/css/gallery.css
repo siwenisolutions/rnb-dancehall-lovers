@@ -144,7 +144,7 @@
 .ig-filters button{border:1px solid var(--line); background:#fff; color:var(--text); font:inherit; font-size:13px; font-weight:600; padding:8px 16px; border-radius:999px; cursor:pointer;}
 .ig-filters button[aria-pressed="true"]{background:var(--pink); color:#fff; border-color:var(--pink);}
 
-/* Event tags: one chip per event with photos, under the category filters —
+/* Event tags: one chip per event with photos, under the category filters -
    on phones and computers alike (on larger screens the feed also groups by
    event, but the chips still narrow it to one night). */
 .ig-eventtags{display:flex; gap:8px; overflow-x:auto; padding:2px 0; scrollbar-width:none;}
@@ -231,7 +231,7 @@ button.ig-media{cursor:zoom-in;}
 .ig-explore-item{display:block; width:100%; aspect-ratio:1/1; padding:0; border:0; cursor:zoom-in; overflow:hidden; border-radius:8px; background:#0a0a0f;}
 .ig-explore-item img{width:100%; height:100%; object-fit:cover; transition:transform .3s ease;}
 .ig-explore-item:hover img{transform:scale(1.05);}
-/* Bottom-left caption baked into each tile — only shown in the mobile grid. */
+/* Bottom-left caption baked into each tile, only shown in the mobile grid. */
 .ig-explore-meta{display:none;}
 
 /* ---------- reels ---------- */
@@ -296,7 +296,7 @@ button.ig-media{cursor:zoom-in;}
   .ig-banner-photo{width:52%;}
 }
 @media (max-width:880px){
-  /* Mobile gallery: a photo-only explore feed — a pill search bar, a scrollable
+  /* Mobile gallery: a photo-only explore feed, a pill search bar, a scrollable
      row of filter chips and a 3-column grid of portrait tiles. The social chrome
      (account rail, top-bar extras, stories and featured banner) is dropped. */
   .ig-app{flex-direction:column; padding:92px 0 36px; gap:10px;}
