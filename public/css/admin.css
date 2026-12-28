@@ -109,7 +109,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .grid-bottom{display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:18px; margin-top:18px; align-items:start;}
 .ov-visitors{margin-bottom:18px;}
 .storage-nested{margin-top:14px; border-top:1px solid var(--line,#eee); padding-top:14px;}
-.col-left{display:flex; flex-direction:column; gap:18px;}
 
 /* next event */
 .next-card{display:flex; flex-direction:column;}
@@ -152,17 +151,7 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .lg{width:10px; height:10px; border-radius:3px; display:inline-block;}
 .lg-up{background:var(--pink);} .lg-past{background:var(--text);}
 .chart{display:grid; grid-template-columns:28px 1fr; gap:6px; height:190px; margin-top:14px;}
-.chart-y{display:flex; flex-direction:column; justify-content:space-between; font-size:11px; color:var(--muted); padding-bottom:20px;}
-.chart-plot{position:relative; display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:6px; align-items:end;}
-.chart-plot::before{content:''; position:absolute; inset:0 0 20px 0; background:repeating-linear-gradient(to bottom,transparent 0 calc(25% - 1px),#e2e0da calc(25% - 1px) 25%); pointer-events:none;}
-.bar-col{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:3px;}
-.bar-col small{position:absolute; bottom:0; font-size:11px; color:var(--muted); height:16px;}
-.bar-stack{width:min(70%,30px); display:flex; flex-direction:column; justify-content:flex-end; gap:3px; margin-bottom:20px; height:calc(100% - 20px);}
 .bar{border-radius:8px; min-height:0; transition:height .4s ease;}
-.bar-up{background:repeating-linear-gradient(135deg,var(--pink) 0 5px,#f6b57c 5px 10px);}
-.bar-past{background:var(--text);}
-.bar-empty{height:6px; border-radius:6px; background:#e2e0da;}
-.bar-col.now small{color:var(--text); font-weight:800;}
 
 /* latest photos */
 .latest{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:16px;}
@@ -196,7 +185,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .row-menu .menu{min-width:170px;}
 .dots{width:34px; height:34px; border-radius:50%; border:none; background:none; cursor:pointer; font-size:18px; letter-spacing:1px; color:var(--muted);}
 .dots:hover{background:var(--soft); color:var(--text);}
-.empty-row{padding:34px 16px !important; text-align:center; color:var(--muted);}
 
 /* photos page */
 .photos-layout{display:grid; grid-template-columns:340px 1fr; gap:18px; align-items:start;}
@@ -213,7 +201,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .drop small{font-size:12px; color:var(--muted); font-weight:500;}
 .drop input{position:absolute; width:1px; height:1px; opacity:0; pointer-events:none;}
 .drop-poster{flex-direction:row; text-align:left; gap:14px; justify-content:flex-start; margin-top:0;}
-.drop-poster .poster-text{display:flex; flex-direction:column; gap:3px; min-width:0; word-break:break-word;}
 .poster-preview{width:64px; height:80px; border-radius:12px; background:#e7e5e0 center/cover; flex:0 0 auto;}
 .photo-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; margin-top:16px;}
 .ph{background:var(--soft); border-radius:18px; overflow:hidden; display:flex; flex-direction:column;}
@@ -283,7 +270,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 @media (max-width:980px){
   .grid-bottom{grid-template-columns:1fr;}
   .grid-bottom > *{grid-column:auto;}
-  .col-left{display:grid; grid-template-columns:1fr 1fr;}
   .photos-layout{grid-template-columns:1fr;}
   .upload-card{position:static;}
   .top-actions{justify-self:end;}
@@ -292,7 +278,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 @media (max-width:720px){
   .shell{margin:0; border-radius:0; padding:14px 16px 32px; min-height:100vh;}
   .grid-top{grid-template-columns:1fr;}
-  .col-left{grid-template-columns:1fr;}
   .who,.chev{display:none;}
   .profile-pill{padding:6px;}
   .brand-pill span{display:none;}
@@ -307,21 +292,14 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 }
 
 /* Let grid columns shrink so wide tables scroll inside their card, not the page. */
-.grid-top > *, .grid-bottom > *, .col-left > *, .photos-layout > *{min-width:0;}
+.grid-top > *,.grid-bottom > *,.photos-layout > *{min-width:0;}
 /* Closed drawers are fully hidden (not focusable, no layout effect). */
 .drawer{visibility:hidden; transition:transform .25s ease, visibility 0s linear .25s;}
 .drawer.open{visibility:visible; transition:transform .25s ease;}
 
 /* Ticket cards editor */
-.span-2{grid-column:1/-1;}
 .ticket-edit{display:grid; grid-template-columns:260px 1fr; gap:20px; align-items:start; padding-top:18px; border-top:1px solid var(--line); margin-top:16px;}
 .ticket-label{display:block; font-size:15px;}
-.ticket-thumb-pick{position:relative; display:block; margin:0; border-radius:16px; overflow:hidden; cursor:pointer; aspect-ratio:16/9; background:#e7e5e0;}
-.ticket-thumb-img{position:absolute; inset:0; background:center/cover;}
-.ticket-thumb-btn{position:absolute; left:10px; bottom:10px; background:rgba(20,18,16,.78); color:#fff; font-size:12px; font-weight:700; padding:6px 12px; border-radius:999px;}
-.ticket-thumb-pick:hover .ticket-thumb-btn{background:var(--text);}
-.ticket-thumb-pick input{position:absolute; width:1px; height:1px; opacity:0;}
-.ticket-thumb-pick:focus-within{outline:2px solid var(--purple); outline-offset:2px;}
 @media (max-width:720px){ .ticket-edit{grid-template-columns:1fr;} }
 
 /* ---------- plain-language helper text ---------- */
@@ -338,30 +316,10 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .event-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; margin-top:16px;}
 .ev-card{background:var(--soft); border-radius:18px; overflow:hidden; display:flex; flex-direction:column; border:2px solid transparent;}
 .ev-card.editing{border-color:var(--purple);}
-.ev-poster{position:relative; aspect-ratio:4/3; background:linear-gradient(135deg,var(--violet),var(--purple)) center/cover;}
-.ev-date{position:absolute; top:10px; left:10px; background:var(--yellow); color:#141108; border-radius:12px; padding:6px 10px; text-align:center; line-height:1; font-family:'Anton',sans-serif; text-transform:uppercase;}
-.ev-date b{display:block; font-size:22px; font-weight:400;}
-.ev-date small{font-size:11px; letter-spacing:.06em;}
-.ev-status{position:absolute; top:10px; right:10px; font-size:11px; font-weight:800; padding:4px 9px; border-radius:999px; text-transform:uppercase; letter-spacing:.04em;}
-.ev-status.up{background:var(--green); color:#0f2400;}
-.ev-status.past{background:rgba(255,255,255,.92); color:#3a3733;}
-.ev-noposter{position:absolute; inset:auto 12px 12px 12px; color:#fff; font-family:'Anton',sans-serif; text-transform:uppercase; font-size:22px; line-height:1;}
-.ev-body{padding:12px 14px 14px; display:flex; flex-direction:column; gap:4px; flex:1;}
-.ev-body .card-row{align-items:flex-start;}
-.ev-title{font-size:16px; line-height:1.25;}
-.ev-body small{font-size:12px;}
 .ev-actions{display:flex; gap:6px; margin-top:auto; padding-top:10px; flex-wrap:wrap;}
-.ev-body .dots{width:30px; height:30px; margin:-4px -6px 0 0; flex:0 0 auto;}
 /* Event card, restyled to feel like the public website's event cards:
    a poster with a small date badge and a "Tickets on sale" tag, then a clean
    title and one meta line, with minimal actions under it. */
-.ev-head{display:flex; align-items:flex-start; justify-content:space-between; gap:8px;}
-.ev-head .ev-title{flex:1 1 auto; min-width:0; margin:0;}
-.ev-meta{display:flex; flex-wrap:wrap; gap:4px 14px; margin-top:2px;}
-.ev-meta-i{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); min-width:0;}
-.ev-meta-i svg{width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round;}
-.ev-tag{position:absolute; left:10px; bottom:10px; background:#fff; color:#141108; border-radius:999px; padding:4px 10px; font-size:11px; font-weight:700; letter-spacing:.01em;}
-.ev-noposter{inset:0; display:flex; align-items:center; justify-content:center; padding:14px; text-align:center;}
 
 /* ---------- website details: overview-style layout ---------- */
 .card-head{display:flex; align-items:center; gap:10px; margin-bottom:4px;}
@@ -370,19 +328,12 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .section-head-admin h2{font-family:'Anton',sans-serif; font-weight:400; text-transform:uppercase; font-size:30px; line-height:1;}
 .section-head-admin p{margin-top:8px; font-size:14px; max-width:620px;}
 .ticket-cards-edit{display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start;}
-.ticket-card-edit .ticket-thumb-pick{margin-bottom:6px;}
 .ticket-num{position:absolute; top:10px; left:10px; background:var(--yellow); color:#141108; font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; padding:5px 11px; border-radius:999px;}
-.save-bar{position:sticky; bottom:14px; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:22px; padding:12px 12px 12px 22px; background:var(--card); border-radius:999px; box-shadow:0 14px 40px rgba(20,18,16,.14);}
-.save-bar .muted{font-size:14px;}
 @media (max-width:720px){
   .ticket-cards-edit{grid-template-columns:1fr;}
   .event-grid{grid-template-columns:1fr 1fr;}
-  .save-bar{border-radius:18px; padding:12px 14px;}
-  .save-bar .muted{display:none;}
-  .save-bar .btn{width:100%;}
 }
 @media (max-width:420px){ .event-grid{grid-template-columns:1fr;} }
-.ticket-card-edit .ticket-thumb-pick{aspect-ratio:21/9;}
 
 /* ---------- Help button & welcome video ---------- */
 .help-pill{display:flex; align-items:center; gap:8px; border:none; cursor:pointer; background:linear-gradient(135deg,var(--purple),var(--pink)); color:#fff; padding:13px 18px; border-radius:999px; font-weight:700; font-size:14px;}
@@ -409,12 +360,9 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .msg.warn{background:#fff6d6; color:#6b4a00;}
 
 /* ---------- picture spots ---------- */
-.slot-list{display:flex; flex-direction:column; gap:14px; margin-top:16px;}
 .slot-list-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:0;}
 .slot-list-grid .slot-card{background:var(--card); padding:18px; border-radius:var(--radius);}
 .slot-list-grid .slot-wide{grid-column:1/-1;}
-.slot-list-compact{margin-top:0;}
-.slot-list-compact .slot-card{padding:0; background:none;}
 .slot-card{background:var(--soft); border-radius:18px; padding:14px;}
 .slot-head{display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;}
 .slot-head b{display:block; font-size:15px;}
@@ -621,18 +569,13 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .visit-stats small{display:block; color:var(--muted); font-size:12px; font-weight:600;}
 .visit-stats b{display:block; font-size:28px; line-height:1.15; margin-top:4px;}
 .visit-stats span{font-size:12px; color:var(--muted);}
-.visit-chart{display:flex; align-items:flex-end; gap:4px; height:140px; margin-top:20px; padding-bottom:22px; position:relative;}
-.visit-chart .bar{flex:1; background:var(--purple); border-radius:6px 6px 2px 2px; min-height:2px; position:relative; opacity:.85;}
-.visit-chart .bar:hover{opacity:1;}
-.visit-chart .bar.today{background:#141210;}
-.visit-chart .bar i{position:absolute; bottom:-20px; left:50%; transform:translateX(-50%); font-style:normal; font-size:10px; color:var(--muted); white-space:nowrap;}
 .visit-lists{display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-top:16px;}
 .visit-lists h3{font-size:14px; margin-bottom:8px;}
 .visit-list{list-style:none; padding:0; margin:0;}
 .visit-list li{display:flex; justify-content:space-between; gap:10px; font-size:14px; padding:7px 0; border-bottom:1px solid var(--line);}
 .visit-list li span:first-child{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .visit-list li b{font-variant-numeric:tabular-nums;}
-@media (max-width:760px){ .visit-stats{grid-template-columns:1fr 1fr;} .visit-lists{grid-template-columns:1fr;} .visit-chart .bar i{display:none;} }
+@media (max-width:760px){ .visit-stats{grid-template-columns:1fr 1fr;} .visit-lists{grid-template-columns:1fr;} }
 
 /* event flyers in the event form */
 .flyer-x{position:absolute; top:4px; right:4px; width:26px; height:26px; border-radius:50%; border:0; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,.2); font-size:18px; line-height:1; cursor:pointer;}
@@ -661,26 +604,13 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .o-detail{padding:0 14px 14px; display:flex; flex-direction:column; gap:8px; font-size:14px;}
 .o-detail .o-items{background:var(--soft); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; gap:4px;}
 .o-detail .btn-row{flex-wrap:wrap;}
-.product-list{display:flex; flex-direction:column; gap:10px; margin-top:12px;}
-.p-row{display:flex; align-items:center; gap:12px; border:1px solid var(--line); border-radius:14px; padding:10px;}
-.p-row .p-img{width:56px; height:56px; border-radius:10px; background:#e7e5e0 center/cover; flex:0 0 auto;}
-.p-row .p-txt{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;}
-.p-row .p-txt small{color:var(--muted);}
-.p-row.off{opacity:.55;}
 .pf-photos{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;}
 .pf-photos:empty{display:none;}
-.pf-photo{position:relative; width:64px; height:64px; border-radius:10px; background:#e7e5e0 center/cover;}
-.pf-photo button{position:absolute; top:-6px; right:-6px; width:22px; height:22px; border-radius:50%; border:0; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,.25); cursor:pointer; line-height:1;}
 .shop-label-admin{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:18px 0 6px;}
 .pay-methods{display:flex; gap:16px; flex-wrap:wrap;}
 
 /* Shop tab: orders and payments side by side */
-.shop-top{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:18px; align-items:stretch; margin-bottom:18px;}
-.shop-top > .card{margin:0; display:flex; flex-direction:column; min-height:0;}
 /* Orders scroll inside their card so both cards stay the same height. */
-.shop-top > .shop-card-admin .order-list{flex:1 1 0; min-height:240px; overflow-y:auto;}
-.shop-top > #payForm .btn-row{margin-top:auto !important; padding-top:14px;}
-@media (max-width: 980px){ .shop-top{grid-template-columns:1fr;} }
 
 /* "This event may already exist" dialog */
 .dup-backdrop{position:fixed; inset:0; z-index:200; background:rgba(15,15,15,.45); display:flex; align-items:center; justify-content:center; padding:20px;}
@@ -700,9 +630,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .ct-table th{text-align:left; font-weight:600; font-size:12px; color:var(--muted, #68655f); padding:8px 10px; border-bottom:1px solid var(--line, #e2e0db); white-space:nowrap;}
 .ct-table td{padding:9px 10px; border-bottom:1px solid var(--line, #e2e0db); vertical-align:middle;}
 .ct-table td a{text-decoration:underline; text-underline-offset:2px;}
-.ct-table .ct-name{font-weight:600;}
-.ct-table .ct-yes{color:#1a7f4b; font-weight:600;}
-.ct-table .ct-no{color:var(--muted, #68655f);}
 .ct-table tr.ct-new td{background:rgba(20,18,16,.06);}
 
 /* Button icons (added by admin.js) */
@@ -831,11 +758,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .sales-tabs{display:flex; gap:8px; flex-wrap:wrap; margin:0 0 16px;}
 .sales-tabs button{border:1px solid var(--line); background:#fff; color:var(--text); border-radius:999px; padding:9px 14px; font:inherit; font-weight:700; font-size:13px; cursor:pointer;}
 .sales-tabs button[aria-selected="true"]{background:var(--purple); border-color:var(--purple); color:#fff;}
-.sales-sub{display:none;}
-body[data-sales="tickets"] .sales-sub[data-sales-panel="tickets"],
-body[data-sales="codes"] .sales-sub[data-sales-panel="codes"]{display:block;}
-body[data-sales="tickets"] .sales-merch,
-body[data-sales="codes"] .sales-merch{display:none;}
 
 /* ---------- Library layout: form on the left, live preview on the right ---------- */
 .lib-layout{display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:18px; align-items:start;}
@@ -856,22 +778,11 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .lib-thumb-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px; max-height:320px; overflow:auto;}
 .lib-thumb{aspect-ratio:1; border-radius:10px; background-size:cover; background-position:center; border:1px solid var(--line);}
 .lib-thumb.empty{display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:11px; padding:6px; text-align:center; word-break:break-word;}
-.lib-evcard{width:100%; max-width:250px;}
 @media(max-width:960px){.lib-layout{grid-template-columns:1fr;} .lib-side{position:static;}}
 
 /* Event card inside the preview panel */
-.lib-evcard.ev-card{background:#fff;}
 
 /* Merch preview card (mirrors the shop's product card) */
-.pf-preview-card{width:100%; max-width:230px; background:#fff; border:1px solid var(--line); border-radius:18px; overflow:hidden; box-shadow:0 10px 28px rgba(0,0,0,.10);}
-.pf-preview-img{aspect-ratio:1; background:var(--soft) center/cover; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:13px; padding:10px; text-align:center;}
-.pf-preview-body{padding:12px 14px 14px; display:flex; flex-direction:column; gap:6px;}
-.pf-preview-name{font-weight:700; font-size:14.5px; line-height:1.25;}
-.pf-preview-meta{display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12px; color:var(--muted);}
-.pf-preview-foot{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;}
-.pf-preview-price{font-weight:800; font-size:15px;}
-.pf-preview-price.soon{font-size:12px; font-weight:600; color:var(--muted);}
-.pf-preview-btn{background:var(--purple); color:#fff; border-radius:10px; padding:7px 12px; font-size:12.5px; font-weight:700; white-space:nowrap;}
 
 /* Pill filters (same look as the Sales tabs) */
 .pill-tabs{display:flex; gap:8px; flex-wrap:wrap;}
@@ -932,8 +843,6 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .so-stats > .card > h3{margin:0 0 10px;}
 .so-bottom .card-row{margin-bottom:12px;}
 .so-big{font-size:30px; font-weight:800; letter-spacing:-.02em; margin:8px 0 4px;}
-.so-spark{height:56px; overflow:hidden; margin:2px 0 10px;}
-.so-spark svg{width:100%; height:56px; display:block;}
 .so-minis{display:flex; gap:22px; flex-wrap:wrap;}
 .so-minis span{font-size:13px; color:var(--muted);}
 .so-minis b{color:var(--text); font-weight:700;}
@@ -971,8 +880,6 @@ body[data-sales="codes"] .sales-merch{display:none;}
 
 /* ---------- Follow-up polish ---------- */
 /* Merch items table: photo thumb sized for table cells. */
-.ct-table .p-img{display:inline-block; width:48px; height:48px; border-radius:10px; background:#e7e5e0 center/cover; vertical-align:middle;}
-.ct-table tr.p-off td{opacity:.55;}
 /* Event cards in the grid keep the editing outline. */
 .event-grid .ev-admin-card.editing{outline:2px solid var(--purple); outline-offset:2px;}
 /* The "more options" dots sit inside the card chips like the other buttons. */
@@ -1111,8 +1018,8 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .crm-seg{display:inline-flex; gap:6px; flex-wrap:wrap; border:0; overflow:visible;}
 .crm-seg button{border:1px solid var(--c-line); border-radius:999px; padding:7px 14px; font-size:12.5px;}
 .crm-seg button[aria-checked="true"]{background:var(--c-ink); color:#fff; border-color:var(--c-ink);}
-.ticket-actions,.evm-actions,.ecard-actions{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;}
-.ticket-actions::-webkit-scrollbar,.evm-actions::-webkit-scrollbar,.ecard-actions::-webkit-scrollbar{display:none;}
+.ticket-actions{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none;}
+.ticket-actions::-webkit-scrollbar{display:none;}
 
 /* Radley batch 3: inline event menu, tab-style event filter, overview scroll,
    icons on tabs/headings, app panel */
