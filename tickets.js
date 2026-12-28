@@ -642,8 +642,13 @@ module.exports = function tickets(app, admin, d) {
               used_at = CASE WHEN $2 = 'used' THEN now() ELSE used_at END,
               used_by = CASE WHEN $2 = 'used' THEN $3 ELSE used_by END,
               sold_at = CASE WHEN $2 IN ('sold', 'used') AND sold_at IS NULL THEN now() ELSE sold_at END
-        WHERE id = $1 RETURNING code`, [id, status, who]);
-    if (!r.rowCount) throw httpError(404, 'Ticket not found.');
+        WHERE id = $1 AND ($2 <> 'used' OR status <> 'used') RETURNING code`, [id, status, who]);
+    if (!r.rowCount) {
+      // One ticket, one entry: when two phones scan it together, only the first gets a yes.
+      const { rows } = await pool.query('SELECT used_by FROM tickets WHERE id = $1', [id]);
+      if (!rows.length) throw httpError(404, 'Ticket not found.');
+      throw httpError(409, `Already checked in${rows[0].used_by ? ` by ${rows[0].used_by}` : ''}. Do not let this ticket in again.`);
+    }
     security.log('ticket_status', { ticket: r.rows[0].code, status, by: who });
     res.json({ ok: true });
   }));
