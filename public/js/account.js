@@ -352,6 +352,24 @@
   }
 
   // ---------- signed in: your details, orders, password, sign out ----------
+  // The contact fields, the same in the profile form and under My credit.
+  // Changing the email asks for the password, as the server does.
+  function contactFields() {
+    var email = field('Email', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }, account);
+    var pass = field('Your current password', 'current_password', { type: 'password', autocomplete: 'current-password' });
+    pass.hidden = true;
+    email.querySelector('input').addEventListener('input', function () { pass.hidden = this.value.trim().toLowerCase() === (account.email || '').toLowerCase(); });
+    return [email, pass, field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', placeholder: '0771 234 567' }, account),
+      field('City / town', 'city', { autocomplete: 'address-level2', maxlength: '100' }, account),
+      field('Delivery address', 'address', { autocomplete: 'street-address', rows: '2', maxlength: '500' }, account)];
+  }
+  function contactOf(form) {
+    var c = {};
+    ['name', 'email', 'phone', 'city', 'address'].forEach(function (k) { c[k] = form.elements[k].value.trim(); });
+    c.current_password = form.elements.current_password.value;
+    return c;
+  }
+
   // The profile (photo, username, category, bio, link) and the delivery details
   // are saved together: PUT /api/buyer/profile then PUT /api/buyer/account.
   // The profile is the same one the RNB app shows, one account, both places.
@@ -382,10 +400,7 @@
       el('i', { 'aria-hidden': 'true' })
     ]));
     form.appendChild(el('p', { class: 'account-divider', text: 'Delivery details' }));
-    form.appendChild(field('Email', 'email', { type: 'email', autocomplete: 'email', maxlength: '200' }, account));
-    form.appendChild(field('WhatsApp number', 'phone', { type: 'tel', autocomplete: 'tel', placeholder: '0771 234 567' }, account));
-    form.appendChild(field('City / town', 'city', { autocomplete: 'address-level2', maxlength: '100' }, account));
-    form.appendChild(field('Delivery address', 'address', { autocomplete: 'street-address', rows: '2', maxlength: '500' }, account));
+    contactFields().forEach(function (f) { form.appendChild(f); });
     form.appendChild(msg);
     form.appendChild(okMsg);
     var submit = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Save profile' });
@@ -397,8 +412,7 @@
       ['name', 'handle', 'category', 'bio', 'link'].forEach(function (k) { if (form.elements[k]) profile[k] = form.elements[k].value.trim(); });
       profile.photo = photo;
       if (form.elements.is_public) profile.is_public = form.elements.is_public.checked;
-      var contact = {};
-      ['name', 'email', 'phone', 'city', 'address'].forEach(function (k) { if (form.elements[k]) contact[k] = form.elements[k].value.trim(); });
+      var contact = contactOf(form);
       submit.disabled = true; submit.textContent = 'Saving…';
       put('/api/buyer/profile', profile)
         .then(function (j) { account = j.account; return put('/api/buyer/account', contact); })
@@ -539,6 +553,7 @@
   // Line icons used only on this page (the shared set lives in common.js).
   var SVG = {
     plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     chev: '<path d="M6 9l6 6 6-6"/>',
     x: '<path d="M6 6l12 12M18 6 6 18"/>',
@@ -712,6 +727,30 @@
       drawWallet(body, orders, r[0].tickets || [], r[1]);
     }).catch(function (err) { body.textContent = ''; body.appendChild(el('p', { class: 'account-sub', text: err.message || 'This could not load. Please try again.' })); });
   }
+  // Name, number and address for payments and deliveries, edited in place.
+  function myDetails() {
+    var box = el('div', { class: 'cr-me' });
+    function look() {
+      box.textContent = '';
+      box.appendChild(el('div', { class: 'wl-row' }, [el('b', { text: 'My details' }), el('button', { type: 'button', class: 'cr-more', 'data-no-ic': '', text: 'Edit', onclick: edit })]));
+      [['Name', account.name], ['Email', account.email], ['WhatsApp number', account.phone], ['Delivery address', [account.address, account.city].filter(Boolean).join(', ')]].forEach(function (r) {
+        box.appendChild(el('div', { class: 'cr-line' }, [el('span', { text: r[0] }), el('b', { text: r[1] || 'Not added' })]));
+      });
+    }
+    function edit() {
+      var msg = el('p', { class: 'shop-msg', hidden: true }), save = el('button', { type: 'submit', class: 'btn btn-primary', text: 'Save' });
+      var form = el('form', { class: 'co-form', novalidate: true }, [field('Name', 'name', { autocomplete: 'name', maxlength: '120' }, account)].concat(contactFields(), [msg, save,
+        el('button', { type: 'button', class: 'btn btn-outline', text: 'Cancel', onclick: look })]));
+      form.addEventListener('submit', function (e) {
+        e.preventDefault(); msg.hidden = true; save.disabled = true;
+        put('/api/buyer/account', contactOf(form)).then(function (j) { account = j.account; look(); RnbUI.toast('Saved'); })
+          .catch(function (err) { msg.textContent = err.message; msg.hidden = false; save.disabled = false; });
+      });
+      box.textContent = ''; box.appendChild(el('b', { text: 'My details' })); box.appendChild(form);
+    }
+    look();
+    return box;
+  }
   function drawWallet(body, list, tickets, credit) {
     var coming = tickets.filter(function (t) { return t.coming && t.status === 'sold'; });
     var spent = list.filter(function (o) { return o.kind !== 'credit' && PAID.indexOf(o.status) >= 0; }).reduce(function (n, o) { return n + o.total_cents; }, 0);
@@ -742,28 +781,60 @@
       el('a', { class: 'btn btn-outline', href: '/tickets', text: 'Check a ticket' })
     ]);
 
-    // ---- credit: the balance is in the tiles, this is how to add to it ----
-    var add;
-    if (credit.cards) {
-      var amount = el('input', { type: 'text', inputmode: 'decimal', id: 'crAmount', placeholder: 'Another amount', 'aria-label': 'Amount in dollars' });
-      var go = el('button', { type: 'submit', class: 'btn btn-primary btn-block', text: 'Checkout' });
-      add = el('form', { class: 'co-form', novalidate: true }, [el('div', { class: 'cr-picks' }, [10, 20, 50].map(function (n) { return el('button', { type: 'button', text: '$' + n, onclick: function () { amount.value = String(n); } }); })), amount, go]);
-      add.addEventListener('submit', function (e) {
-        e.preventDefault();
-        var v = amount.value.replace(/[$,\s]/g, '');
-        if (!/^\d+(\.\d{1,2})?$/.test(v)) { RnbUI.toast('Please choose or type an amount.', 'bad'); return; }
-        go.disabled = true;
-        post('/api/buyer/credits/topup', { cents: Math.round(Number(v) * 100) }).then(function (r) {
-          if (!/^https:\/\/([a-z0-9-]+\.)*(paynow\.co\.zw|pesepay\.com)\//i.test(r.pay_url || '')) throw new Error('The payment page could not open. Please try again.');
-          location.href = r.pay_url;
-        }).catch(function (err) { RnbUI.toast(err.message, 'bad'); go.disabled = false; });
-      });
-    } else add = el('a', { class: 'btn btn-outline', href: R.waLink('', 'Hello, please add credit to my account: ' + (account.email || account.phone)), target: '_blank', rel: 'noopener', text: 'Ask the team to add credit' });
+    // ---- credit: how much there is, any amount to add, and whose account it is ----
+    var bal = credit.balance_cents, min = credit.min_cents, top = Math.min(credit.max_cents, credit.max_balance_cents - bal);
+    var amount = el('input', { type: 'text', inputmode: 'decimal', id: 'crAmount', value: '20', autocomplete: 'off', 'aria-label': 'Amount in dollars' });
+    var after = el('b'), go = el('button', { type: 'submit', class: 'btn btn-primary' }), limit = el('p', { class: 'cr-limit' });
+    var picks = el('div', { class: 'cr-picks', role: 'group', 'aria-label': 'Quick amounts' }, [500, 1000, 2000, 5000, 10000, 20000].map(function (c) {
+      return el('button', { type: 'button', 'data-no-ic': '', 'data-c': String(c), text: money(c), onclick: function () { setCents(c); } });
+    }));
+    function cents() { var v = amount.value.replace(/[$,\s]/g, ''); return /^\d+(\.\d{1,2})?$/.test(v) ? Math.round(Number(v) * 100) : NaN; }
+    function setCents(c) { amount.value = String(c / 100); paint(); }
+    function step(by) { return function () { var c = cents(); setCents(Math.max(min, Math.min(top, (isNaN(c) ? 0 : c) + by))); }; }
+    function paint() {
+      amount.style.width = Math.max(1, amount.value.length) + 'ch';
+      var c = cents(), fine = c >= min && c <= top;
+      after.textContent = fine ? money(bal + c) : money(bal);
+      go.textContent = fine ? (credit.cards ? 'Add ' : 'Ask the team to add ') + money(c) : 'Choose an amount';
+      go.disabled = !fine;
+      limit.textContent = top < min ? 'Your account is full. Spend some credit first.' : 'From ' + money(min) + ' to ' + money(top);
+      limit.classList.toggle('bad', !fine);
+      Array.prototype.forEach.call(picks.children, function (b) { b.setAttribute('aria-pressed', Number(b.dataset.c) === c ? 'true' : 'false'); b.disabled = Number(b.dataset.c) > top; });
+    }
+    amount.addEventListener('input', paint);
+    var add = el('form', { class: 'cr-add', novalidate: true }, [
+      el('div', { class: 'cr-amount' }, [
+        el('button', { type: 'button', 'data-no-ic': '', 'aria-label': 'Less', onclick: step(-500) }, [ico('minus')]),
+        el('label', { for: 'crAmount' }, [el('span', { text: '$' }), amount]),
+        el('button', { type: 'button', 'data-no-ic': '', 'aria-label': 'More', onclick: step(500) }, [ico('plus')])
+      ]), limit, picks,
+      el('div', { class: 'cr-line' }, [el('span', { text: 'Your credit after this' }), after]),
+      credit.cards ? el('div', { class: 'cr-line' }, [el('span', { text: 'Pay with' }), el('span', { class: 'cr-cards' }, [el('img', { src: '/pay/visa.svg', alt: 'Visa' }), el('img', { src: '/pay/mastercard.webp', alt: 'Mastercard' })])]) : null, go
+    ]);
+    add.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var c = cents(); if (!(c >= min && c <= top)) return;
+      if (!credit.cards) { window.open(R.waLink('', 'Hello, please add ' + money(c) + ' credit to my account: ' + (account.email || account.phone)), '_blank', 'noopener'); return; }
+      go.disabled = true;
+      post('/api/buyer/credits/topup', { cents: c }).then(function (r) {
+        if (!/^https:\/\/([a-z0-9-]+\.)*(paynow\.co\.zw|pesepay\.com)\//i.test(r.pay_url || '')) throw new Error('The payment page could not open. Please try again.');
+        location.href = r.pay_url;
+      }).catch(function (err) { RnbUI.toast(err.message, 'bad'); go.disabled = false; });
+    });
+    paint();
     var WORDS = { topup: 'Added by card', spend: 'Spent', refund: 'Given back', team: 'From the R&B team' };
-    var creditCard = card('wl-credit', 'wallet', 'My credit', [add,
-      credit.history.length ? el('div', { class: 'cr-list' }, credit.history.slice(0, 6).map(function (h) {
-        return el('div', {}, [el('span', {}, [el('b', { text: h.kind === 'spend' && h.item ? h.item : WORDS[h.kind] || 'Credit' }), el('small', { text: [when(h.created_at), h.note].filter(Boolean).join(' · ') })]), el('b', { class: h.cents > 0 ? 'in' : '', text: (h.cents > 0 ? '+' : '-') + money(Math.abs(h.cents)) })]);
-      })) : null]);
+    var past = el('div', { class: 'cr-list' });
+    function drawPast(all) {
+      past.textContent = '';
+      credit.history.slice(0, all ? 50 : 4).forEach(function (h) {
+        past.appendChild(el('div', {}, [el('span', {}, [el('b', { text: h.kind === 'spend' && h.item ? h.item : WORDS[h.kind] || 'Credit' }), el('small', { text: [when(h.created_at), h.note].filter(Boolean).join(' · ') })]), el('b', { class: h.cents > 0 ? 'in' : '', text: (h.cents > 0 ? '+' : '-') + money(Math.abs(h.cents)) })]));
+      });
+      if (!all && credit.history.length > 4) past.appendChild(el('button', { type: 'button', class: 'cr-more', 'data-no-ic': '', text: 'Show all ' + credit.history.length, onclick: function () { drawPast(true); } }));
+    }
+    drawPast(false);
+    var creditCard = card('wl-credit', 'wallet', 'My credit', [
+      el('div', { class: 'cr-top' }, [el('small', { text: 'Balance' }), el('b', { text: money(bal) }), el('span', { text: account.name || account.email || account.phone })]),
+      add, myDetails(), credit.history.length ? past : null]);
 
     // ---- every payment ----
     var rows = el('div', { class: 'wl-list' });
@@ -802,7 +873,7 @@
       tile('undo', 'Refunds', money(back), back ? 'Given back as credit' : 'None yet')
     ]));
     body.appendChild(el('div', { class: 'wl-grid' }, [
-      el('div', { class: 'wl-side' }, [mine, creditCard]),
+      el('div', { class: 'wl-side' }, [creditCard, mine]),
       el('div', { class: 'wl-side' }, [card('wl-pays', 'card', 'Payments', [pick, rows]), refunds])
     ]));
   }

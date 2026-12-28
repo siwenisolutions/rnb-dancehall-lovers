@@ -461,7 +461,7 @@ module.exports = function shop(app, admin, d) {
     if (waiting.rowCount) await poll(waiting.rows[0]);
     const s = await shopSettings();
     res.json({ balance_cents: await credits.balance(buyer.id), history: await credits.history(buyer.id), cards: s.online,
-      min_cents: credits.MIN_TOPUP, max_cents: credits.MAX_TOPUP });
+      min_cents: credits.MIN_TOPUP, max_cents: credits.MAX_TOPUP, max_balance_cents: credits.MAX_BALANCE });
   }));
   app.post('/api/buyer/credits/topup', express.json({ limit: '5kb' }), wrap(async (req, res) => {
     const ip = d.clientIp(req);

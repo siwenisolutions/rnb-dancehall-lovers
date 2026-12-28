@@ -87,14 +87,12 @@ module.exports = function vendorPortal(app, admin, d) {
   const me = (v) => ({ name: v.name, kind: v.kind, money: v.money, contact_name: v.contact_name, phone: v.phone, email: v.email, city: v.city, about: v.about, status: v.status, since: v.created_at });
 
   async function workspace(v) {
-    const [b, i, e] = await Promise.all([
-      pool.query(`SELECT b.id, b.event_id, b.stall, b.fee_cents, b.paid_cents, b.status, b.ask, e.title, e.venue, e.starts_at, e.cover_media_id
+    const [b, i] = await Promise.all([
+      pool.query(`SELECT b.fee_cents, b.paid_cents, b.status, e.title, e.starts_at
                     FROM vendor_bookings b JOIN events e ON e.id = b.event_id WHERE b.vendor_id = $1 ORDER BY e.starts_at DESC`, [v.id]),
       pool.query('SELECT id, name, price_cents, available FROM vendor_items WHERE vendor_id = $1 ORDER BY lower(name), id', [v.id]),
-      pool.query(`SELECT e.id, e.title, e.venue, e.starts_at FROM events e WHERE e.starts_at > now()
-                     AND NOT EXISTS (SELECT 1 FROM vendor_bookings b WHERE b.event_id = e.id AND b.vendor_id = $1) ORDER BY e.starts_at`, [v.id]),
     ]);
-    return { vendor: me(v), bookings: b.rows, items: i.rows, open_events: v.status === 'approved' ? e.rows : [], kinds: KINDS };
+    return { vendor: me(v), bookings: b.rows, items: i.rows, kinds: KINDS };
   }
 
   // ---------- getting in ----------
@@ -198,22 +196,6 @@ module.exports = function vendorPortal(app, admin, d) {
     cookie(res, makeToken(r.rows[0]), DAYS * 86400);
     security.log('vendor_password_changed', { vendor: req.vendor.id });
     res.json({ ok: true });
-  }));
-
-  portal.post('/bookings', wrap(async (req, res) => {
-    if (req.vendor.status !== 'approved') throw httpError(403, 'You can ask for a spot once the R&B team has approved you.');
-    const b = req.body || {};
-    const r = await pool.query(
-      `INSERT INTO vendor_bookings (vendor_id, event_id, status, ask) SELECT $1, e.id, 'requested', $3 FROM events e WHERE e.id = $2 AND e.starts_at > now()
-       ON CONFLICT (vendor_id, event_id) DO NOTHING RETURNING id`, [req.vendor.id, parseId(b.event_id), cleanText(b.ask, 500, 'What you need')]);
-    if (!r.rowCount) throw httpError(400, 'You already asked for that event, or it has started.');
-    audit.log('web', 'vendor_request', req.vendor.name, 'Event #' + parseId(b.event_id));
-    await send(req, res);
-  }));
-  portal.delete('/bookings/:id', wrap(async (req, res) => {
-    const r = await pool.query("DELETE FROM vendor_bookings WHERE id = $1 AND vendor_id = $2 AND status = 'requested' AND paid_cents = 0", [parseId(req.params.id), req.vendor.id]);
-    if (!r.rowCount) throw httpError(400, 'This booking is already confirmed. Please contact the R&B team to change it.');
-    await send(req, res);
   }));
 
   function itemFrom(b) {
