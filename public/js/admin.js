@@ -1384,7 +1384,7 @@
           el('span', { class: 'ev-thumb', style: ev.cover_media_id ? "background-image:url('" + media(ev.cover_media_id, true) + "')" : '' }),
           el('b', { text: ev.title, title: ev.title })
         ])]),
-        el('td', { text: fmtDate(ev.starts_at) }),
+        el('td', { text: fmtDate(ev.starts_at).replace(/ \d{4}$/, ''), title: fmtDate(ev.starts_at) }),
         el('td', { text: fmtTime(ev.starts_at) }),
         el('td', { text: ev.venue || '-', title: ev.venue || '' }),
         el('td', null, [el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: String(ev.photo_count), title: 'Add or manage photos', onclick: function () { openEventPhotos(ev); } })]),

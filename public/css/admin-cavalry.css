@@ -560,7 +560,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 /* help texts are plain words, not boxes */
 .hint{padding:0; background:none; border-radius:0}
 .ov-events table.table{table-layout:fixed; width:100%; min-width:560px} [data-table="overview"] th,[data-table="overview"] td{padding-left:7px; padding-right:7px; font-size:13.5px} [data-table="overview"] th{font-size:10px}
-[data-table="overview"] th:nth-child(1){width:28%} [data-table="overview"] th:nth-child(2){width:15%} [data-table="overview"] th:nth-child(3){width:11.5%} [data-table="overview"] th:nth-child(4){width:16%} [data-table="overview"] th:nth-child(5){width:9.5%} [data-table="overview"] th:nth-child(6){width:14%} [data-table="overview"] th:nth-child(7){width:6%}
+[data-table="overview"] th:nth-child(1){width:29%} [data-table="overview"] th:nth-child(2){width:10.5%} [data-table="overview"] th:nth-child(3){width:12%} [data-table="overview"] th:nth-child(4){width:18.5%} [data-table="overview"] th:nth-child(5){width:10%} [data-table="overview"] th:nth-child(6){width:14%} [data-table="overview"] th:nth-child(7){width:6%}
 [data-table="overview"] .status{font-size:12.5px}
 .pay-other{margin:16px 0 4px} .pay-other summary{font-weight:600; font-size:14px; cursor:pointer}
 #opsBody{display:grid; gap:18px} #opsBody[hidden]{display:none} #opsBody>*{margin-top:0; margin-bottom:0; min-width:0}
