@@ -756,7 +756,7 @@
             <label class="drop" for="pfFiles"><b id="pfFilesName">Choose photos</b><small>Up to 10.</small><input type="file" id="pfFiles" accept="image/*" multiple></label>
             <div class="form-row">
               <div><label for="pfName">Item name</label><input type="text" id="pfName" maxlength="120" required placeholder="e.g. RnB Lovers Cap"></div>
-              <div><label for="pfPrice">Price (US$)</label><input type="text" id="pfPrice" inputmode="decimal" placeholder="e.g. 25 - leave empty for “Price coming soon”"></div>
+              <div><label for="pfPrice">Price (US$)</label><input type="text" id="pfPrice" inputmode="decimal" placeholder="e.g. 25 - leave empty for “Price on request”"></div>
             </div>
             <div class="form-row">
               <div><label for="pfCategory">Category <small>(for the shop filters)</small></label>
@@ -1026,7 +1026,7 @@
           <h1>Vendors</h1>
           <p>Stalls that pay you to trade at your nights, and the suppliers you pay. Keep their contacts, bookings and money in one place.</p>
         </div>
-        <button class="btn btn-dark" type="button" id="vnAdd">Add vendor</button>
+        <div class="crm-acts"><button class="btn btn-light" type="button" id="vnOpen">Open vendor workspace</button><button class="btn btn-dark" type="button" id="vnAdd">Add vendor</button></div>
       </div>
       <div class="crm-stats">
         <div class="crm-stat"><span><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0A2.7 2.7 0 0 0 20 9M10 20v-6h4v6"/></svg>Vendors</span><b id="vnAll">0</b><small id="vnAllNote"></small></div>
@@ -1524,6 +1524,8 @@
 
 <script src="/vendor/chart.umd.min.js"></script>
 <script src="/vendor/jsQR.js"></script>
+<script src="/js/season-quiet.js"></script>
+<script src="/js/season.js"></script>
 <script src="/js/ui.js"></script>
 <script src="/js/docdates.js"></script>
 <script src="/js/admin.js?v=20261228a"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->

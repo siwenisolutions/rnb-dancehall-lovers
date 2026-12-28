@@ -364,7 +364,7 @@
           el('b', { class: 'ig-card-name', text: OFFICIAL }),
           p.meta ? el('span', { class: 'ig-card-meta', text: p.meta }) : null
         ]),
-        el('button', { class: 'ig-more', type: 'button', 'aria-label': 'More options', onclick: function () { toast('Post options are coming soon'); } }, [icon('more')])
+        el('button', { class: 'ig-more', type: 'button', 'aria-label': 'Share this post', onclick: function () { sharePost(p); } }, [icon('more')])
       ]),
       mediaBlock(p),
       el('div', { class: 'ig-actions' }, [
@@ -844,8 +844,6 @@
     buildNav();
     var searchIcon = document.getElementById('searchIcon');
     if (searchIcon) searchIcon.appendChild(icon('search'));
-    var createIcon = document.getElementById('createIcon');
-    if (createIcon) createIcon.appendChild(icon('plus'));
     document.getElementById('bell').appendChild(icon('bell'));
 
     // Signed in, the rail shows the member (see applyMember); otherwise the
@@ -882,7 +880,6 @@
     });
 
     document.getElementById('bell').addEventListener('click', function () { toast('You are all caught up'); });
-    document.getElementById('create').addEventListener('click', function () { toast('Posting from the website is coming soon'); });
     moreBtn.addEventListener('click', function () { load(false); });
     // Infinite scroll: when the load-more row scrolls into view, fetch the
     // next page automatically (the button stays as a fallback).

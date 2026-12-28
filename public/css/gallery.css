@@ -28,9 +28,6 @@
   position:sticky; top:96px; flex:0 0 268px; width:268px; min-width:0;
   padding:8px 10px 24px 0; display:flex; flex-direction:column;
 }
-.ig-brand{display:flex; align-items:center; gap:10px;}
-.ig-brand-logo{width:38px; height:38px; border-radius:10px; object-fit:cover; background:#0a0a0f; flex:none;}
-.ig-brand-name{font-family:'Anton',sans-serif; text-transform:uppercase; letter-spacing:.01em; font-size:20px; line-height:1; color:var(--text);}
 
 .ig-avatar{display:block; border-radius:50%; overflow:hidden; flex:none; background:#0a0a0f;}
 .ig-avatar img{width:100%; height:100%; object-fit:cover;}
@@ -105,9 +102,6 @@
 .ig-iconbtn:hover{background:var(--bg-soft);}
 .ig-iconbtn .ig-i{width:20px; height:20px;}
 .ig-dot{position:absolute; top:10px; right:12px; width:8px; height:8px; border-radius:50%; background:var(--pink); border:1.5px solid #fff;}
-.ig-create{display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 22px; border:0; border-radius:999px; cursor:pointer; font:inherit; font-weight:700; font-size:14px; color:#0f2400; white-space:nowrap; background:#aaff5f; box-shadow:0 12px 22px -10px rgba(170,255,95,.55);}
-.ig-create:hover{background:#8fe63f;}
-.ig-create .ig-i{width:17px; height:17px;}
 
 /* ---------- stories ---------- */
 .ig-stories{display:flex; gap:12px; overflow-x:auto; padding:4px 2px 14px;}
@@ -115,9 +109,6 @@
 .ig-story-ring{position:relative; display:block; width:70px; height:70px; border-radius:50%; padding:3px; background:conic-gradient(from 200deg,#ff5c7e,#ff9a2e,#ffe95f,#ff5c7e);}
 .ig-story-in{display:block; width:100%; height:100%; border-radius:50%; background:#fff; padding:2px; overflow:hidden;}
 .ig-story-in img{width:100%; height:100%; border-radius:50%; object-fit:cover;}
-.ig-story-plus{position:absolute; right:-1px; bottom:-1px; z-index:2; width:22px; height:22px; border-radius:50%; background:var(--text); color:#fff; display:flex; align-items:center; justify-content:center; border:2px solid #fff;}
-.ig-story-plus .ig-i{width:12px; height:12px;}
-.ig-story-live{position:absolute; left:50%; bottom:-7px; transform:translateX(-50%); z-index:2; padding:2px 8px; border-radius:4px; background:var(--purple); color:#fff; font-size:9px; font-weight:800; letter-spacing:.06em;}
 .ig-story-name{font-size:11.5px; font-weight:600; color:var(--text); max-width:76px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
 .ig-story.you .ig-story-name{color:var(--muted);}
 

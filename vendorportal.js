@@ -242,6 +242,16 @@ module.exports = function vendorPortal(app, admin, d) {
   app.use('/api/vendor', portal);
 
   // ---------- CRM side ----------
+  // The team's own stall: one press in the CRM opens the vendor workspace as a
+  // vendor sees it. Its password can never match, so nobody can log in to it.
+  admin.post('/vendors/workspace', wrap(async (req, res) => {
+    let r = await pool.query(`SELECT ${FIELDS} FROM vendors WHERE password_hash = 'team' ORDER BY id LIMIT 1`);
+    if (!r.rowCount) r = await pool.query(
+      `INSERT INTO vendors (name, kind, money, status, password_hash, about) VALUES ('RnB Dancehall Lovers', 'Other', 'in', 'approved', 'team', 'Our own stall, for looking at the vendor workspace.') RETURNING ${FIELDS}`);
+    cookie(res, makeToken(r.rows[0]), DAYS * 86400);
+    audit.log('admin', 'vendor_workspace_opened', r.rows[0].name, '');
+    res.json({ ok: true });
+  }));
   admin.post('/vendors/:id/invite', wrap(async (req, res) => {
     const token = crypto.randomBytes(32).toString('base64url');
     const r = await pool.query(

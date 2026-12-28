@@ -172,8 +172,8 @@ input:focus,textarea:focus,select:focus{outline:0; border-color:var(--n950); box
 
 /* ---------- leftovers: no pink, purple, green or gradients ---------- */
 .quick-add{background:var(--soft); border:1px solid var(--line); border-radius:12px}
-.ev-thumb,.ev-poster,.tx-share .img{background-color:var(--n800); background-image:none}
-.search,.filter,.seg,.seg button,.tx-view,.tx-view button,.ev-status,.badge,.slot-count,.slot-n,.pw-toggle,.ticket-num,.tx-row .tag{border-radius:10px}
+.ev-thumb,.ev-poster{background-color:var(--n800); background-image:none}
+.search,.filter,.seg,.seg button,.tx-view,.tx-view button,.ev-status,.badge,.slot-count,.slot-n,.pw-toggle,.ticket-num{border-radius:10px}
 .search{border-radius:12px} .seg{border-radius:12px; background:#fff; border:1px solid var(--line); padding:3px}
 .seg button{color:var(--muted)} .seg button[aria-selected="true"],.seg button.on,.seg button[aria-checked="true"]{background:var(--brand); color:#fff}
 .tx-view{border:1px solid var(--line)}
@@ -181,7 +181,6 @@ input:focus,textarea:focus,select:focus{outline:0; border-color:var(--n950); box
 .ticket-num{background:#fff; color:var(--n950); border:1px solid var(--line)}
 .msg.warn{background:#fff; color:var(--n950); border-color:var(--n950)}
 .progress{background:var(--n200)} .progress span{background:var(--brand)}
-.tx-row .tag.changed{background:var(--brand); color:#fff}
 .live-chip{color:var(--n950); background:#fff}
 .visit-stats > div{border:1px solid var(--line); border-radius:12px; background:#fff}
 .visit-chart .bar{background:var(--brand)} .visit-chart .bar.today{background:var(--accent2)}
@@ -205,10 +204,6 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .mt-ic{background:#fff; border:1px solid var(--line)}
 .quick-add{background:var(--soft); border:1px solid var(--line); border-radius:var(--radius); padding:16px}
 .quick-add .qa-ic{background:#fff; border:1px solid var(--line); color:var(--brand)}
-.flyer-picks{gap:12px}
-.flyer-pick{border:1.5px dashed var(--n300); border-radius:12px; background:#fff}
-.flyer-pick:hover{border-color:var(--brand)}
-.flyer-pick .poster-preview{background-color:var(--n100)}
 .ev-thumb{background-color:var(--n100); background-image:none}
 
 /* ---------- Photos: flat Cavalry cards ---------- */
@@ -251,55 +246,12 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 @media (max-width:520px){ .shop-stats{grid-template-columns:1fr} }
 
 /* ---------- Finance: sales, inventory and payments ---------- */
-.fin-stats{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:18px}
-.fin-stat{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px}
-.fin-stat small{display:block; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--muted)}
-.fin-stat b{display:block; font-size:28px; font-weight:600; letter-spacing:-.02em; margin:8px 0 2px}
-.fin-stat span{font-size:12px; color:var(--muted)}
-.fin-grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-bottom:18px}
-.fin-grid .card{margin:0}
-.fin-chart{display:flex; align-items:stretch; gap:6px; height:180px; margin-top:16px}
-.fin-bar{position:relative; flex:1 1 0; min-width:0; height:100%; display:flex; align-items:flex-end; justify-content:center; padding-bottom:16px}
-.fin-bar-fill{width:100%; max-width:32px; min-height:2px; border-radius:6px 6px 0 0; background:var(--brand)}
-.fin-bar small{position:absolute; left:0; right:0; bottom:0; text-align:center; font-size:10px; color:var(--muted); white-space:nowrap}
-.fin-bars{display:flex; flex-direction:column; gap:12px; margin-top:16px}
-.fin-bar-row{display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,2fr) auto auto; align-items:center; gap:10px; font-size:13px}
-.fin-bar-name{overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:500}
-.fin-bar-track{height:8px; border-radius:999px; background:var(--n100); overflow:hidden}
-.fin-bar-track-fill{display:block; height:100%; border-radius:999px; background:var(--brand)}
-.fin-bar-row b{font-weight:600}
-.fin-bar-row small{color:var(--muted); min-width:58px; text-align:right}
-.fin-table{display:flex; flex-direction:column; margin-top:6px}
-.fin-line{display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--line); font-size:13.5px}
-.fin-line:first-child{border-top:0}
-.fin-line > b:first-child{min-width:92px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.fin-line > span{flex:1; min-width:0; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.fin-line > span.fin-line-status{flex:0 0 auto; color:var(--n700); font-size:11px; font-weight:600; padding:3px 9px; border:1px solid var(--line); border-radius:999px; background:#fff; white-space:nowrap}
-.fin-line-amt{min-width:74px; text-align:right; font-weight:600}
 .fin-line-status.paid,.fin-line-status.delivered{background:var(--brand); color:#fff; border-color:var(--brand)}
 .fin-line-status.sent{background:var(--accent3); color:var(--green-ink); border-color:var(--accent3)}
 .fin-line-status.pending{background:#fff; color:var(--n950); border-color:var(--n300)}
 .fin-line-status.failed,.fin-line-status.cancelled{background:#fff; color:var(--red); border-color:var(--red)}
-@media (max-width:900px){ .fin-stats{grid-template-columns:1fr 1fr} .fin-grid{grid-template-columns:1fr} }
-@media (max-width:520px){ .fin-stats{grid-template-columns:1fr} .fin-line > b:first-child{min-width:70px} }
 
 /* ---------- Database: real QR codes and barcodes ---------- */
-.db-seg{max-width:360px; margin-bottom:4px}
-.db-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(280px,1fr)); gap:16px; margin-top:16px}
-.db-card{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:16px; display:flex; flex-direction:column; gap:14px}
-.db-card-txt{display:flex; flex-direction:column; gap:3px; min-width:0}
-.db-card-txt b{font-size:14.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
-.db-card-txt small{font-size:12px; color:var(--muted)}
-.db-codes{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
-.db-code{display:flex; align-items:center; justify-content:center; padding:8px; border:1px solid var(--line); border-radius:12px; background:#fff}
-.db-code svg{stroke:none}
-.db-qr svg{width:128px; height:128px; display:block; shape-rendering:crispEdges}
-.db-bar{flex:1 1 150px; min-width:120px; overflow:hidden}
-.db-bar svg{width:100%; height:auto; display:block}
-.db-card-foot{display:flex; flex-direction:column; gap:10px; padding-top:12px; border-top:1px solid var(--line)}
-.db-url{font-size:11.5px; color:var(--muted); line-height:1.4; word-break:break-all}
-.db-card-foot .btn-row{margin-top:0}
-.db-card-foot .btn-row .btn{flex:0 0 auto}
 
 /* ---------- phones / small tablets: sidebar becomes a top bar ---------- */
 @media (max-width:1024px){
@@ -452,7 +404,6 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .ops-access-flags .badge{background:var(--n100); color:var(--n600)}
 .ops-access-flags .badge.ok{background:var(--accent3); color:var(--green-ink)}
 .ops-you{margin-left:8px; background:var(--n100); color:var(--n600)}
-.ops-2fa-secret{display:block; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; letter-spacing:.06em; background:var(--soft); border:1px solid var(--line); border-radius:10px; padding:10px 12px; word-break:break-all; margin:6px 0}
 @media (max-width:640px){ .ops-access-grid{grid-template-columns:1fr} }
 
 /* ---------- one website colour per section, so each page is easy to spot ---------- */
@@ -564,3 +515,4 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 [data-table="overview"] .status{font-size:12.5px}
 .pay-other{margin:16px 0 4px} .pay-other summary{font-weight:600; font-size:14px; cursor:pointer}
 #opsBody{display:grid; gap:18px} #opsBody[hidden]{display:none} #opsBody>*{margin-top:0; margin-bottom:0; min-width:0}
+.crm-acts{display:flex; flex-wrap:wrap; gap:8px}

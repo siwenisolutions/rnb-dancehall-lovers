@@ -1611,7 +1611,7 @@ admin.post('/legal/upload', oneDocument, wrap(async (req, res) => {
 
 // Names used in error messages, matching the labels in the admin panel.
 const SETTING_LABELS = {
-  hero_text: 'Home page tagline', about_text: 'About us', contact_email: 'Email', phone: 'Phone', address: 'Address',
+  season: 'Seasonal theme', hero_text: 'Home page tagline', about_text: 'About us', contact_email: 'Email', phone: 'Phone', address: 'Address',
   instagram_url: 'Instagram', facebook_url: 'Facebook', tiktok_url: 'TikTok', whatsapp_url: 'WhatsApp channel', google_verification: 'Google verification code', reel_links: 'Reels in the app', youtube_url: 'YouTube',
   ticket1_title: 'Ticket card 1 event name', ticket1_subtitle: 'Ticket card 1 where', ticket1_label: 'Ticket card 1 button text', ticket1_url: 'Ticket card 1 ticket website',
   exp1_label: 'Experience card 1 word', exp2_label: 'Experience card 2 word', exp3_label: 'Experience card 3 word',
@@ -1644,6 +1644,7 @@ admin.put('/settings', wrap(async (req, res) => {
       if (bad) throw httpError(400, `Reels: this link could not be read: ${bad.slice(0, 80)}. Open the video, press Share, choose Copy link, and use the full link (not a short one).`);
       updates[key] = lines.slice(0, 60).join('\n');
     }
+    else if (key === 'season') updates[key] = ['auto', 'off', 'newyear', 'christmas', 'valentines', 'easter', 'independence', 'halloween'].includes(body[key]) ? body[key] : 'auto';
     else if (key === 'contact_email') updates[key] = cleanEmail(body[key]);
     else updates[key] = cleanText(body[key], 2000, label);
   }

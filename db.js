@@ -54,6 +54,7 @@ function statements(text) {
 // Text settings the client can edit from the admin panel. Defaults are what
 // the site shows until they change them.
 const SETTING_DEFAULTS = {
+  season: 'auto', // seasonal theme: auto, off, or one season (public/js/season.js)
   hero_text: 'Celebrating the music we grew up loving. Bringing generations together through 90s & 00s RnB, Dancehall and Old School Classics.',
   about_text: "We believe the strongest connections happen on the dance floor. Since 2025, our R&B and dancehall events have brought Zimbabwe's best DJs, sound systems and artists together with fans who love the culture.",
   contact_email: 'rnbdancehalllovers@rnbdancehalllovers.co.zw',

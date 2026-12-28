@@ -32,7 +32,7 @@
   }
   function receipt(o) { return R.receipt ? R.receipt(o) : el('div'); }
   function priced(p) { return p.price_cents > 0; }
-  function priceText(p) { return priced(p) ? money(p.price_cents) : tx('shop_soon', 'Price coming soon'); }
+  function priceText(p) { return priced(p) ? money(p.price_cents) : tx('shop_soon', 'Price on request'); }
   // WhatsApp chat with the business number (from the site settings), for items without a price yet.
   var contactPhone = '+263 771 674 200';
   R.api('/api/settings').then(function (s) { if (s && s.phone) contactPhone = s.phone; }).catch(function () {});
@@ -81,7 +81,7 @@
     { id: '10-25', label: '$10 – $25', test: function (c) { return c >= 1000 && c < 2500; } },
     { id: '25-50', label: '$25 – $50', test: function (c) { return c >= 2500 && c < 5000; } },
     { id: '50+', label: '$50 and up', test: function (c) { return c >= 5000; } },
-    { id: 'soon', label: 'Price coming soon', test: function (c) { return !(c > 0); } }
+    { id: 'soon', label: 'Price on request', test: function (c) { return !(c > 0); } }
   ];
   var state = { cat: '', sizes: [], price: '', stock: false, sort: 'featured', q: '' };
   try { var qc = new URLSearchParams(location.search).get('cat'); if (qc && CAT_NAMES[qc]) state.cat = qc; } catch (e) { /* old browser */ }
@@ -224,7 +224,7 @@
     box.textContent = '';
     box.href = '/shop?item=' + p.id;
     box.appendChild(el('span', { class: 'sfeat-img', style: p.photo_ids.length ? "background-image:url('" + photo(p.photo_ids[0], true) + "')" : '' }));
-    box.appendChild(el('span', { class: 'sfeat-txt' }, [el('small', { text: 'New drop' }), el('b', { text: p.name }), el('span', null, [priced(p) ? null : R.icon2('clock'), priceText(p)])]));
+    box.appendChild(el('span', { class: 'sfeat-txt' }, [el('small', { text: 'New drop' }), el('b', { text: p.name }), el('span', null, [priceText(p)])]));
     box.appendChild(el('span', { class: 'sfeat-go', 'aria-hidden': 'true', text: '→' }));
     box.onclick = function (e) { e.preventDefault(); showItem(p); };
     box.hidden = false;

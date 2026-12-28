@@ -189,10 +189,6 @@ body.menu-open{overflow:hidden;}
   position:absolute; border-radius:50%; overflow:hidden; border:3px solid var(--bg);
   box-shadow:0 8px 24px rgba(0,0,0,.5);
 }
-.f1{width:78px; height:78px; top:-110px; left:calc(50% - 40px);}
-.f2{width:96px; height:96px; top:-40px; left:calc(50% - 260px);}
-.f3{width:110px; height:110px; top:10px; left:calc(50% + 190px);}
-.f4{width:70px; height:70px; top:110px; left:calc(50% + 260px);}
 .make-merch .btn{margin-top:30px;}
 
 /* LOGO STRIP */
@@ -253,31 +249,7 @@ body.menu-open{overflow:hidden;}
 .promo-copy .display{font-size:clamp(28px,3.4vw,46px); line-height:0.98;}
 .promo-copy p{margin-top:16px; max-width:320px; font-size:14px; line-height:1.6; opacity:.85; font-weight:600;}
 
-.gen-btn-wrap{display:flex; justify-content:center; padding:40px 0;}
-
 /* DESIGN CREATE CONNECT */
-.dcc{padding:90px 0; display:grid; grid-template-columns:1fr 1fr; gap:40px; align-items:center;}
-.dcc .display{font-size:clamp(38px,5vw,64px);}
-.dcc p{margin-top:18px; max-width:380px; color:var(--muted); font-size:15px; line-height:1.7;}
-.dcc p b{color:var(--text);}
-.dcc .btn{margin-top:24px;}
-.tablet{
-  background:linear-gradient(160deg,#3a2f6e,#1a1330);
-  border-radius:28px; padding:14px; box-shadow:0 30px 60px rgba(0,0,0,.5);
-  border:1px solid rgba(255,255,255,.06);
-}
-.tablet-screen{
-  background:#0f0b22; border-radius:18px; padding:34px 26px 26px;
-}
-.tablet-screen .lbl{font-size:11px; letter-spacing:.14em; color:#c9c1ff; font-weight:700; margin-bottom:8px; text-transform:uppercase;}
-.tablet-input{
-  background:#191234; border:1px solid #33285e; border-radius:10px;
-  padding:14px 16px; color:#8f86b8; font-size:13px; margin-bottom:18px;
-}
-.tablet-btn{
-  background:var(--orange); color:#2b1400; text-align:center; font-weight:800;
-  padding:13px; border-radius:10px; font-size:13px; margin-bottom:22px; letter-spacing:.04em;
-}
 .keyboard{display:grid; grid-template-columns:repeat(10,1fr); gap:5px;}
 .keyboard div{background:#1e1740; height:22px; border-radius:4px;}
 
@@ -393,15 +365,6 @@ body.menu-open{overflow:hidden;}
 @keyframes scroll{ from{transform:translateX(0);} to{transform:translateX(-50%);} }
 
 /* TRENDING */
-.trending-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:24px; padding:48px 0 0;}
-.trend-card .ph{aspect-ratio:16/11; margin-bottom:16px;}
-.trend-card .cat{font-size:11px; color:var(--muted); font-weight:700; letter-spacing:.06em; text-transform:uppercase;}
-.trend-card h3{font-size:19px; margin-top:8px; line-height:1.3; font-weight:700;}
-.trend-card .date{font-size:12px; color:#7c7974; margin-top:10px;}
-.trend-card .read{
-  font-size:13px; font-weight:700; margin-top:14px; color:#1a1a1a; background:var(--cream);
-  display:inline-flex; gap:6px; align-items:center; padding:10px 16px; border-radius:10px;
-}
 
 /* JOIN / CTA STRIP */
 .join{
@@ -509,11 +472,9 @@ footer{padding:80px 0 40px; margin-top:90px; border-top:1px solid var(--line);}
   .exp-row{display:flex; grid-template-columns:none; overflow-x:auto; -webkit-overflow-scrolling:touch; scroll-snap-type:x mandatory; padding-bottom:8px;}
   .exp-row .exp-card{flex:0 0 240px; scroll-snap-align:start;}
   .photo-track .ph{width:110px;}
-  .dcc{grid-template-columns:1fr;}
   .custom-exp{grid-template-columns:1fr;}
   .cases-grid{display:flex; grid-template-columns:none; overflow-x:auto; -webkit-overflow-scrolling:touch; scroll-snap-type:x mandatory; padding-bottom:8px;}
   .cases-grid .case-card{flex:0 0 140px; scroll-snap-align:start;}
-  .trending-grid{grid-template-columns:1fr;}
   .join{grid-template-columns:1fr;}
   .footer-grid{grid-template-columns:1fr 1fr; row-gap:36px;}
   /* No shadow while the menu is tucked away, or it shows along the edge of the page. */
@@ -557,13 +518,6 @@ footer{padding:80px 0 40px; margin-top:90px; border-top:1px solid var(--line);}
 .event-card .poster{position:relative; aspect-ratio:4/5; border-radius:0;}
 .event-card .poster.empty{display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,var(--violet),var(--purple));}
 .event-card .poster.empty span{font-family:'Anton',sans-serif; font-size:30px; color:#fff; text-transform:uppercase; padding:20px; text-align:center; line-height:1;}
-.date-badge{
-  position:absolute; top:14px; left:14px; z-index:2;
-  background:var(--yellow); color:#141108; border-radius:14px; padding:8px 12px; text-align:center;
-  font-family:'Anton',sans-serif; line-height:1; text-transform:uppercase;
-}
-.date-badge b{display:block; font-size:28px; font-weight:400;}
-.date-badge small{font-size:12px; letter-spacing:.08em;}
 .event-card .body{padding:18px 18px 20px; display:flex; flex-direction:column; gap:6px; flex:1;}
 .event-card h3{font-size:20px; line-height:1.25;}
 .event-card .when{font-size:13px; color:var(--muted); font-weight:600;}
@@ -607,28 +561,10 @@ body.subpage .burger span{background:#3a3733;}
 .gallery-item:hover img{transform:scale(1.04);}
 .gallery-item:focus-visible{outline:3px solid var(--purple); outline-offset:-3px;}
 .gallery-item .gcap{display:none;}
-.gallery-days{padding-top:10px;}
 /* The gallery page is a photo wall (masonry): every photo keeps its own shape
    and the columns pack tightly, like a phone's photo library. The photos sit
    inside day blocks, so we lay the wall out with CSS columns and pin each
    day's date - it stays put while you scroll through that day's photos. */
-.gallery-days .gallery-grid{display:block; columns:2; column-gap:4px; padding-top:10px;}
-@media (min-width:520px){ .gallery-days .gallery-grid{columns:3;} }
-@media (min-width:900px){ .gallery-days .gallery-grid{columns:4;} }
-@media (min-width:1200px){ .gallery-days .gallery-grid{columns:5;} }
-@media (max-width:560px){ .gallery-days .gallery-grid{column-gap:2px; margin:0 -18px;} }
-.gallery-days .gallery-item{aspect-ratio:auto; height:auto; margin:0 0 4px; break-inside:avoid; border-radius:10px;}
-.gallery-days .gallery-item img{height:auto;}
-.gallery-month{font-family:'Anton',sans-serif; font-weight:400; text-transform:uppercase; font-size:clamp(28px,4vw,40px); margin-top:34px; line-height:1;}
-.gallery-day{margin-top:18px;}
-.gallery-day-head{
-  display:flex; justify-content:space-between; align-items:baseline; gap:12px;
-  position:sticky; top:92px; z-index:4; background:var(--bg);
-  padding:10px 0 8px; border-bottom:1px solid var(--line); margin-bottom:8px;
-}
-.gallery-day-head h3{font-size:15px; font-weight:800; display:flex; flex-wrap:wrap; gap:2px 8px; align-items:baseline;}
-.gallery-day-head .day-events{font-weight:600; color:var(--muted); font-size:14px;}
-.gallery-day-head .day-count{color:var(--muted); font-size:13px; font-weight:600; white-space:nowrap;}
 .gallery-count{margin-top:6px; color:var(--muted); font-size:14px; font-weight:600;}
 .load-more{display:flex; justify-content:center; padding:30px 0;}
 .status-msg{padding:40px 0; color:var(--muted);}
@@ -750,7 +686,6 @@ video.slide{width:100%; height:100%; object-fit:cover;}
 .flyer-dots span{width:7px; height:7px; border-radius:50%; background:rgba(255,255,255,.55); box-shadow:0 0 0 1px rgba(0,0,0,.15); transition:width .2s, background .2s;}
 .flyer-dots span.on{width:18px; border-radius:99px; background:#fff;}
 .flyers.many .flyer-tag{bottom:30px;}
-.event-card .flyers .date-badge{pointer-events:none;}
 .event-detail .flyers{border-radius:18px; overflow:hidden;}
 @media (max-width:900px){ .event-detail .flyers{max-width:420px;} }
 
@@ -844,21 +779,7 @@ video.slide{width:100%; height:100%; object-fit:cover;}
 .tk-box{position:relative; width:min(440px, 100%); max-height:calc(100vh - 32px); overflow:auto; background:var(--bg); border-radius:24px; padding:26px 24px 20px; box-shadow:0 30px 80px rgba(20,18,16,.35); transform:translateY(16px) scale(.98); transition:transform .22s ease;}
 .tk-wrap.show .tk-box{transform:none;}
 .tk-box h3.display{font-size:38px; line-height:.95; margin:6px 0 8px; font-weight:400;}
-.tk-eq{display:flex; align-items:flex-end; gap:4px; height:26px; margin-bottom:12px;}
-.tk-eq i{display:block; width:6px; border-radius:3px; background:linear-gradient(var(--pink), var(--purple)); animation:tkEq 1.1s ease-in-out infinite;}
-.tk-eq i:nth-child(1){height:40%; animation-delay:-.2s;} .tk-eq i:nth-child(2){height:90%; animation-delay:-.5s;}
-.tk-eq i:nth-child(3){height:60%; animation-delay:-.1s;} .tk-eq i:nth-child(4){height:100%; animation-delay:-.7s;} .tk-eq i:nth-child(5){height:50%; animation-delay:-.35s;}
 @keyframes tkEq{0%,100%{transform:scaleY(.45);} 50%{transform:scaleY(1);}}
-.tk-eq i{transform-origin:bottom;}
-@media (prefers-reduced-motion:reduce){ .tk-eq i{animation:none;} }
-.tk-form{gap:10px;}
-.tk-field{display:grid; gap:5px;}
-.tk-label{font-size:13px; font-weight:700;}
-.tk-label small{font-weight:500; color:var(--muted); margin-left:6px;}
-.tk-news{font-size:13px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--bg-soft); color:var(--text);}
-.tk-go{display:flex; width:100%; justify-content:center; margin-top:2px; border:0; cursor:pointer; font:inherit; font-weight:700;}
-.tk-small{font-size:12px; color:var(--muted); text-align:center; line-height:1.45;}
-.tk-small a{text-decoration:underline; text-underline-offset:2px;}
 
 /* ---------- "Pay now" paywall (the last step stays on this site) ---------- */
 /* Tapping "Pay now" opens the ticket box above; these are the pieces only the
@@ -1163,7 +1084,7 @@ a.mcard-btn{display:inline-flex; align-items:center; text-decoration:none;}
 }
 
 /* ---------- Rounder buttons, roomier cards, gallery off the edges ---------- */
-.btn, .event-card .actions .btn, .trend-card .read, .legal-nav > a, .shop-sizes button, .sf-size, .shop-filter-btn, .shop-sort select{border-radius:999px;}
+.btn, .event-card .actions .btn, .legal-nav > a, .shop-sizes button, .sf-size, .shop-filter-btn, .shop-sort select{border-radius:999px;}
 .shop-qty{border-radius:999px;} .shop-qty button{border-radius:999px;}
 .mcard-body{padding:22px 22px 22px; gap:12px;}
 .mcard-tags{top:18px; left:18px; right:18px;}
@@ -1395,9 +1316,6 @@ body.sheet-on{overflow:hidden}
 .account-card{background:#fff; border:1px solid var(--line); border-radius:20px; padding:24px 22px}
 .account-h{font-family:'Archivo',sans-serif; font-weight:800; font-size:22px; letter-spacing:-.01em; margin:0 0 4px}
 .account-sub{color:var(--muted); font-size:14px; margin:0 0 16px; line-height:1.5}
-.account-switch{margin:14px 0 0; font-size:14px; color:var(--muted)}
-.account-link{background:none; border:0; padding:0; font:inherit; font-weight:700; color:var(--pink); cursor:pointer; text-decoration:underline; text-underline-offset:3px}
-.account-avatar{flex:0 0 auto; width:44px; height:44px; border-radius:50%; display:grid; place-items:center; background:var(--text); color:#fff; font-weight:800; font-size:16px; letter-spacing:.02em}
 .account-ok{background:#e9ffd6; color:var(--green-ink); font-weight:700; border-radius:12px; padding:10px 12px; margin-top:12px}
 .account-orders{display:flex; flex-direction:column; gap:10px}
 .account-order{display:flex; align-items:center; justify-content:space-between; gap:14px; background:var(--bg-soft); border:1px solid var(--line); border-radius:14px; padding:13px 15px; text-decoration:none; color:var(--text)}
@@ -1567,7 +1485,6 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
 
 /* ---------- Ticket checkout: the "Pay with card" design, opened by "Pay" ---------- */
 /* Same two-column checkout as the shop, sized to sit inside the ticket box. */
-.tk-box.tk-box-ck{width:min(920px,100%); padding:28px 26px 24px;}
 .ck-tix{gap:24px}
 .ck-tix .ck-left{background:var(--bg-soft); border-color:transparent; border-radius:18px}
 .ck-qty{display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--line); padding-top:14px; margin-top:2px}
@@ -1779,14 +1696,12 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
 .tk-qr{width:180px; height:180px; image-rendering:pixelated;}
 .tk-barcode{width:100%; max-width:280px; height:48px; display:block;}
 .tk-code-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:14px; font-weight:700; letter-spacing:.1em; background:var(--bg-soft); border:1px solid var(--line); border-radius:8px; padding:6px 12px;}
-.tk-code-used{font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.08em;}
 .pw-price{font-size:13px; color:var(--muted); margin:2px 0 4px;}
 .pw-total{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); font-weight:700;}
 .tk-dl{display:inline-block; margin-top:2px; font-size:12px; font-weight:700; color:#0a0a0f; text-decoration:underline;}
 .tk-dl:hover{text-decoration:underline;}
 
 /* ---------- "Get Tickets" package picker ---------- */
-.tk-box.tk-box-xwide{width:min(1020px,100%);}
 /* The package picker as a full page, not a floating box: the picks take the
    whole screen on a plain white page. */
 .tk-wrap.tk-full{padding:0; background:var(--bg);}
@@ -1805,7 +1720,6 @@ body.tk-page .burger span{background:#3a3733;}
 .tk-pagebar>*{pointer-events:auto;}
 .pk-held{margin-right:auto; padding:11px 16px; border:1px solid var(--line); border-radius:999px; background:#fff; color:#0a0a0f; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums;} .pk-held[hidden]{display:none;}
 .tk-back{display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 18px; border:1px solid var(--line); border-radius:999px; background:#fff; color:#0a0a0f; font:inherit; font-size:14px; font-weight:800; cursor:pointer;} .tk-back .pk-ic{width:17px; height:17px;}
-.tt-pick{display:flex; flex-direction:column; gap:18px; margin:10px 0 4px;}
 /* The one ticket page (common.js openTicketTiers) */
 .pk{display:grid; gap:18px; padding-bottom:8px; font-family:'Archivo',sans-serif;}
 .pk-ic{display:inline-flex; width:20px; height:20px; flex:none;} .pk-ic svg{width:100%; height:100%;}

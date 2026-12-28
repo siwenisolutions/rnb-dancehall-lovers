@@ -686,7 +686,7 @@
     var isNew = o.newest === p.id;
     // No button on the card: tapping it opens the product's own sheet (link
     // below), which holds the buy/pay actions.
-    var link = el('a', { class: 'mcard-link', href: href, 'aria-label': p.name + ', ' + (priced ? mcMoney(p.price_cents) : 'price coming soon') + (sold ? ', sold out' : '') });
+    var link = el('a', { class: 'mcard-link', href: href, 'aria-label': p.name + ', ' + (priced ? mcMoney(p.price_cents) : 'price on request') + (sold ? ', sold out' : '') });
     if (o.onOpen) link.addEventListener('click', function (e) { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); o.onOpen(p); });
     var meta = [];
     if (p.category && MC_CATS[p.category]) meta.push(el('span', null, [mcIcon('tag'), MC_CATS[p.category]]));
@@ -1075,7 +1075,7 @@
     var tsBox = el('div', { class: 'ts-box' });
     var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, c.action) : null;
     var go = pkGo(null, 'submit'), credit = el('button', { type: 'button', class: 'btn btn-outline btn-block ckx-credit', hidden: true });
-    function label() { go.say(c.wait ? 'Price coming soon' : 'Checkout · ' + c.total); }
+    function label() { go.say(c.wait ? 'Price on request' : 'Checkout · ' + c.total); }
     label();
     function field(text, node) { return el('label', { class: 'ckx-field' }, [el('span', { text: text }), node]); }
     var mode = 'none', note = el('div'), cardBox = el('div');
@@ -1577,6 +1577,6 @@
   try { pageSettings = JSON.parse(document.getElementById('rnb-settings').textContent); } catch (e) { /* the page came without them */ }
   renderFooter(pageSettings);
   if (!document.body.hasAttribute('data-no-settings')) {
-    api('/api/settings').then(renderFooter).catch(function () { /* keep defaults */ });
+    api('/api/settings').then(function (s) { if (window.Season) window.Season.set(s.season); renderFooter(s); }).catch(function () { /* keep defaults */ });
   }
 })();

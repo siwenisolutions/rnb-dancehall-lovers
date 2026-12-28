@@ -355,7 +355,7 @@ module.exports = function shop(app, admin, d) {
     for (const l of lines) {
       const p = byId.get(parseInt(l.product_id, 10));
       if (!p) throw httpError(400, 'One of the items is no longer available. Please remove it from your bag.');
-      if (!(p.price_cents > 0) && !reserve) throw httpError(400, `${p.name} isn't on sale yet (price coming soon). Please remove it from your bag.`);
+      if (!(p.price_cents > 0) && !reserve) throw httpError(400, `${p.name} isn't on sale yet (price on request). Please remove it from your bag.`);
       if (p.in_stock === false) throw httpError(400, `${p.name} has just sold out. Please remove it from your bag.`);
       const sizes = sizesOf(p);
       const size = String(l.size || '').trim();
@@ -543,12 +543,12 @@ module.exports = function shop(app, admin, d) {
   function productFromBody(b) {
     const name = cleanText(b.name, 120, 'Name');
     if (!name) throw httpError(400, 'Give the item a name.');
-    // Empty price = "Price coming soon": the item shows in the shop but can't be ordered yet.
+    // Empty price = "Price on request": the item shows in the shop but can't be ordered yet.
     const rawPrice = String(b.price == null ? '' : b.price).trim();
     let price = null;
     if (rawPrice) {
       price = Math.round(parseFloat(rawPrice.replace(/[^0-9.]/g, '')) * 100);
-      if (!(price > 0)) throw httpError(400, 'Type a price, e.g. 25 or 12.50, or leave it empty for "Price coming soon".');
+      if (!(price > 0)) throw httpError(400, 'Type a price, e.g. 25 or 12.50, or leave it empty for "Price on request".');
       if (price >= 100000000) throw httpError(400, 'That price is too high.');
     }
     const sizes = security.stripHidden(String(b.sizes || '')).split(/\n|,/).map((x) => x.trim().slice(0, 20)).filter(Boolean).slice(0, 15).join('\n');

@@ -1186,6 +1186,15 @@
         facts.appendChild(el('dt', { text: f[0] }));
         facts.appendChild(el('dd', { text: f[1] || '-' }));
       });
+    var names = { auto: 'By date', off: 'Off', newyear: 'New Year', christmas: 'Christmas', valentines: 'Valentine’s', easter: 'Easter', independence: 'Independence Day', halloween: 'Halloween' };
+    var pick = el('select', { 'aria-label': 'Seasonal theme' }, Object.keys(names).map(function (k) { return el('option', { value: k, text: names[k] }); }));
+    pick.value = settings.season || 'auto';
+    pick.addEventListener('change', function () {
+      call('PUT', '/api/admin/settings', { season: pick.value }).then(function (ns) { settings = ns; if (window.Season) window.Season.set(ns.season); toast('Seasonal theme saved'); })
+        .catch(function (err) { toast(err.message); pick.value = settings.season || 'auto'; });
+    });
+    facts.appendChild(el('dt', { text: 'Seasonal theme' }));
+    facts.appendChild(el('dd', null, [pick]));
 
     updateOverviewTiles();
   }
@@ -1327,7 +1336,7 @@
   function siteMerchCard(o) {
     var sold = o.inStock === false;
     var priced = o.priceCents > 0;
-    var priceTxt = priced ? '$' + (o.priceCents / 100).toFixed(2).replace(/\.00$/, '') : 'Price coming soon';
+    var priceTxt = priced ? '$' + (o.priceCents / 100).toFixed(2).replace(/\.00$/, '') : 'Price on request';
     var meta = [];
     if (o.category && MC_CATS[o.category]) meta.push(mcMeta(IC_TAG, MC_CATS[o.category]));
     meta.push(mcMeta(IC_SIZE, o.sizes && o.sizes.length ? o.sizes.join(' · ') : 'One size'));
@@ -3775,6 +3784,11 @@
     $('vnBookForm').hidden = !sel.options.length;
   }
   $('vnAdd').addEventListener('click', function () { openVendor(null); });
+  $('vnOpen').addEventListener('click', function () {
+    var tab = window.open('', '_blank'); // opened on the press itself, or phones block it
+    call('POST', '/api/admin/vendors/workspace').then(function () { if (tab) tab.location = '/vendor'; else location.href = '/vendor'; loadVendors(); })
+      .catch(function (err) { if (tab) tab.close(); toast(err.message); });
+  });
   $('vnSearch').addEventListener('input', renderVendors);
   $('vnEvent').addEventListener('change', renderVendors);
   $$('#vnSeg button').forEach(function (b) { b.addEventListener('click', function () {
