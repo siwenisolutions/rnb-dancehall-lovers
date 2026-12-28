@@ -687,7 +687,7 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
   res.json({
     pay_ready: paySet.online,
     site: {
-      name: 'RnB Dancehall Lovers', url: SITE_URL, hero_text: settings.hero_text, about_text: settings.about_text,
+      season: settings.season, name: 'RnB Dancehall Lovers', url: SITE_URL, hero_text: settings.hero_text, about_text: settings.about_text,
       phone: settings.phone, email: settings.contact_email, address: settings.address,
       instagram_url: settings.instagram_url, whatsapp_url: settings.whatsapp_url, facebook_url: settings.facebook_url, tiktok_url: settings.tiktok_url,
     },
