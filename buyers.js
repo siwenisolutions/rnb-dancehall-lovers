@@ -290,7 +290,7 @@ module.exports = function buyers(app, d) {
          WHERE id = $1`, [buyer.id, lock]);
     }
     log.failed(buyer);
-    throw httpError(401, 'Wrong email or password.');
+    throw httpError(401, log.wrong || 'Wrong email or password.');
   }
 
   // After the right password: a parent's yes when one is needed, then the second step when it is on.
@@ -1011,6 +1011,23 @@ module.exports = function buyers(app, d) {
     app.options(p, appCors);
   }
 
+  // The app takes a username where an email is asked for. An unknown one is checked like any wrong login.
+  async function emailFrom(typed) {
+    const v = String(typed || '').trim().replace(/^@+/, '');
+    if (!v || v.includes('@')) return auth.normaliseEmail(v);
+    const { rows } = await pool.query("SELECT email FROM buyers WHERE handle <> '' AND lower(handle) = $1 AND NOT official ORDER BY id LIMIT 1", [cleanHandle(v)]);
+    return rows.length ? rows[0].email : auth.normaliseEmail(v);
+  }
+  // A username chosen at sign-up; empty when none was given (people.js makes one from the name then).
+  async function newHandle(typed) {
+    if (!String(typed || '').trim()) return '';
+    const h = cleanHandle(typed);
+    if (h.length < 3) throw httpError(400, 'Use at least 3 letters or numbers for your username.');
+    if (likeOfficial(h)) throw httpError(400, 'That username is not available.');
+    if ((await pool.query('SELECT 1 FROM buyers WHERE lower(handle) = $1', [h])).rowCount) throw httpError(400, 'That username is taken. Please choose another.');
+    return h;
+  }
+
   app.post('/api/app/register', appCors, body, wrap(async (req, res) => {
     const b = req.body || {};
     if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true }); // honeypot
@@ -1019,11 +1036,12 @@ module.exports = function buyers(app, d) {
     const { email, password, name, phone, guardian } = signupDetails(b);
     const taken = await pool.query('SELECT 1 FROM buyers WHERE email = $1', [email]);
     if (taken.rowCount) throw httpError(400, 'An account already uses that email. Please log in instead.');
+    const handle = await newHandle(b.username);
     let buyer;
     try {
       const ins = await pool.query(
-        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel, guardian_name, guardian_email, is_public, consent_at) VALUES ($1, $2, $3, $4, now(), 'app', $5, $6, $6 = '', now())
-         RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password), guardian.name, guardian.email]);
+        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel, guardian_name, guardian_email, is_public, consent_at, handle) VALUES ($1, $2, $3, $4, now(), 'app', $5, $6, $6 = '', now(), $7)
+         RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password), guardian.name, guardian.email, handle]);
       buyer = ins.rows[0];
     } catch (err) {
       if (/duplicate key/i.test(err.message)) throw httpError(400, 'An account already uses that email. Please log in instead.');
@@ -1044,8 +1062,9 @@ module.exports = function buyers(app, d) {
     if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true });
     const ip = clientIp(req);
     await appLimited(ip);
-    const email = auth.normaliseEmail(b.email);
+    const email = await emailFrom(b.email);
     const who = {
+      wrong: 'Wrong username, email or password.',
       locked: (who) => { security.log('app_login_locked', { ip, buyer: who.id }); appEvent('login_locked', who.name || email); },
       failed: (who) => { security.log('app_login_failed', { ip, known: !!who }); appEvent('login_failed', who ? (who.name || email) : 'unknown account'); }};
     const buyer = await checkLogin(email, b.password, ip, who);

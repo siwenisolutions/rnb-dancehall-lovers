@@ -7,6 +7,7 @@
 //   u12            a member's post (app_posts)
 //   f3 t3 p3-0     the official posts of event 3 (flyers, tickets, photos)
 //   g0 m5          the gallery, a merch item
+//   v501           R&B's own header video from the website, shown as a reel
 //   tt-… ig-… yt-… a reel from TikTok, Instagram or YouTube
 // Likes and comments hang on that key.
 
@@ -17,7 +18,7 @@ const auth = require('./auth');
 const { detectVideo } = require('./images');
 const social = require('./people');
 
-const KEY = /^(u[1-9]\d{0,8}|[ftm][1-9]\d{0,8}|p[1-9]\d{0,8}-\d{1,3}|g\d{1,3}|(tt|ig|yt)-[\w-]{5,40})$/;
+const KEY = /^(u[1-9]\d{0,8}|[ftmv][1-9]\d{0,8}|p[1-9]\d{0,8}-\d{1,3}|g\d{1,3}|(tt|ig|yt)-[\w-]{5,40})$/;
 const FILTER = /^((contrast|saturate|brightness|grayscale|sepia)\(\d(\.\d+)?\)|hue-rotate\(-?\d{1,3}deg\))( ((contrast|saturate|brightness|grayscale|sepia)\(\d(\.\d+)?\)|hue-rotate\(-?\d{1,3}deg\))){0,7}$/;
 const MAX_FILES = 10;
 const PHOTO_MB = 15;

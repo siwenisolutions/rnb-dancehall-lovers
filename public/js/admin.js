@@ -3703,7 +3703,7 @@
     }
     box.appendChild(el('h3', { text: 'Site settings', style: 'margin-top:20px;' }));
     box.appendChild(el('p', { class: 'hint', text: 'This code proves to Google that the website is yours, so it can show up in searches. Siweni sets it up for you.' }));
-    [{ k: 'about_text', label: 'About us', type: 'textarea', rows: 4 }, { k: 'reel_links', label: 'Reels in the app: paste one TikTok, Instagram or YouTube link on each line. Words after the link show under the video.', type: 'textarea', rows: 6, max: '6000' }, { k: 'google_verification', label: 'Google verification code' }].forEach(function (fd) {
+    [{ k: 'about_text', label: 'About us', type: 'textarea', rows: 4 }, { k: 'reel_links', label: 'Reels in the app: paste one TikTok or YouTube link on each line. Words after the link show under the video. Instagram does not let its videos play in other apps, so share those from the app instead: switch to R&B, press +, choose Reel and pick the video.', type: 'textarea', rows: 6, max: '6000' }, { k: 'google_verification', label: 'Google verification code' }].forEach(function (fd) {
       box.appendChild(el('label', { text: fd.label, for: 'x_' + fd.k }));
       var input = fd.type === 'textarea'
         ? el('textarea', { id: 'x_' + fd.k, rows: String(fd.rows), maxlength: fd.max || '2000' })

@@ -12,6 +12,19 @@ const CATS = ['Event organiser', 'Venue', 'Artist', 'DJ', 'Brand'];
 const MERCH = ['clothing', 'headwear', 'accessories', 'drinkware'];
 const MAX_WAITING = 10;
 
+// One order as its organiser sees it.
+function orderOut(o, items) {
+  const all = Array.isArray(o.items) ? o.items : [], ticket = o.kind === 'ticket';
+  const lines = ticket ? all : all.filter((l) => items.some((i) => i.product_id === Number(l.product_id)));
+  const [first, ...rest] = String(o.name || 'Customer').trim().split(/\s+/);
+  const state = ['paid', 'sent', 'delivered'].includes(o.status) ? 'paid' : o.status === 'pending' ? 'waiting' : 'cancelled';
+  return {
+    ref: o.ref, kind: o.kind, customer: rest.length ? `${first} ${rest[rest.length - 1][0].toUpperCase()}` : first, state, status: o.status, method: o.pay_method, at: o.created_at,
+    total_cents: ticket ? o.total_cents : lines.reduce((n, l) => n + (l.price_cents || 0) * (l.qty || 1), 0),
+    lines: lines.map((l) => { const i = items.find((x) => (ticket ? x.event_id === o.event_id : x.product_id === Number(l.product_id))); return { item: i ? i.id : 0, name: String(l.name || '').slice(0, 160), size: l.size || '', qty: l.qty || 1 }; }),
+  };
+}
+
 module.exports = function organisers(app, admin, d) {
   const { pool, httpError, wrap, cleanText, parseId, parseEventTime, upload, processImage, insertMedia, forgetMediaFiles, assertRoomFor, cors, member, clearPublicCache, later, siteUrl } = d;
   const body = express.json({ limit: '10kb' });
@@ -23,9 +36,21 @@ module.exports = function organisers(app, admin, d) {
       (i.event_id IS NOT NULL OR i.product_id IS NOT NULL) AS on_site FROM organiser_items i`;
   const itemOut = (i) => ({ id: i.id, kind: i.kind, ...i.data, status: i.status === 'live' && !i.on_site ? 'removed' : i.status, note: i.note, photo: i.media_id ? `/media/${i.media_id}.webp` : '', event_id: i.event_id, product_id: i.product_id, sold: i.sold, at: i.created_at });
 
+  // What people bought of theirs in the last 60 days: tickets to their events, and only their own lines of a
+  // merch order. The buyer is a first name and an initial; contact details stay with the team.
+  async function salesOf(items) {
+    const events = items.map((i) => i.event_id).filter(Boolean), products = items.map((i) => i.product_id).filter(Boolean);
+    if (!events.length && !products.length) return [];
+    const { rows } = await pool.query(`SELECT o.ref, o.kind, o.event_id, o.name, o.items, o.total_cents, o.pay_method, o.status, o.created_at FROM orders o
+        WHERE o.pay_method <> 'test' AND o.created_at > now() - interval '60 days'
+          AND ((o.kind = 'ticket' AND o.event_id = ANY($1::int[]))
+            OR (o.kind = 'merch' AND EXISTS (SELECT 1 FROM jsonb_array_elements(o.items) x WHERE (x->>'product_id')::int = ANY($2::int[]))))
+        ORDER BY o.id DESC LIMIT 300`, [events, products]);
+    return rows.map((o) => orderOut(o, items));
+  }
   app.get('/api/app/organiser', cors, member, wrap(async (req, res) => {
     const [o, items] = await Promise.all([mine(req.me.id), pool.query(`${ITEMS} WHERE i.buyer_id = $1 ORDER BY i.id DESC LIMIT 50`, [req.me.id])]);
-    res.json({ organiser: orgOut(o) || null, items: items.rows.map(itemOut) });
+    res.json({ organiser: orgOut(o) || null, items: items.rows.map(itemOut), orders: o && o.status === 'yes' ? await salesOf(items.rows) : [] });
   }));
   app.post('/api/app/organiser', cors, body, member, wrap(async (req, res) => {
     const b = req.body || {}, name = cleanText(b.name, 60, 'The organisation name'), bio = cleanText(b.bio, 150, 'The bio');
@@ -100,7 +125,7 @@ module.exports = function organisers(app, admin, d) {
     if (r.rowCount) {
       audit.log('admin', 'organiser_' + what, req.admin.email, r.rows[0].name);
       tell(r.rows[0].email, what === 'yes' ? 'Your organiser account is approved' : 'About your organiser account',
-        what === 'yes' ? ['You can now send in events and merch from the app: open your profile, then Organiser tools.', 'The team checks each one before it goes live.'] : ['The team could not approve your organiser account. Reply to this email if you have questions.']);
+        what === 'yes' ? ['You can now send in events and merch from the app: open your profile, then My business.', 'The team checks each one before it goes live.'] : ['The team could not approve your organiser account. Reply to this email if you have questions.']);
     }
     res.json({ ok: true });
   }));
@@ -135,3 +160,4 @@ module.exports = function organisers(app, admin, d) {
     res.json({ ok: true });
   }));
 };
+module.exports.orderOut = orderOut;
