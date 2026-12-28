@@ -209,7 +209,7 @@ module.exports = function contacts(app, admin, d) {
       `SELECT 'c' || c.id AS key, c.id, c.name, c.phone, c.email, c.source, c.interests, c.consent, c.consent_at, c.page, c.seen, c.created_at, c.updated_at,
               CASE WHEN b.id IS NULL THEN NULL::int ELSE (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) END AS orders,
               CASE WHEN b.id IS NULL THEN NULL::bigint ELSE (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
-                WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) END AS spent_cents,
+                WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered') AND o.pay_method <> 'test') END AS spent_cents,
               b.last_login_at,
               CASE WHEN b.id IS NULL THEN NULL::timestamptz ELSE (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) END AS last_order_at,
               COALESCE(b.city, '') AS city, COALESCE(b.address, '') AS address,
@@ -237,7 +237,7 @@ module.exports = function contacts(app, admin, d) {
               b.created_at, COALESCE(b.last_login_at, b.created_at) AS updated_at,
               (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders,
               (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
-                WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) AS spent_cents,
+                WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered') AND o.pay_method <> 'test') AS spent_cents,
               b.last_login_at, (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) AS last_order_at,
               b.city, b.address, b.id AS buyer_id, b.email AS buyer_email, b.credit_cents
          FROM buyers b

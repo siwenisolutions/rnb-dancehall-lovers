@@ -3,7 +3,6 @@
   'use strict';
   var R = window.RNB, el = R.el, t = R.t;
   var grid = document.getElementById('shopGrid');
-  var sheet = document.getElementById('sheet'), body = document.getElementById('sheetBody');
   var fab = document.getElementById('bagFab'), fabText = document.getElementById('bagFabText');
   var shop = { products: [], methods: [], online: false, open: true };
   var bag = [];
@@ -53,7 +52,7 @@
   function bagCount() { return bagLines().reduce(function (n, l) { return n + l.qty; }, 0); }
   function updateFab() {
     var n = bagCount();
-    fab.hidden = n === 0 || !sheet.hidden;
+    fab.hidden = n === 0 || !!cur;
     fabText.textContent = tx('shop_bag', 'Your bag') + ' · ' + n + ' · ' + money(bagTotal());
     var pill = document.getElementById('bagPillText');
     if (pill) pill.textContent = tx('shop_bag', 'Your bag') + ' · ' + n + (n ? ' · ' + money(bagTotal()) : '');
@@ -61,23 +60,18 @@
   fab.addEventListener('click', showBag);
 
   // ---------- sheet ----------
+  var cur = null;
+  function page() {
+    if (!cur) { cur = R.page(function () { cur = null; updateFab(); }); fab.hidden = true; }
+    return cur;
+  }
   function open(nodes, title) {
-    sheet.classList.remove('wide');
-    sheet.classList.remove('checkout-sheet');
-    body.textContent = '';
-    if (title) body.appendChild(el('h2', { class: 'shop-h', id: 'sheetTitle', text: title }));
-    nodes.forEach(function (n) { if (n) body.appendChild(n); });
-    sheet.hidden = false; fab.hidden = true;
-    document.body.style.overflow = 'hidden';
-    body.parentNode.scrollTop = 0;
+    if (!page()) return;
+    var v = cur.view('pk-done'); cur.back = null;
+    if (title) v.appendChild(el('h2', { class: 'pk-title', text: title }));
+    nodes.forEach(function (n) { if (n) v.appendChild(n); });
   }
-  function close() {
-    sheet.hidden = true; updateFab();
-    document.body.style.overflow = '';
-    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-  }
-  sheet.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', close); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) close(); });
+  function close() { if (cur) cur.close(); }
 
   // ---------- items: categories, filters, sort ----------
   var CAT_NAMES = { clothing: 'Clothing', headwear: 'Caps & hats', accessories: 'Accessories', drinkware: 'Cups & bottles' };
@@ -287,76 +281,25 @@
   });
   document.getElementById('bagPill').addEventListener('click', showBag);
 
+  // The same cards as the shop itself.
   function related(p) {
     var list = shop.products.filter(function (x) { return x.id !== p.id && x.in_stock !== false; }).slice(0, 4);
     if (!list.length) return null;
-    return el('div', { class: 'pdp-related' }, [
-      el('h3', { class: 'pdp-h3', text: 'You may also like' }),
-      el('div', { class: 'pdp-rel-grid' }, list.map(function (x) {
-        var c = el('button', { type: 'button', class: 'pdp-rel', onclick: function () { showItem(x); } }, [
-          el('span', { class: 'pdp-rel-img', style: x.photo_ids[0] ? "background-image:url('" + photo(x.photo_ids[0], true) + "')" : '' }),
-          el('span', { class: 'pdp-rel-name', text: x.name }),
-          el('span', { class: 'pdp-rel-price', text: priceText(x) })]);
-        return c;
-      }))
-    ]);
+    return el('div', { class: 'pk-rel' }, [el('h3', { class: 'pk-sub', text: 'You may also like' }),
+      el('div', { class: 'shop-grid' }, list.map(function (x) { return R.merchCard(x, { newest: newestId, delivery: tx('shop_delivery_short', '14 days'), onOpen: showItem }); }))]);
   }
-
-  // One item, on the same page design as the tickets (site.css .pk).
+  // One item, on the ticket page (common.js openItem).
   function showItem(p) {
-    var soldOut = p.in_stock === false, unpriced = !priced(p);
-    var size = p.sizes.length ? p.sizes[0] : '', qty = 1, more = false;
-    var ids = p.photo_ids.slice(0, 4);
-    var big = el('div', { class: 'pk-big', role: 'img', 'aria-label': p.name }), side = el('div', { class: 'pk-side' });
-    function show(i) {
-      if (ids[i]) big.style.backgroundImage = "url('" + photo(ids[i]) + "')";
-      [].forEach.call(side.children, function (b, j) { b.classList.toggle('on', j === i); });
-    }
-    if (ids.length > 1) ids.forEach(function (id, i) {
-      side.appendChild(el('button', { type: 'button', 'aria-label': 'Photo ' + (i + 1), style: "background-image:url('" + photo(id, true) + "')", onclick: function () { show(i); } }));
-    });
-    show(0);
-    var info = el('div', { class: 'pk-info' }, [el('h2', { class: 'pk-title', id: 'sheetTitle', text: p.name })]);
-    if (p.description) {
-      var about = el('button', { type: 'button', class: 'pk-about', 'aria-expanded': 'false', text: p.description });
-      about.addEventListener('click', function () { more = !more; about.classList.toggle('open', more); about.setAttribute('aria-expanded', String(more)); });
-      info.appendChild(about);
-    }
-    info.appendChild(el('div', { class: 'pk-facts' }, [['check', 'Official merch'], ['truck', 'Delivered in ' + tx('shop_delivery_short', '14 days')], ['back', '7-day returns'], ['lock', 'Safe card payment']].map(function (f) {
-      return el('div', null, [R.pkIcon(f[0]), el('span', { text: f[1] })]);
-    })));
-    info.appendChild(el('div', { class: 'pk-price', text: soldOut ? 'Sold out' : unpriced ? 'Ask for the price' : money(p.price_cents) }));
-    if (p.sizes.length && !soldOut) {
-      info.appendChild(el('div', { class: 'pk-label', text: 'Choose your size' }));
-      var sizes = el('div', { class: 'pk-sizes', role: 'radiogroup', 'aria-label': 'Size' }, p.sizes.map(function (z) {
-        return el('button', { type: 'button', role: 'radio', 'aria-checked': String(z === size), text: z, onclick: function () {
-          size = z; [].forEach.call(sizes.children, function (b) { b.setAttribute('aria-checked', String(b.textContent === z)); });
-        } });
-      }));
-      info.appendChild(sizes);
-    }
-    var bar = el('div', { class: 'pk-bar' });
-    if (soldOut || unpriced) {
-      bar.appendChild(el('a', { class: 'pk-go', target: '_blank', rel: 'noopener', href: soldOut
-        ? enquireUrl(p).replace(/text=.*/, 'text=' + encodeURIComponent('Hi! Please let me know when the ' + p.name + ' is back in stock.')) : enquireUrl(p),
-        text: soldOut ? 'Tell me when it’s back' : 'Ask on WhatsApp' }));
-    } else {
-      var n = el('b', { 'aria-live': 'polite' }), label = el('span'), go = el('button', { type: 'button', class: 'pk-go' }, [R.pkIcon('lock'), label]);
-      var paint = function () { n.textContent = String(qty); label.textContent = 'Checkout · ' + money(p.price_cents * qty); };
-      var put = function () {
+    if (!page()) return;
+    R.item(cur, {
+      product: p, photo: photo, more: related(p),
+      bag: function (size, qty) {
         var same = bag.filter(function (l) { return l.product_id === p.id && l.size === size; })[0];
         if (same) same.qty = Math.min(20, same.qty + qty); else bag.push({ product_id: p.id, size: size, qty: qty });
-        saveBag();
-      };
-      var step = function (d, t, s) { return el('button', { type: 'button', 'aria-label': t, text: s, onclick: function () { qty = Math.max(1, Math.min(20, qty + d)); paint(); } }); };
-      info.appendChild(el('div', { class: 'pk-qty' }, [el('span', { text: 'How many' }), el('div', null, [step(-1, 'One less', '−'), n, step(1, 'One more', '+')])]));
-      info.appendChild(el('button', { type: 'button', class: 'pk-more', text: 'Add to bag and keep shopping', onclick: function () { put(); showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.'); } }));
-      go.addEventListener('click', function () { put(); openMerch(); });
-      bar.appendChild(go); paint();
-    }
-    info.appendChild(bar);
-    open([el('div', { class: 'pk' }, [el('div', { class: 'pk-media' }, [el('div', { class: 'pk-gal' + (ids.length > 1 ? '' : ' one') }, ids.length > 1 ? [big, side] : [big])]), info]), related(p)]);
-    sheet.classList.add('wide');
+        saveBag(); showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.');
+      },
+      checkout: function (size, qty) { openMerch({ product: p, size: size, qty: qty }); }
+    });
   }
 
   // ---------- bag ----------
@@ -394,7 +337,7 @@
       list,
       el('div', { class: 'bag-total' }, [el('span', { text: 'Total' }), el('b', { text: money(bagTotal()) })]),
       deliveryNote(),
-      el('button', { class: 'btn btn-primary btn-block', type: 'button', text: tx('shop_checkout', 'Checkout'), onclick: openMerch }),
+      el('button', { class: 'pk-go', type: 'button', text: 'Checkout · ' + money(bagTotal()), onclick: function () { openMerch(); } }),
       el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Keep shopping', onclick: close })
     ], tx('shop_bag', 'Your bag'));
   }
@@ -409,130 +352,58 @@
       if (d.account[k]) saved[k] = d.account[k];
     });
   }).catch(function () { /* not signed in */ });
-  // ---------- checkout: the same popup the tickets use ----------
-  // Tapping Pay on an item (or Checkout in the bag) opens the site's shared
-  // checkout popup, already filled in with this bag. The order is still saved
-  // through the shop's own /api/orders endpoint, and the order-status screen
-  // below takes over as soon as the order is placed. Cash on delivery is
-  // always offered; without Paynow the buyer can also pay another way.
-  // One bag line as the checkout slip shows it: photo, size, how many, what it is.
-  function slipLine(p, size, qty) {
-    var ids = p.photo_ids || [];
-    return { product_id: p.id, size: size, qty: qty, name: p.name, price_cents: p.price_cents || 0,
-      photo: ids.length ? R.mediaUrl(ids[0], true) : '', about: p.description || '',
-      detail: [size ? 'Size ' + size : '', 'Quantity ' + qty].filter(Boolean).join(' · ') };
-  }
-  function openMerch() {
-    var lines = bagLines();
+  // ---------- checkout: the same page the tickets use (common.js pkDetails) ----------
+  function openMerch(line) {
+    var lines = line && line.product ? [line] : bagLines().map(function (l) { return { product: product(l.product_id), size: l.size, qty: l.qty }; });
     if (!lines.length) return;
-    close();
-    var methods = (shop.methods || []).map(function (m) { return m.id; });
-    if (shop.cash) methods.push('cash');
-    if (!shop.online) methods.push('manual');
-    R.checkout({
-      mode: 'merch',
-      title: tx('shop_checkout', 'Checkout'),
-      items: lines.map(function (l) {
-        var p = product(l.product_id);
-        return slipLine(p, l.size, l.qty);
-      }),
-      totalCents: bagTotal(),
-      method: shop.methods[0] ? shop.methods[0].id : 'card',
-      methods: methods,
-      online: shop.online,
-      saved: saved,
-      onOrder: function (o) {
+    var wait = lines.some(function (l) { return !priced(l.product); }), one = lines.length === 1 ? lines[0] : null;
+    var cents = lines.reduce(function (n, l) { return n + (l.product.price_cents || 0) * l.qty; }, 0);
+    page();
+    R.details(cur, {
+      url: '/api/orders', action: 'checkout', delivery: true, wait: wait, cents: cents, total: wait ? 'Price on request' : money(cents), saved: saved,
+      back: function () { if (line && line.product) showItem(line.product); else showBag(); },
+      slip: { photo: one && one.product.photo_ids.length ? photo(one.product.photo_ids[0], true) : '', title: one ? one.product.name : lines.length + ' items',
+        sub: one ? [one.size ? 'Size ' + one.size : '', 'Quantity ' + one.qty].filter(Boolean).join(' · ') : 'Official R&B Dancehall Lovers merch',
+        idLabel: 'Merch', id: lines.map(function (l) { return l.product.name + ' × ' + l.qty; }).join(', '), amountText: wait ? 'Price on request' : money(cents), code: 'RNB' },
+      body: function (d) {
+        return Object.assign(d, { reserve: wait || undefined, items: lines.map(function (l) { return { product_id: l.product.id, size: l.size, qty: l.qty }; }) });
+      },
+      done: function (o) {
+        ['name', 'phone', 'email', 'city', 'address'].forEach(function (k) { saved[k] = o[k] || saved[k]; });
+        if (!(line && line.product)) { bag = []; saveBag(); }
         try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* old browser */ }
-        close();
         showOrder(o);
       }
     });
   }
 
-
   // ---------- order status ----------
+  function done() { close(); history.replaceState(null, '', '/shop'); }
   function summary(o) {
     return el('div', { class: 'bag-lines' }, o.items.map(function (i) {
-      return el('div', { class: 'order-line' }, [el('span', { text: i.qty + ' × ' + i.name + (i.size ? ' (' + i.size + ')' : '') }), el('b', { text: money(i.price_cents * i.qty) })]);
-    }).concat([el('div', { class: 'bag-total' }, [el('span', { text: 'Total' }), el('b', { text: money(o.total_cents) })])]));
+      return el('div', { class: 'order-line' }, [el('span', { text: i.qty + ' × ' + i.name + (i.size ? ' (' + i.size + ')' : '') }), el('b', { text: i.price_cents ? money(i.price_cents * i.qty) : 'Price on request' })]);
+    }).concat(o.total_cents ? [el('div', { class: 'bag-total' }, [el('span', { text: 'Total' }), el('b', { text: money(o.total_cents) })])] : []));
   }
-  function showOrder(o, tries) {
-    tries = tries || 0;
-    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-    var ref = el('p', { class: 'order-ref', text: 'Order ' + o.ref });
-    var nodes;
-    if (o.status === 'paid' || o.status === 'sent' || o.status === 'delivered') {
-      bag = []; saveBag();
-      nodes = [receipt({
-        idLabel: 'ORDER ID', id: o.ref, amountText: money(o.total_cents), whenText: stamp(o.created_at),
-        payer: o.name, payLine: o.method_name || (o.pay_method === 'manual' ? 'Paid to the shop' : ''), code: o.ref,
-        title: 'Thank you!', sub: 'Your payment went through. We’ll deliver within 14 days.'
-      }), summary(o),
-        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: function () { close(); history.replaceState(null, '', '/shop'); } })];
-      open(nodes, 'Payment received');
+  function showOrder(o) {
+    if (!page()) return;
+    var total = o.total_cents ? money(o.total_cents) : 'Price on request';
+    var slip = { title: o.items.length === 1 ? o.items[0].name : o.items.length + ' items', sub: 'Delivered in 14 days', idLabel: 'Order', id: o.ref, amountText: total, whenText: stamp(o.created_at), payer: o.name, code: o.ref };
+    if (['paid', 'sent', 'delivered'].indexOf(o.status) !== -1) {
+      open([el('span', { class: 'pk-tickmark' }, [R.pkIcon('check')]), el('p', { class: 'pk-text', text: 'Payment confirmed, ' + total + '. We deliver within 14 days.' }),
+        o.test ? el('p', { class: 'pk-test', text: 'Practice order. Nothing will be sent.' }) : null,
+        receipt(Object.assign(slip, { payLine: o.method_name })), summary(o),
+        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: done })], 'Thank you');
       return;
     }
-    if (o.status === 'failed' || o.status === 'cancelled') {
-      nodes = [el('div', { class: 'order-big bad' }, [icon('alert')]),
-        el('p', { class: 'shop-desc', text: (o.error ? o.error + '. ' : '') + 'The payment didn’t go through, so nothing was taken. Your bag is still saved.' }), ref,
-        el('button', { class: 'btn btn-primary btn-block', type: 'button', text: 'Try again', onclick: openMerch })];
-      open(nodes, 'Payment not completed');
-      return;
-    }
-    if (o.pay_method === 'manual') {
-      bag = []; saveBag();
-      nodes = [receipt({
-        idLabel: 'ORDER ID', id: o.ref, amountText: money(o.total_cents), whenText: stamp(o.created_at),
-        payer: o.name, payLine: 'Use ' + o.ref + ' as the reference', code: o.ref,
-        title: 'Order received', sub: 'To finish, pay ' + money(o.total_cents) + ' as shown below, using ' + o.ref + ' as the reference.'
-      }),
-        o.manual ? el('div', { class: 'order-manual', text: o.manual }) : null, summary(o),
-        deliveryNote(' after payment.')];
-      open(nodes, 'Order received');
-      return;
-    }
-    if (o.cash) {
-      bag = []; saveBag();
-      nodes = [el('div', { class: 'order-big ok' }, [icon('check')]), el('p', { class: 'shop-desc', text: 'Your order is in. Pay ' + money(o.total_cents) + ' in cash when your order arrives, no payment needed now.' }), ref, summary(o),
-        deliveryNote(),
-        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: function () { close(); history.replaceState(null, '', '/shop'); } })];
-      open(nodes, 'Order received');
-      return;
-    }
-    // Waiting for the customer to approve the payment.
-    if (o.pay_url) {
-      open([el('p', { class: 'shop-desc', text: 'Your order is saved. Finish paying ' + money(o.total_cents) + ' with your Visa or Mastercard on the secure payment page.' }),
-        el('a', { class: 'btn btn-primary btn-block', href: o.pay_url, text: 'Checkout' }),
-        el('p', { class: 'shop-note wait', text: 'This page updates by itself once you’ve paid.' }), ref, summary(o)], 'Finish your payment');
-      if (tries < 120) pollTimer = setTimeout(function () {
-        R.api('/api/orders/' + o.ref).then(function (n) { showOrder(n, tries + 1); }, function () { showOrder(o, tries + 1); });
-      }, 5000);
-      return;
-    }
-    if (o.pay_method === 'innbucks' && o.auth_code) {
-      var code = o.auth_code;
-      nodes = [el('p', { class: 'shop-desc', text: 'Open InnBucks and approve the payment of ' + money(o.total_cents) + ' with this code:' }),
-        el('div', { class: 'order-code', text: code }),
-        o.auth_expires ? el('p', { class: 'shop-note', text: 'Use it before ' + o.auth_expires + '.' }) : null,
-        el('a', { class: 'btn btn-primary btn-block', href: 'com.innbucks.customer://purchase?paymentToken=' + encodeURIComponent(code), text: 'Open InnBucks' }),
-        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Copy the code', onclick: function (e) {
-          var b = e.currentTarget;
-          if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { b.textContent = 'Copied'; });
-        } })];
-    } else {
-      nodes = [el('div', { class: 'order-spin', 'aria-hidden': 'true' }),
-        el('p', { class: 'shop-desc', text: 'Check your phone' + (o.pay_phone ? ' (' + o.pay_phone + ')' : '') + ': enter your ' + (o.method_name || 'mobile money') + ' PIN to pay ' + money(o.total_cents) + '.' }),
-        el('p', { class: 'shop-note', text: 'No prompt after a minute? Check the number and your balance, then try again.' }),
-        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Change number or payment method', onclick: openMerch })];
-    }
-    nodes.push(el('p', { class: 'shop-note wait', text: 'This page updates by itself once you’ve paid.' }), ref, summary(o));
-    open(nodes, 'Approve the payment');
-    // Check every 5 seconds for 10 minutes.
-    if (tries < 120) {
-      pollTimer = setTimeout(function () {
-        R.api('/api/orders/' + o.ref).then(function (n) { showOrder(n, tries + 1); }, function () { showOrder(o, tries + 1); });
-      }, 5000);
-    }
+    if (o.status === 'failed' || o.status === 'cancelled') return R.failed(cur, o, function () { showBag(); });
+    R.waiting(cur, {
+      title: 'Order received', every: o.pay_url ? 5000 : 15000, slip: Object.assign(slip, { payLine: o.reserve ? 'Waiting for the price' : 'Waiting for payment' }),
+      text: o.reserve ? 'Your order is saved. We contact you on your number with the price, then you pay by card.'
+        : o.pay_url ? 'Your order is saved. Finish paying with your Visa or Mastercard and this page updates by itself.'
+          : 'Your order is saved. We contact you on your number to take the card payment, then this page shows it as paid.' + (o.manual ? '\n' + o.manual : ''),
+      pay: o.pay_url ? el('a', { class: 'pk-go', href: o.pay_url, text: 'Checkout · ' + total }) : null,
+      poll: '/api/orders/' + o.ref, changed: function (n) { return n.status !== 'pending' || n.total_cents !== o.total_cents; }, update: showOrder
+    });
   }
 
   // ---------- start ----------

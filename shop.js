@@ -340,21 +340,23 @@ module.exports = function shop(app, admin, d) {
     const note = cleanText(b.note, 500, 'Note');
     const online = paynowOn(s) && !reserve;
     const method = String(b.method || '');
+    const test = method === 'test';
+    if (test && !(await d.currentAdmin(req))) throw httpError(403, 'The practice card is only for staff who are logged in to the CRM.');
     const cash = method === 'cash';
     const credit = method === 'credit' && !reserve;
     if (cash && online) throw httpError(400, 'Please pay with your Visa or Mastercard.');
     // Cash is always offered (pay on delivery / at pickup); the Paynow methods
     // only when online payments are set up.
-    if (online && !cash && !credit && !s.methods.includes(method)) throw httpError(400, 'Choose how you want to pay.');
-    const payPhone = online && !cash && !credit && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
-    if (online && !cash && !credit && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
+    if (online && !cash && !credit && !test && !s.methods.includes(method)) throw httpError(400, 'Choose how you want to pay.');
+    const payPhone = online && !cash && !credit && !test && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
+    if (online && !cash && !credit && !test && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const buyer = appBuyer || (currentBuyer ? await currentBuyer(req) : null);
     // 16 hex characters (64 bits), same reasoning as ticket orders: the
     // reference is the key to the order page, so it must not be guessable.
     const ref = `RDL${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     if (credit && (!buyer || await credits.balance(buyer.id) < total)) throw httpError(400, buyer ? 'You don’t have enough credit for this. Add credit in your account, or pay by card.' : 'Please log in to pay with your credit.');
-    const payMethod = reserve ? 'reserve' : credit ? 'credit' : cash ? 'cash' : online ? method : 'manual';
+    const payMethod = reserve ? 'reserve' : test ? 'test' : credit ? 'credit' : cash ? 'cash' : online ? method : 'manual';
     const ins = await pool.query(
       `INSERT INTO orders (ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id, channel)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
@@ -371,6 +373,7 @@ module.exports = function shop(app, admin, d) {
     audit.log(appBuyer ? 'app' : 'web', 'order', (buyer && (buyer.email || buyer.name)) || email || name,
       `${ref} · ${items.length} item${items.length === 1 ? '' : 's'} · $${(total / 100).toFixed(2)}`);
     if (credit) await payWithCredit(order);
+    else if (test && !reserve) await setPaid(order.id, 'paid');
     else if (online && !cash) await startPayment(order, s);
     res.status(201).json(await orderView(ref));
   }));
@@ -388,7 +391,7 @@ module.exports = function shop(app, admin, d) {
     return {
       ref: o.ref, status: o.status, total_cents: o.total_cents, items: o.items, name: o.name,
       // Anyone with the order link sees this page: only part of the number is shown.
-      pay_method: o.pay_method, method_name: METHODS[o.pay_method] || '', pay_phone: maskPhone(o.pay_phone),
+      pay_method: o.pay_method, method_name: METHODS[o.pay_method] || (o.pay_method === 'test' ? 'Practice card' : 'Card'), test: o.pay_method === 'test', pay_phone: maskPhone(o.pay_phone),
       auth_code: o.status === 'pending' ? o.auth_code : null, auth_expires: o.status === 'pending' ? o.auth_expires : null,
       pay_url: o.status === 'pending' ? o.pay_url || null : null,
       manual: o.pay_method === 'manual' ? s.manual : '', reserve: o.pay_method === 'reserve', cash: o.pay_method === 'cash',
@@ -511,7 +514,7 @@ module.exports = function shop(app, admin, d) {
                   sum((it->>'qty')::int)::int AS qty,
                   sum((it->>'qty')::int * COALESCE((it->>'price_cents')::int, 0))::bigint AS cents
              FROM orders o, jsonb_array_elements(o.items) it
-            WHERE o.status IN ('paid', 'sent', 'delivered')
+            WHERE o.status IN ('paid', 'sent', 'delivered') AND o.pay_method <> 'test'
             GROUP BY 1
          ) sold ON sold.pid = p.id
         ORDER BY p.sort, p.id`);
@@ -625,11 +628,18 @@ module.exports = function shop(app, admin, d) {
     await syncTickets(id, status).catch((err) => console.warn('[tickets] sync failed:', err.message));
     res.json({ ok: true });
   }));
+  // Practice orders made by staff, with their practice tickets.
+  admin.delete('/shop/orders/practice', wrap(async (req, res) => {
+    await pool.query("DELETE FROM tickets WHERE order_id IN (SELECT id FROM orders WHERE pay_method = 'test')");
+    const r = await pool.query("DELETE FROM orders WHERE pay_method = 'test'");
+    clearPublicCache();
+    res.json({ ok: true, deleted: r.rowCount });
+  }));
   admin.post('/shop/orders/seen', wrap(async (req, res) => {
     await pool.query('UPDATE orders SET seen = true WHERE NOT seen');
     res.json({ ok: true });
   }));
-  return { credits, payWithCredit, shopSettings, startPayment, pollOrder: poll, paidEnough, mapStatus, METHODS, PAY_METHODS, syncTickets };
+  return { credits, setPaid, payWithCredit, shopSettings, startPayment, pollOrder: poll, paidEnough, mapStatus, METHODS, PAY_METHODS, syncTickets };
 };
 
 // Pending orders older than a day were never paid (run by the scheduled job).

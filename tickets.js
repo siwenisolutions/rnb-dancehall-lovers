@@ -35,7 +35,7 @@ function newTicketCode() {
 const { TIER_LEFT } = require('./tierstock');
 
 module.exports = function tickets(app, admin, d) {
-  const { pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer, currentAppBuyer, shop } = d;
+  const { pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer, currentAppBuyer, currentAdmin, shop } = d;
   const METHODS = shop.METHODS;
   const paynowOn = (s) => !!(s.paynowId && s.paynowKey);
   // The app is a separate site: it sends the buyer's signed token as a Bearer
@@ -58,7 +58,7 @@ module.exports = function tickets(app, admin, d) {
   }
   async function eventForSale(id) {
     const { rows } = await pool.query(
-      `SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.ticket_price_cents,
+      `SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.ticket_price_cents, e.ticket_phase,
               ${upcomingSql('e')} AS upcoming
          FROM events e WHERE e.id = $1`, [id]);
     const e = rows[0];
@@ -78,19 +78,21 @@ module.exports = function tickets(app, admin, d) {
   // so a package with no limit never runs out.
   // The schema migration applies ticket_tiers in slices after a deploy; until
   // it lands, treat "no types" as the answer instead of erroring the shop.
-  function tiersMissing(err) { return /ticket_tiers|tier_id|tier_name|stock|audience/.test(String(err && err.message)); }
+  function tiersMissing(err) { return /ticket_tiers|tier_id|tier_name|stock|audience|phase/.test(String(err && err.message)); }
   // The event's ticket types (VIP, packages, general) with live stock: `left`
   // counts the printed codes still available for that type.
   async function tiersFor(eventId) {
     try {
       const { rows } = await pool.query(
-        `SELECT t.id, t.name, t.note, t.price_cents, t.qty, t.stock, t.audience, t.sort,
+        `SELECT t.id, t.name, t.note, t.price_cents, t.qty, t.stock, t.audience, t.phase, t.sort,
                 ${TIER_LEFT} AS left,
                 (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
            FROM ticket_tiers t WHERE t.event_id = $1 AND t.active ORDER BY t.sort, t.id`, [eventId]);
       return rows;
     } catch (err) { if (tiersMissing(err)) return []; throw err; }
   }
+  // Phase 0 packages (VVIP) sell in every phase, the rest only while theirs is open.
+  const isOpen = (t, e) => !t.phase || t.phase === e.ticket_phase;
   // All tiers including inactive ones, for the admin editor.
   async function allTiersFor(eventId) {
     try {
@@ -121,11 +123,12 @@ module.exports = function tickets(app, admin, d) {
     const show = (t) => ({
       id: t.id, name: t.name, note: t.note, qty: t.qty,
       price: t.price_cents / 100, currency: 'USD', price_cents: t.price_cents,
-      left: t.stock == null ? null : t.left, sold_out: t.left < t.qty,
+      left: t.stock == null ? null : t.left, sold_out: t.left < t.qty, phase: t.phase, open: isOpen(t, e),
     });
     const saleTiers = tiers.filter((t) => t.audience !== 'vendor').map(show);
-    const cheapest = saleTiers.length ? Math.min.apply(null, saleTiers.map((t) => t.price_cents)) : e.ticket_price_cents;
-    const onSale = !!e.upcoming && (saleTiers.length ? saleTiers.some((t) => !t.sold_out) : e.ticket_price_cents > 0);
+    const openTiers = saleTiers.filter((t) => t.open);
+    const cheapest = openTiers.length ? Math.min.apply(null, openTiers.map((t) => t.price_cents)) : e.ticket_price_cents;
+    const onSale = !!e.upcoming && (saleTiers.length ? openTiers.some((t) => !t.sold_out) : e.ticket_price_cents > 0);
     const methods = [];
     if (paynowOn(s)) for (const m of s.methods) methods.push({ id: m, name: METHODS[m] });
     else if (s.cash) methods.push({ id: 'cash', name: 'Cash' }); // only until card payments are connected
@@ -135,7 +138,7 @@ module.exports = function tickets(app, admin, d) {
       available: onSale && !saleTiers.length ? stock.available : null,
       tiers: e.upcoming ? saleTiers : [],
       vendor_tiers: e.upcoming ? tiers.filter((t) => t.audience === 'vendor').map(show) : [],
-      max_per_order: MAX_QTY,
+      phase: e.ticket_phase, max_per_order: MAX_QTY,
       event: { id: e.id, title: e.title, venue: e.venue, starts_at: e.starts_at },
       methods,
       online: paynowOn(s),
@@ -154,6 +157,7 @@ module.exports = function tickets(app, admin, d) {
     }
     const { rows } = await pool.query(
       `SELECT t.status, t.code, e.id AS event_id, e.title, e.venue, e.starts_at,
+              EXISTS (SELECT 1 FROM orders o WHERE o.id = t.order_id AND o.pay_method = 'test') AS test,
               COALESCE(e.ends_at, e.starts_at + interval '6 hours') > now() AS upcoming
          FROM tickets t JOIN events e ON e.id = t.event_id WHERE t.code = $1`, [code]);
     const t = rows[0];
@@ -163,11 +167,11 @@ module.exports = function tickets(app, admin, d) {
       available: 'not_bought', reserved: 'being_purchased', sold: 'valid',
       used: 'used', void: 'void',
     };
-    const word = !t.upcoming ? 'expired' : (PUBLIC_WORDS[t.status] || t.status);
+    const word = t.test ? 'test' : !t.upcoming ? 'expired' : (PUBLIC_WORDS[t.status] || t.status);
     res.json({
       found: true, code: t.code, status: t.status, word,
       upcoming: !!t.upcoming,
-      valid: t.status === 'sold' && !!t.upcoming,
+      valid: t.status === 'sold' && !!t.upcoming && !t.test,
       event: { id: t.event_id, title: t.title, venue: t.venue, starts_at: t.starts_at },
     });
   }));
@@ -212,7 +216,7 @@ module.exports = function tickets(app, admin, d) {
     const showCodes = ['paid', 'sent', 'delivered'].includes(o.status) && o.status !== 'failed' && o.status !== 'cancelled';
     return {
       ref: o.ref, kind: 'ticket', status: o.status, total_cents: o.total_cents,
-      name: o.name, pay_method: o.pay_method, method_name: METHODS[o.pay_method] || 'Cash',
+      name: o.name, pay_method: o.pay_method, method_name: METHODS[o.pay_method] || (o.pay_method === 'test' ? 'Practice card' : 'Card'), test: o.pay_method === 'test',
       pay_phone: o.pay_phone ? o.pay_phone.replace(/\d(?=\d{4})/g, '•') : '',
       auth_code: o.status === 'pending' ? o.auth_code : null, auth_expires: o.status === 'pending' ? o.auth_expires : null,
       pay_url: o.status === 'pending' ? o.pay_url || null : null,
@@ -225,7 +229,7 @@ module.exports = function tickets(app, admin, d) {
     };
   }
 
-  async function createTicketOrder(b, { buyer = null, ip = '', app = false } = {}) {
+  async function createTicketOrder(b, { buyer = null, ip = '', app = false, staff = null } = {}) {
     const eid = parseInt(b.event_id, 10);
     if (!Number.isFinite(eid) || eid < 1) throw httpError(400, 'Choose an event.');
     const e = await eventForSale(eid);
@@ -243,8 +247,9 @@ module.exports = function tickets(app, admin, d) {
     if (tiers.length) {
       const wantId = parseInt(b.tier_id, 10);
       const wantName = String(b.tier || '').trim().toLowerCase();
-      tier = tiers.find((t) => (Number.isFinite(wantId) && t.id === wantId) || (!Number.isFinite(wantId) && t.audience !== 'vendor' && wantName && t.name.toLowerCase() === wantName)) || null;
+      tier = tiers.find((t) => (Number.isFinite(wantId) && t.id === wantId) || (!Number.isFinite(wantId) && t.audience !== 'vendor' && wantName && isOpen(t, e) && t.name.toLowerCase() === wantName)) || null;
       if (!tier) throw httpError(400, 'Choose a ticket type.');
+      if (!isOpen(tier, e)) throw httpError(400, tier.phase > e.ticket_phase ? `Phase ${tier.phase} tickets are not on sale yet.` : `Phase ${tier.phase} has ended. Please choose from the phase on sale now.`);
       codesNeeded = qty * tier.qty;
       if (codesNeeded > 100) throw httpError(400, `That is too many tickets for one order (up to ${Math.floor(100 / tier.qty)} ${tier.name} packs).`);
       if (tier.left < codesNeeded) {
@@ -259,20 +264,24 @@ module.exports = function tickets(app, admin, d) {
       unitCents = e.ticket_price_cents;
     }
 
-    // No card company connected yet: a card order is held and we send the payment link.
-    const method = !online && b.method === 'card' ? 'cash' : String(b.method || 'cash');
+    // Staff logged in to the CRM can walk through the whole checkout with a practice card:
+    // the ticket opens, but it is marked as a test, is refused at the door and never counts as a sale.
+    const test = b.method === 'test';
+    if (test && !staff) throw httpError(403, 'The practice card is only for staff who are logged in to the CRM.');
+    // No card company connected yet: a card order is saved and held until it is paid.
+    const method = test ? 'test' : !online && b.method === 'card' ? 'cash' : String(b.method || 'cash');
     const cash = method === 'cash';
     if (cash && online) throw httpError(400, 'Please pay with your Visa or Mastercard.');
     const credit = method === 'credit';
     if (credit && !buyer) throw httpError(401, 'Please log in to pay with your credit.');
-    if (!cash && !credit && !(online && s.methods.includes(method))) throw httpError(400, 'Choose how you want to pay.');
+    if (!cash && !credit && !test && !(online && s.methods.includes(method))) throw httpError(400, 'Choose how you want to pay.');
     const name = cleanText(b.name, 120, 'Name') || (buyer && buyer.name) || '';
     if (!name) throw httpError(400, 'Please type your name.');
     const phone = cleanPhone(cleanText(b.phone, 30, 'Phone') || (buyer && buyer.phone) || '', 'Phone');
     const email = cleanText(b.email, 200, 'Email') || (buyer && buyer.email) || '';
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'That email address looks wrong.');
-    const payPhone = online && !cash && !credit && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
-    if (online && !cash && !credit && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
+    const payPhone = online && !cash && !credit && !test && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
+    if (online && !cash && !credit && !test && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const vendor = !!tier && tier.audience === 'vendor';
     const business = vendor ? cleanText(b.business, 80, 'Business name') : '';
@@ -343,7 +352,10 @@ module.exports = function tickets(app, admin, d) {
     security.log('ticket_order_created', { order: ref, event: e.id, qty, cents: total, method: order.pay_method, ip, app });
 
     if (credit) await shop.payWithCredit(order);
-    else if (!cash && online) {
+    else if (test) {
+      await pool.query('UPDATE tickets SET price_cents = 0 WHERE order_id = $1', [order.id]);
+      await shop.setPaid(order.id, 'paid');
+    } else if (!cash && online) {
       try {
         await shop.startPayment(order, s);
       } catch (err) {
@@ -364,7 +376,8 @@ module.exports = function tickets(app, admin, d) {
     }
     if (!await security.turnstile(req, 'tickets', { ip, failOpen: true })) throw httpError(403, security.TURNSTILE_MESSAGE);
     const buyer = currentBuyer ? await currentBuyer(req) : null;
-    res.status(201).json(await createTicketOrder(req.body || {}, { buyer, ip }));
+    const staff = (req.body || {}).method === 'test' ? await currentAdmin(req) : null;
+    res.status(201).json(await createTicketOrder(req.body || {}, { buyer, ip, staff }));
   }));
 
   // The app's ticket checkout: same order, but signed in with the account token
@@ -429,7 +442,7 @@ module.exports = function tickets(app, admin, d) {
   // ---------- admin: events on sale + ticket batches ----------
   admin.get('/tickets', wrap(async (req, res) => {
     const { rows: events } = await pool.query(
-      `SELECT e.id, e.title, e.venue, e.starts_at, e.ticket_price_cents, e.ticket_url, e.tables_url, e.cover_media_id, ${upcomingSql('e')} AS upcoming,
+      `SELECT e.id, e.title, e.venue, e.starts_at, e.ticket_price_cents, e.ticket_phase, e.ticket_url, e.tables_url, e.cover_media_id, ${upcomingSql('e')} AS upcoming,
               (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'available') AS available,
               (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status IN ('reserved', 'sold')) AS sold,
               (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'used') AS used,
@@ -445,7 +458,7 @@ module.exports = function tickets(app, admin, d) {
       `SELECT COALESCE(sum(price_cents), 0)::bigint AS cents FROM tickets WHERE status IN ('sold', 'used')`);
     // Ticket types for every listed event, with live stock per type.
     const { rows: tierRows } = await pool.query(
-      `SELECT t.event_id, t.id, t.name, t.note, t.price_cents, t.qty, t.stock, t.audience, t.sort, t.active,
+      `SELECT t.event_id, t.id, t.name, t.note, t.price_cents, t.qty, t.stock, t.audience, t.phase, t.sort, t.active,
               ${TIER_LEFT} AS left,
               (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
          FROM ticket_tiers t WHERE t.event_id = ANY($1::int[]) ORDER BY t.event_id, t.sort, t.id`,
@@ -490,6 +503,7 @@ module.exports = function tickets(app, admin, d) {
       if (rawStock && !/^\d{1,6}$/.test(rawStock)) throw httpError(400, `"${name}": type how many to sell as a number, or leave it empty for no limit.`);
       clean.push({
         id: t.id ? parseId(t.id) : null, stock: rawStock ? parseInt(rawStock, 10) : null, audience: t.audience === 'vendor' ? 'vendor' : 'guest',
+        phase: t.audience === 'vendor' ? 0 : Math.min(3, Math.max(0, parseInt(t.phase, 10) || 0)),
         name, note: cleanText(t.note, 300, 'What it includes') || '',
         price_cents: cents, qty,
         sort: i, active: t.active !== false,
@@ -500,17 +514,19 @@ module.exports = function tickets(app, admin, d) {
     for (const t of clean) {
       if (t.id) {
         await pool.query(
-          'UPDATE ticket_tiers SET name = $2, note = $3, price_cents = $4, qty = $5, sort = $6, active = $7, stock = $9, audience = $10 WHERE id = $1 AND event_id = $8',
-          [t.id, t.name, t.note, t.price_cents, t.qty, t.sort, t.active, id, t.stock, t.audience]);
+          'UPDATE ticket_tiers SET name = $2, note = $3, price_cents = $4, qty = $5, sort = $6, active = $7, stock = $9, audience = $10, phase = $11 WHERE id = $1 AND event_id = $8',
+          [t.id, t.name, t.note, t.price_cents, t.qty, t.sort, t.active, id, t.stock, t.audience, t.phase]);
       } else {
         await pool.query(
-          'INSERT INTO ticket_tiers (event_id, name, note, price_cents, qty, sort, active, stock, audience) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)',
-          [id, t.name, t.note, t.price_cents, t.qty, t.sort, t.active, t.stock, t.audience]);
+          'INSERT INTO ticket_tiers (event_id, name, note, price_cents, qty, sort, active, stock, audience, phase) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)',
+          [id, t.name, t.note, t.price_cents, t.qty, t.sort, t.active, t.stock, t.audience, t.phase]);
       }
     }
     // The single price doubles as the "from" price on event cards and as the
     // on-sale flag, so keep it at the cheapest active type.
-    const activePrices = clean.filter((t) => t.active && t.audience === 'guest').map((t) => t.price_cents);
+    const now = Math.min(3, Math.max(1, parseInt((req.body || {}).phase, 10) || ev.ticket_phase || 1));
+    await pool.query('UPDATE events SET ticket_phase = $2 WHERE id = $1', [id, now]);
+    const activePrices = clean.filter((t) => t.active && t.audience === 'guest' && (!t.phase || t.phase === now)).map((t) => t.price_cents);
     await pool.query('UPDATE events SET ticket_price_cents = $2 WHERE id = $1', [id, activePrices.length ? Math.min.apply(null, activePrices) : null]);
     security.log('ticket_tiers_saved', { event: id, event_title: ev.title, count: clean.length, admin: req.admin && req.admin.id });
     clearPublicCache();
@@ -620,6 +636,7 @@ module.exports = function tickets(app, admin, d) {
     const id = parseId(req.params.id);
     const status = String((req.body || {}).status || '');
     if (!['used', 'void', 'available', 'sold'].includes(status)) throw httpError(400, 'Unknown ticket status.');
+    if (['used', 'sold'].includes(status) && (await pool.query("SELECT 1 FROM tickets t JOIN orders o ON o.id = t.order_id WHERE t.id = $1 AND o.pay_method = 'test'", [id])).rowCount) throw httpError(400, 'This is a practice ticket. It does not let anyone in.');
     const who = cleanText((req.body || {}).who, 120, 'Name') || (req.admin && req.admin.name) || 'admin';
     const r = await pool.query(
       `UPDATE tickets SET status = $2,

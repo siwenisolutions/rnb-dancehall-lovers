@@ -12,7 +12,7 @@
   --canvas:#ebebeb; --card:#fff; --line:#e5e5e5;
   /* The website's own colours, without the pink: black leads, then blue, orange, lime, yellow and mint */
   --brand:#141210; --brand-fg:#fff; --accent2:#f2994a; --accent3:#aaff5f; --brand-ink:#0a0a0f;
-  --blue:#2f7fd6; --mint:#5fe3c0; --orange:#f2994a; --lime:#aaff5f; --sun:#ffe95f;
+  --blue:#141210; --mint:#5fe3c0; --orange:#f2994a; --lime:#aaff5f; --sun:#ffe95f;
   --side:16.5rem; --radius:1.375rem;
   --shadow-card:0 0 0 1px rgba(15,15,15,.05),0 1px 2px rgba(15,15,15,.06),0 6px 16px -6px rgba(15,15,15,.10),0 18px 40px -20px rgba(15,15,15,.16);
   --shadow-pop:0 18px 44px rgba(15,15,15,.18);

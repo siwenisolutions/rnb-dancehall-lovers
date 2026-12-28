@@ -59,6 +59,7 @@
     }
     var ev = v.event || {};
     var evHref = ev.id ? '/events/' + ev.id : '/events';
+    if (v.word === 'test') { card('missing', 'Practice ticket', ['Made by the team to test the checkout. It does not let anyone in.'].concat(eventLines(ev))); return; }
     var buyBtn = R.el('a', { class: 'btn btn-primary', href: evHref, text: 'Get tickets' });
     var viewBtn = R.el('a', { class: 'btn btn-ghost', href: evHref, text: 'View event' });
     var askBtn = R.el('a', { class: 'btn btn-ghost', href: R.waLink('', 'Hi! I would like to check my ticket ' + code + ' for ' + (ev.title || 'the event') + '.'), target: '_blank', rel: 'noopener', text: 'Ask on WhatsApp' });

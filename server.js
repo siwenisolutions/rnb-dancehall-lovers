@@ -659,7 +659,7 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
        FROM products p WHERE p.active ORDER BY p.sort, p.id`),
     getSlots(),
     // Ticket types for on-site events, with live stock per type.
-    pool.query(`SELECT t.event_id, t.name, t.note, t.price_cents, t.qty,
+    pool.query(`SELECT t.event_id, t.name, t.note, t.price_cents, t.qty, t.phase, e.ticket_phase,
           ${TIER_LEFT} AS left, t.audience,
           (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
          FROM ticket_tiers t JOIN events e ON e.id = t.event_id
@@ -682,7 +682,10 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
   const tiersByEvent = {};
   for (const t of appTiers.rows) if (t.audience !== 'vendor') (tiersByEvent[t.event_id] = tiersByEvent[t.event_id] || []).push(t);
   for (const e of out) {
-    const tl = tiersByEvent[e.id];
+    const all = tiersByEvent[e.id], tl = all && all.filter((t) => !t.phase || t.phase === t.ticket_phase);
+    // Every phase with its prices, so the app can show what is coming; own_tiers is what sells now.
+    e.phase = all && all.length ? all[0].ticket_phase : 0;
+    e.phases = (all || []).map((t) => ({ name: t.name, note: t.note, price_cents: t.price_cents, qty: t.qty, phase: t.phase, open: !t.phase || t.phase === t.ticket_phase }));
     e.own_tiers = e.upcoming && tl && tl.length
       ? tl.map((t) => ({ name: t.name, note: t.note, price_cents: t.price_cents, qty: t.qty, left: t.left >= 100000 ? null : t.left, sold_out: t.left < t.qty }))
       : (e.upcoming && e.ticket_price_cents > 0 ? [{ name: 'R&B Dancehall Lovers ticket', price_cents: e.ticket_price_cents, left: e.ticket_left || 0, sold_out: !(e.ticket_left > 0) }] : []);
@@ -1277,7 +1280,7 @@ admin.get('/ops/app', wrap(async (req, res) => {
          count(*) FILTER (WHERE channel = 'app')::int AS app_orders,
          COALESCE(sum(total_cents) FILTER (WHERE channel = 'web'), 0)::bigint AS web_cents,
          count(*) FILTER (WHERE channel = 'web')::int AS web_orders
-       FROM orders WHERE status IN ('paid', 'sent', 'delivered')`),
+       FROM orders WHERE status IN ('paid', 'sent', 'delivered') AND pay_method <> 'test'`),
     q(`SELECT id, ref, kind, name, total_cents, status, created_at
          FROM orders WHERE channel = 'app' ORDER BY created_at DESC LIMIT 10`),
     q(`SELECT status, checked_at FROM ops_integrations WHERE key = 'push'`),
@@ -1347,8 +1350,8 @@ admin.delete('/ops/accounts/:id', wrap(async (req, res) => {
 // waiting, the best sellers and how each order was paid. Every figure is
 // summed from the real orders and products tables, nothing is estimated.
 // Credit being loaded is not a sale; it becomes one when it is spent.
-const PAID_SQL = "status IN ('paid', 'sent', 'delivered') AND kind <> 'credit'";
-const PAID_SQL_O = "o.status IN ('paid', 'sent', 'delivered') AND o.kind <> 'credit'";
+const PAID_SQL = "status IN ('paid', 'sent', 'delivered') AND kind <> 'credit' AND pay_method <> 'test'";
+const PAID_SQL_O = "o.status IN ('paid', 'sent', 'delivered') AND o.kind <> 'credit' AND o.pay_method <> 'test'";
 admin.get('/finance', wrap(async (req, res) => {
   const totals = (await pool.query(
     `SELECT
@@ -1445,7 +1448,7 @@ admin.get('/accounts', wrap(async (req, res) => {
     `SELECT b.id, b.name, b.email, b.phone, b.city, b.address, b.created_at, b.last_login_at, b.credit_cents,
             (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders,
             (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
-              WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) AS spent_cents,
+              WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered') AND o.pay_method <> 'test') AS spent_cents,
             (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) AS last_order_at
        FROM buyers b ORDER BY b.created_at DESC LIMIT 500`);
   res.json({
@@ -1926,12 +1929,19 @@ const buyers = require('./buyers')(app, { pool, httpError, wrap, cleanText, clie
 // Merchandise shop and its payments (shop.js).
 const shopApi = require('./shop')(app, admin, {
   pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor: (n) => assertRoomFor(n), httpError, wrap, cleanText, parseId,
-  upload, clientIp, clearPublicCache, siteUrl: () => SITE_URL, currentBuyer: buyers.currentBuyer, currentAppBuyer: buyers.currentAppBuyer,
+  upload, clientIp, clearPublicCache, siteUrl: () => SITE_URL, currentBuyer: buyers.currentBuyer, currentAppBuyer: buyers.currentAppBuyer, currentAdmin,
 });
+
+// How the checkout takes a card right now: the payment company, the staff practice card, or not yet.
+app.get('/api/pay/mode', wrap(async (req, res) => {
+  const s = await shopApi.shopSettings();
+  res.set('Cache-Control', 'no-store');
+  res.json({ mode: s.paynowId && s.paynowKey ? 'card' : (await currentAdmin(req)) ? 'test' : 'none' });
+}));
 
 // Tickets sold on this site: codes, QR/barcode, door check, finance (tickets.js).
 require('./tickets')(app, admin, {
-  pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer: buyers.currentBuyer, currentAppBuyer: buyers.currentAppBuyer, shop: shopApi,
+  pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer: buyers.currentBuyer, currentAppBuyer: buyers.currentAppBuyer, currentAdmin, shop: shopApi,
 });
 
 // Visitor contacts: "Get event updates" signups and shop customers (contacts.js).

@@ -377,6 +377,9 @@
       }
     }
     if (pc) pc.textContent = title;
+    // On a phone the menu is one row: bring the open section into view.
+    var here = document.querySelector('[data-tab="' + name + '"]');
+    if (here && here.scrollIntoView && window.innerWidth < 900) setTimeout(function () { here.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); }, 60);
     if (name === 'details' && !loadedText) { loadedText = true; loadText(); }
     if (name === 'events') { loadMegaticket(); loadEventExtras(); setEvmTab(evm || 'events'); }
     if (name === 'finance') { loadFinance(); loadShop(); }
@@ -3107,7 +3110,7 @@
   // new words in the frame straight away; Save puts them live.
   // ---------- Website details: the live site, everything tappable ----------
   // One frame shows the real page (?rnbedit=1); edit-mode.js inside it marks
-  // words (purple), picture spots, ticket cards and settings panels (blue).
+  // words (purple), picture spots, ticket cards and settings panels (black).
   // Taps come back as postMessage and open the right editor.
   var tx = { fields: [], sections: [], page: 'Home', view: 'phone', key: null, frame: null, h: 700 };
   var TX_PAGES = [
@@ -3116,6 +3119,7 @@
     { name: 'Event', url: '', dyn: true, ic: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg>' },
     { name: 'Vibes', url: '/gallery', ic: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>' },
     { name: 'Shop', url: '/shop', ic: '<svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>' },
+    { name: 'Buy tickets', url: '', dyn: true, buy: true, ic: '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' },
     { name: 'Tickets', url: '/tickets', ic: '<svg viewBox="0 0 24 24"><path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z"/></svg>' },
     { name: 'Account', url: '/account', ic: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>' }
   ];
@@ -3150,7 +3154,7 @@
     if (!p.dyn) return p.url;
     var list = events || [];
     var e = list.filter(function (x) { return x.up; })[0] || list[0];
-    return e ? '/events/' + e.id : '/events';
+    return e ? '/events/' + e.id + (p.buy ? '?tickets=1' : '') : '/events';
   }
 
   // Same layout as content.js on the server, so typing shows the real look.
@@ -3230,6 +3234,8 @@
   }
 
   // ---------- the live preview frame ----------
+  // Always the page as it is on the website this moment, never a saved copy.
+  function txFrameUrl() { var u = txPageUrl(txPage()); return u + (u.indexOf('?') < 0 ? '?' : '&') + 'rnbedit=1&r=' + Date.now(); }
   function txLoadFrame() {
     var stage = $('siteStage');
     if (!stage) return;
@@ -3241,11 +3247,11 @@
     tx.frame = frame;
     stage.appendChild(frame);
     txScaleFrame();
-    frame.src = txPageUrl(txPage()) + '?rnbedit=1';
+    frame.src = txFrameUrl();
   }
   function txReloadFrame() {
     if (!tx.frame) return;
-    tx.frame.src = txPageUrl(txPage()) + '?rnbedit=1&r=' + Date.now();
+    tx.frame.src = txFrameUrl();
   }
   function txScaleFrame() {
     var frame = tx.frame, stage = $('siteStage');
@@ -4140,14 +4146,19 @@
   });
 
   // ---------- merch shop ----------
-  var shopState = { products: [], orders: [], settings: {}, filter: 'todo', open: {} };
+  // Practice orders made by staff are kept apart, so no total ever counts them.
+  function takeOrders(all) {
+    shopState.orders = all.filter(function (o) { return o.pay_method !== 'test'; });
+    shopState.practice = all.filter(function (o) { return o.pay_method === 'test'; });
+  }
+  var shopState = { practice: [], products: [], orders: [], settings: {}, filter: 'todo', open: {} };
   function dollars(c) { var v = c / 100; return '$' + (v % 1 ? v.toFixed(2) : String(v)); }
   var ORDER_WORDS = { pending: 'Waiting for payment', paid: 'Paid · to send', sent: 'Sent', delivered: 'Delivered', failed: 'Payment failed', cancelled: 'Cancelled' };
   function loadShop() {
     return Promise.all([get('/api/admin/shop'), get('/api/admin/shop/orders')]).then(function (r) {
       shopState.products = r[0].products;
       shopState.settings = r[0].settings;
-      shopState.orders = r[1].orders;
+      takeOrders(r[1].orders);
       renderOrders(); renderProducts(); renderPaySettings(); renderShopStats(); renderStoreOverview(); shopBadge();
     }).catch(function (err) { toast(err.message); });
   }
@@ -4176,13 +4187,13 @@
     badge.textContent = String(n);
   }
   // The badge on the tab: paid orders waiting to be sent.
-  function checkOrders() { get('/api/admin/shop/orders').then(function (r) { shopState.orders = r.orders; shopBadge(); updateOverviewTiles(); var fp = document.querySelector('[data-panel="finance"]'); if (fp && !fp.hidden) renderOrders(); var mp = document.querySelector('[data-evm-panel="merch"]'); if (mp && !mp.hidden) renderStoreOverview(); }).catch(function () {}); }
+  function checkOrders() { get('/api/admin/shop/orders').then(function (r) { takeOrders(r.orders); shopBadge(); updateOverviewTiles(); var fp = document.querySelector('[data-panel="finance"]'); if (fp && !fp.hidden) renderOrders(); var mp = document.querySelector('[data-evm-panel="merch"]'); if (mp && !mp.hidden) renderStoreOverview(); }).catch(function () {}); }
   setInterval(function () { if (!$('appView').hidden) checkOrders(); }, 60000);
 
   segment('orderSeg', function (v) { shopState.filter = v; renderOrders(); });
   function renderOrders() {
     var f = shopState.filter;
-    var list = shopState.orders.filter(function (o) {
+    var list = shopState.practice.concat(shopState.orders).filter(function (o) {
       if (f === 'todo') return o.status === 'paid';
       if (f === 'pending') return o.status === 'pending';
       if (f === 'done') return ['sent', 'delivered', 'cancelled', 'failed'].indexOf(o.status) >= 0;
@@ -4190,6 +4201,11 @@
     });
     var box = $('orderList');
     box.textContent = '';
+    var practice = shopState.practice.length;
+    if (practice) box.appendChild(el('button', { type: 'button', class: 'btn btn-light btn-sm', style: 'margin-bottom:12px', text: 'Delete ' + plural(practice, 'practice order'), onclick: function () {
+      if (!RnbUI.sure('Delete ' + plural(practice, 'practice order') + ' and the practice tickets? Real orders stay.')) return;
+      call('DELETE', '/api/admin/shop/orders/practice').then(function () { toast('Practice orders deleted'); loadShop(); }).catch(function (err) { toast(err.message); });
+    } }));
     if (!list.length) {
       box.appendChild(el('p', { class: 'empty', text: f === 'todo' ? 'No paid orders waiting to be sent.' : 'No orders here yet.' }));
       return;
@@ -4203,7 +4219,7 @@
           el('small', { text: fmtDate(o.created_at) + ' ' + fmtTime(o.created_at) + ' · ' + o.items.reduce(function (n, i) { return n + i.qty; }, 0) + (o.kind === 'ticket' ? ' ticket(s)' : ' item(s)') + ' · ' + (o.kind === 'ticket' ? 'Ticket' : o.city || '') })
         ]),
         el('span', { class: 'o-total', text: dollars(o.total_cents) }),
-        el('span', { class: 'o-status ' + o.status, text: ORDER_WORDS[o.status] || o.status })
+        el('span', { class: 'o-status ' + o.status, text: o.pay_method === 'test' ? 'Practice' : ORDER_WORDS[o.status] || o.status })
       ]);
       head.addEventListener('click', function () { shopState.open[o.id] = !shopState.open[o.id]; renderOrders(); });
       row.appendChild(head);
@@ -4885,7 +4901,7 @@
   // people it lets in, what it includes and how many to sell. A QR code is made
   // by itself for every order, so nothing has to be printed first.
   var tkDraft = {}; // event id -> packages being edited
-  function tkBlank(who, name, price, qty) { return { name: name || '', note: '', price: price || '', qty: qty || 1, stock: '', active: true, audience: who, left: 0, sold: 0 }; }
+  function tkBlank(who, name, price, qty) { return { name: name || '', note: '', price: price || '', qty: qty || 1, stock: '', active: true, audience: who, phase: 0, left: 0, sold: 0 }; }
   function renderTicketEvents() {
     var d = tkState.data, box = $('tkEvents');
     box.textContent = '';
@@ -4895,7 +4911,7 @@
       if (!tkDraft[ev.id]) {
         tkDraft[ev.id] = (ev.tiers || []).map(function (t) {
           return { id: t.id, name: t.name, note: t.note || '', price: (t.price_cents / 100).toFixed(2).replace(/\.00$/, ''), qty: t.qty, stock: t.stock == null ? '' : String(t.stock),
-            active: t.active !== false, audience: t.audience || 'guest', sold: t.sold };
+            active: t.active !== false, audience: t.audience || 'guest', phase: t.phase || 0, sold: t.sold };
         });
         if (!tkDraft[ev.id].length) tkDraft[ev.id] = [tkBlank('guest', 'General', '', 1), tkBlank('guest', 'Lovers Package', '', 2), tkBlank('guest', 'VIP', '', 1)];
       }
@@ -4918,10 +4934,13 @@
         on.addEventListener('change', function () { t.active = on.checked; row.classList.toggle('off', !t.active); });
         var qty = el('select', null, [1, 2, 3, 4, 5, 6, 8, 10].map(function (n) { return el('option', { value: String(n), text: n === 1 ? '1 person' : n + ' people', selected: n === t.qty }); }));
         qty.addEventListener('change', function () { t.qty = Number(qty.value); });
+        var phase = el('select', null, [[0, 'Every phase'], [1, 'Phase 1'], [2, 'Phase 2'], [3, 'Phase 3']].map(function (p) { return el('option', { value: String(p[0]), text: p[1], selected: p[0] === t.phase }); }));
+        phase.addEventListener('change', function () { t.phase = Number(phase.value); });
         var row = el('div', { class: 'pkg-row' + (t.active ? '' : ' off') }, [
           field('Name', text('name', who === 'vendor' ? 'e.g. Food stall' : 'e.g. VIP'), 'wide'),
           field('Price in $', text('price', '0', 'decimal', 10)),
           field('Lets in', qty),
+          who === 'guest' ? field('Sold in', phase) : null,
           field('How many to sell', text('stock', 'No limit', 'numeric', 6)),
           field('What it includes', text('note', 'e.g. Welcome drink, front row', '', 300), 'full'),
           el('div', { class: 'pkg-foot' }, [
@@ -4942,6 +4961,9 @@
       card.textContent = '';
       var spare = (tkState.data.tickets || []).filter(function (t) { return t.event_id === ev.id && t.status === 'available'; }).length ? ev.available : 0;
       card.appendChild(el('div', { class: 'pkg-title' }, [el('b', { text: ev.title }), el('small', { text: fmtDate(ev.starts_at) + (ev.venue ? ' · ' + ev.venue : '') })]));
+      var now = el('select', { 'aria-label': 'Phase on sale now' }, [1, 2, 3].map(function (n) { return el('option', { value: String(n), text: 'Phase ' + n, selected: n === (ev.ticket_phase || 1) }); }));
+      now.addEventListener('change', function () { ev.ticket_phase = Number(now.value); });
+      card.appendChild(el('div', { class: 'pkg-phase' }, [el('div', null, [el('b', { text: 'Phase on sale now' }), el('small', { text: 'Guests see every phase but can only buy this one. Change it and press Save packages.' })]), now]));
       card.appendChild(group('guest', 'Ticket packages', 'What guests see when they tap Get Tickets.'));
       card.appendChild(group('vendor', 'Vendor packages', 'Stalls and trading spots, with their own prices. They show under Vendors on the same page.'));
       var msg = el('span', { class: 'pkg-msg', role: 'status' });
@@ -4949,7 +4971,7 @@
       save.addEventListener('click', function () {
         msg.textContent = '';
         busy(save, true, 'Saving…');
-        call('PUT', '/api/admin/tickets/events/' + ev.id + '/tiers', { tiers: draft.filter(function (t) { return t.name.trim(); }) }).then(function () {
+        call('PUT', '/api/admin/tickets/events/' + ev.id + '/tiers', { phase: ev.ticket_phase || 1, tiers: draft.filter(function (t) { return t.name.trim(); }) }).then(function () {
           busy(save, false); toast('Packages saved. They are on the website now.'); tkDraft[ev.id] = null; loadTickets();
         }).catch(function (err) { busy(save, false); msg.textContent = err.message; });
       });

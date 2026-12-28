@@ -750,10 +750,6 @@
     if (a.hasAttribute('data-ticket')) return true;
     try { var u = new URL(a.href, location.href); return u.host !== location.host && TICKET_HOSTS.test(u.host); } catch (e) { return false; }
   }
-  function goTo(href) {
-    var w = window.open(href, '_blank');
-    if (w) { try { w.opener = null; } catch (e) { /* cross-origin */ } } else location.href = href;
-  }
   function phoneOk(v) {
     var p = String(v || '').replace(/[\s()-]/g, '');
     if (/^\+?263/.test(p)) p = '0' + p.replace(/^\+?263/, '');
@@ -872,22 +868,6 @@
     else b.appendChild(el('span', { class: 'bx', text: id === 'onemoney' ? '1M' : id.slice(0, 2).toUpperCase() }));
     return b;
   }
-  function checkIc() {
-    var s = el('span', { class: 'ckx-ic', 'aria-hidden': 'true' });
-    s.innerHTML = '<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
-    return s;
-  }
-  function loadPayCfg() {
-    if (payCfg) return Promise.resolve(payCfg);
-    function json(path) { return fetch(path, { headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
-    // The shop carries the payment methods the site offers; the settings carry
-    // the business WhatsApp number to confirm the payment on.
-    return Promise.all([json('/api/shop'), json('/api/settings')]).then(function (res) {
-      var list = ((res[0] || {}).pay_methods || []).filter(function (m) { return m && m.id && m.name; });
-      payCfg = { methods: list.length ? list : PAY_METHODS, phone: (res[1] || {}).phone || sitePhone };
-      return payCfg;
-    });
-  }
   function waLink(phone, text) {
     return 'https://wa.me/' + String(phone || sitePhone).replace(/\D/g, '').replace(/^0/, '263') + '?text=' + encodeURIComponent(text);
   }
@@ -929,449 +909,6 @@
     return svg;
   }
 
-  function openPaywall(o, ord) {
-    if (pwOpen || EDIT) return;
-    pwOpen = true;
-    o = o || {};
-    var when = o.dateLine || o.when || '';
-    var qty = 1, method = o.method || 'card';
-    var timerId = null;
-    // Merchandise (the shop) reuses this same checkout: the order comes in as
-    // bag lines priced in cents, plus the delivery address. Tickets use the
-    // event's own Megaticket tiers instead.
-    var isMerch = o.mode === 'merch';
-    var isReserve = !!o.reserve; // shop item with no price yet: reserve, pay later
-    var merchCents = isMerch ? (Number(o.totalCents) || 0) : 0;
-    // A price for the tickets when one is known (the event page sends the
-    // Megaticket tiers); otherwise the amount shows as a dash.
-    var priceNum = 0, cur = 'USD';
-    if (o.tiers && o.tiers.length) {
-      var t0 = o.tiers.filter(function (x) { return x && !x.sold_out && isFinite(Number(x.price)); })[0] || o.tiers[0];
-      if (t0) { priceNum = Number(t0.price) || 0; cur = t0.currency || 'USD'; }
-    }
-    function money(n) {
-      var v = Number(n) || 0;
-      if (isMerch) { v = v / 100; return '$' + (v % 1 ? v.toFixed(2) : String(v)); }
-      return (cur === 'USD' ? '$' : cur === 'ZAR' ? 'R' : cur === 'GBP' ? '£' : '') + (v % 1 ? v.toFixed(2) : String(v));
-    }
-    var msg = el('p', { class: 'upd-msg', role: 'status' });
-    var where = [o.title, when, o.venue].filter(Boolean).join(' · ');
-    var bg = el('div', { class: 'tk-bg' });
-    var box = el('div', { class: 'tk-box tk-box-ck', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pwTitle' });
-    var wrapEl = el('div', { class: 'tk-wrap' }, [bg, box]);
-    var tkPoll = null, saleInfo = null;
-    function xBtn() { return el('button', { type: 'button', class: 'upd-x', 'aria-label': 'Close', text: '×', onclick: close }); }
-    function close() {
-      if (timerId) { clearInterval(timerId); timerId = null; }
-      if (tkPoll) { clearTimeout(tkPoll); tkPoll = null; }
-      wrapEl.classList.remove('show');
-      document.body.style.overflow = '';
-      document.removeEventListener('keydown', onKey);
-      setTimeout(function () { wrapEl.remove(); pwOpen = false; }, 220);
-    }
-    function onKey(e) { if (e.key === 'Escape') close(); }
-    function stamp() {
-      try {
-        return new Intl.DateTimeFormat('en-GB', { timeZone: TZ, day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
-      } catch (e) { return new Date().toISOString().slice(0, 16).replace('T', ' '); }
-    }
-    function ticketRef() {
-      var s = String(o.title || 'RNB') + '|' + qty;
-      var h = 0;
-      for (var i = 0; i < s.length; i += 1) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-      return String(h % 100000000).padStart(8, '0') + String(Date.now() % 1000).padStart(3, '0');
-    }
-    function fieldEl(label, input) { return el('label', { class: 'ckx-field' }, [el('span', { text: label }), input]); }
-    function iconSpan(markup, cls) { var s = el('span', { class: cls || null, 'aria-hidden': 'true' }); s.innerHTML = markup; return s; }
-    // The checkout: the reference's two-column design - the brand bar, your
-    // ticket, how you pay and your details on the left; a live card preview and
-    // the order summary on the right, one black Pay button - rebranded with our
-    // own colours. The details are collected exactly as before.
-    function checkout(cfg) {
-      var LOCK_SVG = '<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
-      var SHIELD_SVG = '<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>';
-      var INFO_SVG = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
-
-      var name = el('input', { class: 'ckx-input', type: 'text', name: 'name', maxlength: '80', autocomplete: 'name', required: true, placeholder: 'e.g. Tariro Moyo' });
-      var phone = el('input', { class: 'ckx-input', type: 'tel', name: 'phone', autocomplete: 'tel', required: true, placeholder: '0771 234 567' });
-      var email = el('input', { class: 'ckx-input', type: 'email', name: 'email', autocomplete: 'email', placeholder: 'you@example.com' });
-      // Merch orders need somewhere to deliver to; tickets do not.
-      var city = el('input', { class: 'ckx-input', type: 'text', name: 'city', autocomplete: 'address-level2', maxlength: '100', placeholder: 'Harare' });
-      var addr = el('textarea', { class: 'ckx-input ckx-area', name: 'address', autocomplete: 'street-address', rows: '2', maxlength: '500', placeholder: 'House number, street, suburb' });
-      var note = el('input', { class: 'ckx-input', type: 'text', name: 'note', maxlength: '500', placeholder: 'e.g. call before delivering' });
-      if (o.saved) {
-        if (o.saved.name) name.value = o.saved.name;
-        if (o.saved.phone) phone.value = o.saved.phone;
-        if (o.saved.email) email.value = o.saved.email;
-        if (o.saved.city) city.value = o.saved.city;
-        if (o.saved.address) addr.value = o.saved.address;
-      }
-      fillFromVisitor().then(function (v) {
-        if (!v) return;
-        if (v.name && !name.value) name.value = v.name;
-        if (v.phone && !phone.value) phone.value = v.phone;
-        if (v.email && !email.value) email.value = v.email;
-      });
-      var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
-      var tsBox = el('div', { class: 'ts-box' });
-      var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, isMerch ? 'checkout' : 'tickets') : null;
-      var methods = cfg.methods || PAY_METHODS;
-      // The merch shop only offers the methods it is set up to collect (and none
-      // at all when it takes orders without online payment). Tickets show all.
-      if (isMerch) {
-        var allowed = (o.methods || []).map(function (x) { return typeof x === 'string' ? x : x.id; });
-        methods = o.online === false ? [] : methods.filter(function (m) { return allowed.indexOf(m.id) !== -1; });
-      }
-      // Nothing to collect now for a reservation: we confirm the price first.
-      if (isReserve) methods = [];
-      if (!methods.filter(function (m) { return m.id === method; }).length) method = methods[0] ? methods[0].id : 'card';
-      function methodOf(id) { return methods.filter(function (m) { return m.id === id; })[0] || {}; }
-
-      // The ticket tiers from the event page become the selectable plan cards.
-      // With no tiers the price simply shows as a dash, exactly as before.
-      var tierList = (o.tiers || []).filter(function (x) {
-        return x && x.price !== undefined && x.price !== null && String(x.price) !== '' && isFinite(Number(x.price));
-      });
-      var selTier = tierList.filter(function (x) { return !x.sold_out; })[0] || tierList[0] || null;
-      if (selTier) { priceNum = Number(selTier.price) || 0; cur = selTier.currency || cur; }
-
-      // Top bar with the offer countdown (skipped when reduced motion is on).
-      var mmEl = el('span', { class: 'ckx-box', text: '15' });
-      var ssEl = el('span', { class: 'ckx-box', text: '00' });
-      var secs = 899;
-      function pad2(n) { return (n < 10 ? '0' : '') + n; }
-      function drawTimer() { mmEl.textContent = pad2(Math.floor(secs / 60)); ssEl.textContent = pad2(secs % 60); }
-      drawTimer();
-      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (!reduce) timerId = setInterval(function () { secs = secs > 0 ? secs - 1 : 899; drawTimer(); }, 1000);
-      var topbar = el('div', { class: 'ckx-topbar' }, [
-        el('div', { class: 'ckx-brand' }, [el('img', { class: 'ckx-logo', src: '/img/logo.png', alt: t('site_name') || 'Logo', width: '34', height: '34' })]),
-        el('div', { class: 'ckx-timer' }, [
-          el('span', { text: isMerch ? 'Held for you' : 'Tickets held for' }),
-          el('div', { class: 'ckx-digits', role: 'timer', 'aria-label': 'Offer countdown' }, [mmEl, el('span', { class: 'ckx-colon', text: ':' }), ssEl])
-        ])
-      ]);
-      var head = el('div', {}, [
-        el('h1', { class: 'ckx-h1', text: o.title || t('site_name') || (isMerch ? 'Checkout' : 'Get your tickets') }),
-        el('p', { class: 'ckx-sub', text: [when, o.venue].filter(Boolean).join(' · ') || (isMerch ? 'Where should we deliver your order?' : 'Choose your tickets and pay securely.') })
-      ]);
-
-      var planWrap = null, planBtns = [];
-      if (tierList.length) {
-        planWrap = el('div', { class: 'ckx-plans', role: 'group', 'aria-label': 'Choose a ticket' });
-        tierList.forEach(function (t) {
-          var b = el('button', { type: 'button', class: 'ckx-plan', 'aria-pressed': t === selTier ? 'true' : 'false' }, [
-            el('span', { class: 'ckx-plan-row' }, [
-              el('span', { class: 'ckx-plan-name', text: t.name || 'Ticket' }),
-              t.sold_out ? el('span', { class: 'ckx-tag', text: 'Sold out' }) : null
-            ]),
-            el('span', { class: 'ckx-plan-price', text: money(Number(t.price) || 0) }),
-            t.note ? el('span', { class: 'ckx-plan-note', text: t.note }) : null
-          ]);
-          if (t.sold_out) b.disabled = true;
-          else b.addEventListener('click', function () {
-            selTier = t; priceNum = Number(t.price) || 0; cur = t.currency || cur;
-            planBtns.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
-            refresh();
-          });
-          planBtns.push(b);
-          planWrap.appendChild(b);
-        });
-      }
-
-      var qtyN = el('span', { class: 'qty-n', text: '1' });
-      var qtyRow = el('div', { class: 'ckx-qty' }, [
-        el('b', { text: 'How many tickets?' }),
-        el('div', { class: 'shop-qty' }, [
-          el('button', { type: 'button', 'aria-label': 'One less', text: '\u2212', onclick: function () { qty = Math.max(1, Math.min(20, qty - 1)); refresh(); } }),
-          qtyN,
-          el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { qty = Math.min(20, qty + 1); refresh(); } })
-        ])
-      ]);
-
-      var secure = el('div', { class: 'ckx-secure' }, [
-        iconSpan(SHIELD_SVG),
-        el('div', {}, [
-          el('b', { text: 'Your payment is secure with us' }),
-          el('span', { text: 'We never share your details, and you are charged only once our team confirms your payment.' })
-        ])
-      ]);
-
-      // A live ticket/receipt preview in exactly the style of the slip the buyer
-      // receives after paying - so what they see here is what they get.
-      function pvAmount() {
-        if (isReserve) return o.priceText || 'POA';
-        return isMerch ? money(merchCents) : (priceNum ? money(priceNum * qty) : (o.priceText || ''));
-      }
-      function buildPv() {
-        var bought = isMerch ? (o.items || []) : [];
-        var one = bought.length === 1 ? bought[0] : null;
-        var count = bought.reduce(function (n, i) { return n + (i.qty || 1); }, 0);
-        return receipt({
-          photo: isMerch ? (one && one.photo) : slipPhoto,
-          idLabel: isMerch ? 'ORDER ID' : 'TICKET ID',
-          id: '',
-          amountText: pvAmount() || '-',
-          whenText: when || stamp(),
-          payer: (name.value || '').trim() || 'Your name',
-          payLine: methodOf(method).name || (methods.length ? '' : 'Pay cash on delivery'),
-          code: 'RNB',
-          // The slip names what is being bought: the event, or the item itself.
-          title: isMerch ? (one ? one.name : count + ' items') : (o.title || t('site_name') || 'Your ticket'),
-          sub: one ? [one.detail, one.about].filter(Boolean).join('. ') : isMerch ? 'Official RnB Dancehall Lovers merch' : [when, o.venue].filter(Boolean).join(' · ') || 'Review your tickets',
-          items: one ? null : bought.map(function (i) { return { photo: i.photo, name: i.name, detail: i.detail, amount: i.price_cents ? money(i.price_cents * i.qty) : '' }; })
-        });
-      }
-      // The event's own picture leads the ticket slip.
-      var slipPhoto = o.photo ? (typeof o.photo === 'number' ? mediaUrl(o.photo, true) : o.photo) : '';
-      var ticketPv = el('div', { class: 'ckx-pvwrap' }, [buildPv()]);
-      if (!isMerch && !slipPhoto && o.eventId) {
-        api('/api/events/' + o.eventId).then(function (r) {
-          var ev = r.event || r, id = ev.cover_media_id || (ev.photo_ids || [])[0] || (ev.flyer_ids || [])[0];
-          if (id) { slipPhoto = mediaUrl(id, true); refreshPv(); }
-        }, function () { /* the slip still works without a picture */ });
-      }
-      function refreshPv() {
-        ticketPv.textContent = '';
-        ticketPv.appendChild(buildPv());
-      }
-
-      var opts = el('div', { class: 'ckx-methods', role: 'radiogroup', 'aria-label': 'Payment method' });
-      var noteText = el('span');
-      var noteBox = el('div', { class: 'ckx-methodnote' }, [iconSpan(INFO_SVG), noteText]);
-      // No card boxes here on purpose: the card is typed on the payment company's own page.
-      var cardGroup = el('div', { class: 'ckx-brands' }, [
-        el('span', { text: 'We accept' }),
-        el('img', { src: '/pay/visa.svg', alt: 'Visa', height: '18' }), el('img', { src: '/pay/mastercard.webp', alt: 'Mastercard', height: '22' }),
-        el('span', { text: 'from any country' })
-      ]);
-      var detailFields = el('div', { class: 'ckx-fields' }, [
-        fieldEl('Your name', name),
-        fieldEl('WhatsApp number', phone),
-        fieldEl('Email (optional)', email)
-      ]);
-      var deliveryFields = isMerch ? el('div', { class: 'ckx-fields' }, [
-        fieldEl('City / town', city),
-        fieldEl('Delivery address', addr),
-        fieldEl('Note (optional)', note)
-      ]) : null;
-
-      var sumName = el('b');
-      var sumQty = el('b');
-      var sumMethod = el('b');
-      var totalVal = el('strong');
-      var sum = el('div', { class: 'ckx-sum' }, [
-        el('div', { class: 'ckx-sum-head' }, [el('h2', { text: 'Order summary' }), el('span', { class: 'ckx-orderno', text: when || '' })])
-      ]);
-      if (isMerch) {
-        (o.items || []).forEach(function (it) {
-          sum.appendChild(el('div', { class: 'ckx-line' }, [
-            el('span', { text: (it.name || 'Item') + (it.size ? ' · ' + it.size : '') + (it.qty > 1 ? ' × ' + it.qty : '') }),
-            el('b', { text: isReserve ? (o.priceText || 'POA') : money((it.price_cents || 0) * (it.qty || 1)) })
-          ]));
-        });
-        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Delivery' }), el('b', { text: 'Included' })]));
-        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: isReserve ? 'Price' : 'Pay with' }), sumMethod]));
-      } else {
-        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Ticket' }), sumName]));
-        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Quantity' }), sumQty]));
-        sum.appendChild(el('div', { class: 'ckx-line' }, [el('span', { text: 'Pay with' }), sumMethod]));
-      }
-      sum.appendChild(el('div', { class: 'ckx-dash' }));
-      sum.appendChild(el('div', { class: 'ckx-due' }, [el('span', { text: 'Due today' }), totalVal]));
-
-      var payLabel = el('span', { text: 'Checkout' });
-      // Deactivated until the buyer's required details are in - for security the
-      // button cannot be triggered before a name and a valid WhatsApp number exist.
-      var payBtn = el('button', { type: 'submit', class: 'ckx-pay', disabled: true }, [iconSpan(LOCK_SVG), payLabel]);
-      var cancelBtn = el('button', { type: 'button', class: 'ckx-cancel', text: 'Cancel', onclick: close });
-      var fine = el('p', { class: 'ckx-fine' }, [checkIc(), ' You are charged only once our team confirms your payment. See our ', el('a', { href: '/privacy', target: '_blank', text: 'Privacy Policy' }), '.']);
-
-      function payReady() { return !!name.value.trim() && phoneOk(phone.value); }
-      function syncPay() { payBtn.disabled = !payReady(); }
-
-      function refresh() {
-        qtyN.textContent = String(qty);
-        sumName.textContent = selTier ? (selTier.name || o.title || t('site_name')) : (o.title || t('site_name'));
-        sumQty.textContent = String(qty);
-        sumMethod.textContent = isReserve ? (o.priceText || 'To be confirmed') : (methodOf(method).name || (methods.length ? '' : 'Pay cash on delivery'));
-        var total = pvAmount();
-        totalVal.textContent = total || '-';
-        payLabel.textContent = isReserve ? 'Reserve now' : (total ? 'Checkout · ' + total : 'Checkout');
-        syncPay();
-        // Keep the live ticket/order preview in step with the choices above.
-        refreshPv();
-      }
-      function applyMethod() {
-        var m = methodOf(method);
-        var isCard = m.kind === 'card';
-        noteText.textContent = isCard
-          ? 'Next you go to the secure payment page to type your card. We never see your card number.'
-          : (m.hint || 'Approve the payment on your phone when the prompt arrives.');
-        cardGroup.hidden = !isCard;
-        refresh();
-      }
-      function select(id) {
-        method = id;
-        Array.prototype.forEach.call(opts.children, function (x) { x.setAttribute('aria-checked', x.getAttribute('data-m') === id ? 'true' : 'false'); });
-        applyMethod();
-      }
-      methods.forEach(function (m) {
-        var b = el('button', { type: 'button', role: 'radio', class: 'ckx-method', 'data-m': m.id, 'aria-checked': m.id === method ? 'true' : 'false' }, [
-          payIcon(m.id),
-          el('span', { class: 'ckx-mn', text: m.name }),
-          el('span', { class: 'ckx-ms', text: m.hint || 'Pay securely online' })
-        ]);
-        b.addEventListener('click', function () { select(m.id); });
-        opts.appendChild(b);
-      });
-
-      function onDetailInput() {
-        syncPay();
-        var pb = ticketPv.querySelector('.rc-pay b');
-        if (pb) pb.textContent = (name.value || '').trim() || 'Your name';
-      }
-      name.addEventListener('input', onDetailInput);
-      phone.addEventListener('input', onDetailInput);
-
-      var leftKids = [
-        topbar,
-        el('div', { class: 'ckx-section' }, [
-          el('h2', { class: 'ckx-h2', text: 'Your details' }),
-          detailFields
-        ])
-      ];
-      if (deliveryFields) leftKids.push(el('div', { class: 'ckx-section' }, [el('h2', { class: 'ckx-h2', text: 'Delivery' }), deliveryFields]));
-      leftKids.push(head);
-      if (!isMerch) leftKids.push(planWrap, qtyRow);
-      leftKids.push(secure);
-      leftKids.push(el('div', { class: 'ckx-section' }, [
-        el('h2', { class: 'ckx-h2', text: methods.length ? 'Pay with' : 'Finish your order' }),
-        methods.length ? opts : el('div', { class: 'ckx-methodnote' }, [iconSpan(INFO_SVG), el('span', { text: 'Send your order and we’ll confirm the payment details with you on WhatsApp.' })]),
-        methods.length ? noteBox : null,
-        methods.length ? cardGroup : null,
-        trap, tsBox
-      ]));
-      var useCredit = false, creditBtn = el('button', { type: 'button', class: 'btn btn-outline btn-block ckx-credit', hidden: true });
-      var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
-        el('div', { class: 'ckx-left' }, leftKids),
-        el('div', { class: 'ckx-right' }, [
-          ticketPv, sum,
-          el('div', { class: 'ckx-actions' }, [msg, creditBtn, payBtn, cancelBtn, fine])
-        ])
-      ]);
-      if (isMerch && !isReserve) myCredit().then(function (cents) {
-        if (!(merchCents > 0) || cents < merchCents) return;
-        creditBtn.textContent = 'Checkout with my credit (' + money(cents) + ')';
-        creditBtn.hidden = false;
-      });
-      // Same checks as the pay button, only the way of paying differs.
-      creditBtn.addEventListener('click', function () { useCredit = true; form.requestSubmit(); useCredit = false; });
-      form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        msg.textContent = '';
-        if (!name.value.trim()) { msg.textContent = 'Please add your name.'; name.focus(); return; }
-        if (!phoneOk(phone.value)) { msg.textContent = 'Please type a valid WhatsApp number, e.g. 0771 234 567.'; phone.focus(); return; }
-        if (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) { msg.textContent = 'Please check your email address, or leave it empty.'; email.focus(); return; }
-        var m = methodOf(method);
-        if (isMerch) {
-          if (!city.value.trim()) { msg.textContent = 'Please add your city or town.'; city.focus(); return; }
-          if (!addr.value.trim()) { msg.textContent = 'Please add your delivery address.'; addr.focus(); return; }
-          submitOrder();
-          return;
-        }
-        payBtn.disabled = true; payLabel.textContent = 'Working…';
-        // Saved in the background; the buyer never waits for it and is never stopped by it.
-        var body = { name: name.value, phone: phone.value, email: email.value, website: trap.value, consent: false, source: 'tickets', page: location.pathname, turnstile: check ? check.now() : '' };
-        try { fetch('/api/contacts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true }).catch(function () {}); } catch (err) { /* old browser */ }
-        try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ }
-        done(m, cfg, name.value.trim(), phone.value.trim());
-      });
-      // Merchandise: the same checkout, but the order goes to the shop's own
-      // orders endpoint (delivery details and all), and the caller shows the
-      // result (the shop's order status screen).
-      function submitOrder() {
-        payBtn.disabled = true; payLabel.textContent = 'Working…';
-        var data = {
-          name: name.value.trim(), phone: phone.value.trim(), email: email.value.trim(),
-          city: city.value.trim(), address: addr.value.trim(), note: note.value.trim(),
-          method: useCredit ? 'credit' : method, website: trap.value,
-          items: (o.items || []).map(function (it) { return { product_id: it.product_id, size: it.size, qty: it.qty }; })
-        };
-        if (isReserve) data.reserve = true;
-        (check ? check.token(8000) : Promise.resolve('')).then(function (tk) {
-          data.turnstile = tk;
-          return fetch('/api/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(data) });
-        }).then(function (r) {
-          return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; });
-        }).then(function (order) {
-          try { localStorage.setItem(TK_KEY, JSON.stringify({ name: data.name, phone: data.phone, at: Date.now() })); } catch (err) { /* private mode */ }
-          if (check) check.reset();
-          if (goPay(order)) return;
-          if (o.onOrder) { close(); o.onOrder(order); return; }
-          orderDone(order);
-        }).catch(function (err) {
-          msg.textContent = err.message;
-          if (check) check.reset();
-          payBtn.disabled = false;
-          refresh();
-        });
-      }
-      // A fallback slip when the caller does not take over the result.
-      function orderDone(order) {
-        var amount = money(order.total_cents);
-        box.textContent = '';
-        box.classList.remove('tk-box-ck');
-        box.classList.add('tk-box-wide');
-        box.appendChild(xBtn());
-        box.appendChild(receipt({
-          idLabel: 'ORDER ID', id: order.ref, amountText: amount, whenText: stamp(order.created_at),
-          payer: order.name, payLine: order.method_name || 'We’ll confirm on WhatsApp', code: order.ref,
-          title: 'Order received', sub: 'We’ll deliver within 14 days. Use ' + order.ref + ' as your payment reference.'
-        }));
-        box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: close }));
-      }
-      applyMethod();
-      box.textContent = '';
-      box.classList.remove('tk-box-wide');
-      box.appendChild(xBtn());
-      box.appendChild(form);
-      setTimeout(function () { name.focus({ preventScroll: true }); }, 40);
-    }
-    // The Thank-you slip, in the same style as the app's ticket receipt.
-    function done(m, cfg, buyerName, buyerPhone) {
-      var id = ticketRef();
-      var amount = priceNum ? money(priceNum * qty) : (o.priceText || '');
-      var text = 'Hi! I’d like to pay for ' + qty + (qty === 1 ? ' ticket' : ' tickets') + ' to ' + (o.title || 'your event') + (when ? ' on ' + when : '') + ' by ' + (m.name || 'mobile money') + '. My name is ' + buyerName + '. My ticket ID is ' + id + '.';
-      box.textContent = '';
-      box.classList.remove('tk-box-ck');
-      box.classList.add('tk-box-wide');
-      box.appendChild(xBtn());
-      box.appendChild(receipt({
-        idLabel: 'TICKET ID', id: id,
-        amountText: amount,
-        whenText: stamp(),
-        payer: buyerName,
-        payLine: m.name || buyerPhone,
-        code: id,
-        title: 'Thank you!',
-        sub: 'Your ticket has been issued successfully'
-      }));
-      box.appendChild(el('p', { class: 'pw-note', text: 'Tap below to confirm your ' + (m.name || 'mobile money') + ' payment and we’ll send your entry on WhatsApp.' }));
-      var go = el('a', { class: 'btn btn-dark btn-block', href: waLink(cfg.phone, text), target: '_blank', rel: 'noopener', text: 'Confirm on WhatsApp' });
-      box.appendChild(go);
-      box.appendChild(el('p', { class: 'pw-ref', text: 'Keep ticket ID ' + id + '. Quote it if you contact us about these tickets.' }));
-      box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: close }));
-      setTimeout(function () { go.focus({ preventScroll: true }); }, 40);
-    }
-    loadPayCfg().then(checkout, function () { checkout({ methods: PAY_METHODS, phone: sitePhone }); });
-    bg.addEventListener('click', close);
-    document.addEventListener('keydown', onKey);
-    document.body.appendChild(wrapEl);
-    document.body.style.overflow = 'hidden';
-    requestAnimationFrame(function () { wrapEl.classList.add('show'); });
-  }
-
   // ---------- Tickets sold on this site ----------
   // When the admin puts a price on an event (Admin → Tickets), "Buy tickets"
   // sells real codes from the printed batches: the buyer picks how many and
@@ -1410,16 +947,9 @@
   // "Get Tickets" opens the one ticket page used everywhere on the site: photos,
   // what the night is, the packages set in the CRM (each with its own price) and
   // one Checkout button. Vendors have their own packages on the same page.
-  function tierCardsOf(list, mtTiers) {
-    var own = (list || []).filter(function (x) { return x && x.name; });
-    if (own.length) {
-      return own.map(function (t) {
-        return { name: t.name, note: t.note || '', pack: t.qty || 1, priceCents: t.price_cents, soldOut: !!t.sold_out, tierId: t.id };
-      });
-    }
-    return (mtTiers || []).map(function (t) {
-      var m = /(\d+)\s*tickets?/i.exec(t.note || '');
-      return { name: t.name, note: t.note || '', pack: m ? parseInt(m[1], 10) : 1, priceCents: Math.round((Number(t.price) || 0) * 100), tierName: t.name };
+  function tierCardsOf(list) {
+    return (list || []).filter(function (x) { return x && x.name; }).map(function (t) {
+      return { name: t.name, note: t.note || '', pack: t.qty || 1, priceCents: t.price_cents, soldOut: !!t.sold_out, tierId: t.id, phase: t.phase || 0, closed: t.open === false };
     });
   }
   function tierSlug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
@@ -1437,6 +967,7 @@
     check: '<circle cx="12" cy="12" r="8.500"/><path d="m8.500 12.200 2.400 2.400 4.600-4.800"/>',
     truck: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',
     back: '<path d="M20 11a8 8 0 1 0-2.300 5.700M20 5v6h-6"/>',
+    left: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
   };
   function pkIcon(n) {
@@ -1445,50 +976,253 @@
     return s;
   }
 
-  function openTicketTiers(o) {
-    if (pwOpen || EDIT || !o) return;
+  // ---------- The one checkout ----------
+  // Tickets, vendor packages and merch all use the page below: step 1 shows what
+  // is for sale, step 2 takes the buyer's details and the card, step 3 confirms.
+  // Change it here and it changes everywhere.
+  function pkPage(onClose) {
+    if (pwOpen) return null;
     pwOpen = true;
-    var sh = tkSheet(function () { document.body.classList.remove('tk-page'); });
+    var clock = null, ro = null;
+    var sh = tkSheet(function () { clearInterval(clock); if (ro) ro.disconnect(); window.removeEventListener('resize', place); document.body.classList.remove('tk-page'); if (onClose) onClose(); });
     // A full page under the site header, so the header and its menu stay put.
     sh.wrap.classList.add('tk-full');
     sh.box.classList.add('tk-box-page');
     document.body.classList.add('tk-page');
     var hd = document.querySelector('header[data-site]');
-    if (hd) sh.wrap.style.top = Math.round(hd.getBoundingClientRect().bottom) + 'px';
-    var step = 1;
-    sh.box.appendChild(el('div', { class: 'tk-pagebar' }, [
-      el('button', { type: 'button', class: 'tk-back', text: '← Back', onclick: function () { if (step === 2) draw(); else sh.close(); } })
-    ]));
-    var page = el('div', { class: 'pk', 'aria-live': 'polite' }, [el('p', { class: 'status-msg', text: 'Loading tickets…' })]);
-    sh.box.appendChild(page);
+    function place() { if (hd) sh.wrap.style.top = Math.max(0, Math.round(hd.getBoundingClientRect().bottom)) + 'px'; }
+    place();
+    window.addEventListener('resize', place);
+    // The countdown bar loads a moment later and pushes the header down.
+    [300, 1200, 3000].forEach(function (ms) { sh.later(place, ms); });
+    if (hd && window.ResizeObserver) { ro = new ResizeObserver(place); ro.observe(hd); }
+    var held = el('span', { class: 'pk-held', hidden: true });
+    var back = el('button', { type: 'button', class: 'tk-back', onclick: function () { if (sh.back) sh.back(); else sh.close(); } }, [pkIcon('left'), el('span', { text: 'Back' })]);
+    sh.box.appendChild(el('div', { class: 'tk-pagebar' }, [held, back]));
+    sh.page = el('div', { class: 'pk', 'aria-live': 'polite' });
+    sh.box.appendChild(sh.page);
+    sh.back = null;
+    sh.view = function (cls) { sh.hold(0); sh.page.textContent = ''; sh.page.className = cls || 'pk'; sh.box.scrollTop = 0; return sh.page; };
+    // Counts down while the details are being filled in; at zero the first step is shown again with fresh prices.
+    sh.hold = function (secs, over) {
+      clearInterval(clock); held.hidden = !secs;
+      if (!secs) return;
+      var end = Date.now() + secs * 1000;
+      function tick() {
+        var s = Math.max(0, Math.round((end - Date.now()) / 1000));
+        held.textContent = 'Held for you ' + String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+        if (!s) { clearInterval(clock); over(); }
+      }
+      clock = setInterval(tick, 1000); tick();
+    };
     sh.open();
+    return sh;
+  }
+  function pkGallery(shots, label, src) {
+    var big = el('div', { class: 'pk-big', role: 'img', 'aria-label': label }), side = el('div', { class: 'pk-side' });
+    function show(i) {
+      if (shots[i]) big.style.backgroundImage = "url('" + src(shots[i], false) + "')";
+      [].forEach.call(side.children, function (b, j) { b.classList.toggle('on', j === i); });
+    }
+    if (shots.length > 1) shots.forEach(function (id, i) {
+      side.appendChild(el('button', { type: 'button', 'aria-label': 'Photo ' + (i + 1), style: "background-image:url('" + src(id, true) + "')", onclick: function () { show(i); } }));
+    });
+    show(0);
+    return el('div', { class: 'pk-media' }, [el('div', { class: 'pk-gal' + (shots.length > 1 ? '' : ' one') }, shots.length > 1 ? [big, side] : [big])]);
+  }
+  function pkAbout(text) {
+    var b = el('button', { type: 'button', class: 'pk-about', 'aria-expanded': 'false', text: text });
+    b.addEventListener('click', function () { var on = b.classList.toggle('open'); b.setAttribute('aria-expanded', String(on)); });
+    return b;
+  }
+  function pkFacts(list) {
+    return el('div', { class: 'pk-facts' }, list.map(function (f) { return el('div', null, [pkIcon(f[0]), el('span', { text: f[1] })]); }));
+  }
+  function pkQty(get, set) {
+    var n = el('b', { 'aria-live': 'polite', text: String(get()) });
+    function b(d, label, sign) { return el('button', { type: 'button', 'aria-label': label, text: sign, onclick: function () { set(get() + d); n.textContent = String(get()); } }); }
+    return el('div', { class: 'pk-qty' }, [el('span', { text: 'How many' }), el('div', null, [b(-1, 'One less', '−'), n, b(1, 'One more', '+')])]);
+  }
+  function pkGo(onclick, type) {
+    var label = el('span'), b = el('button', { type: type || 'button', class: 'pk-go', onclick: onclick || null }, [pkIcon('lock'), label]);
+    b.say = function (t) { label.textContent = t; };
+    return b;
+  }
+  // How cards are taken right now: 'card' (payment company connected), 'test'
+  // (not connected, but this is staff: the practice card) or 'none'.
+  function payMode() { return fetch('/api/pay/mode', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { return d.mode; }).catch(function () { return 'none'; }); }
+  function payNote(mode, wait) {
+    return wait ? 'We confirm the price with you before you pay anything.'
+      : mode === 'none' ? 'Your order is saved the moment you check out. Pay with Visa or Mastercard and your order is confirmed here.'
+      : 'Pay with Visa or Mastercard from any country. Your confirmation opens as soon as you have paid.';
+  }
+  function pkNote(text) { return el('p', { class: 'pk-note' }, [payIcon('card'), el('span', { text: text })]); }
 
-    var info = {}, ev = {}, shots = [], byCard = false, held = false;
-    var who = o.vendors ? 'vendor' : 'guest', picked = { guest: 0, vendor: 0 }, qty = 1, shot = 0, more = false;
+  // Step 2, the same for everything. c = { slip, cents, total, action, business, delivery, wait, saved, place, done, back }
+  function pkDetails(sh, c) {
+    var page = sh.view('pk pk-form');
+    sh.back = c.back;
+    sh.hold(900, c.back);
+    var msg = el('p', { class: 'upd-msg', role: 'status' }), saved = c.saved || {};
+    function input(name, type, holder, auto, max, mode) { return el('input', { class: 'ckx-input', type: type, name: name, placeholder: holder, autocomplete: auto, maxlength: String(max), inputmode: mode || null, value: saved[name] || '' }); }
+    var f = {
+      business: input('business', 'text', 'e.g. Mama’s Kitchen', 'organization', 80), name: input('name', 'text', 'e.g. Tariro Moyo', 'name', 80),
+      phone: input('phone', 'tel', '0771 234 567', 'tel', 30), email: input('email', 'email', 'you@example.com', 'email', 200),
+      city: input('city', 'text', 'Harare', 'address-level2', 100), address: input('address', 'text', 'House number, street, suburb', 'street-address', 500),
+      note: input('note', 'text', 'e.g. call before delivering', 'off', 500)
+    };
+    var card = { no: input('cc', 'text', '4242 4242 4242 4242', 'off', 23, 'numeric'), exp: input('exp', 'text', '12/30', 'off', 5, 'numeric'), cvc: input('cvc', 'text', '123', 'off', 4, 'numeric') };
+    var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
+    var tsBox = el('div', { class: 'ts-box' });
+    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, c.action) : null;
+    var go = pkGo(null, 'submit'), credit = el('button', { type: 'button', class: 'btn btn-outline btn-block ckx-credit', hidden: true });
+    function label() { go.say(c.wait ? 'Checkout' : 'Checkout · ' + c.total); }
+    label();
+    function field(text, node) { return el('label', { class: 'ckx-field' }, [el('span', { text: text }), node]); }
+    var mode = 'none', note = el('div'), cardBox = el('div', { hidden: true });
+    var form = el('form', { class: 'pk-details', novalidate: true, autocomplete: 'on' }, [
+      el('h2', { class: 'pk-title', text: 'Checkout' }),
+      el('div', { class: 'ckx-fields' }, [c.business ? field('Business name', f.business) : null, field('Your name', f.name), field('WhatsApp number', f.phone), field('Email (optional)', f.email)]),
+      c.delivery ? el('h3', { class: 'pk-sub', text: 'Delivery' }) : null,
+      c.delivery ? el('div', { class: 'ckx-fields' }, [field('City or town', f.city), field('Delivery address', f.address), field('Note (optional)', f.note)]) : null,
+      cardBox, trap, tsBox, note, msg, credit, go
+    ]);
+    page.appendChild(receipt(c.slip));
+    page.appendChild(form);
+    note.appendChild(pkNote(payNote('none', c.wait)));
+    if (!c.wait) payMode().then(function (m) {
+      mode = m; note.textContent = '';
+      if (m === 'test') {
+        cardBox.hidden = false;
+        cardBox.appendChild(el('h3', { class: 'pk-sub' }, [el('span', { text: 'Card details' }), payIcon('card')]));
+        cardBox.appendChild(el('div', { class: 'ckx-fields' }, [field('Card number', card.no), el('div', { class: 'pk-two' }, [field('Expiry', card.exp), field('CVC', card.cvc)])]));
+        note.appendChild(el('p', { class: 'pk-note' }, [el('span', { text: 'Practice mode. Only you see this, because you are logged in to the CRM. Use card 4242 4242 4242 4242, any future date and any CVC. No money moves and the ticket is marked as a test.' })]));
+      } else note.appendChild(pkNote(payNote(m)));
+      refresh();
+    });
+    card.no.addEventListener('input', function () { card.no.value = card.no.value.replace(/\D/g, '').slice(0, 19).replace(/(.{4})(?=.)/g, '$1 '); });
+    card.exp.addEventListener('input', function () { var v = card.exp.value.replace(/\D/g, '').slice(0, 4); card.exp.value = v.length > 2 ? v.slice(0, 2) + '/' + v.slice(2) : v; });
+    card.cvc.addEventListener('input', function () { card.cvc.value = card.cvc.value.replace(/\D/g, ''); });
+
+    function refresh() {
+      credit.disabled = go.disabled = !(f.name.value.trim() && phoneOk(f.phone.value) && (!c.business || f.business.value.trim()) && (!c.delivery || f.city.value.trim() && f.address.value.trim()));
+    }
+    form.addEventListener('input', refresh);
+    refresh();
+    fillFromVisitor().then(function (v) {
+      if (v) ['name', 'phone', 'email'].forEach(function (k) { if (v[k] && !f[k].value) f[k].value = v[k]; });
+      refresh();
+    });
+    if (!c.wait) myCredit().then(function (cents) {
+      if (!(c.cents > 0) || cents < c.cents) return;
+      credit.textContent = 'Checkout with my credit (' + tkDollars(cents) + ')';
+      credit.hidden = false;
+    });
+    function cardWrong() {
+      var no = card.no.value.replace(/\D/g, ''), m = /^(\d\d)\/(\d\d)$/.exec(card.exp.value), now = new Date();
+      if (no !== '4242424242424242') return [card.no, 'Practice mode only takes the practice card 4242 4242 4242 4242. Please do not type a real card here.'];
+      if (!m || +m[1] < 1 || +m[1] > 12 || (2000 + +m[2]) * 12 + +m[1] < now.getFullYear() * 12 + now.getMonth() + 1) return [card.exp, 'Check the expiry date, for example 12/30.'];
+      if (card.cvc.value.length < 3) return [card.cvc, 'Type the 3 numbers on the back of the card.'];
+      return null;
+    }
+    function run(method) {
+      msg.textContent = '';
+      var d = { website: trap.value, method: method };
+      Object.keys(f).forEach(function (k) { d[k] = f[k].value.trim(); });
+      if (d.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)) { msg.textContent = 'Please check your email address, or leave it empty.'; f.email.focus(); return; }
+      try { localStorage.setItem(TK_KEY, JSON.stringify({ name: d.name, phone: d.phone, at: Date.now() })); } catch (err) { /* private mode */ }
+      credit.disabled = go.disabled = true; go.say('One moment…');
+      (check ? check.token(8000) : Promise.resolve('')).then(function (tk) {
+        d.turnstile = tk;
+        return fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(c.body(d)) });
+      }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); })
+        .then(function (ord) { if (check) check.reset(); sh.hold(0); if (!goPay(ord)) c.done(ord); })
+        .catch(function (err) { msg.textContent = err.message; if (check) check.reset(); label(); refresh(); });
+    }
+    credit.addEventListener('click', function () { run('credit'); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (go.disabled) return;
+      var bad = mode === 'test' && !c.wait ? cardWrong() : null;
+      if (bad) { msg.textContent = bad[1]; bad[0].focus(); return; }
+      run(mode === 'test' && !c.wait ? 'test' : 'card');
+    });
+    setTimeout(function () { (c.business ? f.business : f.name).focus({ preventScroll: true }); }, 40);
+  }
+
+  // Step 3 while the money has not arrived: what was ordered, the reference, and it updates by itself.
+  function pkWaiting(sh, w) {
+    var page = sh.view('pk-done'), mark = el('span');
+    page.appendChild(el('span', { class: 'pk-tickmark' }, [pkIcon('check')]));
+    page.appendChild(el('h2', { class: 'pk-title', text: w.title }));
+    page.appendChild(el('p', { class: 'pk-text', text: w.text }));
+    page.appendChild(receipt(w.slip));
+    if (w.pay) page.appendChild(w.pay);
+    page.appendChild(mark);
+    page.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Done', onclick: sh.close }));
+    sh.back = null;
+    var tries = 0;
+    function tick() {
+      if (!mark.isConnected || ++tries > 240) return;
+      api(w.poll).then(function (n) { if (!mark.isConnected) return; if (w.changed(n)) w.update(n); else sh.later(tick, w.every || 15000); }, function () { sh.later(tick, 30000); });
+    }
+    sh.later(tick, w.every || 15000);
+  }
+
+  // Merch: one item on the same page as the tickets. c = { product, photo(id, small), priceText, size, saved, more, bag(size, qty), checkout(size, qty) }
+  function openItem(sh, c) {
+    var p = c.product, sold = p.in_stock === false, priced = p.price_cents > 0, size = p.sizes[0] || '', qty = 1;
+    var page = sh.view('pk'); sh.back = null;
+    page.appendChild(pkGallery(p.photo_ids.slice(0, 4), p.name, c.photo));
+    var info = el('div', { class: 'pk-info' }, [el('h2', { class: 'pk-title', text: p.name })]);
+    if (p.description) info.appendChild(pkAbout(p.description));
+    info.appendChild(pkFacts([['check', 'Official merch'], ['truck', 'Delivered in 14 days'], ['back', '7-day returns'], ['lock', 'Safe card payment']]));
+    info.appendChild(el('div', { class: 'pk-price', text: sold ? 'Sold out' : priced ? tkDollars(p.price_cents) : 'Price on request' }));
+    var go = pkGo(function () { c.checkout(size, qty); });
+    function paint() { go.disabled = sold; go.say(sold ? 'Sold out' : 'Checkout' + (priced ? ' · ' + tkDollars(p.price_cents * qty) : '')); }
+    var rows = el('div', { class: 'pk-rows', role: 'radiogroup', 'aria-label': 'Size' });
+    (p.sizes.length ? p.sizes : ['One size']).forEach(function (z) {
+      rows.appendChild(el('button', { type: 'button', role: 'radio', class: 'pk-row', disabled: sold, 'aria-checked': String(!p.sizes.length || z === size), onclick: function () {
+        if (p.sizes.length) size = z;
+        [].forEach.call(rows.children, function (b, i) { b.setAttribute('aria-checked', String(!p.sizes.length || p.sizes[i] === size)); });
+      } }, [el('span', null, [el('b', { text: p.sizes.length ? 'Size ' + z : z })]), el('b', { text: priced ? tkDollars(p.price_cents) : '' })]));
+    });
+    info.appendChild(el('div', { class: 'pk-label', text: p.sizes.length ? 'Choose your size' : 'Size' }));
+    info.appendChild(rows);
+    if (!sold) info.appendChild(pkQty(function () { return qty; }, function (n) { qty = Math.max(1, Math.min(20, n)); paint(); }));
+    if (!sold) info.appendChild(pkNote(payNote('none', !priced)));
+    if (!sold && priced) info.appendChild(el('button', { type: 'button', class: 'pk-more', text: 'Add to bag and keep shopping', onclick: function () { c.bag(size, qty); } }));
+    info.appendChild(el('div', { class: 'pk-bar' }, [go]));
+    paint();
+    page.appendChild(info);
+    if (c.more) page.appendChild(c.more);
+  }
+
+  var PHASES = ['', 'First release', 'Second release', 'Final release'];
+  function openTicketTiers(o) {
+    if (!o) return;
+    var sh = pkPage();
+    if (!sh) return;
+    var page = sh.view('pk');
+    page.appendChild(el('p', { class: 'status-msg', text: 'Loading tickets…' }));
+    var info = {}, ev = {}, shots = [], who = o.vendors ? 'vendor' : 'guest', phase = 1, qty = 1, pick = { guest: null, vendor: null };
     var packs = { guest: [], vendor: [] };
     function when() { return ev.starts_at ? fmtLong(ev.starts_at) : (o.dateLine || o.when || ''); }
-    function current() { return packs[who][picked[who]]; }
-    function total(c) { return c.priceCents > 0 ? tkDollars(c.priceCents * qty) : ''; }
-    function payNote() {
-      return byCard ? 'Pay with Visa or Mastercard from any country. Your QR ticket opens as soon as you have paid.'
-        : 'We send your Visa or Mastercard payment link on WhatsApp. Your QR ticket opens once you have paid.';
-    }
-    function packLink(c) { return location.origin + '/events/' + (o.eventId || '') + '?tickets=1#' + tierSlug(c.name); }
+    function shown() { return packs[who].filter(function (p) { return who === 'vendor' || !p.phase || p.phase === phase; }); }
+    function open(p) { return p && !p.soldOut && !p.closed; }
+    function choose() { var L = shown(), c = pick[who]; if (!c || L.indexOf(c) < 0 || !open(c)) pick[who] = L.filter(function (p) { return open(p) && (who === 'vendor' || phase === (info.phase || 1) || !L.some(function (x) { return x.phase; })); })[0] || null; }
+    function total(c) { return tkDollars(c.priceCents * qty); }
 
     Promise.all([
       o.eventId ? api('/api/tickets/event/' + o.eventId).catch(function () { return {}; }) : {},
       o.eventId ? api('/api/events/' + o.eventId).catch(function () { return {}; }) : {}
     ]).then(function (r) {
       info = r[0] || {}; ev = (r[1] && r[1].event) || {};
-      packs.guest = tierCardsOf(info.tiers, (r[1] && r[1].tiers) || o.tiers);
-      packs.vendor = tierCardsOf(info.vendor_tiers);
-      held = !!(info.tiers && info.tiers.length) || !!packs.vendor.length;
-      byCard = !!info.online && held;
+      packs.guest = tierCardsOf(info.tiers); packs.vendor = tierCardsOf(info.vendor_tiers);
+      phase = info.phase || 1;
       if (who === 'vendor' && !packs.vendor.length) who = 'guest';
-      ['guest', 'vendor'].forEach(function (k) {
-        var want = packs[k].findIndex(function (c) { return location.hash && '#' + tierSlug(c.name) === location.hash && !c.soldOut; });
-        picked[k] = Math.max(0, want >= 0 ? want : packs[k].findIndex(function (c) { return !c.soldOut; }));
-      });
+      // A shared link can name the package: /events/6?tickets=1#vip
+      packs[who].forEach(function (c) { if (location.hash && '#' + tierSlug(c.name) === location.hash && open(c)) pick[who] = c; });
       shots = [ev.cover_media_id, ev.tickets_flyer_id].filter(Boolean)
         .concat(((r[1] && r[1].photos) || []).map(function (p) { return p.id; }), HOME_PHOTOS)
         .filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 4);
@@ -1496,175 +1230,69 @@
     });
 
     function draw() {
-      step = 1; page.textContent = ''; page.className = 'pk';
-      var c = current(), about = noEmoji(ev.description);
-      var big = el('div', { class: 'pk-big', role: 'img', 'aria-label': (ev.title || o.title || 'Event') + ' photo' });
-      var side = el('div', { class: 'pk-side' });
-      function show(i) {
-        shot = i; big.style.backgroundImage = "url('" + mediaUrl(shots[i], false) + "')";
-        [].forEach.call(side.children, function (b, j) { b.classList.toggle('on', j === i); });
-      }
-      shots.forEach(function (id, i) {
-        var b = el('button', { type: 'button', 'aria-label': 'Photo ' + (i + 1), onclick: function () { show(i); } });
-        b.style.backgroundImage = "url('" + mediaUrl(id, true) + "')";
-        side.appendChild(b);
-      });
-      show(shot);
-      page.appendChild(el('div', { class: 'pk-media' }, [
-        el('div', { class: 'pk-gal' }, [big, side])
-      ]));
-      var info2 = el('div', { class: 'pk-info' });
-      page.appendChild(info2);
-      info2.appendChild(el('h2', { class: 'pk-title', text: ev.title || o.title || 'Tickets' }));
-      if (about) {
-        var ab = el('button', { type: 'button', class: 'pk-about' + (more ? ' open' : ''), 'aria-expanded': String(more), text: about });
-        ab.addEventListener('click', function () { more = !more; ab.classList.toggle('open', more); ab.setAttribute('aria-expanded', String(more)); });
-        info2.appendChild(ab);
-      }
-      info2.appendChild(el('div', { class: 'pk-facts' }, [
-        [pkIcon('pin'), ev.venue || o.venue || 'Venue soon'], [pkIcon('cal'), ev.starts_at ? fmt(ev.starts_at, { weekday: 'short', day: 'numeric', month: 'short' }) : (o.when || 'Date soon')],
-        [pkIcon('clock'), ev.starts_at ? timeOf(ev.starts_at) : 'Time soon'], [pkIcon('qr'), 'QR code entry']
-      ].map(function (f) { return el('div', null, [f[0], el('span', { text: f[1] })]); })));
-      if (packs.vendor.length) {
-        info2.appendChild(el('div', { class: 'pk-who', role: 'radiogroup', 'aria-label': 'Who are you buying for' }, [['guest', 'Tickets'], ['vendor', 'Vendors']].map(function (w) {
-          return el('button', { type: 'button', role: 'radio', 'aria-checked': String(who === w[0]), text: w[1], onclick: function () { who = w[0]; qty = 1; draw(); } });
-        })));
-      }
-      if (!c) {
-        info2.appendChild(el('p', { class: 'pk-note', text: 'Tickets for this event are not on sale yet.' }));
-        return;
-      }
-      var price = el('div', { class: 'pk-price' }), go = el('button', { type: 'button', class: 'pk-go' }), goText = el('span'), n = el('b', { 'aria-live': 'polite' });
-      go.appendChild(pkIcon('lock')); go.appendChild(goText);
-      go.addEventListener('click', function () { details(current()); });
-      var rows = el('div', { class: 'pk-rows', role: 'radiogroup', 'aria-label': 'Packages' });
+      page = sh.view('pk'); sh.back = null;
+      page.appendChild(pkGallery(shots, (ev.title || o.title || 'Event') + ' photo', mediaUrl));
+      var box = el('div', { class: 'pk-info' }), about = noEmoji(ev.description);
+      page.appendChild(box);
+      box.appendChild(el('h2', { class: 'pk-title', text: ev.title || o.title || 'Tickets' }));
+      if (about) box.appendChild(pkAbout(about));
+      box.appendChild(pkFacts([['pin', ev.venue || o.venue || 'Venue soon'], ['cal', ev.starts_at ? fmt(ev.starts_at, { weekday: 'short', day: 'numeric', month: 'short' }) : (o.when || 'Date soon')],
+        ['clock', ev.starts_at ? timeOf(ev.starts_at) : 'Time soon'], ['qr', 'QR code entry']]));
+      var pickBox = el('div'); box.appendChild(pickBox); packages(pickBox);
+    }
+    function tabs(list, on, label, tap) {
+      return el('div', { class: 'pk-who', role: 'radiogroup', 'aria-label': label, style: 'grid-template-columns:repeat(' + list.length + ',1fr)' }, list.map(function (w) {
+        return el('button', { type: 'button', role: 'radio', 'aria-checked': String(on === w[0]), text: w[1], onclick: function () { tap(w[0]); } });
+      }));
+    }
+    function packages(box) {
+      box.textContent = '';
+      choose();
+      if (packs.vendor.length) box.appendChild(tabs([['guest', 'Tickets'], ['vendor', 'Vendors']], who, 'Who are you buying for', function (w) { who = w; qty = 1; packages(box); }));
+      // Sold by a ticket company instead of here: their page opens inside the site.
+      if (!packs[who].length && safeLink(ev.ticket_url)) { box.appendChild(el('div', { class: 'pk-bar' }, [el('a', { class: 'pk-go', href: safeLink(ev.ticket_url), text: 'Checkout' })])); return; }
+      if (!packs[who].length) { box.appendChild(el('p', { class: 'pk-text', text: 'Tickets for this event are not on sale yet.' })); return; }
+      var price = el('div', { class: 'pk-price' }), go = pkGo(function () { details(pick[who]); });
+      var now = info.phase || 1, have = [1, 2, 3].filter(function (n) { return packs.guest.some(function (p) { return p.phase === n; }); });
+      box.appendChild(price);
+      if (who === 'guest' && have.length) {
+        box.appendChild(tabs(have.map(function (n) { return [n, 'Phase ' + n]; }), phase, 'Release phase', function (n) { phase = n; pick.guest = null; packages(box); }));
+        box.appendChild(el('div', { class: 'pk-label', text: PHASES[phase] + (phase === now ? ', on sale now' : phase > now ? ', opens after phase ' + (phase - 1) : ', has ended') }));
+      } else box.appendChild(el('div', { class: 'pk-label', text: who === 'vendor' ? 'Vendor packages' : 'Ticket packages' }));
+      var rows = el('div', { class: 'pk-rows', role: 'radiogroup', 'aria-label': 'Packages' }), L = shown();
       function paint() {
-        c = current();
-        price.textContent = c.priceCents > 0 ? tkDollars(c.priceCents) : 'Ask for the price';
-        goText.textContent = c.soldOut ? 'Sold out' : 'Checkout' + (total(c) ? ' · ' + total(c) : '');
-        go.disabled = c.soldOut; n.textContent = String(qty);
-        [].forEach.call(rows.children, function (b, i) { b.setAttribute('aria-checked', String(i === picked[who])); });
+        var c = pick[who];
+        price.textContent = c ? tkDollars(c.priceCents) : '';
+        price.hidden = !c;
+        go.disabled = !c;
+        go.say(c ? 'Checkout · ' + total(c) : phase > now ? 'Not on sale yet' : phase < now ? 'This phase has ended' : 'Sold out');
+        [].forEach.call(rows.children, function (b, i) { b.setAttribute('aria-checked', String(L[i] === c)); });
       }
-      packs[who].forEach(function (p, i) {
-        rows.appendChild(el('button', { type: 'button', role: 'radio', class: 'pk-row', disabled: p.soldOut, onclick: function () { picked[who] = i; paint(); } }, [
+      L.forEach(function (p) {
+        rows.appendChild(el('button', { type: 'button', role: 'radio', class: 'pk-row', disabled: !open(p), onclick: function () { pick[who] = p; paint(); } }, [
           el('span', null, [el('b', { text: p.name }), el('small', { text: p.soldOut ? 'Sold out' : [p.pack > 1 ? p.pack + ' tickets' : '', p.note].filter(Boolean).join(' · ') || '1 ticket' })]),
-          el('b', { text: p.priceCents > 0 ? tkDollars(p.priceCents) : '' })
+          el('b', { text: tkDollars(p.priceCents) })
         ]));
       });
-      function stepBtn(d, label, sign) {
-        return el('button', { type: 'button', 'aria-label': label, text: sign, onclick: function () { qty = Math.min(info.max_per_order || 10, Math.max(1, qty + d)); paint(); } });
-      }
-      info2.appendChild(price);
-      info2.appendChild(el('div', { class: 'pk-label', text: who === 'vendor' ? 'Choose your vendor package' : 'Choose your ticket' }));
-      info2.appendChild(rows);
-      if (held) info2.appendChild(el('div', { class: 'pk-qty' }, [el('span', { text: 'How many' }), el('div', null, [stepBtn(-1, 'One less', '−'), n, stepBtn(1, 'One more', '+')])]));
-      info2.appendChild(el('p', { class: 'pk-note' }, [payIcon('card'), el('span', { text: payNote() })]));
-      info2.appendChild(el('div', { class: 'pk-bar' }, [go]));
+      box.appendChild(rows);
+      box.appendChild(pkQty(function () { return qty; }, function (n) { qty = Math.min(info.max_per_order || 10, Math.max(1, n)); paint(); }));
+      box.appendChild(pkNote(payNote('none')));
+      box.appendChild(el('div', { class: 'pk-bar' }, [go]));
       paint();
     }
-
-    // Step 2: who the ticket is for, then the card page. Until a card company is
-    // connected the same Checkout holds the ticket and opens WhatsApp for the link.
     function details(c) {
-      step = 2; page.textContent = ''; page.className = 'pk pk-form';
-      sh.box.scrollTop = 0; sh.wrap.scrollTop = 0;
+      if (EDIT) return; // only looking, inside the CRM's Website details
       var vendor = who === 'vendor';
-      var msg = el('p', { class: 'upd-msg', role: 'status' });
-      function input(name, type, holder, auto, max) { return el('input', { class: 'ckx-input', type: type, name: name, placeholder: holder, autocomplete: auto, maxlength: String(max) }); }
-      var biz = input('business', 'text', 'e.g. Mama’s Kitchen', 'organization', 80);
-      var name = input('name', 'text', 'e.g. Tariro Moyo', 'name', 80);
-      var phone = input('phone', 'tel', '0771 234 567', 'tel', 30);
-      var email = input('email', 'email', 'you@example.com', 'email', 200);
-      var trap = el('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', class: 'upd-trap', 'aria-hidden': 'true' });
-      var tsBox = el('div', { class: 'ts-box' });
-      var check = held && window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
-      var payLabel = el('span'), payBtn = el('button', { type: 'submit', class: 'pk-go' }, [pkIcon('lock'), payLabel]);
-      function label() { payLabel.textContent = 'Checkout' + (total(c) ? ' · ' + total(c) : ''); }
-      label();
-      var creditBtn = el('button', { type: 'button', class: 'btn btn-outline btn-block ckx-credit', hidden: true });
-      function field(text, node) { return el('label', { class: 'ckx-field' }, [el('span', { text: text }), node]); }
-      var form = el('form', { class: 'pk-details', novalidate: true, autocomplete: 'on' }, [
-        el('h2', { class: 'pk-title', text: 'Checkout' }),
-        el('div', { class: 'ckx-fields' }, [vendor ? field('Business name', biz) : null, field('Your name', name), field('WhatsApp number', phone), field('Email (optional)', email)]),
-        trap, tsBox, el('p', { class: 'pk-note' }, [payIcon('card'), el('span', { text: payNote() })]), msg, creditBtn, payBtn
-      ]);
-      page.appendChild(receipt({
-        photo: shots[0] ? mediaUrl(shots[0], true) : '', title: ev.title || o.title || 'Your ticket', sub: [when(), ev.venue || o.venue].filter(Boolean).join(' · '),
-        idLabel: vendor ? 'Vendor package' : 'Ticket', id: c.name + (qty > 1 ? ' × ' + qty : ''), amountText: total(c) || 'Ask for the price', code: 'RNB'
-      }));
-      page.appendChild(form);
-
-      function refresh() { creditBtn.disabled = payBtn.disabled = !(name.value.trim() && phoneOk(phone.value) && (!vendor || biz.value.trim())); }
-      [biz, name, phone].forEach(function (i) { i.addEventListener('input', refresh); });
-      refresh();
-      fillFromVisitor().then(function (v) {
-        if (!v) return;
-        if (v.name && !name.value) name.value = v.name;
-        if (v.phone && !phone.value) phone.value = v.phone;
-        if (v.email && !email.value) email.value = v.email;
-        refresh();
+      pkDetails(sh, {
+        url: '/api/ticket-orders', action: 'tickets', business: vendor, cents: c.priceCents * qty, total: total(c), back: draw,
+        slip: { photo: shots[0] ? mediaUrl(shots[0], true) : '', title: ev.title || o.title || 'Your ticket', sub: [when(), ev.venue || o.venue].filter(Boolean).join(' · '),
+          idLabel: vendor ? 'Vendor package' : 'Ticket', id: (c.phase ? 'Phase ' + c.phase + ' ' : '') + c.name + (qty > 1 ? ' × ' + qty : ''), amountText: total(c), code: 'RNB' },
+        body: function (d) { return Object.assign(d, { event_id: o.eventId, qty: qty, tier_id: c.tierId, business: vendor ? d.business : undefined }); },
+        done: function (ord) { showTicketOrder(ord, sh, draw); }
       });
-      if (held) myCredit().then(function (cents) {
-        if (!(c.priceCents > 0) || cents < c.priceCents * qty) return;
-        creditBtn.textContent = 'Checkout with my credit (' + tkDollars(cents) + ')';
-        creditBtn.hidden = false;
-      });
-      function whatsText(ref) {
-        return 'Hi! I would like to check out and pay by card.\n' +
-          'Event: ' + (ev.title || o.title || '') + (when() ? ', ' + when() : '') + '\n' +
-          (vendor ? 'Vendor package: ' : 'Ticket: ') + c.name + (qty > 1 ? ' × ' + qty : '') + (total(c) ? ' (' + total(c) + ')' : '') + '\n' +
-          (vendor ? 'Business: ' + biz.value.trim() + '\n' : '') +
-          (ref ? 'Order: ' + ref + '\n' : '') + 'Name: ' + name.value.trim() + '\nWhatsApp: ' + phone.value.trim() + '\n' +
-          'Please send me the card payment link.\n' + packLink(c);
-      }
-      function place(method) {
-        return (check ? check.token(8000) : Promise.resolve('')).then(function (tk) {
-          return fetch('/api/ticket-orders', {
-            method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-            body: JSON.stringify({ event_id: o.eventId, qty: qty, tier_id: c.tierId || undefined, name: name.value.trim(), phone: phone.value.trim(),
-              email: email.value.trim(), business: vendor ? biz.value.trim() : undefined, website: trap.value, method: method, turnstile: tk })
-          });
-        }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); });
-      }
-      function remember() { try { localStorage.setItem(TK_KEY, JSON.stringify({ name: name.value.trim(), phone: phone.value.trim(), at: Date.now() })); } catch (err) { /* private mode */ } }
-      function run(method, tab) {
-        msg.textContent = ''; remember();
-        creditBtn.disabled = payBtn.disabled = true; payLabel.textContent = 'One moment…';
-        place(method).then(function (ord) {
-          if (check) check.reset();
-          if (method === 'cash') {
-            var href = waLink('', whatsText(ord.ref));
-            if (tab && !tab.closed) tab.location.href = href; else window.open(href, '_blank', 'noopener');
-          }
-          showTicketOrder(ord, sh, function () { sh.close(); openTicketTiers(o); });
-        }).catch(function (err) {
-          if (tab && !tab.closed) { try { tab.close(); } catch (e) { /* already gone */ } }
-          msg.textContent = err.message; if (check) check.reset(); label(); refresh();
-        });
-      }
-      creditBtn.addEventListener('click', function () { run('credit'); });
-      form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        if (payBtn.disabled) return;
-        if (held && byCard) return run('card');
-        // Open the WhatsApp tab straight from the tap, so the browser keeps it.
-        var tab = window.open(held ? 'about:blank' : waLink('', whatsText('')), '_blank');
-        if (tab) { try { tab.opener = null; } catch (err) { /* cross-origin */ } }
-        if (held) return run('cash', tab);
-        remember();
-        page.textContent = ''; page.className = 'pk pk-form';
-        page.appendChild(el('div', { class: 'pk-details' }, [
-          el('h2', { class: 'pk-title', text: 'Almost done' }),
-          el('p', { class: 'pk-note', text: 'WhatsApp opened with your order. Send that message and we reply with your card payment link.' }),
-          el('a', { class: 'pk-go', href: waLink('', whatsText('')), target: '_blank', rel: 'noopener', text: 'Open WhatsApp again' })
-        ]));
-      });
-      setTimeout(function () { (vendor ? biz : name).focus({ preventScroll: true }); }, 40);
     }
   }
 
-  // The order view: passes with QR + barcode once the codes are the buyer's,
-  // or a "approve the payment" screen that polls until Paynow confirms.
   // Sends the buyer to the payment company's card page. The server only ever
   // hands out an address it has checked; this checks again before leaving.
   function goPay(order) {
@@ -1673,114 +1301,58 @@
     location.href = u;
     return true;
   }
+  // Step 3 for tickets: the QR passes once paid, or the order waiting for its payment.
   function showTicketOrder(ord, sh, retry, back) {
     if (!back && goPay(ord)) return;
-    sh.box.textContent = '';
-    sh.box.appendChild(sh.x());
-    var ev = ord.event || {};
-    var when = ev.starts_at ? fmtLong(ev.starts_at) : '';
-    var where = [ev.title, when, ev.venue].filter(Boolean).join(' · ');
-
-    function shell(title, note) {
-      sh.box.appendChild(el('h3', { class: 'display', text: title }));
-      if (where) sh.box.appendChild(el('p', { class: 'pw-price', text: where }));
-      if (note) sh.box.appendChild(el('p', { class: 'pw-note', text: note }));
-    }
-    function closeBtn(label) {
-      sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: label || 'Close', onclick: sh.close }));
-    }
-    function passCard(tk) {
-      var word = TK_TICKET_WORDS[tk.status] || tk.status || '';
-      var kids = [barcodeSvg(tk.code), el('code', { class: 'tk-code-text', text: tk.code })];
-      var qr = qrImg(ticketCheckUrl(tk.code));
-      if (qr) {
-        kids.unshift(qr);
-        kids.push(el('a', { class: 'tk-dl', href: qr.src, download: tk.code + '.png', text: 'Download ticket' }));
-      }
-      if (word) kids.push(el('small', { class: 'muted', text: word }));
-      return el('div', { class: 'tk-pass' + (tk.status === 'used' || tk.status === 'void' ? ' used' : '') }, kids);
-    }
-    function codesView() {
-      shell(ord.cash ? 'Your tickets' : 'Thank you!',
-        ord.cash
-          ? 'Payment confirmed. ' + tkDollars(ord.total_cents) + '. Show these codes to get in.'
-          : 'Payment confirmed. ' + tkDollars(ord.total_cents) + '. Show these codes at the door.');
-      var passes = el('div', { class: 'tk-passes' });
-      sh.box.appendChild(passes);
+    var ev = ord.event || {}, where = [ev.title, ev.starts_at ? fmtLong(ev.starts_at) : '', ev.venue].filter(Boolean).join(' · ');
+    if (ord.tickets && ord.tickets.length) {
+      var page = sh.view('pk-done'), passes = el('div', { class: 'tk-passes' });
+      sh.back = null;
+      page.appendChild(el('span', { class: 'pk-tickmark' }, [pkIcon('check')]));
+      page.appendChild(el('h2', { class: 'pk-title', text: ord.tickets.length > 1 ? 'Your tickets are ready' : 'Your ticket is ready' }));
+      page.appendChild(el('p', { class: 'pk-text', text: 'Payment confirmed, ' + tkDollars(ord.total_cents) + '. Show this at the door.' }));
+      page.appendChild(el('p', { class: 'pk-text', text: where }));
+      if (ord.test) page.appendChild(el('p', { class: 'pk-test', text: 'Practice ticket. It is not valid at the door.' }));
+      page.appendChild(passes);
       ticketLibs().then(function () {
-        (ord.tickets || []).forEach(function (tk) { passes.appendChild(passCard(tk)); });
+        ord.tickets.forEach(function (tk) {
+          var kids = [barcodeSvg(tk.code), el('code', { class: 'tk-code-text', text: tk.code })], qr = qrImg(ticketCheckUrl(tk.code)), word = TK_TICKET_WORDS[tk.status] || '';
+          if (qr) { kids.unshift(qr); kids.push(el('a', { class: 'tk-dl', href: qr.src, download: tk.code + '.png', text: 'Download ticket' })); }
+          if (word) kids.push(el('small', { class: 'muted', text: ord.test ? 'Practice' : word }));
+          passes.appendChild(el('div', { class: 'tk-pass' + (tk.status === 'used' || tk.status === 'void' ? ' used' : '') }, kids));
+        });
       });
-      sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Order ' + ord.ref + ' · ' + (ord.tickets || []).length + ((ord.tickets || []).length === 1 ? ' ticket' : ' tickets') + '. Keep this page handy on the night.' }));
-      closeBtn();
+      page.appendChild(el('p', { class: 'pk-text', text: 'Order ' + ord.ref + '. We also keep it in your account.' }));
+      page.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Done', onclick: sh.close }));
+      return;
     }
-    // Cash reservation waiting on the admin: the codes are held, not issued.
-    // Poll slowly, confirmation usually happens long after the buyer leaves.
-    function cashWaiting() {
-      shell('Order received',
-        'Your order for ' + tkDollars(ord.total_cents) + ' is held for you. We send you the Visa or Mastercard payment link on WhatsApp. Your QR ticket opens here and in your account as soon as you have paid.');
-      var marker = el('span');
-      sh.box.appendChild(marker);
-      sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Reservation ' + ord.ref + ' · keep this reference for WhatsApp' }));
-      closeBtn('Close');
-      var tries = 0;
-      function tick() {
-        if (!marker.isConnected || ++tries > 240) return;
-        api('/api/ticket-orders/' + ord.ref).then(function (n) {
-          if (!marker.isConnected) return;
-          if ((n.tickets && n.tickets.length) || n.status !== 'pending') { showTicketOrder(n, sh, retry); return; }
-          sh.later(tick, 30000);
-        }, function () { if (marker.isConnected) sh.later(tick, 60000); });
-      }
-      sh.later(tick, 15000);
-    }
-    function waitingView() {
-      shell('Almost there',
-        ord.pay_url ? 'Your tickets are held. Finish paying ' + tkDollars(ord.total_cents) + ' with your Visa or Mastercard, and your QR ticket opens here.' :
-        'We sent a payment request for ' + tkDollars(ord.total_cents) + (ord.pay_method ? ' by ' + (ord.method_name || ord.pay_method) : '') + '. Approve it on your phone. This page updates by itself once Paynow confirms.' +
-        (ord.auth_code ? ' Payment code: ' + ord.auth_code : ''));
-      var marker = el('span');
-      sh.box.appendChild(marker);
-      sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Order ' + ord.ref }));
-      if (ord.pay_url) sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-primary btn-block', text: 'Checkout', onclick: function () { goPay(ord); } }));
-      closeBtn('Close, I’ll check later');
-      var tries = 0;
-      function tick() {
-        if (!marker.isConnected || ++tries > 90) return;
-        api('/api/ticket-orders/' + ord.ref).then(function (n) {
-          if (!marker.isConnected) return;
-          if ((n.tickets && n.tickets.length) || n.status !== 'pending') { showTicketOrder(n, sh, retry); return; }
-          sh.later(tick, 4000);
-        }, function () { if (marker.isConnected) sh.later(tick, 8000); });
-      }
-      sh.later(tick, 4000);
-    }
-    function badView(title, note) {
-      shell(title, note + (ord.error ? ' (' + ord.error + ')' : ''));
-      sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Order ' + ord.ref }));
-      if (retry) sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-dark btn-block', text: 'Try again', onclick: retry }));
-      closeBtn();
-    }
-
-    if (ord.tickets && ord.tickets.length) return codesView();
-    if (ord.status === 'failed') return badView('Payment failed', 'The payment did not go through, so no tickets were issued.');
-    if (ord.status === 'cancelled') return badView('Order cancelled', 'This order was cancelled.');
-    if (ord.cash && ord.status === 'pending') return cashWaiting();
-    if (ord.waiting || ord.status === 'pending') return waitingView();
-    badView('Order ' + (ord.status || ''), 'Something went wrong with this order.');
+    if (ord.status === 'failed' || ord.status === 'cancelled') return pkFailed(sh, ord, retry);
+    var pay = ord.pay_url ? pkGo(function () { goPay(ord); }) : null;
+    if (pay) pay.say('Checkout · ' + tkDollars(ord.total_cents));
+    pkWaiting(sh, {
+      title: 'Order received', pay: pay, every: pay ? 4000 : 15000,
+      text: pay ? 'Your ticket is held. Finish paying with your Visa or Mastercard and it opens here.'
+        : 'Your ticket is held in your name. We contact you on your number to take the card payment, then your QR ticket opens on this page.',
+      slip: { title: ev.title || 'Your ticket', sub: where, idLabel: 'Order', id: ord.ref, amountText: tkDollars(ord.total_cents), payer: ord.name, payLine: 'Waiting for payment', code: ord.ref },
+      poll: '/api/ticket-orders/' + ord.ref, changed: function (n) { return n.status !== 'pending' || (n.tickets && n.tickets.length); }, update: function (n) { showTicketOrder(n, sh, retry); }
+    });
+  }
+  function pkFailed(sh, ord, retry) {
+    var page = sh.view('pk-done'); sh.back = null;
+    page.appendChild(el('h2', { class: 'pk-title', text: ord.status === 'failed' ? 'Payment not completed' : 'Order cancelled' }));
+    page.appendChild(el('p', { class: 'pk-text', text: (ord.error ? ord.error + '. ' : '') + 'Nothing was taken from your card. Order ' + ord.ref + '.' }));
+    if (retry) { var b = pkGo(retry); b.say('Try again'); page.appendChild(b); }
+    page.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
   }
 
-  // Reopen an order from the Paynow return link (?order=REF on the event page).
+  // Reopen an order from the payment page's return link (?order=REF on the event page).
   function openTicketOrder(ord, back) {
-    if (pwOpen || EDIT || !ord) return;
-    pwOpen = true;
-    var sh = tkSheet();
-    sh.box.appendChild(sh.x());
-    sh.open();
-    showTicketOrder(ord, sh, null, back);
+    var sh = !EDIT && ord && pkPage();
+    if (sh) showTicketOrder(ord, sh, null, back);
   }
   // Opened from a shared link: go straight to that event's tickets.
   function ticketIntent(o) {
-    if (!o || EDIT || !/[?&](tickets|vendors)=/.test(location.search)) return;
+    if (!o || !/[?&](tickets|vendors)=/.test(location.search)) return;
     if (/[?&]vendors=/.test(location.search)) o.vendors = true;
     setTimeout(function () { if (o.eventId) openTicketTiers(o); }, 300);
   }
@@ -1996,7 +1568,7 @@
 
   window.RNB = {
     t: t, el: el, api: api, mediaUrl: mediaUrl, fmtLong: fmtLong, fmtDay: fmtDay, fmtMonth: fmtMonth,
-    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, ticketInfo: ticketInfo, pkIcon: pkIcon, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt, checkout: openPaywall, visitor: visitorP, waLink: waLink
+    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, ticketInfo: ticketInfo, pkIcon: pkIcon, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt, page: pkPage, details: pkDetails, waiting: pkWaiting, failed: pkFailed, item: openItem, visitor: visitorP, waLink: waLink
   };
 
   renderHeader();

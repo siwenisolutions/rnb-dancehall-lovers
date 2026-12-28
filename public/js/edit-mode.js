@@ -27,10 +27,10 @@
     '[data-rnb-k]:not(.rnb-k-box):hover, .rnb-k-box:hover > *{outline-color:#c11fd6; outline-style:solid; background-color:rgba(193,31,214,.12);}',
     '.rnb-k-box{display:contents;}',
     '[data-rnb-k].rnb-active:not(.rnb-k-box), .rnb-k-box.rnb-active > *{outline:3px solid #c11fd6; background-color:rgba(193,31,214,.18);}',
-    // Picture spots and settings panels get a blue dashed outline.
-    '[data-rnb-slot],[data-rnb-set],[data-rnb-link]{outline:2px dashed rgba(0,144,208,.8); outline-offset:2px; border-radius:6px; cursor:pointer; transition:outline-color .15s, background-color .15s;}',
-    '[data-rnb-slot]:hover,[data-rnb-set]:hover,[data-rnb-link]:hover{outline-color:#0088cc; outline-style:solid; background-color:rgba(0,144,208,.10);}',
-    '[data-rnb-slot].rnb-active,[data-rnb-set].rnb-active,[data-rnb-link].rnb-active{outline:3px solid #0088cc; background-color:rgba(0,144,208,.14);}',
+    // Picture spots and settings panels get a black dashed outline.
+    '[data-rnb-slot],[data-rnb-set],[data-rnb-link]{outline:2px dashed rgba(10,10,15,.8); outline-offset:2px; border-radius:6px; cursor:pointer; transition:outline-color .15s, background-color .15s;}',
+    '[data-rnb-slot]:hover,[data-rnb-set]:hover,[data-rnb-link]:hover{outline-color:#0a0a0f; outline-style:solid; background-color:rgba(10,10,15,.10);}',
+    '[data-rnb-slot].rnb-active,[data-rnb-set].rnb-active,[data-rnb-link].rnb-active{outline:3px solid #0a0a0f; background-color:rgba(10,10,15,.14);}',
     // Links marked data-link open the address editor (green, so they don't
     // look like picture spots).
     '[data-rnb-link]{outline-color:rgba(15,118,110,.85);}',
@@ -181,6 +181,7 @@
 
   // ---------- taps ----------
   document.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('.tk-full')) return; // the ticket and merch page works as it does on the site
     // The deepest tagged thing under the tap wins: a word inside a picture
     // spot edits the word, the picture itself edits the photos.
     var cands = ['[data-rnb-k]', '[data-rnb-slot]', '[data-rnb-set]', '[data-rnb-link]']
