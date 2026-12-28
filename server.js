@@ -338,6 +338,7 @@ async function getSettings() {
 }
 
 // Google finding the site: robots.txt, sitemap.xml and page tags (seo.js).
+const { TIER_LEFT } = require('./tierstock');
 const seo = require('./seo')({ pool, siteUrl: () => SITE_URL, getSettings, eventColumns, UPCOMING });
 const seoCache = new Map();
 app.get('/robots.txt', (req, res) => res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(seo.robots()));
@@ -659,7 +660,7 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
     getSlots(),
     // Ticket types for on-site events, with live stock per type.
     pool.query(`SELECT t.event_id, t.name, t.note, t.price_cents, t.qty,
-          (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
+          ${TIER_LEFT} AS left, t.audience,
           (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
          FROM ticket_tiers t JOIN events e ON e.id = t.event_id
         WHERE t.active AND (${UPCOMING}) ORDER BY t.event_id, t.sort, t.id`).catch(() => ({ rows: [] })),
@@ -679,11 +680,11 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
   // Our own ticket types (VIP, packages, general) with live stock per type;
   // events without types keep the single-price fallback.
   const tiersByEvent = {};
-  for (const t of appTiers.rows) (tiersByEvent[t.event_id] = tiersByEvent[t.event_id] || []).push(t);
+  for (const t of appTiers.rows) if (t.audience !== 'vendor') (tiersByEvent[t.event_id] = tiersByEvent[t.event_id] || []).push(t);
   for (const e of out) {
     const tl = tiersByEvent[e.id];
     e.own_tiers = e.upcoming && tl && tl.length
-      ? tl.map((t) => ({ name: t.name, note: t.note, price_cents: t.price_cents, qty: t.qty, left: t.left, sold_out: t.left < t.qty }))
+      ? tl.map((t) => ({ name: t.name, note: t.note, price_cents: t.price_cents, qty: t.qty, left: t.left >= 100000 ? null : t.left, sold_out: t.left < t.qty }))
       : (e.upcoming && e.ticket_price_cents > 0 ? [{ name: 'R&B Dancehall Lovers ticket', price_cents: e.ticket_price_cents, left: e.ticket_left || 0, sold_out: !(e.ticket_left > 0) }] : []);
     // No codes left to sell: buyers can still reserve on the event page, as on the website.
     e.reserve = e.own_tiers.length > 0 && e.own_tiers.every((t) => t.sold_out);
@@ -1854,7 +1855,7 @@ admin.get('/events/:id/workspace', wrap(async (req, res) => {
     // Ticket types may not exist yet on a fresh database (migration runs in
     // slices), so treat "no table" as "no types" instead of failing.
     q(`SELECT t.id, t.name, t.note, t.price_cents, t.qty, t.sort, t.active,
-              (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status = 'available') AS left,
+              ${TIER_LEFT} AS left,
               (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved','sold','used')) AS sold
          FROM ticket_tiers t WHERE t.event_id = $1 ORDER BY t.sort, t.id`, [id])
       .catch((err) => { if (/ticket_tiers|tier_id|tier_name/.test(String(err && err.message))) return []; throw err; }),
@@ -2389,11 +2390,13 @@ function sendPage(res, file, status = 200) {
       seoCache.set(seoKey, { head, exp: Date.now() + API_TTL });
       return head;
     }).catch((err) => { console.warn('[seo]', err.message); return null; });
-  Promise.all([savedContent().catch(() => ({})), heroMedia, seoHead]).then(([saved, hero, head]) => {
+  Promise.all([savedContent().catch(() => ({})), heroMedia, seoHead, getSettings().catch(() => null)]).then(([saved, hero, head, now]) => {
+    const settings = now ? `<script id="rnb-settings" type="application/json">${JSON.stringify(now).replace(/</g, '\\u003c')}</script>\n` : '';
     const json = JSON.stringify(content.clientText(saved)).replace(/</g, '\\u003c');
     let out = content.fillPage(html, saved, { edit })
       .replace('<section class="hero"><!--HERO_MEDIA-->', hero ? `<section class="hero has-slides">${hero}` : '<section class="hero">')
-      .replace('<script src="/js/common.js', `<script id="rnb-text" type="application/json">${json}</script>\n<script src="/js/common.js`);
+      .replace('<script src="/js/common.js', `${settings}<script id="rnb-text" type="application/json">${json}</script>\n<script src="/js/common.js`);
+    if (now && now.hero_text) out = out.replace(/(<p id="heroText">)[^<]*/, (m, a) => a + seo.esc(now.hero_text));
     if (head) {
       const e = seo.esc;
       let extra = head.tags.join('\n');

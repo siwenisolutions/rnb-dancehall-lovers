@@ -24,7 +24,7 @@
         btns.length ? el('div', { class: 'event-btns' }, btns) : null
       ])
     ]));
-    if (ev.is_upcoming) R.ticketIntent(ev.ticket_url);
+    if (ev.is_upcoming) R.ticketIntent(R.ticketInfo(ev));
     if (data.photos.length) {
       var grid = document.getElementById('grid');
       data.photos.forEach(function (p, i) { grid.appendChild(R.galleryItem(data.photos, i)); });
@@ -32,7 +32,7 @@
       document.getElementById('photosSection').hidden = false;
     }
   }).catch(function () {
-    if (detail.querySelector('.event-detail')) return; // the server already put the event in the page
+    if (detail.querySelector('.event-detail')) { detail.firstElementChild.classList.remove('ssr'); return; } // the server already put the event in the page
     detail.textContent = '';
     detail.appendChild(el('div', { class: 'empty-state' }, [
       el('b', { text: 'This event has finished' }), 'See what is coming up next, or the photos in the gallery. ',

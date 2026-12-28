@@ -54,11 +54,11 @@ function statements(text) {
 // Text settings the client can edit from the admin panel. Defaults are what
 // the site shows until they change them.
 const SETTING_DEFAULTS = {
-  hero_text: 'Our R&B and dancehall events transform every night into an unforgettable experience for artists, dancers, and fans.',
+  hero_text: 'Celebrating the music we grew up loving. Bringing generations together through 90s & 00s RnB, Dancehall and Old School Classics.',
   about_text: "We believe the strongest connections happen on the dance floor. Since 2025, our R&B and dancehall events have brought Zimbabwe's best DJs, sound systems and artists together with fans who love the culture.",
   contact_email: 'rnbdancehalllovers@rnbdancehalllovers.co.zw',
-  phone: '077 167 4200',
-  address: '383 Glen Helen Way, Glen Lorne, Harare, Zimbabwe',
+  phone: '+263 771 674 200',
+  address: '20 San Marco Harare, Zimbabwe',
   instagram_url: 'https://www.instagram.com/rnbdancehalllovers/',
   facebook_url: '',
   tiktok_url: '',
@@ -647,10 +647,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS credit_log_once_idx ON credit_log (order_id, k
 CREATE INDEX IF NOT EXISTS credit_log_buyer_idx ON credit_log (buyer_id, id DESC);
 -- Already on the live database (added by a version that never reached this repository).
 ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '';
+-- How many packages to sell (empty = no limit), and who they are for: guests or vendors.
+ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS stock integer;
+ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'guest';
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-22';
+const SCHEMA_VERSION = 'cf-23';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -689,6 +692,9 @@ const CRITICAL_REPAIRS = [
   // events.door_options is in eventColumns, so every events query fails until
   // this column exists, it must land on the first run, not a slice later.
   "ALTER TABLE events ADD COLUMN IF NOT EXISTS door_options text NOT NULL DEFAULT '';",
+  // Every ticket query reads these.
+  'ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS stock integer;',
+  "ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'guest';",
 ];
 
 // The whole schema is ~95 statements, but a Worker invocation may only make

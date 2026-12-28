@@ -37,7 +37,7 @@ const FIELDS = [
   { key: 'home_title', page: 'Home page', section: 'Browser tab and sharing', label: 'Title in the browser tab', type: 'line', def: 'RnB Dancehall Lovers | R&B & Dancehall Events in Zimbabwe' },
   { key: 'home_description', page: 'Home page', section: 'Browser tab and sharing', label: 'Description for Google and shared links', type: 'text', def: 'RnB Dancehall Lovers: R&B and dancehall events in Harare, Zimbabwe. See upcoming events, get tickets and browse photos from our nights.' },
 
-  { key: 'hero_title', page: 'Home page', section: 'Header', label: 'Big title', type: 'heading', def: 'OLD IS THE\nNEW *VIBE*', hint: 'A new line starts a new line on the page. Put *stars* around words to make them purple.' },
+  { key: 'hero_title', page: 'Home page', section: 'Header', label: 'Big title', type: 'heading', def: '*OLD* *IS* *THE*\n*NEW* *VIBE*', hint: 'A new line starts a new line on the page. Put *stars* around a word to give it one of the brand colours, in turn.' },
   { key: 'hero_btn1', page: 'Home page', section: 'Header', label: 'First button', type: 'line', def: 'Get Tickets' },
   { key: 'hero_btn2', page: 'Home page', section: 'Header', label: 'Second button', type: 'line', def: 'Upcoming Events' },
 
@@ -106,7 +106,6 @@ const FIELDS = [
   { key: 'event_photos', page: 'Events page', section: 'One event', label: 'Photos heading', type: 'line', def: 'Photos' },
   { key: 'event_tag_upcoming', page: 'Events page', section: 'One event', label: 'Label for an upcoming event', type: 'line', def: 'Upcoming', client: true },
   { key: 'event_tag_past', page: 'Events page', section: 'One event', label: 'Label for a past event', type: 'line', def: 'Past event', client: true },
-  { key: 'tables_btn', page: 'Events page', section: 'One event', label: 'Table booking button', type: 'line', def: 'Book a Table', client: true, hint: 'Shows next to Get Tickets. Opens the event’s tables link (Admin → Events), or a WhatsApp chat with your number when there is none.' },
   { key: 'flyer_tag_tickets', page: 'Events page', section: 'One event', label: 'Label on the tickets flyer', type: 'line', def: 'Tickets', client: true },
   { key: 'flyer_tag_tables', page: 'Events page', section: 'One event', label: 'Label on the tables flyer', type: 'line', def: 'Tables', client: true },
   { key: 'event_ticket_btn', page: 'Events page', section: 'One event', label: 'Ticket button', type: 'line', def: 'Get Tickets →', client: true },
@@ -184,8 +183,9 @@ function lines(v) { return String(v).split('\n').map((l) => l.trim()).filter(Boo
 
 // Big titles: new lines become line breaks, *word* gets the accent colour.
 function heading(v, accent) {
-  const open = accent === 'dark' ? '<span style="color:#141108">' : '<span class="accent">';
-  return lines(v).map((l) => esc(l).replace(/\*([^*]+)\*/g, `${open}$1</span>`).replace(/\*/g, '')).join('<br>');
+  const open = accent === 'dark' ? '<span style="color:#141108">' : '';
+  let n = 0; // each starred word takes the next of the five brand colours (site.css .c1 to .c5)
+  return lines(v).map((l) => esc(l).replace(/\*([^*]+)\*/g, (m, w) => (accent === 'dark' ? open : `<span class="accent c${(n++ % 5) + 1}">`) + w + '</span>').replace(/\*/g, '')).join('<br>');
 }
 
 // Special layouts for some lists.

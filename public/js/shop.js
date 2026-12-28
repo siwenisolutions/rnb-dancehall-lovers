@@ -35,7 +35,7 @@
   function priced(p) { return p.price_cents > 0; }
   function priceText(p) { return priced(p) ? money(p.price_cents) : tx('shop_soon', 'Price coming soon'); }
   // WhatsApp chat with the business number (from the site settings), for items without a price yet.
-  var contactPhone = '077 167 4200';
+  var contactPhone = '+263 771 674 200';
   R.api('/api/settings').then(function (s) { if (s && s.phone) contactPhone = s.phone; }).catch(function () {});
   function enquireUrl(p) {
     var digits = String(contactPhone).replace(/\D/g, '').replace(/^0/, '263');

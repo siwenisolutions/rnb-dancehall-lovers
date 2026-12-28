@@ -18,7 +18,7 @@ test('typed text can never become HTML', () => {
   const out = content.fillPage('<h1>{{hero_title}}</h1><p>{{promo_text}}</p>', {
     hero_title: 'A *B* <img src=x onerror=alert(1)>', promo_text: '"x" & <b>',
   });
-  assert.strictEqual(out, '<h1>A <span class="accent">B</span> &lt;img src=x onerror=alert(1)&gt;</h1><p>&quot;x&quot; &amp; &lt;b&gt;</p>');
+  assert.strictEqual(out, '<h1>A <span class="accent c1">B</span> &lt;img src=x onerror=alert(1)&gt;</h1><p>&quot;x&quot; &amp; &lt;b&gt;</p>');
 });
 
 test('empty saved text falls back to the original words', () => {

@@ -110,8 +110,9 @@
   }
 
   function renderRecent(events) {
-    if (!events.length) return; // keep the built-in photo cards
     var grid = document.getElementById('recentGrid');
+    grid.classList.add('ready');
+    if (!events.length) return; // keep the built-in photo cards
     grid.textContent = '';
     events.forEach(function (ev) {
       var card = el('a', { class: 'case-card ph media', href: '/events/' + ev.id, style: 'background:linear-gradient(135deg,#5b266c,#c11fd6)' }, [
@@ -148,7 +149,7 @@
       var when = tk.kind === 'event' ? R.fmtDay(tk.starts_at) + ' ' + R.fmtMonth(tk.starts_at) : '';
       var dateLine = tk.kind === 'event' ? R.fmtLong(tk.starts_at) : (tk.date ? R.fmtLong(tk.date + 'T12:00:00+02:00') : '');
       return R.photoCard({
-        url: url, tablesUrl: tk.tables_url, eventId: tk.event_id, card: tk.card, title: title, when: when, dateLine: dateLine,
+        url: url, eventId: tk.event_id, card: tk.card, title: title, when: when, dateLine: dateLine,
         venue: tk.venue || '', tiers: tk.tiers || null, bg: thumb, onsite: !!tk.onsite,
         ticketText: label + ' →', link: tk.kind === 'event' ? '/events/' + tk.event_id : '', cls: 'tcard' + (tk.card ? ' tkc' + tk.card : ''),
         tags: [{ text: R.t('ticket_chip') || 'Tickets on sale', cls: 'new', ic: 'ticket' }, tk.country ? { text: tk.country, ic: 'pin' } : null],
@@ -176,14 +177,14 @@
       var when = at ? R.fmtDay(at) + ' ' + R.fmtMonth(at) : '';
       // "Harare" for a city; the event's name when only the country is known.
       var city = tk.place && tk.place !== tk.country ? tk.place.replace(/, [^,]+$/, '') : '';
-      return { url: tk.url, tables_url: tk.tables_url || '', label: label, country: tk.country || '', flag: tk.flag || '', place: city || tk.title || '', title: tk.title || '', when: when };
+      return { url: tk.url, event_id: tk.event_id || 0, label: label, country: tk.country || '', flag: tk.flag || '', place: city || tk.title || '', title: tk.title || '', when: when };
     });
     R.renderFooter(s);
     slideshow(document.querySelector('.hero'), slots.hero, { video: true, videoBase: data.video_base });
     renderTickets(data.tickets, slots);
     var want = new URLSearchParams(location.search).get('tickets');
     var picked = (data.tickets || []).filter(function (tk) { return String(tk.card || '') === want || String(tk.event_id || '') === want; })[0] || (data.tickets || [])[0];
-    if (picked) R.ticketIntent(picked.url);
+    if (picked) R.ticketIntent({ url: picked.url, eventId: picked.event_id, title: picked.title, venue: picked.venue, tiers: picked.tiers });
     renderUpcoming(data.upcoming || [], s);
     renderExperience(slots, s);
     slideshow(document.querySelector('.promo-photo'), slots.promo);

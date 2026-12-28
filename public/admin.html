@@ -662,11 +662,11 @@
       <div class="evm-extra" id="evTickets" style="border-top:0; padding-top:0; margin-top:0;">
         <div class="page-head">
           <h2><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12"/></svg>Tickets</h2>
-          <p class="muted">Tickets you sell on this website. Each one is a code with a QR code. Print them, sell them at the door or online, and scan a code here to check it.</p>
+          <p class="muted">Set what each ticket costs, see what is sold, and scan QR codes at the door.</p>
         </div>
 
         <div class="shop-stats">
-          <div class="shop-stat"><small>Codes printed</small><b id="tkIssued">0</b><span id="tkIssuedNote"></span></div>
+          <div class="shop-stat"><small>Ticket codes</small><b id="tkIssued">0</b><span id="tkIssuedNote"></span></div>
           <div class="shop-stat"><small>Sold / held</small><b id="tkSold">0</b><span id="tkSoldNote"></span></div>
           <div class="shop-stat"><small>Checked in</small><b id="tkUsed">0</b><span id="tkUsedNote"></span></div>
           <div class="shop-stat"><small>Ticket sales</small><b id="tkRevenue">$0</b><span>Paid ticket orders</span></div>
@@ -675,8 +675,7 @@
         <div class="tk-2col">
         <div class="card">
           <div class="card-row wrap">
-            <div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12"/></svg>Sell tickets for an event</h3><p class="hint" style="margin-top:4px">Set a price and print codes. Buyers pay on the site (EcoCash, InnBucks or cash) and get their QR code straight away. Leave the price empty to stop selling tickets here.</p></div>
-            <button class="btn btn-light btn-sm" type="button" id="tkHousekeep" title="Move unsold codes from events that already ended to the next upcoming event">Move unsold codes to next event</button>
+            <div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12"/></svg>Packages and prices</h3><p class="hint" style="margin-top:4px">Set the price of General, Lovers Package, VIP or any package you add. Every order gets its own QR code by itself.</p></div>
           </div>
           <div id="tkEvents" class="tk-events"></div>
         </div>
