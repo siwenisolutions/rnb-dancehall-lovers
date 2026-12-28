@@ -8,6 +8,7 @@
 //   f3 t3 p3-0     the official posts of event 3 (flyers, tickets, photos)
 //   g0 m5          the gallery, a merch item
 //   v501           R&B's own header video from the website, shown as a reel
+//   s-koffee-toast a song in the music player: its comments are its live chat (room.js)
 //   tt-… ig-… yt-… a reel from TikTok, Instagram or YouTube
 // Likes and comments hang on that key.
 
@@ -18,7 +19,7 @@ const auth = require('./auth');
 const { detectVideo } = require('./images');
 const social = require('./people');
 
-const KEY = /^(u[1-9]\d{0,8}|[ftmv][1-9]\d{0,8}|p[1-9]\d{0,8}-\d{1,3}|g\d{1,3}|(tt|ig|yt)-[\w-]{5,40})$/;
+const KEY = /^(u[1-9]\d{0,8}|[ftmv][1-9]\d{0,8}|p[1-9]\d{0,8}-\d{1,3}|g\d{1,3}|s-[a-z0-9-]{2,46}|(tt|ig|yt)-[\w-]{5,40})$/;
 const FILTER = /^((contrast|saturate|brightness|grayscale|sepia)\(\d(\.\d+)?\)|hue-rotate\(-?\d{1,3}deg\))( ((contrast|saturate|brightness|grayscale|sepia)\(\d(\.\d+)?\)|hue-rotate\(-?\d{1,3}deg\))){0,7}$/;
 const MAX_FILES = 10;
 const PHOTO_MB = 15;
@@ -39,7 +40,7 @@ function goodTrack(raw) {
 }
 
 module.exports = function appFeed(app, admin, d) {
-  const { pool, httpError, wrap, cleanText, parseId, currentAppBuyer, upload, processImage, insertMedia, forgetMediaFiles, assertRoomFor } = d;
+  const { pool, httpError, wrap, cleanText, parseId, currentAppBuyer, upload, processImage, insertMedia, forgetMediaFiles, assertRoomFor, later } = d;
   const body = express.json({ limit: '10kb' });
 
   function cors(req, res, next) {
@@ -136,9 +137,12 @@ module.exports = function appFeed(app, admin, d) {
   // ---------- comments ----------
   const COMMENTS = `SELECT c.id, c.body, c.created_at, c.buyer_id, ${AUTHOR},
       (SELECT count(*)::int FROM app_comment_likes l WHERE l.comment_id = c.id) AS likes,
-      EXISTS (SELECT 1 FROM app_comment_likes l WHERE l.comment_id = c.id AND l.buyer_id = $2) AS liked
+      EXISTS (SELECT 1 FROM app_comment_likes l WHERE l.comment_id = c.id AND l.buyer_id = $2) AS liked,
+      EXISTS (SELECT 1 FROM organisers o WHERE o.buyer_id = c.buyer_id AND o.status = 'yes' AND o.category IN ('DJ', 'Artist')) AS dj
      FROM app_comments c JOIN buyers b ON b.id = c.buyer_id`;
-  const commentOut = (r, me) => ({ id: r.id, text: r.body, at: r.created_at, author: author(r), likes: r.likes, liked: r.liked, mine: !!me && r.buyer_id === me.id });
+  // Passes a change on to everyone listening to that song right now. Never holds up or fails the request.
+  const room = (k, msg) => { const r = globalThis.__env && globalThis.__env.ROOMS; if (r && k.startsWith('s-')) later(r.get(r.idFromName(k)).tell(msg).catch((err) => console.warn('[room]', err.message))); };
+  const commentOut = (r, me) => ({ id: r.id, text: r.body, at: r.created_at, author: author(r), likes: r.likes, liked: r.liked, dj: r.dj, mine: !!me && r.buyer_id === me.id });
   app.get('/api/app/comments', cors, wrap(async (req, res) => {
     const me = await who(req), k = String(req.query.post || '');
     await openPost(k, me);
@@ -156,13 +160,15 @@ module.exports = function appFeed(app, admin, d) {
     const ins = await pool.query('INSERT INTO app_comments (buyer_id, post, body, by_id) VALUES ($1, $2, $3, $4) RETURNING id', [req.me.id, k, text, req.me.by ? req.me.by.id : null]);
     await members.tag(req.me.id, k, ins.rows[0].id, text);
     const { rows } = await pool.query(`${COMMENTS} WHERE c.id = $1`, [ins.rows[0].id, req.me.id]);
+    room(k, { say: commentOut(rows[0], null) });
     res.status(201).json({ comment: commentOut(rows[0], req.me) });
   }));
   // Your own comment, or any comment under your own post. The website's posts belong to R&B Dancehall Lovers.
   app.delete('/api/app/comments/:id', cors, member, wrap(async (req, res) => {
     const r = await pool.query(`DELETE FROM app_comments c WHERE c.id = $1 AND (c.buyer_id = $2
-        OR EXISTS (SELECT 1 FROM app_posts p WHERE 'u' || p.id = c.post AND p.buyer_id = $2) OR ($3::boolean AND c.post !~ '^u'))`, [parseId(req.params.id), req.me.id, req.me.official === true]);
+        OR EXISTS (SELECT 1 FROM app_posts p WHERE 'u' || p.id = c.post AND p.buyer_id = $2) OR ($3::boolean AND c.post !~ '^u')) RETURNING c.post`, [parseId(req.params.id), req.me.id, req.me.official === true]);
     if (!r.rowCount) throw httpError(404, 'That comment is no longer there.');
+    room(r.rows[0].post, { gone: parseId(req.params.id) });
     res.json({ ok: true });
   }));
   app.post('/api/app/comments/:id/like', cors, body, member, wrap(async (req, res) => {

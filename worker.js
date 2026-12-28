@@ -6,10 +6,14 @@
 //   (server.js): pages, the public API and the admin panel.
 // - CSS, JS, images and the welcome video in public/ are served by
 //   Cloudflare directly without running this code (static assets).
+// - /api/app/listen: the live side of a song's chat in the app (room.js).
 // - scheduled(): runs every 5 minutes (wrangler.jsonc) for Drive imports,
 //   the twice-daily Megaticket check and the 6-hourly tidy-up.
 import { env, waitUntil } from 'cloudflare:workers';
 import { handleAsNodeRequest } from 'cloudflare:node';
+import { listen } from './room.js';
+
+export { ListeningRoom } from './room.js';
 
 // Bindings for the CommonJS modules (Cloudflare Images, KV flags, background work).
 globalThis.__env = env;
@@ -181,6 +185,7 @@ export default {
       ctx.waitUntil(upToDate().catch((err) => jobFailed('schema', err)));
     }
     try {
+      if (url.pathname === '/api/app/listen') return await listen(request, url, env);
       if (url.pathname.startsWith('/media/')) return withHsts(await serveMedia(request, url, ctx), url);
       return withHsts(await handleAsNodeRequest(PORT, request), url);
     } catch (err) {

@@ -1999,7 +1999,7 @@ const shopApi = require('./shop')(app, admin, {
 // The R&B app's posts, likes, comments and reports (appfeed.js).
 const appFeed = require('./appfeed')(app, admin, {
   pool, httpError, wrap, cleanText, parseId, currentAppBuyer: buyers.currentAppBuyer, saveProfile: buyers.saveProfile, upload: makeUpload, processImage, insertMedia, forgetMediaFiles,
-  assertRoomFor: (n) => assertRoomFor(n),
+  assertRoomFor: (n) => assertRoomFor(n), later,
 });
 // Organiser accounts, and the events and merch they send in (organisers.js).
 require('./organisers')(app, admin, {

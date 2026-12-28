@@ -41,6 +41,9 @@
     // because hundreds of buyers can share one mobile-network address.
     { "name": "RL_ACCOUNT", "namespace_id": "2406", "simple": { "limit": 60, "period": 60 } }
   ],
+  // Live chat and the number of people listening to a song in the app (room.js). It stores nothing.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "ListeningRoom" }] },
+  "migrations": [{ "tag": "rooms-1", "new_sqlite_classes": ["ListeningRoom"] }],
   // Every 5 minutes: Drive import steps (only when there is work, see jobs.js),
   // Megaticket every 3 hours, tidy-up every 6 hours (worker.js).
   "triggers": { "crons": ["*/5 * * * *"] },
@@ -64,6 +67,7 @@
       "workers_dev": true,
       "images": { "binding": "IMAGES" },
       "kv_namespaces": [{ "binding": "FLAGS" }],
+      "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "ListeningRoom" }] },
       "triggers": { "crons": [] },
       "vars": { "NODE_ENV": "production", "STAGING": "1", "SITE_URL": "https://rnb-staging.rnbdance.workers.dev", "AWS_REGION": "eu-central-1", "AWS_ENDPOINT_URL_S3": "", "MEDIA_BUCKET": "rnb-media" }
     }
