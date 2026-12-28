@@ -53,7 +53,7 @@
   function bagCount() { return bagLines().reduce(function (n, l) { return n + l.qty; }, 0); }
   function updateFab() {
     var n = bagCount();
-    fab.hidden = n === 0;
+    fab.hidden = n === 0 || !sheet.hidden;
     fabText.textContent = tx('shop_bag', 'Your bag') + ' · ' + n + ' · ' + money(bagTotal());
     var pill = document.getElementById('bagPillText');
     if (pill) pill.textContent = tx('shop_bag', 'Your bag') + ' · ' + n + (n ? ' · ' + money(bagTotal()) : '');
@@ -67,32 +67,17 @@
     body.textContent = '';
     if (title) body.appendChild(el('h2', { class: 'shop-h', id: 'sheetTitle', text: title }));
     nodes.forEach(function (n) { if (n) body.appendChild(n); });
-    sheet.hidden = false;
+    sheet.hidden = false; fab.hidden = true;
     document.body.style.overflow = 'hidden';
     body.parentNode.scrollTop = 0;
   }
   function close() {
-    sheet.hidden = true;
+    sheet.hidden = true; updateFab();
     document.body.style.overflow = '';
     if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
   }
   sheet.querySelectorAll('[data-close]').forEach(function (b) { b.addEventListener('click', close); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) close(); });
-
-  function photoStrip(p) {
-    var ids = p.photo_ids.length ? p.photo_ids : [null];
-    var strip = el('div', { class: 'shop-photos' }, ids.map(function (id) {
-      return id ? el('div', { class: 'shop-photo', style: "background-image:url('" + photo(id) + "')", role: 'img', 'aria-label': p.name })
-        : el('div', { class: 'shop-photo empty' }, [el('span', { text: p.name })]);
-    }));
-    if (ids.length < 2) return strip;
-    var dots = el('div', { class: 'flyer-dots' }, ids.map(function (x, i) { return el('span', { class: i ? '' : 'on' }); }));
-    strip.addEventListener('scroll', function () {
-      var i = Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth));
-      [].forEach.call(dots.children, function (d, j) { d.className = j === i ? 'on' : ''; });
-    }, { passive: true });
-    return el('div', { class: 'flyers many' }, [strip, dots]);
-  }
 
   // ---------- items: categories, filters, sort ----------
   var CAT_NAMES = { clothing: 'Clothing', headwear: 'Caps & hats', accessories: 'Accessories', drinkware: 'Cups & bottles' };
@@ -302,58 +287,6 @@
   });
   document.getElementById('bagPill').addEventListener('click', showBag);
 
-  // One item as a proper product page: thumbnails and a large photo on the left,
-  // name, price, size, quantity and the buy buttons on the right, then details
-  // tabs and other items you may like.
-  function gallery(p) {
-    var ids = p.photo_ids.length ? p.photo_ids : [null];
-    var main = el('div', { class: 'pdp-main', role: 'img', 'aria-label': p.name });
-    var thumbs = el('div', { class: 'pdp-thumbs' });
-    function pick(i) {
-      var id = ids[i];
-      main.style.backgroundImage = id ? "url('" + photo(id) + "')" : '';
-      main.classList.toggle('empty', !id);
-      [].forEach.call(thumbs.children, function (t, j) { t.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
-    }
-    ids.forEach(function (id, i) {
-      if (ids.length < 2) return;
-      var t = el('button', { type: 'button', class: 'pdp-thumb', 'aria-label': 'Photo ' + (i + 1), style: id ? "background-image:url('" + photo(id, true) + "')" : '' });
-      t.addEventListener('click', function () { pick(i); });
-      thumbs.appendChild(t);
-    });
-    var n = 0;
-    if (ids.length > 1) {
-      var go = function (d) { n = (n + d + ids.length) % ids.length; pick(n); };
-      main.appendChild(el('button', { type: 'button', class: 'pdp-arrow l', 'aria-label': 'Previous photo', text: '‹', onclick: function (e) { e.stopPropagation(); go(-1); } }));
-      main.appendChild(el('button', { type: 'button', class: 'pdp-arrow r', 'aria-label': 'Next photo', text: '›', onclick: function (e) { e.stopPropagation(); go(1); } }));
-      thumbs.addEventListener('click', function (e) { var i = [].indexOf.call(thumbs.children, e.target.closest('.pdp-thumb')); if (i >= 0) n = i; });
-    }
-    pick(0);
-    if (!ids[0]) main.appendChild(el('span', { text: p.name }));
-    return el('div', { class: 'pdp-gallery' + (ids.length > 1 ? '' : ' single') }, ids.length > 1 ? [thumbs, main] : [main]);
-  }
-
-  function tabs(p) {
-    var methods = (shop.methods || []).map(function (m) { return m.name || m.label || m; }).join(', ');
-    var panels = {
-      'Details': [
-        el('ul', { class: 'pdp-list' }, [
-          p.category && CAT_NAMES[p.category] ? el('li', { text: CAT_NAMES[p.category] }) : null,
-          p.sizes.length ? el('li', { text: 'Sizes: ' + p.sizes.join(', ') }) : el('li', { text: 'One size' }),
-          el('li', { text: 'Official RnB Dancehall Lovers merch' })])],
-      'Delivery': [el('p', { text: tx('shop_delivery', 'Delivery within 14 days') + '. We confirm the details with you on WhatsApp after you order.' })],
-      'Payment': [el('p', { text: methods ? 'Pay with ' + methods + '. Your order is only marked paid once the payment is confirmed.' : 'Pay securely when you check out.' })]
-    };
-    var bar = el('div', { class: 'pdp-tabbar', role: 'tablist' }), pane = el('div', { class: 'pdp-pane', role: 'tabpanel' });
-    function show(k) {
-      [].forEach.call(bar.children, function (b) { b.setAttribute('aria-selected', b.textContent === k ? 'true' : 'false'); });
-      pane.textContent = ''; panels[k].forEach(function (n) { if (n) pane.appendChild(n); });
-    }
-    Object.keys(panels).forEach(function (k) { bar.appendChild(el('button', { type: 'button', role: 'tab', text: k, onclick: function () { show(k); } })); });
-    show('Details');
-    return el('div', { class: 'pdp-tabs' }, [bar, pane]);
-  }
-
   function related(p) {
     var list = shop.products.filter(function (x) { return x.id !== p.id && x.in_stock !== false; }).slice(0, 4);
     if (!list.length) return null;
@@ -369,81 +302,60 @@
     ]);
   }
 
+  // One item, on the same page design as the tickets (site.css .pk).
   function showItem(p) {
     var soldOut = p.in_stock === false, unpriced = !priced(p);
-    var size = p.sizes.length === 1 ? p.sizes[0] : '', qty = 1;
-    var msg = el('p', { class: 'shop-msg', hidden: true });
-    var sizeLabel = el('span', { class: 'pdp-sel', text: size });
-    var sizeBox = null;
-    if (!soldOut && p.sizes.length) {
-      sizeBox = el('div', { class: 'shop-sizes', role: 'radiogroup', 'aria-label': 'Size' }, p.sizes.map(function (z) {
-        var b = el('button', { type: 'button', role: 'radio', 'aria-checked': z === size ? 'true' : 'false', text: z });
-        b.addEventListener('click', function () {
-          size = z; sizeLabel.textContent = z;
-          sizeBox.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
-          msg.hidden = true;
-        });
-        return b;
+    var size = p.sizes.length ? p.sizes[0] : '', qty = 1, more = false;
+    var ids = p.photo_ids.slice(0, 4);
+    var big = el('div', { class: 'pk-big', role: 'img', 'aria-label': p.name }), side = el('div', { class: 'pk-side' });
+    function show(i) {
+      if (ids[i]) big.style.backgroundImage = "url('" + photo(ids[i]) + "')";
+      [].forEach.call(side.children, function (b, j) { b.classList.toggle('on', j === i); });
+    }
+    if (ids.length > 1) ids.forEach(function (id, i) {
+      side.appendChild(el('button', { type: 'button', 'aria-label': 'Photo ' + (i + 1), style: "background-image:url('" + photo(id, true) + "')", onclick: function () { show(i); } }));
+    });
+    show(0);
+    var info = el('div', { class: 'pk-info' }, [el('h2', { class: 'pk-title', id: 'sheetTitle', text: p.name })]);
+    if (p.description) {
+      var about = el('button', { type: 'button', class: 'pk-about', 'aria-expanded': 'false', text: p.description });
+      about.addEventListener('click', function () { more = !more; about.classList.toggle('open', more); about.setAttribute('aria-expanded', String(more)); });
+      info.appendChild(about);
+    }
+    info.appendChild(el('div', { class: 'pk-facts' }, [['check', 'Official merch'], ['truck', 'Delivered in ' + tx('shop_delivery_short', '14 days')], ['back', '7-day returns'], ['lock', 'Safe card payment']].map(function (f) {
+      return el('div', null, [R.pkIcon(f[0]), el('span', { text: f[1] })]);
+    })));
+    info.appendChild(el('div', { class: 'pk-price', text: soldOut ? 'Sold out' : unpriced ? 'Ask for the price' : money(p.price_cents) }));
+    if (p.sizes.length && !soldOut) {
+      info.appendChild(el('div', { class: 'pk-label', text: 'Choose your size' }));
+      var sizes = el('div', { class: 'pk-sizes', role: 'radiogroup', 'aria-label': 'Size' }, p.sizes.map(function (z) {
+        return el('button', { type: 'button', role: 'radio', 'aria-checked': String(z === size), text: z, onclick: function () {
+          size = z; [].forEach.call(sizes.children, function (b) { b.setAttribute('aria-checked', String(b.textContent === z)); });
+        } });
       }));
+      info.appendChild(sizes);
     }
-    var qtyText = el('span', { class: 'qty-n', text: '1' });
-    function setQty(n) { qty = Math.max(1, Math.min(20, n)); qtyText.textContent = String(qty); }
-    function putInBag() {
-      if (p.sizes.length && !size) { msg.textContent = 'Choose your size first.'; msg.hidden = false; return false; }
-      var same = bag.filter(function (l) { return l.product_id === p.id && l.size === size; })[0];
-      if (same) same.qty = Math.min(20, same.qty + qty);
-      else bag.push({ product_id: p.id, size: size, qty: qty });
-      saveBag();
-      return true;
-    }
-    var actions = [];
-    if (soldOut) {
-      actions = [el('p', { class: 'shop-desc', text: 'This one has sold out. Message us on WhatsApp and we’ll tell you when it’s back.' }),
-        el('a', { class: 'btn btn-primary btn-block', href: enquireUrl(p).replace(/text=.*/, 'text=' + encodeURIComponent('Hi! Please let me know when the ' + p.name + ' is back in stock.')), target: '_blank', rel: 'noopener', text: 'Tell me when it’s back' })];
+    var bar = el('div', { class: 'pk-bar' });
+    if (soldOut || unpriced) {
+      bar.appendChild(el('a', { class: 'pk-go', target: '_blank', rel: 'noopener', href: soldOut
+        ? enquireUrl(p).replace(/text=.*/, 'text=' + encodeURIComponent('Hi! Please let me know when the ' + p.name + ' is back in stock.')) : enquireUrl(p),
+        text: soldOut ? 'Tell me when it’s back' : 'Ask on WhatsApp' }));
     } else {
-      var pick = [
-        sizeBox ? el('div', { class: 'pdp-row' }, [el('b', { text: 'Size: ' }), sizeLabel]) : null, sizeBox,
-        el('div', { class: 'pdp-row' }, [el('b', { text: 'Quantity' })]),
-        el('div', { class: 'shop-qty' }, [
-          el('button', { type: 'button', 'aria-label': 'One less', text: '−', onclick: function () { setQty(qty - 1); } }), qtyText,
-          el('button', { type: 'button', 'aria-label': 'One more', text: '+', onclick: function () { setQty(qty + 1); } })]),
-        msg
-      ];
-      if (unpriced) {
-        // No price yet (POA): the buyer can reserve and pay once we confirm the
-        // amount with them on WhatsApp, or just ask us about the item.
-        var reserve = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_reserve', 'Reserve now') })]);
-        reserve.addEventListener('click', function () {
-          if (p.sizes.length && !size) { msg.textContent = 'Choose your size first.'; msg.hidden = false; return; }
-          showReserve(p, size, qty);
-        });
-        var enquire = el('a', { class: 'btn btn-outline pdp-buy', href: enquireUrl(p), target: '_blank', rel: 'noopener', text: tx('shop_enquire', 'Enquire on WhatsApp') });
-        actions = [el('p', { class: 'shop-desc', text: tx('shop_poa_note', 'Price to be confirmed. Reserve it now and we’ll confirm the price with you on WhatsApp before you pay.') })]
-          .concat(pick, [reserve, enquire, el('div', { class: 'pdp-perks' }, [
-            el('span', {}, [icon('truck'), el('small', {}, [el('b', { text: 'Delivery' }), tx('shop_delivery_short', '14 days')])]),
-            el('span', {}, [icon('check'), el('small', {}, [el('b', { text: 'No charge now' }), 'You pay once we confirm'])]),
-          ])]);
-      } else {
-        var add = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_add', 'Add to bag') })]);
-        add.addEventListener('click', function () { if (putInBag()) showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.'); });
-        var buy = el('button', { class: 'btn btn-outline pdp-buy', type: 'button', text: tx('shop_pay', 'Checkout') + ' · ' + money(p.price_cents) });
-        buy.addEventListener('click', function () { if (putInBag()) openMerch(); });
-        actions = pick.concat([
-          add, buy,
-          el('div', { class: 'pdp-perks' }, [
-            el('span', {}, [icon('truck'), el('small', {}, [el('b', { text: 'Delivery' }), tx('shop_delivery_short', '14 days')])]),
-            el('span', {}, [icon('check'), el('small', {}, [el('b', { text: 'Secure payment' }), 'Confirmed before we pack'])])])
-        ]);
-      }
+      var n = el('b', { 'aria-live': 'polite' }), label = el('span'), go = el('button', { type: 'button', class: 'pk-go' }, [R.pkIcon('lock'), label]);
+      var paint = function () { n.textContent = String(qty); label.textContent = 'Checkout · ' + money(p.price_cents * qty); };
+      var put = function () {
+        var same = bag.filter(function (l) { return l.product_id === p.id && l.size === size; })[0];
+        if (same) same.qty = Math.min(20, same.qty + qty); else bag.push({ product_id: p.id, size: size, qty: qty });
+        saveBag();
+      };
+      var step = function (d, t, s) { return el('button', { type: 'button', 'aria-label': t, text: s, onclick: function () { qty = Math.max(1, Math.min(20, qty + d)); paint(); } }); };
+      info.appendChild(el('div', { class: 'pk-qty' }, [el('span', { text: 'How many' }), el('div', null, [step(-1, 'One less', '−'), n, step(1, 'One more', '+')])]));
+      info.appendChild(el('button', { type: 'button', class: 'pk-more', text: 'Add to bag and keep shopping', onclick: function () { put(); showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.'); } }));
+      go.addEventListener('click', function () { put(); openMerch(); });
+      bar.appendChild(go); paint();
     }
-    var info = el('div', { class: 'pdp-info' }, [
-      p.id === newestId && !soldOut ? el('span', { class: 'pdp-badge', text: 'New arrival' }) : null,
-      el('h2', { class: 'pdp-title', id: 'sheetTitle', text: p.name }),
-      el('div', { class: 'pdp-price' + (soldOut || unpriced ? ' soon' : '') , text: soldOut ? 'Sold out' : priceText(p) }),
-      p.description ? el('p', { class: 'pdp-desc', text: p.description.split(/\n/)[0].slice(0, 220) }) : null,
-      el('hr', { class: 'pdp-hr' })
-    ].concat(actions));
-    open([el('div', { class: 'pdp' }, [gallery(p), info]), tabs(p), related(p)]);
+    info.appendChild(bar);
+    open([el('div', { class: 'pk' }, [el('div', { class: 'pk-media' }, [el('div', { class: 'pk-gal' + (ids.length > 1 ? '' : ' one') }, ids.length > 1 ? [big, side] : [big])]), info]), related(p)]);
     sheet.classList.add('wide');
   }
 
@@ -537,42 +449,6 @@
     });
   }
 
-  // ---------- reserve an item that has no price yet (POA) ----------
-  // The same shared checkout the tickets use: the buyer gives their details,
-  // nothing is charged now, and the order is saved as a reservation.
-  function showReserve(p, size, qty) {
-    close();
-    R.checkout({
-      mode: 'merch',
-      reserve: true,
-      title: tx('shop_checkout', 'Checkout'),
-      priceText: 'POA',
-      items: [slipLine(p, size, qty)],
-      totalCents: 0,
-      methods: [],
-      online: false,
-      saved: saved,
-      onOrder: function (o) {
-        try { history.replaceState(null, '', '/shop?order=' + o.ref); } catch (err) { /* ignore */ }
-        showReserveDone(o, p, size, qty, o.name || (saved && saved.name) || '');
-      }
-    });
-  }
-  function showReserveDone(o, p, size, qty, who) {
-    var digits = String(contactPhone).replace(/\D/g, '').replace(/^0/, '263');
-    var when = p.name + (size ? ' (size ' + size + ')' : '') + ' × ' + qty;
-    var wa = 'https://wa.me/' + digits + '?text=' + encodeURIComponent('Hi! I’ve reserved the ' + when + '. My reservation is ' + o.ref + '. How much is it, and how do I pay?');
-    open([
-      receipt({
-        idLabel: 'RESERVATION', id: o.ref, amountText: 'POA', whenText: stamp(o.created_at),
-        photo: (p.photo_ids || []).length ? R.mediaUrl(p.photo_ids[0], true) : '',
-        payer: who, payLine: qty + ' × ' + p.name + (size ? ' · ' + size : ''), code: o.ref,
-        title: 'Reservation received', sub: 'We’ll confirm the price of the ' + p.name + ' with you on WhatsApp, then send you a payment link.'
-      }),
-      el('a', { class: 'btn btn-primary btn-block', href: wa, target: '_blank', rel: 'noopener', text: 'Confirm on WhatsApp' }),
-      el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: function () { close(); history.replaceState(null, '', '/shop'); } })
-    ], 'Reservation received');
-  }
 
   // ---------- order status ----------
   function summary(o) {

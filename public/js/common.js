@@ -1434,6 +1434,9 @@
     clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
     qr: '<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2M20 14v6h-6"/>',
     ticket: '<path d="M4 7h16v3.500a1.500 1.500 0 0 0 0 3V17H4v-3.500a1.500 1.500 0 0 0 0-3zM14 7v10"/>',
+    check: '<circle cx="12" cy="12" r="8.500"/><path d="m8.500 12.200 2.400 2.400 4.600-4.800"/>',
+    truck: '<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.500" r="1.800"/><circle cx="17" cy="17.500" r="1.800"/>',
+    back: '<path d="M20 11a8 8 0 1 0-2.300 5.700M20 5v6h-6"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
   };
   function pkIcon(n) {
@@ -1508,7 +1511,6 @@
       });
       show(shot);
       page.appendChild(el('div', { class: 'pk-media' }, [
-        el('div', { class: 'pk-pill' }, [pkIcon('ticket'), el('span', { text: when() || 'Tickets' })]),
         el('div', { class: 'pk-gal' }, [big, side])
       ]));
       var info2 = el('div', { class: 'pk-info' });
@@ -1520,7 +1522,7 @@
         info2.appendChild(ab);
       }
       info2.appendChild(el('div', { class: 'pk-facts' }, [
-        [pkIcon('pin'), ev.venue || o.venue || 'Venue soon'], [pkIcon('cal'), ev.starts_at ? fmtDay(ev.starts_at) + ' ' + fmtMonth(ev.starts_at) : (o.when || 'Date soon')],
+        [pkIcon('pin'), ev.venue || o.venue || 'Venue soon'], [pkIcon('cal'), ev.starts_at ? fmt(ev.starts_at, { weekday: 'short', day: 'numeric', month: 'short' }) : (o.when || 'Date soon')],
         [pkIcon('clock'), ev.starts_at ? timeOf(ev.starts_at) : 'Time soon'], [pkIcon('qr'), 'QR code entry']
       ].map(function (f) { return el('div', null, [f[0], el('span', { text: f[1] })]); })));
       if (packs.vendor.length) {
@@ -1994,7 +1996,7 @@
 
   window.RNB = {
     t: t, el: el, api: api, mediaUrl: mediaUrl, fmtLong: fmtLong, fmtDay: fmtDay, fmtMonth: fmtMonth,
-    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, ticketInfo: ticketInfo, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt, checkout: openPaywall, visitor: visitorP, waLink: waLink
+    icon2: biEl, safeLink: safeLink, eventCard: eventCard, flyerStrip: flyerStrip, eventButtons: eventButtons, galleryItem: galleryItem, merchCard: merchCard, money: mcMoney, ticketActions: ticketActions, ticketIntent: ticketIntent, ticketInfo: ticketInfo, pkIcon: pkIcon, photoCard: photoCard, renderFooter: renderFooter, openUpdates: openUpdates, receipt: receipt, checkout: openPaywall, visitor: visitorP, waLink: waLink
   };
 
   renderHeader();
