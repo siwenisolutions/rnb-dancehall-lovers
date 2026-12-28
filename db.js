@@ -110,6 +110,75 @@ const SLOTS = {
   help: { label: 'Need help card', where: 'Background of the "Need help?" card in the shop filters' },
 };
 
+// The R&B app's posts, likes, comments and reports (appfeed.js), and 'app' as a
+// kind of photo. One statement, so it can also run before everything else and
+// the app works from the first request after a deploy.
+const APP_TABLES = `DO $$ BEGIN
+CREATE TABLE IF NOT EXISTS app_posts (
+  id          serial PRIMARY KEY,
+  buyer_id    integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  kind        text NOT NULL DEFAULT 'post' CHECK (kind IN ('post', 'reel')),
+  caption     text NOT NULL DEFAULT '' CHECK (length(caption) <= 2200),
+  place       text NOT NULL DEFAULT '' CHECK (length(place) <= 60),
+  event_id    integer REFERENCES events(id) ON DELETE SET NULL,
+  product_id  integer REFERENCES products(id) ON DELETE SET NULL,
+  track       jsonb,
+  no_comments boolean NOT NULL DEFAULT false,
+  in_feed     boolean NOT NULL DEFAULT true,
+  hidden_at   timestamptz,
+  cleared     boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS app_posts_buyer_idx ON app_posts (buyer_id, id DESC);
+CREATE TABLE IF NOT EXISTS app_post_media (
+  post_id  integer NOT NULL REFERENCES app_posts(id) ON DELETE CASCADE,
+  media_id integer NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+  sort     integer NOT NULL DEFAULT 0,
+  filter   text NOT NULL DEFAULT '',
+  PRIMARY KEY (post_id, media_id)
+);
+CREATE TABLE IF NOT EXISTS app_likes (
+  buyer_id   integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  post       text NOT NULL CHECK (length(post) <= 50),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (buyer_id, post)
+);
+CREATE INDEX IF NOT EXISTS app_likes_post_idx ON app_likes (post);
+CREATE TABLE IF NOT EXISTS app_comments (
+  id         serial PRIMARY KEY,
+  buyer_id   integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  post       text NOT NULL CHECK (length(post) <= 50),
+  body       text NOT NULL CHECK (length(body) BETWEEN 1 AND 300),
+  hidden_at  timestamptz,
+  cleared    boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS app_comments_post_idx ON app_comments (post, id);
+CREATE TABLE IF NOT EXISTS app_comment_likes (
+  comment_id integer NOT NULL REFERENCES app_comments(id) ON DELETE CASCADE,
+  buyer_id   integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (comment_id, buyer_id)
+);
+CREATE TABLE IF NOT EXISTS app_reports (
+  id         serial PRIMARY KEY,
+  buyer_id   integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  post_id    integer REFERENCES app_posts(id) ON DELETE CASCADE,
+  comment_id integer REFERENCES app_comments(id) ON DELETE CASCADE,
+  reason     text NOT NULL DEFAULT '',
+  closed_at  timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (num_nonnulls(post_id, comment_id) = 1),
+  UNIQUE (buyer_id, post_id),
+  UNIQUE (buyer_id, comment_id)
+);
+IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'media_category_check' AND pg_get_constraintdef(oid) LIKE '%''app''%') THEN
+  ALTER TABLE media DROP CONSTRAINT IF EXISTS media_category_check;
+  ALTER TABLE media ADD CONSTRAINT media_category_check
+    CHECK (category IN ('experience', 'gallery', 'event', 'site', 'flyer', 'product', 'document', 'app'));
+END IF;
+END $$;`;
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (
   key   text PRIMARY KEY,
@@ -562,17 +631,6 @@ ALTER TABLE drive_imports ADD COLUMN IF NOT EXISTS heartbeat_at timestamptz;
 CREATE INDEX IF NOT EXISTS media_video_state_idx ON media (video_state) WHERE video_state = 'pending';
 
 DO $$ BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conname = 'media_category_check' AND pg_get_constraintdef(oid) LIKE '%document%'
-  ) THEN
-    ALTER TABLE media DROP CONSTRAINT IF EXISTS media_category_check;
-    ALTER TABLE media ADD CONSTRAINT media_category_check
-      CHECK (category IN ('experience', 'gallery', 'event', 'site', 'flyer', 'product', 'document'));
-  END IF;
-END $$;
-
-DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'events_cover_media_fk') THEN
     ALTER TABLE events ADD CONSTRAINT events_cover_media_fk
       FOREIGN KEY (cover_media_id) REFERENCES media(id) ON DELETE SET NULL;
@@ -654,10 +712,11 @@ ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT
 -- Release phases: 0 = on sale in every phase. The open one follows from tickets_from (tierstock.js).
 ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS phase integer NOT NULL DEFAULT 0;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS tickets_from timestamptz;
+${APP_TABLES}
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-26';
+const SCHEMA_VERSION = 'cf-27';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -701,6 +760,7 @@ const CRITICAL_REPAIRS = [
   "ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'guest';",
   'ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS phase integer NOT NULL DEFAULT 0;',
   'ALTER TABLE events ADD COLUMN IF NOT EXISTS tickets_from timestamptz;',
+  APP_TABLES,
 ];
 
 // The whole schema is ~95 statements, but a Worker invocation may only make

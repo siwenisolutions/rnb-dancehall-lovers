@@ -835,10 +835,10 @@ app.get('/api/photos', wrap(async (req, res) => {
   // happened (before that, anything on it is promotion, not photos of the night).
   const NOT_PROMO = "m.slot IS DISTINCT FROM 'poster' AND (m.event_id IS NULL OR e.starts_at <= now())";
   const filters = {
-    '': `m.mime LIKE 'image/%' AND m.category NOT IN ('flyer', 'product') AND ${NOT_PROMO}`,
+    '': `m.mime LIKE 'image/%' AND m.category NOT IN ('flyer', 'product', 'app') AND ${NOT_PROMO}`,
     event: `m.category = 'event' AND m.mime LIKE 'image/%' AND ${NOT_PROMO}`,
     experience: "m.category = 'site' AND m.slot IN ('exp1', 'exp2', 'exp3')",
-    gallery: "m.mime LIKE 'image/%' AND m.category NOT IN ('event', 'flyer', 'product') AND (m.slot IS NULL OR m.slot NOT IN ('exp1', 'exp2', 'exp3'))",
+    gallery: "m.mime LIKE 'image/%' AND m.category NOT IN ('event', 'flyer', 'product', 'app') AND (m.slot IS NULL OR m.slot NOT IN ('exp1', 'exp2', 'exp3'))",
   };
   if (!(category in filters)) throw httpError(400, 'Unknown category.');
   const where = `WHERE ${filters[category]}`;
@@ -1340,6 +1340,7 @@ admin.get('/ops/accounts', wrap(async (req, res) => {
 admin.delete('/ops/accounts/:id', wrap(async (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id < 1) throw httpError(400, 'Bad account.');
+  await appFeed.removeMember(id);
   const gone = await pool.query('DELETE FROM buyers WHERE id = $1 RETURNING name, email', [id]);
   if (!gone.rowCount) throw httpError(404, 'That account does not exist.');
   const who = gone.rows[0].name || gone.rows[0].email || ('#' + id);
@@ -1952,6 +1953,12 @@ const shopApi = require('./shop')(app, admin, {
   upload, clientIp, clearPublicCache, siteUrl: () => SITE_URL, currentBuyer: buyers.currentBuyer, currentAppBuyer: buyers.currentAppBuyer, currentAdmin,
 });
 
+// The R&B app's posts, likes, comments and reports (appfeed.js).
+const appFeed = require('./appfeed')(app, admin, {
+  pool, httpError, wrap, cleanText, parseId, currentAppBuyer: buyers.currentAppBuyer, upload: makeUpload, processImage, insertMedia, forgetMediaFiles,
+  assertRoomFor: (n) => assertRoomFor(n),
+});
+
 // How the checkout takes a card right now: the payment company, the staff practice card, or not yet.
 app.get('/api/pay/mode', wrap(async (req, res) => {
   const s = await shopApi.shopSettings();
@@ -2184,7 +2191,7 @@ admin.get('/photos/mass', wrap(async (req, res) => {
   const { rows } = await pool.query(
     `SELECT m.id, m.caption, m.category, m.slot, m.width, m.height, m.created_at
        FROM media m
-      WHERE m.event_id IS NULL AND m.product_id IS NULL AND m.category <> 'flyer' AND m.mime LIKE 'image/%'
+      WHERE m.event_id IS NULL AND m.product_id IS NULL AND m.category NOT IN ('flyer', 'app') AND m.mime LIKE 'image/%'
       ORDER BY m.created_at DESC, m.id DESC LIMIT 300`);
   res.json({ photos: rows });
 }));
@@ -2325,7 +2332,7 @@ function finishZip(res, entries) {
 admin.get('/export', wrap(async (req, res) => {
   const scope = String(req.query.scope || 'all');
   const params = [];
-  let where = "m.in_bucket AND m.mime LIKE 'image/%' AND m.category <> 'flyer' AND m.slot IS DISTINCT FROM 'poster'";
+  let where = "m.in_bucket AND m.mime LIKE 'image/%' AND m.category NOT IN ('flyer', 'app') AND m.slot IS DISTINCT FROM 'poster'";
   let label = 'all-photos';
   if (scope === 'event' || scope === 'album') {
     params.push(parseId(req.query.event_id));

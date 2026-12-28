@@ -145,6 +145,7 @@ module.exports = function vendors(admin, d) {
           WHERE e.starts_at > now() - interval '12 hours' AND k.status = 'available' AND k.tier_id IS NULL
             AND EXISTS (SELECT 1 FROM ticket_tiers t WHERE t.event_id = e.id AND t.active)
           GROUP BY e.id, e.title) x) AS loose_codes,
+      (SELECT count(DISTINCT (post_id, comment_id))::int FROM app_reports WHERE closed_at IS NULL) AS app_reported,
       (SELECT value FROM settings WHERE key = 'legal_documents') AS legal`);
     // Licences and permits that ran out or run out within 60 days, soonest first.
     const today = Date.parse(new Date(Date.now() + 72e5).toISOString().slice(0, 10));
@@ -160,6 +161,7 @@ module.exports = function vendors(admin, d) {
       const late = d.days < 0, n = Math.abs(d.days);
       items.push({ icon: 'shield', goto: 'legal', title: late ? `${d.name} has expired` : d.days === 0 ? `${d.name} expires today` : `${d.name} expires in ${n} day${s(n)}`, text: late ? `It ran out ${n} day${s(n)} ago. Renew it and add the new one.` : 'Start the renewal now so there is no gap.', action: 'Open document' });
     }
+    if (r.app_reported) items.push({ icon: 'shield', goto: 'photos', title: `${r.app_reported} app post${s(r.app_reported)} or comment${s(r.app_reported)} reported`, text: 'Someone in the app asked you to look. Keep it or remove it.', action: 'Review' });
     if (r.to_send) items.push({ icon: 'bag', goto: 'finance', title: `${r.to_send} paid order${s(r.to_send)} to send`, text: 'The money is in. Pack and send, then mark as sent.', action: 'See orders' });
     if (r.stall_fees_due) items.push({ icon: 'money', goto: 'vendors', title: `$${(r.stall_fees_due / 100).toFixed(2)} in stall fees to come`, text: 'From vendors with a confirmed spot.', action: 'See vendors' });
     if (r.vendors_pending) items.push({ icon: 'store', goto: 'vendors', title: `${r.vendors_pending} vendor${s(r.vendors_pending)} waiting for approval`, text: 'They applied and are waiting to hear from you.', action: 'Review' });

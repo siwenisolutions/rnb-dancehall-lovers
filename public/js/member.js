@@ -149,7 +149,7 @@
   }
 
   // The posts area: a grid when there are posts, the app's empty state when
-  // there are none (members cannot post photos yet).
+  // there are none.
   function postsArea() {
     var box = el('div');
     var posts = data.posts || [];

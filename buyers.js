@@ -357,7 +357,7 @@ module.exports = function buyers(app, d) {
     if (b.is_public === false && !(viewer && viewer.id === id)) {
       throw httpError(404, 'That profile does not exist.');
     }
-    const [counts, following, suggested] = await Promise.all([
+    const [counts, following, suggested, shared] = await Promise.all([
       pool.query(
         `SELECT (SELECT count(*)::int FROM buyer_follows WHERE followee_id = $1) AS followers,
                 (SELECT count(*)::int FROM buyer_follows WHERE follower_id = $1) AS following`, [id]),
@@ -367,13 +367,18 @@ module.exports = function buyers(app, d) {
                 CASE WHEN length(photo) <= 120000 THEN photo ELSE '' END AS photo
            FROM buyers WHERE id <> $1 AND is_public AND (name <> '' OR photo <> '')
           ORDER BY last_login_at DESC NULLS LAST, created_at DESC LIMIT 6`, [id]),
+      // What they shared in the app: the first photo of each post (appfeed.js).
+      pool.query(
+        `SELECT p.caption, count(*) OVER ()::int AS total,
+                (SELECT m.id FROM app_post_media pm JOIN media m ON m.id = pm.media_id WHERE pm.post_id = p.id AND m.mime LIKE 'image/%' ORDER BY pm.sort LIMIT 1) AS id
+           FROM app_posts p WHERE p.buyer_id = $1 AND p.hidden_at IS NULL ORDER BY p.id DESC LIMIT 60`, [id]),
     ]);
     res.json({
       member: publicMember(b),
-      stats: { posts: 0, followers: counts.rows[0].followers, following: counts.rows[0].following },
+      stats: { posts: shared.rows.length ? shared.rows[0].total : 0, followers: counts.rows[0].followers, following: counts.rows[0].following },
       viewer: { loggedIn: !!viewer, self: !!viewer && viewer.id === id, following: following.rowCount > 0 },
       suggested: suggested.rows.map(publicMember),
-      posts: [],
+      posts: shared.rows.filter((p) => p.id).map((p) => ({ id: p.id, caption: p.caption })),
     });
   }));
 

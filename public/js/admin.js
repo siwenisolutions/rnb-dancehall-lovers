@@ -2360,10 +2360,43 @@
     var grid = $('albumGrid');
     if (!grid) return;
     if (!massLoaded) { massLoaded = true; loadMassPhotos(); }
+    loadAppPosts();
     get('/api/admin/albums').then(function (d) {
       photoAlbums = d.albums || [];
       renderPhotoLibrary();
     }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
+  }
+
+  // Posts and comments people shared in the app (appfeed.js). Keep closes the
+  // reports and shows it again; Remove deletes it for everyone.
+  function loadAppPosts() {
+    get('/api/admin/app-posts').then(function (d) {
+      var items = d.comments.map(function (c) { return { kind: 'comment', d: c }; }).concat(d.posts.map(function (p) { return { kind: 'post', d: p }; }));
+      items.sort(function (a, b) { return b.d.reports - a.d.reports; });
+      var list = $('appPostsList'), flagged = items.filter(function (x) { return x.d.reports; }).length;
+      $('appPosts').hidden = !items.length;
+      $('appPostsCount').textContent = flagged ? flagged + ' reported' : plural(d.posts.length, 'post');
+      list.textContent = '';
+      items.forEach(function (x) { list.appendChild(appPostCard(x.kind, x.d)); });
+    }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
+  }
+  function appPostCard(kind, p) {
+    var m = (p.media || [])[0];
+    function act(what, done) {
+      call('POST', '/api/admin/app-posts/' + kind + '/' + p.id + '/' + what).then(function () { toast(done); loadAppPosts(); }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
+    }
+    return el('div', { class: 'app-post' }, [
+      m ? (/^video/.test(m.mime) ? el('video', { src: '/media/' + m.id, controls: true, preload: 'metadata', playsinline: true }) : el('span', { class: 'alb-tile', style: "background-image:url('" + media(m.id, true) + "')" })) : null,
+      el('strong', { text: p.author.name }),
+      el('p', { text: kind === 'post' ? (p.caption || 'No caption') : 'Comment: ' + p.text }),
+      p.reports ? el('p', { class: 'muted', text: 'Reported by ' + p.reports + ': ' + p.reasons.join(', ') + (p.hidden ? '. Hidden until you decide.' : '') }) : null,
+      el('div', { class: 'btn-row' }, [
+        p.reports ? el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Keep', onclick: function () { act('keep', 'Kept'); } }) : null,
+        el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Remove', onclick: function () {
+          RnbUI.ask('Remove this ' + kind + '? It is deleted for everyone and cannot be brought back.').then(function (y) { if (y) act('remove', 'Removed'); });
+        } })
+      ])
+    ]);
   }
 
   function photoMatch(text) { return !photoQuery || String(text || '').toLowerCase().indexOf(photoQuery) >= 0; }

@@ -43,6 +43,7 @@ This is the website, the CRM (`/admin`), the vendor workspace (`/vendor`) and th
 
 ### Things that must stay as they are
 
+- Likes, comments and posts from the R&B app live in `appfeed.js` (tables `app_*`), one copy for all three apps. The key of a post (`u12`, `f3`, `p3-0`...) is explained at the top of that file: never change how a key is made, or its likes and comments are lost.
 - Story rings are lime, mint and light blue. One value, `--ring` in `site.css`, used by every ring. Never pink, orange and yellow: that is Instagram's look and the owner refused it.
 - Items without a price show **Ask on WhatsApp**. Items with a price show **Checkout**.
 - Ticket phases change by date and by stock on their own (`tierstock.js`). There is no switch.
