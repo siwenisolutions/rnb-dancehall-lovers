@@ -150,7 +150,7 @@
       }).then(function (j) {
         account = j.account;
         try { localStorage.setItem('rnbBuyer', JSON.stringify({ name: account.name, email: account.email, phone: account.phone })); } catch (err) { /* private mode */ }
-        render();
+        render(); goWallet();
       }).catch(function (err) {
         msg.textContent = err.message; msg.hidden = false;
         submit.disabled = false;
@@ -243,7 +243,7 @@
       }).then(function (j) {
         account = j.account;
         try { localStorage.setItem('rnbBuyer', JSON.stringify({ name: account.name, email: account.email, phone: account.phone })); } catch (err) { /* private mode */ }
-        render();
+        render(); goWallet();
       }).catch(function (err) {
         phoneMsg.textContent = err.message; phoneMsg.hidden = false;
         verifyBtn.disabled = false; verifyBtn.textContent = 'Verify & sign in';
@@ -706,6 +706,8 @@
     var items = Array.isArray(o.items) ? o.items : [];
     return (items[0] ? items[0].name : 'Order') + (items.length > 1 ? ' +' + (items.length - 1) + ' more' : '');
   }
+  // A link straight to this section works before and after logging in.
+  function goWallet() { if (account && /[?&]view=payments/.test(location.search)) openWallet(); }
   function openWallet() {
     var box = main.querySelector('.ig-main') || main.querySelector('.account-app');
     if (!box || box.dataset.wallet) return;
@@ -1132,8 +1134,8 @@
     ready = true;
     render();
     // Back from the card page after adding credit.
-    if (account && /[?&]credit=/.test(location.search)) { history.replaceState(null, '', '/account'); openWallet(); }
-    else if (account && /[?&]view=payments/.test(location.search)) openWallet();
+    if (account && /[?&]credit=/.test(location.search)) history.replaceState(null, '', '/account?view=payments');
+    goWallet();
   }).catch(function () { ready = true; render(); });
   // Signed visitor cookie → their updates-signup profile (welcome-back card,
   // prefilled register form). Absent for brand-new browsers.

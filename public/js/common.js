@@ -848,24 +848,13 @@
 
   // ---------- "Pay": our own ticket checkout ----------
   // Tapping "Pay" keeps the buyer on this website instead of sending them to
-  // the ticket site: an order summary, how they want to pay (EcoCash, O'mari,
-  // InnBucks, OneMoney, ZimSwitch or Visa / Mastercard) and their details, then
+  // the ticket site: an order summary, their card (Visa or Mastercard) and their details, then
   // a Thank-you slip in the same style as the app's. Ticket money is collected
   // by our ticket partner, so the last step confirms on WhatsApp - it never
   // says a payment went through by itself.
   var pwOpen = false, payCfg = null;
-  // Real brand artwork, the same files the app ships (public/pay/*). OneMoney
-  // has no official artwork, so it shows as letters.
-  var PAY_LOGOS = { ecocash: ['/pay/ecocash.svg'], innbucks: ['/pay/innbucks.svg'], omari: ['/pay/omari.webp'], zimswitch: ['/pay/zimswitch.svg'], card: ['/pay/visa.svg', '/pay/mastercard.webp'], onemoney: [] };
-  var PAY_METHODS = [
-    { id: 'card', name: 'Visa / Mastercard', kind: 'card', hint: 'You type your card on the secure payment page' }
-  ];
-  function payIcon(id) {
-    var b = el('span', { class: 'ckx-badge', 'aria-hidden': 'true' });
-    var files = PAY_LOGOS[id] || [];
-    if (files.length) files.forEach(function (f) { b.appendChild(el('img', { src: f, alt: '', loading: 'lazy', decoding: 'async' })); });
-    else b.appendChild(el('span', { class: 'bx', text: id === 'onemoney' ? '1M' : id.slice(0, 2).toUpperCase() }));
-    return b;
+  function payIcon() {
+    return el('span', { class: 'ckx-badge', 'aria-hidden': 'true' }, ['/pay/visa.svg', '/pay/mastercard.webp'].map(function (f) { return el('img', { src: f, alt: '', loading: 'lazy', decoding: 'async' }); }));
   }
   function waLink(phone, text) {
     return 'https://wa.me/' + String(phone || sitePhone).replace(/\D/g, '').replace(/^0/, '263') + '?text=' + encodeURIComponent(text);
@@ -1056,7 +1045,7 @@
       : mode === 'none' ? 'Card payments are opening soon. You will be able to pay here with Visa or Mastercard.'
       : 'Pay with Visa or Mastercard from any country. Your confirmation opens as soon as you have paid.';
   }
-  function pkNote(text) { return el('p', { class: 'pk-note' }, [payIcon('card'), el('span', { text: text })]); }
+  function pkNote(text) { return el('p', { class: 'pk-note' }, [payIcon(), el('span', { text: text })]); }
 
   // Step 2, the same for everything. c = { slip, cents, total, action, business, delivery, wait, saved, place, done, back }
   function pkDetails(sh, c) {
@@ -1089,7 +1078,7 @@
     page.appendChild(receipt(c.slip));
     page.appendChild(form);
     // The card is always asked for. The boxes stay locked, and Checkout stays off, until cards can really be taken.
-    cardBox.appendChild(el('h3', { class: 'pk-sub' }, [el('span', { text: 'Card details' }), payIcon('card')]));
+    cardBox.appendChild(el('h3', { class: 'pk-sub' }, [el('span', { text: 'Card details' }), payIcon()]));
     cardBox.appendChild(el('div', { class: 'ckx-fields' }, [field('Card number', card.no), el('div', { class: 'pk-two' }, [field('Expiry', card.exp), field('CVC', card.cvc)])]));
     function lock(on) { [card.no, card.exp, card.cvc].forEach(function (i) { i.disabled = on; }); }
     lock(true);

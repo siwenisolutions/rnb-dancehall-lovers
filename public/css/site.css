@@ -1430,7 +1430,6 @@ body.account .btn-block{display:flex; width:100%; justify-content:center}
 /* real brand artwork */
 .ckx-badge{display:flex; align-items:center; gap:3px; min-height:22px; margin-bottom:4px}
 .ckx-badge img{width:auto; height:20px; max-width:46px; object-fit:contain}
-.ckx-badge .bx{font-size:12px; font-weight:800; color:var(--muted); letter-spacing:.02em; background:var(--bg-soft); border-radius:6px; padding:3px 6px}
 
 /* fields */
 .ckx-fields{display:flex; flex-direction:column; gap:14px}
