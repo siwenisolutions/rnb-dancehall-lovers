@@ -1811,6 +1811,9 @@
     // reserve a real code. When it is false (the packages only exist on
     // Megaticket) the click still works: it sends the details on WhatsApp.
     var canReserve = false, byCard = false, evPhoto = '';
+    // Only truly sold out when this site is the one selling. Otherwise the buyer
+    // can still send their details on WhatsApp and have a ticket held.
+    function gone(c) { return !!c.soldOut && canReserve; }
     function buyText(c) { return byCard ? 'Pay ' + tierPrice(c) : 'Reserve my ticket'; }
     var grid = el('div', { class: 'tt-grid' });
     pickWrap.appendChild(grid);
@@ -1867,8 +1870,8 @@
           }))
         ]));
       }
-      var buy = ttBtn('tt-cash tt-one', c.soldOut ? 'Sold out' : buyText(c));
-      buy.disabled = !!c.soldOut;
+      var buy = ttBtn('tt-cash tt-one', gone(c) ? 'Sold out' : buyText(c));
+      buy.disabled = gone(c);
       buy.addEventListener('click', function () { buyForm(c, canReserve); });
       body.push(buy);
       kids.push(el('div', { class: 'tt-body' }, body));
@@ -1922,8 +1925,8 @@
           return el('div', { class: 'ttm-perk' }, [ttIcon('check'), el('span', { text: p })]);
         })));
         buys.textContent = '';
-        var buy = ttBtn('tt-cash tt-one ttm-act', c.soldOut ? 'Sold out' : buyText(c));
-        buy.disabled = !!c.soldOut;
+        var buy = ttBtn('tt-cash tt-one ttm-act', gone(c) ? 'Sold out' : buyText(c));
+        buy.disabled = gone(c);
         buy.addEventListener('click', function () { buyForm(c, canReserve); });
         buys.appendChild(buy);
       }

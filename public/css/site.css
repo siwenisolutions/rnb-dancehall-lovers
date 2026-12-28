@@ -514,6 +514,8 @@ footer{padding:80px 0 40px; margin-top:90px; border-top:1px solid var(--line);}
   .trending-grid{grid-template-columns:1fr;}
   .join{grid-template-columns:1fr;}
   .footer-grid{grid-template-columns:1fr 1fr; row-gap:36px;}
+  /* No shadow while the menu is tucked away, or it shows along the edge of the page. */
+  .nav-links:not(.is-open){box-shadow:none;}
   /* Slim menu: only as wide as its longest word */
   .nav-links{width:156px; max-width:156px; min-width:0; padding:10px 8px; border-radius:20px;}
   .nav-links .nav-brand{padding:2px 6px 8px;}
