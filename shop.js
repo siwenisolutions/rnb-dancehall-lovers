@@ -1,6 +1,7 @@
 'use strict';
 const { hourly, zimMobile } = require('./shared');
 const { PHASE_NOW } = require('./tierstock');
+const pesepay = require('./pesepay');
 // Merchandise shop: products (with photos and sizes), orders, and payment
 // through Paynow (EcoCash, InnBucks). Delivery within 14 days.
 //
@@ -43,7 +44,7 @@ module.exports = function shop(app, admin, d) {
   const credits = makeCredits(pool);
 
   // ---------- settings ----------
-  const SETTINGS = ['shop_paynow_id', 'shop_paynow_key', 'shop_paynow_email', 'shop_manual_pay', 'shop_methods', 'shop_open', 'shop_cash'];
+  const SETTINGS = ['shop_pesepay_id', 'shop_pesepay_key', 'shop_paynow_id', 'shop_paynow_key', 'shop_paynow_email', 'shop_manual_pay', 'shop_methods', 'shop_open', 'shop_cash'];
   async function shopSettings() {
     const { rows } = await pool.query('SELECT key, value FROM settings WHERE key = ANY($1)', [SETTINGS.map((k) => `_${k}`)]);
     const s = {};
@@ -53,7 +54,14 @@ module.exports = function shop(app, admin, d) {
     const savedKey = s.shop_paynow_key ? await security.decryptSecret(s.shop_paynow_key) : '';
     const paynowId = s.shop_paynow_id || process.env.PAYNOW_INTEGRATION_ID || '';
     const paynowKey = savedKey || process.env.PAYNOW_INTEGRATION_KEY || '';
+    const pesepayId = s.shop_pesepay_id || '', pesepayKey = s.shop_pesepay_key ? await security.decryptSecret(s.shop_pesepay_key) : '';
+    // The payment company in use: Pesepay when its keys are saved, otherwise Paynow.
+    const gateway = pesepayId && pesepay.KEY_OK(pesepayKey) ? 'pesepay' : paynowId && paynowKey ? 'paynow' : '';
     return {
+      gateway,
+      online: !!gateway,
+      pesepayId,
+      pesepayKey,
       paynowId,
       paynowKey,
       paynowEmail: s.shop_paynow_email || process.env.PAYNOW_AUTH_EMAIL || '',
@@ -61,10 +69,9 @@ module.exports = function shop(app, admin, d) {
       methods: methods.length ? methods : ['card'],
       open: s.shop_open !== 'no',
       // Cash reservations only fill the gap until card payments are connected.
-      cash: s.shop_cash !== 'no' && !(paynowId && paynowKey),
+      cash: s.shop_cash !== 'no' && !gateway,
     };
   }
-  const paynowOn = (s) => !!(s.paynowId && s.paynowKey);
   // The app sends the buyer's signed token as a Bearer header (same account as
   // the website cookie), so app orders can attach to buyer_id without Turnstile.
   function appCors(req, res, next) {
@@ -135,15 +142,34 @@ module.exports = function shop(app, admin, d) {
     return 'pending';
   }
 
+  function returnUrl(order) {
+    return order.kind === 'credit' ? `${siteUrl()}/account?credit=${order.ref}` : order.kind === 'ticket' && order.event_id
+      ? `${siteUrl()}/events/${order.event_id}?order=${order.ref}`
+      : `${siteUrl()}/shop?order=${order.ref}`;
+  }
+  async function startPesepay(order, s) {
+    let r;
+    try {
+      r = await pesepay.start(s, { ref: order.ref, cents: order.total_cents, returnUrl: returnUrl(order), resultUrl: `${siteUrl()}/api/pesepay/result`,
+        reason: `RnB Dancehall Lovers ${order.kind === 'credit' ? 'credit' : order.kind === 'ticket' ? 'tickets' : 'merch'} ${order.ref}` });
+    } catch (err) {
+      security.log('pesepay_start_failed', { order: order.ref, message: String(err.message).slice(0, 120) });
+      if (!err.refused) throw httpError(502, 'We couldn’t reach the payment service. Please try again in a minute.');
+      await pool.query("UPDATE orders SET status = 'failed', error = $2, updated_at = now() WHERE id = $1", [order.id, String(err.message).slice(0, 300)]);
+      throw httpError(400, 'The payment could not start. Please try again or contact us.');
+    }
+    security.log('payment_started', { order: order.ref, method: order.pay_method, cents: order.total_cents });
+    await pool.query("UPDATE orders SET paynow_poll_url = 'pesepay', paynow_ref = $2, pay_url = $3, updated_at = now() WHERE id = $1", [order.id, r.reference, r.url]);
+  }
+
   async function startPayment(order, s) {
+    if (s.gateway === 'pesepay') return startPesepay(order, s);
     const fields = {
       id: s.paynowId,
       reference: order.ref,
       amount: (order.total_cents / 100).toFixed(2),
       additionalinfo: order.kind === 'credit' ? 'RnB-Dancehall-Lovers-credit' : order.kind === 'ticket' ? 'RnB-Dancehall-Lovers-tickets' : 'RnB-Dancehall-Lovers-merch',
-      returnurl: order.kind === 'credit' ? `${siteUrl()}/account?credit=${order.ref}` : order.kind === 'ticket' && order.event_id
-        ? `${siteUrl()}/events/${order.event_id}?order=${order.ref}`
-        : `${siteUrl()}/shop?order=${order.ref}`,
+      returnurl: returnUrl(order),
       resulturl: `${siteUrl()}/api/paynow/result`,
       authemail: s.paynowEmail || order.email,
       phone: order.pay_phone,
@@ -218,15 +244,35 @@ module.exports = function shop(app, admin, d) {
     throw httpError(400, 'You don’t have enough credit for this. Add credit in your account, or pay by card.');
   }
 
-  // Ask Paynow how a pending order is doing (at most every 4 seconds per order).
+  // Ask Pesepay itself. Only its own answer, for the right order and the full amount, counts as paid.
+  async function pollPesepay(order, s) {
+    if (!s.pesepayId || !order.paynow_ref) return order;
+    try {
+      const r = await pesepay.check(s, order.paynow_ref);
+      if (r.status === 'pending') return order;
+      if (r.ref !== order.ref || (r.status === 'paid' && r.cents < order.total_cents)) {
+        security.log('pesepay_mismatch', { order: order.ref, cents: order.total_cents, paid: r.cents });
+        return order;
+      }
+      if (await setPaid(order.id, r.status)) security.log('payment_status', { order: order.ref, status: r.status, via: 'pesepay' });
+      return (await pool.query('SELECT * FROM orders WHERE id = $1', [order.id])).rows[0];
+    } catch (err) {
+      console.warn(`[shop] pesepay ${order.ref}: ${err.message}`);
+      return order;
+    }
+  }
+
+  // Ask the payment company how a pending order is doing (at most every 4 seconds per order).
   const lastPoll = new Map();
   async function poll(order) {
-    if (order.status !== 'pending' || !order.paynow_poll_url || !paynowAddress(order.paynow_poll_url)) return order;
+    const viaPesepay = order.paynow_poll_url === 'pesepay';
+    if (order.status !== 'pending' || !order.paynow_poll_url || !(viaPesepay || paynowAddress(order.paynow_poll_url))) return order;
     const now = Date.now();
     if (now - (lastPoll.get(order.id) || 0) < 4000) return order;
     lastPoll.set(order.id, now);
     const s = await shopSettings();
-    if (!paynowOn(s)) return order;
+    if (viaPesepay) return pollPesepay(order, s);
+    if (!s.paynowKey) return order;
     try {
       const reply = parseReply(await paynowPost(order.paynow_poll_url, {}));
       if (!verify(reply, s.paynowKey) || reply.reference !== order.ref) {
@@ -271,7 +317,7 @@ module.exports = function shop(app, admin, d) {
       methods: s.methods.map((m) => ({ id: m, name: METHODS[m] })),
       pay_methods: PAY_METHODS,
       cash: s.cash,
-      online: paynowOn(s),
+      online: s.online,
     });
   }));
 
@@ -328,7 +374,7 @@ module.exports = function shop(app, admin, d) {
     const address = cleanText(b.address, 500, 'Delivery address');
     if (!reserve && (!city || !address)) throw httpError(400, 'Please type your city and delivery address.');
     const note = cleanText(b.note, 500, 'Note');
-    const online = paynowOn(s) && !reserve;
+    const online = s.online && !reserve;
     const method = String(b.method || '');
     const test = method === 'test';
     if (reserve) throw httpError(400, 'This item has no price yet. It can be bought as soon as the price is set.');
@@ -341,7 +387,7 @@ module.exports = function shop(app, admin, d) {
     // only when online payments are set up.
     if (online && !cash && !credit && !test && !s.methods.includes(method)) throw httpError(400, 'Choose how you want to pay.');
     const payPhone = online && !cash && !credit && !test && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
-    if (online && !cash && !credit && !test && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
+    if (online && !cash && !credit && !test && !email && s.gateway === 'paynow' && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const buyer = appBuyer || (currentBuyer ? await currentBuyer(req) : null);
     // 16 hex characters (64 bits), same reasoning as ticket orders: the
@@ -414,7 +460,7 @@ module.exports = function shop(app, admin, d) {
     const waiting = await pool.query("SELECT * FROM orders WHERE buyer_id = $1 AND kind = 'credit' AND status = 'pending' AND created_at > now() - interval '1 day' ORDER BY id DESC LIMIT 1", [buyer.id]);
     if (waiting.rowCount) await poll(waiting.rows[0]);
     const s = await shopSettings();
-    res.json({ balance_cents: await credits.balance(buyer.id), history: await credits.history(buyer.id), cards: paynowOn(s),
+    res.json({ balance_cents: await credits.balance(buyer.id), history: await credits.history(buyer.id), cards: s.online,
       min_cents: credits.MIN_TOPUP, max_cents: credits.MAX_TOPUP });
   }));
   app.post('/api/buyer/credits/topup', express.json({ limit: '5kb' }), wrap(async (req, res) => {
@@ -427,7 +473,7 @@ module.exports = function shop(app, admin, d) {
     if (!Number.isInteger(cents) || cents < credits.MIN_TOPUP || cents > credits.MAX_TOPUP) throw httpError(400, `Choose an amount between $${credits.MIN_TOPUP / 100} and $${credits.MAX_TOPUP / 100}.`);
     if (await credits.balance(buyer.id) + cents > credits.MAX_BALANCE) throw httpError(400, `An account can hold up to $${credits.MAX_BALANCE / 100}.`);
     const s = await shopSettings();
-    if (!paynowOn(s)) throw httpError(400, 'Card payments are not open yet. The R&B team can add credit for you.');
+    if (!s.online) throw httpError(400, 'Card payments are not open yet. The R&B team can add credit for you.');
     const ref = `RDL${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
     const ins = await pool.query(
       `INSERT INTO orders (ref, kind, name, phone, email, items, total_cents, pay_method, buyer_id, channel)
@@ -450,6 +496,22 @@ module.exports = function shop(app, admin, d) {
     res.json({ balance_cents: left });
   }));
 
+  // Pesepay's message that something changed. It is only a nudge: we ask Pesepay ourselves.
+  app.post('/api/pesepay/result', express.text({ type: '*/*', limit: '20kb' }), wrap(async (req, res) => {
+    const s = await shopSettings();
+    let reference = '';
+    try {
+      let b = JSON.parse(req.body || '{}');
+      if (b.payload && s.pesepayKey) b = pesepay.unseal(s.pesepayKey, b.payload);
+      reference = String(b.referenceNumber || '').slice(0, 80);
+    } catch { /* not from Pesepay */ }
+    if (reference) {
+      const { rows } = await pool.query("SELECT * FROM orders WHERE paynow_ref = $1 AND paynow_poll_url = 'pesepay' AND status = 'pending'", [reference]);
+      if (rows.length) await poll(rows[0]);
+    }
+    res.json({ ok: true });
+  }));
+
   // Paynow's status update for an order. The update is saved before Paynow
   // gets its answer: on Workers, work left running after the answer has gone
   // out can be stopped, which used to drop these updates.
@@ -457,7 +519,7 @@ module.exports = function shop(app, admin, d) {
     const done = () => res.type('text').send('ok'); // Paynow only needs to know the message arrived
     const s = await shopSettings();
     const reply = parseReply(req.body);
-    if (!paynowOn(s) || !verify(reply, s.paynowKey)) {
+    if (!s.paynowKey || !verify(reply, s.paynowKey)) {
       security.log('paynow_bad_hash', { where: 'result', ip: d.clientIp(req), reference: String(reply.reference || '').slice(0, 20) });
       return done();
     }
@@ -514,7 +576,8 @@ module.exports = function shop(app, admin, d) {
       products: p.rows.map((r) => ({ ...publicProduct(r), active: r.active, sizes_text: r.sizes, sold_qty: r.sold_qty, sold_cents: Number(r.sold_cents) || 0 })),
       settings: {
         paynow_id: s.paynowId, paynow_key_set: !!s.paynowKey, paynow_email: s.paynowEmail,
-        manual: s.manual, methods: s.methods, open: s.open, online: paynowOn(s),
+        manual: s.manual, methods: s.methods, open: s.open, online: s.online, gateway: s.gateway,
+        pesepay_id: s.pesepayId, pesepay_key_set: !!s.pesepayKey,
         result_url: `${siteUrl()}/api/paynow/result`,
       },
     });
@@ -570,6 +633,17 @@ module.exports = function shop(app, admin, d) {
     const b = req.body || {};
     const set = async (k, v) => pool.query(
       'INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value', [`_${k}`, v]);
+    if ('pesepay_id' in b) {
+      const v = cleanText(b.pesepay_id, 100, 'Pesepay integration key');
+      if (v && !/^[\w-]{20,80}$/.test(v)) throw httpError(400, 'That doesn’t look like a Pesepay integration key. Copy it again from Pesepay.');
+      await set('shop_pesepay_id', v);
+    }
+    if (b.pesepay_key) {
+      const v = String(b.pesepay_key).trim();
+      if (!pesepay.KEY_OK(v)) throw httpError(400, 'The Pesepay encryption key has exactly 32 characters. Copy it again from Pesepay.');
+      await set('shop_pesepay_key', await security.encryptSecret(v));
+      security.log('pesepay_key_changed', { admin: req.admin && req.admin.id });
+    }
     if ('paynow_id' in b) {
       const v = cleanText(b.paynow_id, 20, 'Integration ID');
       if (v && !/^\d+$/.test(v)) throw httpError(400, 'The Paynow integration ID is a number, e.g. 12345.');
@@ -583,6 +657,7 @@ module.exports = function shop(app, admin, d) {
       await set('shop_paynow_key', await security.encryptSecret(v));
       security.log('paynow_key_changed', { admin: req.admin && req.admin.id });
     }
+    if (b.clear_paynow === true) { await set('shop_pesepay_id', ''); await set('shop_pesepay_key', ''); }
     if (b.clear_paynow === true) { await set('shop_paynow_id', ''); await set('shop_paynow_key', ''); }
     if ('paynow_email' in b) {
       const v = cleanText(b.paynow_email, 200, 'Paynow email');

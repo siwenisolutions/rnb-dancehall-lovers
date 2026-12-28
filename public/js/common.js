@@ -941,7 +941,7 @@
     };
   }
   function tkDollars(cents) { var v = (Number(cents) || 0) / 100; return '$' + (v % 1 ? v.toFixed(2) : String(v)); }
-  var TK_TICKET_WORDS = { available: 'Valid', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
+  var TK_TICKET_WORDS = { available: 'Valid', reserved: 'Held', sold: 'Paid', used: 'Checked in', void: 'Void' };
 
   // "Get Tickets" opens the one ticket page used everywhere on the site: photos,
   // what the night is, the packages set in the CRM (each with its own price) and
@@ -958,6 +958,7 @@
   // The photos the home page shows, used when an event has too few of its own.
   var HOME_PHOTOS = ['/img/p1.jpg', '/img/p4.jpg', '/img/p8.jpg', '/img/p11.jpg'];
   var PK_IC = {
+    chat: '<path d="M4 5h16v11H9l-5 4z"/>',
     pin: '<path d="M12 21s7-6.2 7-11.500A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
     cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>',
     clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>',
@@ -1183,7 +1184,7 @@
     info.appendChild(pkFacts([['check', 'Official merch'], ['truck', 'Delivered in 14 days'], ['back', '7-day returns'], ['lock', 'Safe card payment']]));
     info.appendChild(el('div', { class: 'pk-price', text: sold ? 'Sold out' : priced ? tkDollars(p.price_cents) : 'Price on request' }));
     var go = pkGo(function () { c.checkout(size, qty); });
-    function paint() { go.disabled = sold; go.say(sold ? 'Sold out' : 'Checkout' + (priced ? ' · ' + tkDollars(p.price_cents * qty) : '')); }
+    function paint() { go.disabled = sold; go.say(sold ? 'Sold out' : 'Checkout · ' + tkDollars(p.price_cents * qty)); }
     var rows = el('div', { class: 'pk-rows', role: 'radiogroup', 'aria-label': 'Size' });
     (p.sizes.length ? p.sizes : ['One size']).forEach(function (z) {
       rows.appendChild(el('button', { type: 'button', role: 'radio', class: 'pk-row', disabled: sold, 'aria-checked': String(!p.sizes.length || z === size), onclick: function () {
@@ -1193,10 +1194,11 @@
     });
     info.appendChild(el('div', { class: 'pk-label', text: p.sizes.length ? 'Choose your size' : 'Size' }));
     info.appendChild(rows);
-    if (!sold) info.appendChild(pkQty(function () { return qty; }, function (n) { qty = Math.max(1, Math.min(20, n)); paint(); }));
-    if (!sold) info.appendChild(pkNote(priced ? 'Pay with Visa or Mastercard from any country.' : payNote('none', true)));
+    if (!sold && priced) info.appendChild(pkQty(function () { return qty; }, function (n) { qty = Math.max(1, Math.min(20, n)); paint(); }));
+    if (!sold && priced) info.appendChild(pkNote('Pay with Visa or Mastercard from any country.'));
     if (!sold && priced) info.appendChild(el('button', { type: 'button', class: 'pk-more', text: 'Add to bag and keep shopping', onclick: function () { c.bag(size, qty); } }));
-    info.appendChild(el('div', { class: 'pk-bar' }, [go]));
+    // No price yet: people ask on WhatsApp. With a price: Checkout.
+    info.appendChild(el('div', { class: 'pk-bar' }, [priced || sold ? go : el('a', { class: 'pk-go', href: c.ask(size), target: '_blank', rel: 'noopener', onclick: function () { this.href = c.ask(size); } }, [pkIcon('chat'), el('span', { text: 'Ask on WhatsApp' })])]));
     paint();
     page.appendChild(info);
     if (c.more) page.appendChild(c.more);
@@ -1295,7 +1297,7 @@
   // hands out an address it has checked; this checks again before leaving.
   function goPay(order) {
     var u = safeLink(order && order.status === 'pending' ? order.pay_url : '');
-    if (!u || !/^https:\/\/([a-z0-9-]+\.)*paynow\.co\.zw\//i.test(u)) return false;
+    if (!u || !/^https:\/\/([a-z0-9-]+\.)*(paynow\.co\.zw|pesepay\.com)\//i.test(u)) return false;
     location.href = u;
     return true;
   }

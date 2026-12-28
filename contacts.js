@@ -22,6 +22,9 @@ const CONSENT_TEXT = 'I agree to receive event news and offers from RnB Dancehal
 const INTERESTS = ['events', 'tickets', 'merch', 'photos'];
 const SOURCES = { signup: 'Website signup', tickets: 'Ticket buyer', order: 'Shop order', account: 'Account signup' };
 
+// Siweni's own account, used for testing: not a customer.
+const OWN = ['siwenisolutions@gmail.com'];
+
 module.exports = function contacts(app, admin, d) {
   const { pool, httpError, wrap, cleanText } = d;
 
@@ -236,7 +239,7 @@ module.exports = function contacts(app, admin, d) {
          FROM buyers b
         WHERE NOT EXISTS (SELECT 1 FROM contacts c
                 WHERE (c.phone <> '' AND c.phone = b.phone) OR (c.email <> '' AND c.email = b.email))`);
-    return rows.sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+    return rows.filter((r) => !OWN.includes(r.email) && !OWN.includes(r.buyer_email)).sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
   }
 
   admin.get('/contacts', wrap(async (req, res) => {

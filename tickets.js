@@ -38,7 +38,6 @@ const { TIER_LEFT, PHASE_NOW } = require('./tierstock');
 module.exports = function tickets(app, admin, d) {
   const { pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer, currentAppBuyer, currentAdmin, shop } = d;
   const METHODS = shop.METHODS;
-  const paynowOn = (s) => !!(s.paynowId && s.paynowKey);
   // The app is a separate site: it sends the buyer's signed token as a Bearer
   // header, so these answers need CORS but never cookies.
   function appCors(req, res, next) {
@@ -131,7 +130,7 @@ module.exports = function tickets(app, admin, d) {
     const cheapest = openTiers.length ? Math.min.apply(null, openTiers.map((t) => t.price_cents)) : e.ticket_price_cents;
     const onSale = !!e.upcoming && (saleTiers.length ? openTiers.some((t) => !t.sold_out) : e.ticket_price_cents > 0);
     const methods = [];
-    if (paynowOn(s)) for (const m of s.methods) methods.push({ id: m, name: METHODS[m] });
+    if (s.online) for (const m of s.methods) methods.push({ id: m, name: METHODS[m] });
     else if (s.cash) methods.push({ id: 'cash', name: 'Cash' }); // only until card payments are connected
     res.json({
       on_sale: onSale,
@@ -142,7 +141,7 @@ module.exports = function tickets(app, admin, d) {
       phase: e.ticket_phase, max_per_order: MAX_QTY,
       event: { id: e.id, title: e.title, venue: e.venue, starts_at: e.starts_at },
       methods,
-      online: paynowOn(s),
+      online: s.online,
     });
   }));
 
@@ -226,7 +225,7 @@ module.exports = function tickets(app, admin, d) {
     const e = await eventForSale(eid);
     if (!e.upcoming) throw httpError(400, 'Tickets for this event are not on sale here.');
     const s = await shop.shopSettings();
-    const online = paynowOn(s);
+    const online = s.online;
     const qty = parseInt(b.qty, 10);
     if (!(qty >= 1 && qty <= MAX_QTY)) throw httpError(400, `Please choose between 1 and ${MAX_QTY} tickets.`);
 
@@ -276,7 +275,7 @@ module.exports = function tickets(app, admin, d) {
     const email = cleanText(b.email, 200, 'Email') || (buyer && buyer.email) || '';
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'That email address looks wrong.');
     const payPhone = online && !cash && !credit && !test && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
-    if (online && !cash && !credit && !test && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
+    if (online && !cash && !credit && !test && !email && s.gateway === 'paynow' && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const vendor = !!tier && tier.audience === 'vendor';
     const business = vendor ? cleanText(b.business, 80, 'Business name') : '';

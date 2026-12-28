@@ -123,6 +123,12 @@
               <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>
               <span>Help</span>
             </button>
+            <div class="icon-pill bell-wrap">
+              <button class="icon-btn" type="button" id="bellBtn" title="Notifications" aria-label="Notifications" aria-haspopup="true" aria-expanded="false">
+                <svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20a2 2 0 0 0 4 0"/></svg><i id="bellN" hidden></i>
+              </button>
+              <div class="bell-menu" id="bellMenu" hidden><b>Notifications</b><div class="note-list" id="bellList"></div></div>
+            </div>
             <div class="icon-pill">
               <a class="icon-btn" href="/" target="_blank" rel="noopener" title="View website" aria-label="View website">
                 <svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>
@@ -155,9 +161,9 @@
       </div>
 
       <!-- What is waiting for someone (vendors.js /attention) -->
-      <div class="card ov-todo" id="ovTodo" hidden>
-        <h2><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 8v5M12 16.5h.01"/><circle cx="12" cy="12" r="9"/></svg>Needs your attention</h2>
-        <div class="todo-list" id="ovTodoList"></div>
+      <div class="ov-notes" id="ovTodo" hidden>
+        <h2>Notifications <span class="note-n" id="ovTodoN"></span></h2>
+        <div class="note-list" id="ovTodoList"></div>
       </div>
 
       <!-- Visitors -->
@@ -275,14 +281,16 @@
       </div>
 
       <div class="grid-bottom">
+        <div class="ov-side">
         <div class="card ov-photos">
-          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>Latest photos</h3><button class="btn btn-ghost btn-sm" type="button" data-action="upload-photos">+ Add new</button></div>
+          <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></svg>Latest photos</h3><button class="btn btn-ghost btn-sm" type="button" data-action="upload-photos">Add new</button></div>
           <div class="latest" id="latestPhotos"></div>
         </div>
 
         <div class="card ov-details">
           <div class="card-row"><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.4 2.5 3.6 5.6 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.6-3.6-9S9.6 5.5 12 3z"/></svg>Website details</h3><button class="btn btn-ghost btn-sm" type="button" data-goto="details">Edit</button></div>
           <dl class="facts" id="facts"></dl>
+        </div>
         </div>
 
         <div class="card table-card ov-events">
@@ -312,13 +320,13 @@
         <div class="login-card ops-gate-card">
           <img src="/img/logo.png" alt="RnB Dancehall Lovers" class="login-logo">
           <h2 class="display">Operations</h2>
-          <p class="muted">This section is locked. Create an account or log into an existing one. Operations is limited to three people and is separate from your Website admin login.</p>
+          <p class="muted">Type the email and password you use for this CRM. Only three people can have access to Operations.</p>
           <form id="opsGateForm">
             <div id="opsSignupOnly" hidden>
               <label for="opsName">Name</label>
               <input type="text" id="opsName" autocomplete="name" maxlength="100">
             </div>
-            <label for="opsEmail">Operations email</label>
+            <label for="opsEmail">Email</label>
             <input type="email" id="opsEmail" autocomplete="username" required>
             <label for="opsPassword">Password</label>
             <div class="pw-field">
@@ -671,11 +679,10 @@
           <div class="shop-stat"><small>Ticket sales</small><b id="tkRevenue">$0</b><span>Paid ticket orders</span></div>
         </div>
 
-        <div class="tk-2col">
-        <div class="card">
-          <div class="card-row wrap">
-            <div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12"/></svg>Packages and prices</h3><p class="hint" style="margin-top:4px">Set the price of General, Lovers Package, VIP or any package you add. Every order gets its own QR code by itself.</p></div>
-          </div>
+        <!-- Packages and prices: the same page guests see under Get tickets, with everything editable -->
+        <div class="card pke-card">
+          <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM14 7v12"/></svg>Packages and prices</h3>
+          <p class="hint">This is what guests see when they tap Get tickets. Tap a package to change it.</p>
           <div id="tkEvents" class="tk-events"></div>
         </div>
 
@@ -702,7 +709,6 @@
             <button class="btn btn-dark" type="submit">Check</button>
           </form>
           <div id="tkCheckResult"></div>
-        </div>
         </div>
 
         <div class="card">
@@ -991,10 +997,10 @@
 
       <div class="crm-card">
         <div class="crm-card-head">
-          <div><h3><svg viewBox="0 0 24 24"><path d="M9 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5a6 6 0 0 1 2.5 5.5"/></svg>People</h3><p id="ctCount"></p></div>
+          <div><h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M9 8a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20a6 6 0 0 1 12 0M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5a6 6 0 0 1 2.5 5.5"/></svg>People</h3><p id="ctCount"></p></div>
           <div class="crm-tools">
             <label class="crm-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="ctSearch" placeholder="Search name, number or email" aria-label="Search contacts"></label>
-            <div class="crm-seg" role="radiogroup" id="ctSeg">
+            <div class="crm-seg vn-tags" role="radiogroup" id="ctSeg">
               <button type="button" role="radio" aria-checked="true" data-val="">Everyone</button>
               <button type="button" role="radio" aria-checked="false" data-val="signup">Signups</button>
               <button type="button" role="radio" aria-checked="false" data-val="tickets">Ticket buyers</button>
@@ -1143,7 +1149,7 @@
             <div id="finPayList" class="fd-acts"></div>
           </div>
           <div class="fd-bx">
-            <div class="fd-sp"><h3>Paynow</h3><a class="fd-link" href="https://www.paynow.co.zw" target="_blank" rel="noopener">Open ↗</a></div>
+            <div class="fd-sp"><h3>Card payments</h3></div>
             <div id="finPaynowBox" class="fn-paynow"></div>
           </div>
         </div>
@@ -1172,7 +1178,13 @@
           <div class="card-head"><h3><svg viewBox="0 0 24 24"><path d="M3 7h18a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM12 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>Payments</h3></div>
           <p class="hint" id="payState"></p>
           <label class="check"><input type="checkbox" id="payOpen"> The shop is open</label>
-          <p class="shop-label-admin">Card payments with Paynow (Visa, Mastercard)</p>
+          <p class="shop-label-admin">Card payments with Pesepay (Visa, Mastercard)</p>
+          <p class="hint">Log in to <a href="https://pesepay.com" target="_blank" rel="noopener" style="text-decoration:underline">pesepay.com</a>, open Applications, add an application, then View Details. Copy the two keys here. Checkout switches on by itself when you save.</p>
+          <div class="form-row">
+            <div><label for="ppId">Integration key</label><input type="text" id="ppId" autocomplete="off" placeholder="Paste the key"></div>
+            <div><label for="ppKey">Encryption key</label><input type="password" id="ppKey" autocomplete="off" placeholder="Paste the key"></div>
+          </div>
+          <details class="pay-other"><summary>Use Paynow instead</summary>
           <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Paynow then shows an Integration ID and an Integration Key. Copy both here. Ask Paynow to switch on Visa and Mastercard, and to switch the other methods off.</p>
           <div class="form-row">
             <div><label for="payId">Paynow ID (Integration ID)</label><input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345"></div>
@@ -1180,16 +1192,17 @@
           </div>
           <label for="payEmail">Email of your Paynow account</label>
           <input type="email" id="payEmail" autocomplete="off" placeholder="e.g. payments@rnbdancehalllovers.co.zw">
+          </details>
           <p class="shop-label-admin">Ways to pay</p>
           <div class="pay-methods">
             <label class="check"><input type="checkbox" value="card" name="payMethod" checked> Visa / Mastercard, from any country</label>
           </div>
-          <p class="shop-label-admin">Until Paynow is set up</p>
+          <p class="shop-label-admin">Until card payments are set up</p>
           <label for="payManual">How to pay (shown after someone orders)</label>
           <textarea id="payManual" rows="3" maxlength="1000" placeholder="e.g. We will send you a card payment link on WhatsApp."></textarea>
           <div class="btn-row" style="margin-top:14px">
             <button class="btn btn-dark" type="submit" id="paySave">Save payments</button>
-            <button class="btn btn-ghost" type="button" id="payClear" hidden>Remove Paynow</button>
+            <button class="btn btn-ghost" type="button" id="payClear" hidden>Remove payment keys</button>
           </div>
           <div class="msg" id="payMsg" hidden></div>
         </form>
@@ -1225,7 +1238,7 @@
           <div class="ev-photo-drop lg-drop" id="lgDrop" role="button" tabindex="0" aria-label="Attach the document file">
             <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
             <b id="lgDropName">Drop the file here, or click to choose</b>
-            <small>PDF, Word, Excel, images or text, up to 15 MB. Stored on your site so the link never dies.</small>
+            <small>PDF, Word, Excel, photo or scan, up to 15 MB. We read the expiry date for you. Only people logged in here can open it.</small>
             <input type="file" id="lgFile" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.png,.jpg,.jpeg,.webp" hidden>
           </div>
           <input type="hidden" id="lgFileId">
@@ -1245,7 +1258,8 @@
             <div><label for="lgRef">Reference or number <small>(optional)</small></label><input type="text" id="lgRef" maxlength="120" placeholder="e.g. ZW-DPA-2026-0417"></div>
             <div><label for="lgAuthority">Issuing authority <small>(who gave it to you)</small></label><input type="text" id="lgAuthority" maxlength="160" placeholder="e.g. POTRAZ, Harare City Council"></div>
           </div>
-          <div class="form-2col">
+          <p class="lg-read" id="lgRead" hidden></p>
+          <div class="form-2col" id="lgDates" hidden>
             <div><label for="lgIssue">Issue date <small>(optional)</small></label><input type="date" id="lgIssue"></div>
             <div><label for="lgExpiry">Expiry or renewal date <small>(optional)</small></label><input type="date" id="lgExpiry"></div>
           </div>
@@ -1511,6 +1525,7 @@
 <script src="/vendor/chart.umd.min.js"></script>
 <script src="/vendor/jsQR.js"></script>
 <script src="/js/ui.js"></script>
+<script src="/js/docdates.js"></script>
 <script src="/js/admin.js?v=20261228a"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>

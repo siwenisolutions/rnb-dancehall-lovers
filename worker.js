@@ -69,7 +69,7 @@ async function serveMedia(request, url, ctx) {
   const hit = await cache.match(new Request(keyUrl, { headers: range ? { Range: range } : {} }));
   if (hit) return withDownload(hit, id, dl, wantJpg);
 
-  const { rows } = await pool.query('SELECT mime FROM media WHERE id = $1 AND in_bucket', [id]);
+  const { rows } = await pool.query("SELECT mime FROM media WHERE id = $1 AND in_bucket AND category <> 'document'", [id]);
   if (!rows.length) return jsonError(404, 'Photo not found.');
   const mime = rows[0].mime;
   const video = mime.startsWith('video/');

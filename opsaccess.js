@@ -159,13 +159,13 @@ async function authenticate(email, password, token) {
   if (user && ok && user.totp_enabled) {
     if (!totpVerify(user.totp_secret, token)) {
       await recordFailure(user, 'ops_2fa_failed');
-      throw fail(401, 'Enter the current 6-digit code from your authenticator app.');
+      throw fail(403, 'Enter the current 6-digit code from your authenticator app.');
     }
   }
   if (!user || !ok) {
     if (user) await recordFailure(user, 'ops_login_failed');
     else security.log('ops_login_failed', { known: false });
-    throw fail(401, 'Wrong email or password.');
+    throw fail(403, 'Wrong email or password.');
   }
   await pool.query('UPDATE ops_users SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [user.id]);
   security.log('ops_login_ok', { ops: user.id });
@@ -190,7 +190,7 @@ async function twoFactorEnable(id, token) {
 async function twoFactorDisable(id, password) {
   const user = await find(id);
   if (!user) throw fail(404, 'That sign-in no longer exists.');
-  if (!await auth.verifyPassword(password, user.password_hash)) throw fail(401, 'Wrong password.');
+  if (!await auth.verifyPassword(password, user.password_hash)) throw fail(403, 'Wrong password.');
   await pool.query("UPDATE ops_users SET totp_enabled = false, totp_secret = '' WHERE id = $1", [id]);
 }
 

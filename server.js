@@ -685,7 +685,7 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
   }
   const paySet = await shopApi.shopSettings();
   res.json({
-    pay_ready: !!(paySet.paynowId && paySet.paynowKey),
+    pay_ready: paySet.online,
     site: {
       name: 'RnB Dancehall Lovers', url: SITE_URL, hero_text: settings.hero_text, about_text: settings.about_text,
       phone: settings.phone, email: settings.contact_email, address: settings.address,
@@ -1116,6 +1116,16 @@ admin.post('/ops/session/login', wrap(async (req, res) => {
   const email = auth.normaliseEmail(body.email);
   let user;
   try {
+    // First time in: the person logged in to the CRM may use that same email and password.
+    // It takes one of the three places, the same as Create an account does.
+    if (req.admin && email === auth.normaliseEmail(req.admin.email) && !(await opsAccess.findByEmail(email))) {
+      const typed = typeof body.password === 'string' ? body.password.slice(0, 1000) : '';
+      const { rows } = await pool.query('SELECT password_hash FROM admins WHERE id = $1', [req.admin.id]);
+      if (rows[0] && await auth.verifyPassword(typed, rows[0].password_hash)) {
+        await opsAccess.create({ name: req.admin.name || '', email, password: typed });
+        audit.log('admin', 'ops_signup', email, 'Operations opened with the CRM login');
+      }
+    }
     user = await opsAccess.authenticate(
       email,
       typeof body.password === 'string' ? body.password.slice(0, 1000) : '',
@@ -1423,8 +1433,7 @@ admin.get('/finance', wrap(async (req, res) => {
   // is set and which methods it collects.
   const ss = await shopApi.shopSettings();
   const paynow = {
-    online: !!(ss.paynowId && ss.paynowKey),
-    id: ss.paynowId || '', email: ss.paynowEmail || '',
+    online: ss.online, company: { pesepay: 'Pesepay', paynow: 'Paynow' }[ss.gateway] || '',
     methods: (ss.methods || []).map((m) => (shopApi.METHODS && shopApi.METHODS[m]) || m),
     manual: !!ss.manual,
   };
@@ -1557,13 +1566,18 @@ admin.put('/legal/:id', wrap(async (req, res) => {
 
 admin.delete('/legal/:id', wrap(async (req, res) => {
   const id = String(req.params.id || '');
-  const list = (await readLegal()).filter((x) => x.id !== id);
+  const all = await readLegal(), gone = all.find((x) => x.id === id), list = all.filter((x) => x.id !== id);
   await writeLegal(list);
+  // The file goes with it.
+  if (gone && gone.file_id) {
+    await pool.query("DELETE FROM media WHERE id = $1 AND category = 'document'", [gone.file_id]);
+    forgetMediaFiles(gone.file_id);
+  }
   res.json({ documents: list });
 }));
 
 // The document file itself (PDF, Word, Excel, image, text), stored like media
-// so it is served from /media/<id> and the link never dies. Kept out of the
+// and read back through /api/admin/legal/file/<id>. Kept out of the
 // photo libraries by its 'document' category.
 const DOC_MIMES = new Set([
   'application/pdf', 'application/msword',
@@ -1572,14 +1586,27 @@ const DOC_MIMES = new Set([
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'text/plain', 'image/png', 'image/jpeg', 'image/webp',
 ]);
-admin.post('/legal/upload', (req, res, next) => uploadMedia.single('file')(req, res, next), wrap(async (req, res) => {
+// Company papers are only for people logged in to the CRM, never on a public address.
+admin.get('/legal/file/:id', wrap(async (req, res) => {
+  const { rows } = await pool.query("SELECT id, mime, data, in_bucket FROM media WHERE id = $1 AND category = 'document'", [parseId(req.params.id)]);
+  if (!rows.length) throw httpError(404, 'That file is no longer here.');
+  const data = rows[0].in_bucket ? await storage.getMediaBuffer(rows[0].id) : rows[0].data;
+  res.set({ 'Content-Type': rows[0].mime, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox" });
+  res.send(Buffer.from(data));
+}));
+
+const oneDocument = (req, res, next) => {
+  const [receive, pair] = uploadMedia.single('file');
+  receive(req, res, (err) => (err ? next(err) : pair(req, res, next)));
+};
+admin.post('/legal/upload', oneDocument, wrap(async (req, res) => {
   const file = req.file;
   if (!file) throw httpError(400, 'Choose a file.');
   if (file.size > 15 * 1024 * 1024) throw httpError(400, 'That file is over 15 MB.');
   const mime = DOC_MIMES.has(file.mimetype) ? file.mimetype : 'application/octet-stream';
   await assertRoomFor(file.size);
-  const id = await insertMedia({ category: 'document', caption: '', eventId: null, img: { data: file.buffer, mime, width: 0, height: 0 } });
-  res.status(201).json({ id, url: '/media/' + id });
+  const id = await insertMedia({ category: 'document', caption: '', eventId: null, img: { data: file.buffer, thumb: Buffer.alloc(0), mime, width: 0, height: 0 } });
+  res.status(201).json({ id });
 }));
 
 // Names used in error messages, matching the labels in the admin panel.
@@ -1928,7 +1955,7 @@ const shopApi = require('./shop')(app, admin, {
 app.get('/api/pay/mode', wrap(async (req, res) => {
   const s = await shopApi.shopSettings();
   res.set('Cache-Control', 'no-store');
-  res.json({ mode: s.paynowId && s.paynowKey ? 'card' : (await currentAdmin(req)) ? 'test' : 'none' });
+  res.json({ mode: s.online ? 'card' : (await currentAdmin(req)) ? 'test' : 'none' });
 }));
 
 // Tickets sold on this site: codes, QR/barcode, door check, finance (tickets.js).

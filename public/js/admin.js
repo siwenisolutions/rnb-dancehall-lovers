@@ -1374,7 +1374,7 @@
       return;
     }
     wrap.hidden = false;
-    table.appendChild(el('thead', null, [el('tr', null, ['Event', 'Date', 'Venue', 'Photos', 'Status', ''].map(function (h) {
+    table.appendChild(el('thead', null, [el('tr', null, ['Event', 'Date', 'Time', 'Venue', 'Photos', 'Status', ''].map(function (h) {
       return el('th', { text: h, scope: 'col' });
     }))]));
     var tbody = el('tbody');
@@ -1382,10 +1382,11 @@
       tbody.appendChild(el('tr', null, [
         el('td', null, [el('div', { class: 'ev-cell' }, [
           el('span', { class: 'ev-thumb', style: ev.cover_media_id ? "background-image:url('" + media(ev.cover_media_id, true) + "')" : '' }),
-          el('span', null, [el('b', { text: ev.title }), el('small', null, [ev.ticket_url ? 'Tickets on sale' : 'No ticket page yet', ev.megaticket_slug ? el('span', { class: 'tag-mt', text: 'From Megaticket' }) : null])])
+          el('b', { text: ev.title, title: ev.title })
         ])]),
-        el('td', null, [el('span', { text: fmtDate(ev.starts_at) }), el('br'), el('small', { class: 'muted', text: fmtTime(ev.starts_at) })]),
-        el('td', { text: ev.venue || '-' }),
+        el('td', { text: fmtDate(ev.starts_at) }),
+        el('td', { text: fmtTime(ev.starts_at) }),
+        el('td', { text: ev.venue || '-', title: ev.venue || '' }),
         el('td', null, [el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: String(ev.photo_count), title: 'Add or manage photos', onclick: function () { openEventPhotos(ev); } })]),
         el('td', null, [el('span', { class: 'status ' + (ev.up ? 'up' : 'past'), text: ev.up ? 'Upcoming' : 'Past' })]),
         el('td', { style: 'text-align:right' }, [eventMenu(ev)])
@@ -3808,18 +3809,36 @@
       .then(function (r) { vnTake(r); $('vbStall').value = ''; $('vbFee').value = ''; toast('Booked'); }).catch(function (err) { toast(err.message); });
   });
 
-  // Overview: what is waiting for someone.
-  function loadAttention() {
-    get('/api/admin/attention').then(function (r) {
-      var list = $('ovTodoList');
-      list.textContent = '';
-      $('ovTodo').hidden = !r.items.length;
-      r.items.forEach(function (i) {
-        list.appendChild(el('div', { class: 'todo ' + i.level }, [el('i', { 'aria-hidden': 'true' }), el('span', { text: i.text }),
-          el('button', { class: 'btn btn-light btn-sm', type: 'button', text: i.action, onclick: function () { goTo(i.goto, i.evm); } })]));
-      });
-    }).catch(function () { $('ovTodo').hidden = true; });
+  // Notifications: what is waiting for someone. On the Overview page and behind the bell on every page.
+  var NOTE_IC = {
+    ticket: '<path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/>', shield: '<path d="M12 3l7 3v6c0 4.400-3 7.400-7 9-4-1.600-7-4.600-7-9V6z"/><path d="M12 8v5M12 16h.01"/>', bag: '<path d="M6 7h12l1 14H5z"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/>',
+    money: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>', store: '<path d="M4 9l1-5h14l1 5M4 9v11h16V9M10 20v-6h4v6"/>', tag: '<path d="M4 4h8l8 8-8 8-8-8z"/><path d="M8 8h.01"/>' };
+  function noteKey(i) { return i.goto + ':' + i.title; }
+  function hiddenNotes() { try { return JSON.parse(localStorage.getItem('rnbNotesOff') || '[]'); } catch (e) { return []; } }
+  function noteCard(i) {
+    var ic = el('span', { class: 'note-ic', 'aria-hidden': 'true' });
+    ic.innerHTML = '<svg viewBox="0 0 24 24">' + (NOTE_IC[i.icon] || NOTE_IC.tag) + '</svg>';
+    return el('div', { class: 'note' }, [ic, el('div', { class: 'note-t' }, [el('b', { text: i.title }), el('span', { text: i.text }),
+      el('button', { class: 'note-go', type: 'button', text: i.action, onclick: function () { $('bellMenu').hidden = true; $('bellBtn').setAttribute('aria-expanded', 'false'); goTo(i.goto, i.evm); } })]),
+      el('button', { class: 'note-x', type: 'button', 'aria-label': 'Hide this notification', title: 'Hide', text: '×', onclick: function (e) {
+        e.stopPropagation();
+        try { localStorage.setItem('rnbNotesOff', JSON.stringify(hiddenNotes().concat(noteKey(i)).slice(-60))); } catch (err) { /* private mode */ }
+        showNotes(noteAll);
+      } })]);
   }
+  var noteAll = [];
+  function showNotes(items) {
+    noteAll = items;
+    var off = hiddenNotes(), list = items.filter(function (i) { return off.indexOf(noteKey(i)) === -1; });
+    ['ovTodoList', 'bellList'].forEach(function (id) { var box = $(id); box.textContent = ''; list.forEach(function (i) { box.appendChild(noteCard(i)); }); });
+    if (!list.length) $('bellList').appendChild(el('p', { class: 'hint', text: 'Nothing is waiting for you.' }));
+    $('ovTodo').hidden = !list.length;
+    $('ovTodoN').textContent = $('bellN').textContent = String(list.length);
+    $('bellN').hidden = !list.length;
+  }
+  function loadAttention() { get('/api/admin/attention').then(function (r) { showNotes(r.items); }).catch(function () { $('ovTodo').hidden = true; }); }
+  $('bellBtn').addEventListener('click', function (e) { e.stopPropagation(); var m = $('bellMenu'); m.hidden = !m.hidden; this.setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) loadAttention(); });
+  document.addEventListener('click', function (e) { if (!$('bellMenu').hidden && !$('bellMenu').contains(e.target)) { $('bellMenu').hidden = true; $('bellBtn').setAttribute('aria-expanded', 'false'); } });
 
   // ---------- Contacts ----------
   var ctState = { list: [], filter: '' };
@@ -4030,9 +4049,21 @@
     $('lgMsg').hidden = true;
     $('lgFileId').value = '';
     $('lgDropName').textContent = 'Drop the file here, or click to choose';
+    $('lgDates').hidden = true; $('lgRead').hidden = true;
+  }
+  // The dates are read out of the file. They can be corrected when editing a saved document.
+  function lgDates(file) {
+    var note = $('lgRead');
+    function put(text) { note.textContent = text; note.hidden = false; }
+    put('Reading the dates in this document…');
+    return window.RnbDoc.read(file).then(function (d) {
+      $('lgExpiry').value = d.expiry; $('lgIssue').value = d.issue;
+      put(d.expiry ? 'Expiry date found: ' + fmtDate(d.expiry) + '. You get a notification 60 days before.' : 'No expiry date found in this document. If it has one, save it, then press Edit to add the date.');
+    }).catch(function () { put('This file could not be read. Save it, then press Edit to add the expiry date.'); });
   }
   function editLegal(d) {
     resetLegalForm();
+    $('lgDates').hidden = false;
     $('lgId').value = d.id;
     $('lgName').value = d.name || '';
     $('lgCategory').value = d.category || 'Other';
@@ -4071,7 +4102,7 @@
     var tbody = el('tbody');
     docs.forEach(function (d) {
       tbody.appendChild(el('tr', null, [
-        el('td', null, [el('b', { text: d.name }), d.file_id ? el('a', { href: '/media/' + d.file_id, target: '_blank', rel: 'noopener', text: 'Open file', style: 'display:block;font-size:12px;text-decoration:underline' }) : null, d.link && !d.file_id ? el('a', { href: d.link, target: '_blank', rel: 'noopener', text: 'Open link', style: 'display:block;font-size:12px;text-decoration:underline' }) : (d.link ? el('a', { href: d.link, target: '_blank', rel: 'noopener', text: 'Cloud link', style: 'display:block;font-size:12px;text-decoration:underline' }) : null)]),
+        el('td', null, [el('b', { text: d.name }), d.file_id ? el('a', { href: '/api/admin/legal/file/' + d.file_id, target: '_blank', rel: 'noopener', text: 'Open file', style: 'display:block;font-size:12px;text-decoration:underline' }) : null, d.link && !d.file_id ? el('a', { href: d.link, target: '_blank', rel: 'noopener', text: 'Open link', style: 'display:block;font-size:12px;text-decoration:underline' }) : (d.link ? el('a', { href: d.link, target: '_blank', rel: 'noopener', text: 'Cloud link', style: 'display:block;font-size:12px;text-decoration:underline' }) : null)]),
         el('td', null, [el('span', { class: 'crm-badge', text: d.category || 'Other' })]),
         el('td', { text: d.reference || '-' }),
         el('td', { text: d.authority || '-' }),
@@ -4102,7 +4133,10 @@
     call('POST', '/api/admin/legal/upload', fd).then(function (r) {
       $('lgFileId').value = r.id;
       $('lgDropName').textContent = file.name + ' · attached';
-      say($('lgMsg'), 'File uploaded.', true);
+      if (!$('lgName').value.trim()) $('lgName').value = file.name.replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').slice(0, 160);
+      $('lgMsg').hidden = true;
+      var btn = $('lgSubmit'); btn.disabled = true;
+      lgDates(file).then(function () { btn.disabled = false; });
     }).catch(function (err) { $('lgDropName').textContent = 'Drop the file here, or click to choose'; say($('lgMsg'), err.message, false); });
   }
   if (lgDrop && lgFile) {
@@ -4131,7 +4165,7 @@
     busy(btn, true);
     var added = !id;
     (id ? call('PUT', '/api/admin/legal/' + id, body) : call('POST', '/api/admin/legal', body)).then(function (r) {
-      legalState.docs = r.documents;
+      legalState.docs = r.documents; loadAttention();
       resetLegalForm();
       renderLegal();
       say($('lgMsg'), added ? 'Document added.' : 'Document saved.', true);
@@ -4489,6 +4523,9 @@
   function renderPaySettings() {
     var st = shopState.settings;
     $('payOpen').checked = st.open;
+    $('ppId').value = st.pesepay_id || '';
+    $('ppKey').value = '';
+    $('ppKey').placeholder = st.pesepay_key_set ? 'Saved. Paste a new key to change it' : 'Paste the key';
     $('payId').value = st.paynow_id || '';
     $('payKey').value = '';
     $('payKey').placeholder = st.paynow_key_set ? 'Saved. Paste a new key to change it' : 'Paste the key';
@@ -4497,21 +4534,23 @@
     $$('[name=payMethod]').forEach(function (c) { c.checked = st.methods.indexOf(c.value) >= 0; });
     $('payClear').hidden = !st.online;
     $('payState').textContent = st.online
-      ? 'Online payments are on. Customers pay with ' + st.methods.map(function (m) { return PAY_LABELS[m] || m; }).join(' or ') + ' and orders turn "Paid" by themselves.'
-      : 'Online payments are off. Orders are saved and customers see your own payment instructions below; mark orders paid by hand.';
+      ? 'Online payments are on through ' + (st.gateway === 'pesepay' ? 'Pesepay' : 'Paynow') + '. Customers pay with ' + st.methods.map(function (m) { return PAY_LABELS[m] || m; }).join(' or ') + ' and orders turn "Paid" by themselves.'
+      : 'Card payments are off, so nobody can check out yet. Add the keys below and Checkout switches on by itself.';
   }
   $('payForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var btn = $('paySave');
     var body = { open: $('payOpen').checked, paynow_id: $('payId').value.trim(), paynow_email: $('payEmail').value.trim(), manual: $('payManual').value,
       methods: $$('[name=payMethod]').filter(function (c) { return c.checked; }).map(function (c) { return c.value; }) };
+    body.pesepay_id = $('ppId').value.trim();
+    if ($('ppKey').value.trim()) body.pesepay_key = $('ppKey').value.trim();
     if ($('payKey').value.trim()) body.paynow_key = $('payKey').value.trim();
     busy(btn, true);
     call('PUT', '/api/admin/shop/settings', body).then(function () { say($('payMsg'), 'Saved.', true); return loadShop(); })
       .catch(function (err) { say($('payMsg'), err.message, false); }).then(function () { busy(btn, false); });
   });
   $('payClear').addEventListener('click', function () {
-    if (!RnbUI.sure('Remove the Paynow details? Online payments stop until you add them again.')) return;
+    if (!RnbUI.sure('Remove the payment details? Online payments stop until you add them again.')) return;
     call('PUT', '/api/admin/shop/settings', { clear_paynow: true }).then(loadShop).catch(function (err) { toast(err.message); });
   });
 
@@ -4720,8 +4759,7 @@
     pb.textContent = '';
     pb.appendChild(el('div', { class: 'fn-paynow-grid' }, [
       el('div', null, [el('small', { text: 'Status' }), el('b', { text: pm.online ? 'Online: ' + (pm.methods || []).join(' + ') : 'Offline' })]),
-      el('div', null, [el('small', { text: 'Paynow ID' }), el('b', { text: pm.id || 'None' })]),
-      el('div', null, [el('small', { text: 'Paynow email' }), el('b', { text: pm.email || 'None' })]),
+      el('div', null, [el('small', { text: 'Company' }), el('b', { text: pm.company || 'Not connected yet' })]),
       el('div', null, [el('small', { text: 'Manual payments' }), el('b', { text: pm.manual ? 'Instructions set' : 'Not set' })])
     ]));
     var tb = $('finPayBody');
@@ -4942,79 +4980,109 @@
       box.appendChild(tkPackages(ev));
     });
   }
+  // Which package is open for editing, and which tab is showing, per event.
+  var tkOpen = {}, tkSide = {};
+  var PKE_IC = { pin: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>', cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/>', clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>' };
+  function pkeIcon(n) { var s = el('span', { class: 'pke-ic', 'aria-hidden': 'true' }); s.innerHTML = '<svg viewBox="0 0 24 24">' + PKE_IC[n] + '</svg>'; return s; }
+  // One event, laid out like the page guests see under Get tickets: photo, facts, packages, one green button.
   function tkPackages(ev) {
-    var draft = tkDraft[ev.id], card = el('div', { class: 'pkg-event' });
+    var draft = tkDraft[ev.id], card = el('div', { class: 'pke' });
+    var iso = function (d) { return new Date(new Date(d).getTime() + 72e5).toISOString().slice(0, 10); };
+    var from = el('input', { type: 'date', value: ev.from || iso(ev.tickets_from), max: iso(ev.starts_at), 'aria-label': 'Tickets on sale from' });
+    from.addEventListener('change', function () { ev.from = from.value; draw(); });
+    // Phases change by themselves: three equal parts between the first day of sales and the event.
+    function phases() {
+      var a = Date.parse(from.value + 'T00:00:00+02:00'), z = Date.parse(ev.starts_at), third = (z - a) / 3;
+      return { ok: third > 0, now: Math.min(3, Math.max(1, 1 + Math.floor((Date.now() - a) / third))), start: function (k) { return new Date(a + third * (k - 1)); } };
+    }
+    function short(d) { return fmtDate(d.toISOString()).replace(/ \d{4}$/, ''); }
     function field(label, input, cls) { return el('label', { class: 'pkg-f ' + (cls || '') }, [el('span', { text: label }), input]); }
-    function group(who, title, hint) {
-      var rows = el('div', { class: 'pkg-rows' });
-      draft.filter(function (t) { return t.audience === who; }).forEach(function (t) {
-        function text(key, holder, mode, max) {
-          var i = el('input', { type: 'text', value: t[key], placeholder: holder, maxlength: String(max || 80) });
-          if (mode) i.setAttribute('inputmode', mode);
-          i.addEventListener('input', function () { t[key] = i.value; });
-          return i;
-        }
+    function pack(t) {
+      function text(key, holder, mode, max) {
+        var i = el('input', { type: 'text', value: t[key], placeholder: holder, maxlength: String(max || 80) });
+        if (mode) i.setAttribute('inputmode', mode);
+        i.addEventListener('input', function () { t[key] = i.value; paint(); });
+        return i;
+      }
+      function pickOne(key, list) {
+        var s = el('select', null, list.map(function (p) { return el('option', { value: String(p[0]), text: p[1], selected: p[0] === t[key] }); }));
+        s.addEventListener('change', function () { t[key] = Number(s.value); if (key === 'phase') draw(); else paint(); });
+        return s;
+      }
+      var name = el('b'), note = el('small'), price = el('b', { class: 'pke-price' }), box = el('div', { class: 'pke-box' }), open = tkOpen[ev.id] === t;
+      function paint() {
+        name.textContent = t.name || 'New package';
+        note.textContent = [t.note, t.qty > 1 ? 'Lets in ' + t.qty + ' people' : '', t.sold ? t.sold + ' sold' : '', t.active ? '' : 'Not on sale'].filter(Boolean).join(' · ') || 'Tap to add the details';
+        price.textContent = t.price ? '$' + t.price : 'No price';
+        box.classList.toggle('off', !t.active);
+      }
+      box.appendChild(el('button', { type: 'button', class: 'pke-row', 'aria-expanded': String(open), onclick: function () { tkOpen[ev.id] = open ? null : t; draw(); } }, [el('span', null, [name, note]), price]));
+      if (open) {
         var on = el('input', { type: 'checkbox', checked: t.active });
-        on.addEventListener('change', function () { t.active = on.checked; row.classList.toggle('off', !t.active); });
-        var qty = el('select', null, [1, 2, 3, 4, 5, 6, 8, 10].map(function (n) { return el('option', { value: String(n), text: n === 1 ? '1 person' : n + ' people', selected: n === t.qty }); }));
-        qty.addEventListener('change', function () { t.qty = Number(qty.value); });
-        var phase = el('select', null, [[0, 'Every phase'], [1, 'Phase 1'], [2, 'Phase 2'], [3, 'Phase 3']].map(function (p) { return el('option', { value: String(p[0]), text: p[1], selected: p[0] === t.phase }); }));
-        phase.addEventListener('change', function () { t.phase = Number(phase.value); });
-        var row = el('div', { class: 'pkg-row' + (t.active ? '' : ' off') }, [
-          field('Name', text('name', who === 'vendor' ? 'e.g. Food stall' : 'e.g. VIP'), 'wide'),
+        on.addEventListener('change', function () { t.active = on.checked; paint(); });
+        box.appendChild(el('div', { class: 'pke-edit' }, [
+          field('Name', text('name', t.audience === 'vendor' ? 'e.g. Food stall' : 'e.g. VIP')),
           field('Price in $', text('price', '0', 'decimal', 10)),
-          field('Lets in', qty),
-          who === 'guest' ? field('Sold in', phase) : null,
+          field('Lets in', pickOne('qty', [1, 2, 3, 4, 5, 6, 8, 10].map(function (n) { return [n, n === 1 ? '1 person' : n + ' people']; }))),
+          t.audience === 'guest' ? field('Sold in', pickOne('phase', [[0, 'Every phase'], [1, 'Phase 1'], [2, 'Phase 2'], [3, 'Phase 3']])) : null,
           field('How many to sell', text('stock', 'No limit', 'numeric', 6)),
           field('What it includes', text('note', 'e.g. Welcome drink, front row', '', 300), 'full'),
           el('div', { class: 'pkg-foot' }, [
             el('label', { class: 'check' }, [on, ' On sale']),
-            el('span', { class: 'muted', text: t.id ? (t.sold || 0) + ' sold' : 'New' }),
-            el('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: 'Remove', onclick: function () { draft.splice(draft.indexOf(t), 1); draw(); } })
+            el('button', { type: 'button', class: 'btn btn-ghost btn-sm', text: 'Remove', onclick: function () { draft.splice(draft.indexOf(t), 1); tkOpen[ev.id] = null; draw(); } })
           ])
-        ]);
-        rows.appendChild(row);
-      });
-      return el('div', { class: 'pkg-group' }, [
-        el('div', { class: 'pkg-head' }, [el('div', null, [el('b', { text: title }), el('small', { text: hint })]),
-          el('button', { type: 'button', class: 'btn btn-light btn-sm', text: 'Add package', onclick: function () { draft.push(tkBlank(who)); draw(); } })]),
-        rows
-      ]);
+        ]));
+      }
+      paint();
+      return box;
     }
     function draw() {
       card.textContent = '';
-      var spare = (tkState.data.tickets || []).filter(function (t) { return t.event_id === ev.id && t.status === 'available'; }).length ? ev.available : 0;
-      card.appendChild(el('div', { class: 'pkg-title' }, [el('b', { text: ev.title }), el('small', { text: fmtDate(ev.starts_at) + (ev.venue ? ' · ' + ev.venue : '') })]));
-      // Phases change by themselves: three equal parts between the first day of sales and the event.
-      var iso = function (d) { return new Date(new Date(d).getTime() + 72e5).toISOString().slice(0, 10); };
-      var from = el('input', { type: 'date', value: ev.from || iso(ev.tickets_from), max: iso(ev.starts_at), 'aria-label': 'Tickets on sale from' }), plan = el('small', { style: 'white-space:pre-line' });
-      function showPlan() {
-        var a = Date.parse(from.value + 'T00:00:00+02:00'), z = Date.parse(ev.starts_at), third = (z - a) / 3, n = Math.min(3, Math.max(1, 1 + Math.floor((Date.now() - a) / third)));
-        plan.textContent = !(third > 0) ? 'Choose a day before the event.' : [1, 2, 3].map(function (k) { return 'Phase ' + k + ' from ' + fmtDate(new Date(a + third * (k - 1)).toISOString()) + (k === n ? ' (now)' : ''); }).join('\n');
+      var who = tkSide[ev.id] || 'guest', ph = phases(), spare = ev.available;
+      var list = draft.filter(function (t) { return t.audience === who; });
+      card.appendChild(el('div', { class: 'pke-media' }, [
+        el('div', { class: 'pke-photo', style: ev.cover_media_id ? "background-image:url('" + media(ev.cover_media_id) + "')" : '' }),
+        el('label', { class: 'pke-from' }, [el('span', null, [el('b', { text: 'Tickets on sale from' }), el('small', { text: ph.ok ? 'Prices move to the next phase by themselves. Guests only see the prices on sale that day.' : 'Choose a day before the event.' })]), from])
+      ]));
+      var info = el('div', { class: 'pke-info' }, [
+        el('h4', { text: ev.title }),
+        el('div', { class: 'pke-facts' }, [['pin', ev.venue || 'No venue yet'], ['cal', fmtDate(ev.starts_at)], ['clock', fmtTime(ev.starts_at)]].map(function (f) { return el('span', null, [pkeIcon(f[0]), f[1]]); })),
+        el('div', { class: 'pke-tabs', role: 'tablist' }, [['guest', 'Tickets'], ['vendor', 'Vendors']].map(function (s) {
+          return el('button', { type: 'button', role: 'tab', 'aria-selected': String(who === s[0]), text: s[1], onclick: function () { tkSide[ev.id] = s[0]; tkOpen[ev.id] = null; draw(); } });
+        }))
+      ]);
+      function part(title, tag, rows) {
+        if (!rows.length) return;
+        info.appendChild(el('div', { class: 'pke-part' }, [el('b', { text: title }), tag ? el('span', { class: 'pke-tag ' + tag[1], text: tag[0] }) : null]));
+        info.appendChild(el('div', { class: 'pke-rows' }, rows.map(pack)));
       }
-      from.addEventListener('change', function () { ev.from = from.value; showPlan(); });
-      showPlan();
-      card.appendChild(el('div', { class: 'pkg-phase' }, [el('div', null, [el('b', { text: 'Tickets on sale from' }), plan, el('small', { text: 'Prices move to the next phase by themselves. Guests only see the prices on sale that day.' })]), from]));
-      card.appendChild(group('guest', 'Ticket packages', 'What guests see when they tap Get Tickets.'));
-      card.appendChild(group('vendor', 'Vendor packages', 'Stalls and trading spots, with their own prices. They show under Vendors on the same page.'));
+      if (who === 'guest') {
+        [1, 2, 3].forEach(function (k) {
+          part('Phase ' + k + (ph.ok ? ', from ' + short(ph.start(k)) : ''), !ph.ok ? null : k === ph.now ? ['On sale now', 'on'] : k < ph.now ? ['Ended', ''] : ['Coming', ''], list.filter(function (t) { return t.phase === k; }));
+        });
+        part('Every phase', ['On sale now', 'on'], list.filter(function (t) { return !t.phase; }));
+      } else part('Stalls and trading spots', null, list);
+      if (!list.length) info.appendChild(el('p', { class: 'hint', text: who === 'vendor' ? 'No vendor packages yet.' : 'No ticket packages yet.' }));
       var msg = el('span', { class: 'pkg-msg', role: 'status' });
-      var save = el('button', { type: 'button', class: 'btn btn-dark', text: 'Save packages' });
+      var save = el('button', { type: 'button', class: 'pke-save', text: 'Save packages' });
       save.addEventListener('click', function () {
         msg.textContent = '';
         busy(save, true, 'Saving…');
         call('PUT', '/api/admin/tickets/events/' + ev.id + '/tiers', { from: from.value, tiers: draft.filter(function (t) { return t.name.trim(); }) }).then(function () {
-          busy(save, false); toast('Packages saved. They are on the website now.'); tkDraft[ev.id] = null; loadTickets();
+          busy(save, false); toast('Packages saved. They are on the website now.'); tkDraft[ev.id] = tkOpen[ev.id] = null; loadTickets();
         }).catch(function (err) { busy(save, false); msg.textContent = err.message; });
       });
-      card.appendChild(el('div', { class: 'pkg-save' }, [
-        save,
+      info.appendChild(el('button', { type: 'button', class: 'btn btn-light btn-sm pke-add', text: 'Add package', onclick: function () { var t = tkBlank(who); if (who === 'guest') t.phase = ph.now; draft.push(t); tkOpen[ev.id] = t; draw(); } }));
+      info.appendChild(save);
+      info.appendChild(msg);
+      info.appendChild(el('div', { class: 'pke-links' }, [
         el('a', { class: 'btn btn-ghost btn-sm', href: '/events/' + ev.id + '?tickets=1', target: '_blank', rel: 'noopener', text: 'See it on the website' }),
         spare ? el('button', { type: 'button', class: 'btn btn-ghost btn-sm danger', text: 'Delete ' + plural(spare, 'unsold code'), onclick: function () {
           if (!RnbUI.sure('Delete ' + plural(spare, 'unsold ticket code') + ' for ' + ev.title + '? Sold and held tickets stay. This cannot be undone.')) return;
           call('DELETE', '/api/admin/tickets/events/' + ev.id + '/unsold').then(function (r) { toast(plural(r.deleted, 'unsold code') + ' deleted'); loadTickets(); }).catch(function (err) { toast(err.message); });
-        } }) : null,
-        msg
+        } }) : null
       ]));
+      card.appendChild(info);
     }
     draw();
     return card;

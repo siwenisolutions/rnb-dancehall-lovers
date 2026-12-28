@@ -135,7 +135,7 @@ module.exports = function vendors(admin, d) {
   // Overview → "Needs your attention": real things waiting for someone, worst first.
   admin.get('/attention', wrap(async (req, res) => {
     const { rows } = await pool.query(`SELECT
-      (SELECT count(*)::int FROM orders WHERE status = 'paid' AND kind = 'merch') AS to_send,
+      (SELECT count(*)::int FROM orders WHERE status = 'paid' AND kind = 'merch' AND pay_method <> 'test') AS to_send,
       (SELECT count(*)::int FROM products WHERE active AND COALESCE(price_cents, 0) = 0) AS no_price,
       (SELECT count(*)::int FROM vendors WHERE status = 'pending') AS vendors_pending,
       (SELECT COALESCE(sum(b.fee_cents - b.paid_cents), 0)::int FROM vendor_bookings b JOIN vendors v ON v.id = b.vendor_id
@@ -144,15 +144,26 @@ module.exports = function vendors(admin, d) {
          SELECT e.id, e.title, count(k.id)::int AS n FROM events e JOIN tickets k ON k.event_id = e.id
           WHERE e.starts_at > now() - interval '12 hours' AND k.status = 'available' AND k.tier_id IS NULL
             AND EXISTS (SELECT 1 FROM ticket_tiers t WHERE t.event_id = e.id AND t.active)
-          GROUP BY e.id, e.title) x) AS loose_codes`);
+          GROUP BY e.id, e.title) x) AS loose_codes,
+      (SELECT value FROM settings WHERE key = 'legal_documents') AS legal`);
+    // Licences and permits that ran out or run out within 60 days, soonest first.
+    const today = Date.parse(new Date(Date.now() + 72e5).toISOString().slice(0, 10));
+    let papers = [];
+    try { papers = JSON.parse(rows[0].legal || '[]'); } catch { /* no list yet */ }
+    rows[0].papers = papers.filter((d) => d.expiry_date).map((d) => ({ name: d.name, days: Math.round((Date.parse(d.expiry_date) - today) / 864e5) }))
+      .filter((d) => d.days <= 60).sort((a, b) => a.days - b.days);
     const r = rows[0];
     const items = [];
     const s = (n) => (n === 1 ? '' : 's');
-    for (const c of r.loose_codes || []) items.push({ level: 'high', goto: 'events', evm: 'tickets', text: `${c.n} ticket code${s(c.n)} for ${c.title} ${c.n === 1 ? 'has' : 'have'} no ticket type, so buyers see "Sold out".`, action: 'Fix tickets' });
-    if (r.to_send) items.push({ level: 'high', goto: 'finance', text: `${r.to_send} paid order${s(r.to_send)} waiting to be sent.`, action: 'See orders' });
-    if (r.stall_fees_due) items.push({ level: 'mid', goto: 'vendors', text: `$${(r.stall_fees_due / 100).toFixed(2)} in stall fees still to come in.`, action: 'See vendors' });
-    if (r.vendors_pending) items.push({ level: 'mid', goto: 'vendors', text: `${r.vendors_pending} vendor${s(r.vendors_pending)} waiting for your approval.`, action: 'Review' });
-    if (r.no_price) items.push({ level: 'low', goto: 'events', evm: 'merch', text: `${r.no_price} shop item${s(r.no_price)} ${r.no_price === 1 ? 'has' : 'have'} no price, so nobody can pay for ${r.no_price === 1 ? 'it' : 'them'}.`, action: 'Set prices' });
+    for (const c of r.loose_codes || []) items.push({ icon: 'ticket', goto: 'events', evm: 'tickets', title: `${c.n} ticket code${s(c.n)} without a ticket type`, text: `Buyers of ${c.title} see "Sold out" until this is fixed.`, action: 'Fix tickets' });
+    for (const d of r.papers || []) {
+      const late = d.days < 0, n = Math.abs(d.days);
+      items.push({ icon: 'shield', goto: 'legal', title: late ? `${d.name} has expired` : d.days === 0 ? `${d.name} expires today` : `${d.name} expires in ${n} day${s(n)}`, text: late ? `It ran out ${n} day${s(n)} ago. Renew it and add the new one.` : 'Start the renewal now so there is no gap.', action: 'Open document' });
+    }
+    if (r.to_send) items.push({ icon: 'bag', goto: 'finance', title: `${r.to_send} paid order${s(r.to_send)} to send`, text: 'The money is in. Pack and send, then mark as sent.', action: 'See orders' });
+    if (r.stall_fees_due) items.push({ icon: 'money', goto: 'vendors', title: `$${(r.stall_fees_due / 100).toFixed(2)} in stall fees to come`, text: 'From vendors with a confirmed spot.', action: 'See vendors' });
+    if (r.vendors_pending) items.push({ icon: 'store', goto: 'vendors', title: `${r.vendors_pending} vendor${s(r.vendors_pending)} waiting for approval`, text: 'They applied and are waiting to hear from you.', action: 'Review' });
+    if (r.no_price) items.push({ icon: 'tag', goto: 'events', evm: 'merch', title: `${r.no_price} shop item${s(r.no_price)} without a price`, text: 'People can only ask about them on WhatsApp.', action: 'Set prices' });
     res.json({ items });
   }));
 };

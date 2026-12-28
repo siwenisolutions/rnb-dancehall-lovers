@@ -480,11 +480,6 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .login-card label:not(.check){text-transform:none; letter-spacing:0; font-size:13px; color:var(--n800)}
 .login-card .btn-block{height:50px; margin-top:14px; border-radius:999px; font-size:15px; font-weight:600; box-shadow:none}
 
-/* ---------- needs your attention ---------- */
-.todo-list{display:grid; gap:8px; margin-top:12px}
-.todo{display:flex; align-items:center; gap:12px; padding:10px 12px; border:1px solid var(--line); border-radius:14px; font-size:14px; line-height:1.4}
-.todo i{flex:none; width:10px; height:10px; border-radius:50%; background:#4fa8ff} .todo.high i{background:#d93a3a} .todo.mid i{background:#f2994a}
-.todo span{flex:1 1 auto; min-width:0} .todo .btn{flex:none; box-shadow:none}
 
 /* ---------- vendors ---------- */
 .vn-av.vn-in{background:#aaff5f; color:#1d4a00} .vn-av.vn-out{background:#4fa8ff; color:#0b2a4a}
@@ -500,7 +495,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .vn-book,.vn-book-new{border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px}
 .vn-book-new{background:var(--soft)} .vn-book-new .btn{margin-top:14px}
 .vn-book-head{display:flex; justify-content:space-between; align-items:center; gap:10px}
-@media (max-width:640px){ .todo{flex-wrap:wrap} .todo span{flex:1 1 calc(100% - 30px)} .todo .btn{margin-left:22px} #vendorDrawer .vn-money{flex-direction:column} }
+@media (max-width:640px){ #vendorDrawer .vn-money{flex-direction:column} }
 
 #vnMoney{gap:6px; padding:4px; border:1px solid var(--line); border-radius:14px; background:#fff}
 #vnMoney button{padding:9px 10px; border:0; border-radius:10px; background:none; color:var(--n600); font-size:13px; font-weight:600; cursor:pointer}
@@ -514,3 +509,58 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .crm-seg.vn-tags button,.crm-seg.vn-tags button[aria-checked]{display:inline-flex; align-items:center; gap:7px; padding:9px 16px; border:2px solid transparent; border-radius:999px; color:#141210; font-size:13px; font-weight:700;}
 .crm-seg.vn-tags button:nth-child(1){background:var(--sun);} .crm-seg.vn-tags button:nth-child(2){background:var(--lime);} .crm-seg.vn-tags button:nth-child(3){background:var(--mint);} .crm-seg.vn-tags button:nth-child(4){background:var(--orange);}
 .crm-seg.vn-tags button[aria-checked="true"]{border-color:#141210;} .crm-seg.vn-tags button[aria-checked="true"]::before{content:'';width:6px;height:11px;margin:-3px 2px 0 1px;border:solid #141210;border-width:0 2px 2px 0;transform:rotate(45deg);}
+
+/* ---------- notifications: grey cards, on Overview and behind the bell ---------- */
+.ov-notes{margin-bottom:22px} .ov-notes h2{display:flex; align-items:center; gap:8px; margin:0 0 10px; font-size:16px; font-weight:600}
+.note-n,#bellN{display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:99px; background:#141210; color:#fff; font-size:11.5px; font-weight:700; font-style:normal; line-height:1} #bellN[hidden]{display:none}
+.note-list{display:grid; grid-template-columns:repeat(auto-fit,minmax(290px,1fr)); gap:10px}
+.note{position:relative; display:flex; align-items:flex-start; gap:12px; padding:14px 38px 14px 14px; border-radius:18px; background:#efeff1; color:#141210}
+.note-ic{flex:none; display:grid; place-items:center; width:36px; height:36px; border-radius:11px; background:#fff} .note-ic svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.note-t{min-width:0} .note-t b,.note-t span{display:block} .note-t b{font-size:14px; font-weight:600; line-height:1.35} .note-t span{margin-top:2px; color:#6b6b73; font-size:13px; line-height:1.4}
+.note-go{margin-top:8px; padding:0; border:0; background:none; color:#141210; font:inherit; font-size:13px; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer}
+.note-x{position:absolute; top:8px; right:8px; width:28px; height:28px; border:0; border-radius:50%; background:none; color:#8a8a92; font-size:18px; line-height:1; cursor:pointer} .note-x:hover{background:#e2e2e5; color:#141210}
+.bell-wrap{position:relative} .bell-wrap .icon-btn{position:relative} #bellN{position:absolute; top:-5px; right:-5px; min-width:18px; height:18px; padding:0 5px; font-size:10.5px}
+.bell-menu{position:absolute; top:calc(100% + 10px); right:0; z-index:60; width:min(380px,calc(100vw - 32px)); max-height:70vh; overflow-y:auto; padding:16px; border-radius:22px; background:#fff; box-shadow:0 18px 50px rgba(20,18,16,.18)} .bell-menu[hidden]{display:none} .bell-menu>b{display:block; margin-bottom:10px; font-size:15px} .bell-menu .note-list{grid-template-columns:1fr}
+@media (max-width:640px){ .bell-menu{position:fixed; top:112px; right:16px} }
+
+/* ---------- overview: details stay right under the photos, events on one line each ---------- */
+.grid-bottom .ov-side{grid-column:1 / 6; grid-row:1; display:grid; gap:18px; align-content:start; min-width:0} .grid-bottom .ov-events{grid-column:6 / 13; grid-row:1}
+[data-table="overview"] td,[data-table="overview"] th{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; padding-left:10px; padding-right:10px} [data-table="overview"] td:last-child{overflow:visible}
+[data-table="overview"] .ev-cell{display:flex; align-items:center; gap:10px; min-width:0} [data-table="overview"] .ev-cell b{min-width:0; overflow:hidden; text-overflow:ellipsis} [data-table="overview"] .ev-thumb{flex:none; width:36px; height:36px}
+@media (max-width:1024px){ .grid-bottom .ov-side,.grid-bottom .ov-events{grid-column:1/-1; grid-row:auto} }
+
+/* ---------- filter tags: separate, coloured, nothing around them ---------- */
+.crm-seg.vn-tags{border:0; background:none; overflow:visible; border-radius:0} .crm-seg.vn-tags button:nth-child(5){background:#4fa8ff}
+[data-panel="contacts"] .crm-tools{flex-wrap:wrap} .crm-seg.vn-tags button{border-right:2px solid transparent} .crm-seg.vn-tags button[aria-checked="true"]{border-right-color:#141210}
+
+/* ---------- icons sit on the same line as their words ---------- */
+.evm-tabs button,.sales-tabs button{display:inline-flex; align-items:center; justify-content:center; gap:7px} .evm-tabs button svg,.sales-tabs button svg{flex:none; margin:0; vertical-align:0}
+.page-head h1:has(>svg.h-ic),.page-head h2:has(>svg.h-ic){display:flex; align-items:center; gap:10px} .page-head h1>svg.h-ic,.page-head h2>svg.h-ic{flex:none; margin:0; vertical-align:0}
+
+/* ---------- packages and prices: the Get tickets page, with everything editable ---------- */
+.pke-card{margin-bottom:18px} .pke-card>.hint{margin:4px 0 18px}
+.pke{display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:32px; align-items:start} .pke+.pke{margin-top:34px; padding-top:34px; border-top:1px solid var(--line)}
+.pke-media{position:sticky; top:104px; display:grid; gap:14px} .pke-photo{aspect-ratio:1/1; border-radius:26px; background:#eceae5 center/cover}
+.pke-from{display:flex; align-items:center; justify-content:space-between; gap:14px; margin:0; padding:14px 16px; border-radius:18px; background:#f4f4f2; text-transform:none; letter-spacing:0} .pke-from b,.pke-from small{display:block} .pke-from b{font-size:14px; color:#141210} .pke-from small{margin-top:3px; color:#6b6b73; font-size:12.5px; font-weight:400; line-height:1.4} .pke-from input{flex:none; width:auto; height:44px; margin:0; padding:0 12px; border:0; border-radius:12px; background:#fff; font:inherit; font-size:15px; font-weight:600; color:#141210}
+.pke-info{display:grid; gap:14px; min-width:0} .pke-info h4{margin:0; font-size:26px; font-weight:700; line-height:1.15; letter-spacing:-.02em}
+.pke-facts{display:flex; flex-wrap:wrap; gap:8px 18px} .pke-facts>span{display:inline-flex; align-items:center; gap:7px; font-size:14px; color:#4a4640} .pke-ic{display:inline-flex} .pke-ic svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+.pke-tabs{display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; border-radius:99px; background:#eceae5} .pke-tabs button{height:42px; border:0; border-radius:99px; background:none; font:inherit; font-size:14.5px; font-weight:700; color:#141210; cursor:pointer} .pke-tabs button[aria-selected="true"]{background:#141210; color:#fff}
+.pke-part{display:flex; align-items:center; gap:10px; margin-top:4px} .pke-part b{font-size:14px} .pke-tag{padding:3px 10px; border-radius:99px; background:#efeff1; color:#6b6b73; font-size:12px; font-weight:600} .pke-tag.on{background:#aaff5f; color:#141210}
+.pke-rows{display:grid; gap:10px} .pke-box{border:1.5px solid var(--line); border-radius:20px; background:#fff; overflow:hidden} .pke-box:has([aria-expanded="true"]){border-color:#141210} .pke-box.off .pke-row{opacity:.5}
+.pke-row{display:flex; align-items:center; justify-content:space-between; gap:16px; width:100%; padding:15px 18px; border:0; background:none; color:#141210; font:inherit; text-align:left; cursor:pointer} .pke-row>span{min-width:0} .pke-row b,.pke-row small{display:block} .pke-row b{font-size:16px; font-weight:700} .pke-row small{margin-top:3px; color:#6b6b73; font-size:13px; line-height:1.4} .pke-row .pke-price{flex:none; font-size:18px}
+.pke-edit{display:grid; grid-template-columns:1fr 1fr; gap:14px; padding:4px 18px 18px} .pke-edit .pkg-f{text-transform:none; letter-spacing:0}
+.pke-add{justify-self:start} .pke-save{display:flex; align-items:center; justify-content:center; width:100%; height:56px; border:0; border-radius:99px; background:#aaff5f; color:#141210; font:inherit; font-size:16px; font-weight:700; cursor:pointer} .pke-save:disabled{opacity:.6} .pke-links{display:flex; flex-wrap:wrap; gap:8px} .pkg-msg:empty{display:none}
+@media (max-width:900px){ .pke{grid-template-columns:1fr; gap:18px} .pke-media{position:static} .pke-photo{aspect-ratio:4/3} .pke-info h4{font-size:22px} }
+@media (max-width:520px){ .pke-from{flex-direction:column; align-items:stretch} .pke-from input{width:100%; border:1px solid var(--line)} }
+
+/* ---------- the Operations login stands on its own card ---------- */
+#opsGate{min-height:0; padding:34px 16px 60px} #opsGate .login-card{padding:38px 34px; border:1px solid var(--line); border-radius:28px; background:#fff; box-shadow:none; text-align:center} #opsGate form{text-align:left}
+#opsGate{border-radius:28px; background:#f4f4f2} [data-panel="ops"]:has(#opsGate:not([hidden])) .page-head{margin-bottom:16px}
+.lg-read{margin:14px 0 0; padding:12px 14px; border-radius:14px; background:#efeff1; font-size:14px; line-height:1.45}
+/* help texts are plain words, not boxes */
+.hint{padding:0; background:none; border-radius:0}
+.ov-events table.table{table-layout:fixed; width:100%; min-width:560px} [data-table="overview"] th,[data-table="overview"] td{padding-left:7px; padding-right:7px; font-size:13.5px} [data-table="overview"] th{font-size:10px}
+[data-table="overview"] th:nth-child(1){width:28%} [data-table="overview"] th:nth-child(2){width:15%} [data-table="overview"] th:nth-child(3){width:11.5%} [data-table="overview"] th:nth-child(4){width:16%} [data-table="overview"] th:nth-child(5){width:9.5%} [data-table="overview"] th:nth-child(6){width:14%} [data-table="overview"] th:nth-child(7){width:6%}
+[data-table="overview"] .status{font-size:12.5px}
+.pay-other{margin:16px 0 4px} .pay-other summary{font-weight:600; font-size:14px; cursor:pointer}
+#opsBody{display:grid; gap:18px} #opsBody[hidden]{display:none} #opsBody>*{margin-top:0; margin-bottom:0; min-width:0}

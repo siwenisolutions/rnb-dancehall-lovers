@@ -36,9 +36,9 @@
   // WhatsApp chat with the business number (from the site settings), for items without a price yet.
   var contactPhone = '+263 771 674 200';
   R.api('/api/settings').then(function (s) { if (s && s.phone) contactPhone = s.phone; }).catch(function () {});
-  function enquireUrl(p) {
+  function enquireUrl(p, size) {
     var digits = String(contactPhone).replace(/\D/g, '').replace(/^0/, '263');
-    return 'https://wa.me/' + digits + '?text=' + encodeURIComponent("Hi! I'm interested in the " + p.name + ' from your merch shop. When will it be available, and how much is it?');
+    return 'https://wa.me/' + digits + '?text=' + encodeURIComponent("Hi! I'm interested in the " + p.name + (size ? ' (size ' + size + ')' : '') + ' from your merch shop. When will it be available, and how much is it?');
   }
   function photo(id, thumb) { return R.mediaUrl(id, thumb); }
   function tx(key, fallback) { return t(key) || fallback; }
@@ -292,7 +292,7 @@
   function showItem(p) {
     if (!page()) return;
     R.item(cur, {
-      product: p, photo: photo, more: related(p),
+      product: p, photo: photo, more: related(p), ask: function (size) { return enquireUrl(p, size); },
       bag: function (size, qty) {
         var same = bag.filter(function (l) { return l.product_id === p.id && l.size === size; })[0];
         if (same) same.qty = Math.min(20, same.qty + qty); else bag.push({ product_id: p.id, size: size, qty: qty });

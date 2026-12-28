@@ -563,11 +563,11 @@ CREATE INDEX IF NOT EXISTS media_video_state_idx ON media (video_state) WHERE vi
 DO $$ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
-    WHERE conname = 'media_category_check' AND pg_get_constraintdef(oid) LIKE '%product%'
+    WHERE conname = 'media_category_check' AND pg_get_constraintdef(oid) LIKE '%document%'
   ) THEN
     ALTER TABLE media DROP CONSTRAINT IF EXISTS media_category_check;
     ALTER TABLE media ADD CONSTRAINT media_category_check
-      CHECK (category IN ('experience', 'gallery', 'event', 'site', 'flyer', 'product'));
+      CHECK (category IN ('experience', 'gallery', 'event', 'site', 'flyer', 'product', 'document'));
   END IF;
 END $$;
 
@@ -656,7 +656,7 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS tickets_from timestamptz;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-25';
+const SCHEMA_VERSION = 'cf-26';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer

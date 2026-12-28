@@ -108,9 +108,6 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 /* Overview: a balanced 2x2 - Latest photos | Website details, then the wider
    Your events | Storage. Falls back to one column on narrow screens. */
 .grid-bottom{display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:18px; margin-top:18px; align-items:start;}
-.grid-bottom .ov-photos{grid-column:1 / 6; grid-row:1;}
-.grid-bottom .ov-events{grid-column:6 / 13; grid-row:1 / 3;}
-.grid-bottom .ov-details{grid-column:1 / 6; grid-row:2;}
 .ov-visitors{margin-bottom:18px;}
 .storage-nested{margin-top:14px; border-top:1px solid var(--line,#eee); padding-top:14px;}
 .col-left{display:flex; flex-direction:column; gap:18px;}
@@ -1220,7 +1217,7 @@ body[data-sales="codes"] .sales-merch{display:none;}
 .ev-photo-drop small{font-size:12px; max-width:420px;}
 .ev-photo-drop.over,.ev-photo-drop:hover{border-color:var(--purple,#2f7fd6); background:rgba(20,18,16,.05);}
 .mt-box{display:flex; align-items:center; gap:14px; background:var(--card,#fff); border:1px solid var(--line,#eee); border-radius:16px; padding:14px 18px; margin-bottom:16px; box-shadow:0 1px 2px rgba(28,21,48,.05);}
-@media (max-width:720px){
+@media (max-width:720px){ .mt-box{flex-wrap:wrap;} }
 /* Radley batch 2: payments row, ticket thumbs, one-line overview table,
    contacts filters as pills, event action buttons in one line */
 .qa-row{display:flex; gap:10px; margin-bottom:10px;}
@@ -1311,19 +1308,13 @@ body[data-sales="codes"] .sales-merch{display:none;}
 /* Ticket types editor (Events → Tickets) */
 
 /* ticket and vendor packages */
+.pkg-msg{color:#b3261e; font-size:14px;} .btn.danger{color:#b3261e;}
 .tk-events{gap:26px;}
-.pkg-title b{display:block; font-size:18px;} .pkg-title small,.pkg-head small{display:block; margin-top:2px; color:var(--muted); font-size:13px;}
-.pkg-group{margin-top:18px;} .pkg-head{display:flex; align-items:center; justify-content:space-between; gap:12px;} .pkg-head .btn{flex:none;}
-.pkg-rows{display:grid; gap:10px; margin-top:12px;}
-.pkg-row{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:16px; border:1px solid var(--line); border-radius:18px; background:#fff;} .pkg-row.off{opacity:.55;}
 .pkg-f{display:grid; gap:6px; margin:0; min-width:0;} .pkg-f.wide,.pkg-f.full,.pkg-foot{grid-column:1/-1;} .pkg-f span{font-size:12.5px; font-weight:700;}
 .pkg-f input,.pkg-f select{width:100%; height:44px; margin:0; padding:0 12px; border:1px solid var(--line); border-radius:12px; background:#fff; color:inherit; font:inherit; font-size:16px;}
 .pkg-foot{display:flex; align-items:center; gap:14px;} .pkg-foot .btn{margin-left:auto;} .pkg-foot .check{margin:0;}
-.pkg-save{display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:18px;} .pkg-msg{flex-basis:100%; color:#b3261e; font-size:14px;} .btn.danger{color:#b3261e;}
-@media (max-width:560px){ .pkg-row{grid-template-columns:1fr 1fr;} .pkg-row .pkg-f:nth-child(4){grid-column:1/-1;} }
 .pkg-f input,.pkg-f select{color:#141210; font-weight:600;} .pkg-f input::placeholder{color:#a8a49c; font-weight:400;}
 /* All, Upcoming, Past: no box around the three buttons */
 #eventFilterSeg.seg{border:0; padding:0; background:none; gap:6px;}
 
-.pkg-phase{display:flex; align-items:center; justify-content:space-between; gap:14px; margin:0 0 16px; padding:14px 16px; border:1px solid var(--line,#e6e6ea); border-radius:16px;} .pkg-phase b,.pkg-phase small{display:block;} .pkg-phase small{margin-top:2px; color:#6b6b73; font-size:12.5px; line-height:1.35;} .pkg-phase select{flex:none; width:auto;}
 html,body{overflow-x:clip;}

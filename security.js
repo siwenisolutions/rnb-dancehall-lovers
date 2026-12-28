@@ -72,6 +72,8 @@ const BASE_HEADERS = {
 function headers(req, res, next) {
   res.set(BASE_HEADERS);
   res.set('Content-Security-Policy', CSP);
+  // The CRM scans ticket codes at the door with the phone's camera.
+  if (/^\/admin(\/|$)/.test(req.path)) res.set('Permissions-Policy', PERMISSIONS.replace('camera=()', 'camera=(self)'));
   // Pages and API answers are for this site only.
   res.set('Cross-Origin-Resource-Policy', 'same-origin');
   // Strict-Transport-Security is added in worker.js, which sees whether the
