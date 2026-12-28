@@ -29,6 +29,7 @@ Plain values live in `wrangler.jsonc`; secrets are set in the Cloudflare dashboa
 | `ADMIN_RESET_PASSWORD` / `ADMIN_RESET_EMAIL` | Secret | Optional one-time password reset; remove after use |
 | `TURNSTILE_SITE_KEY` | Var | Turnstile site key (public; in `wrangler.jsonc`) |
 | `SENTRY_DSN` | Var | Where errors are sent in Sentry (send-only; in `wrangler.jsonc`). Remove it to stop sending |
+| `RESEND_API_KEY` | Secret | Resend (account infornbdls@gmail.com). Switches on password links and ticket and receipt emails (`mail.js`) |
 | `TURNSTILE_SECRET_KEY` | Secret | Turnstile secret — switches on server-side bot checking |
 | `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` / `PAYNOW_AUTH_EMAIL` | Secret | Paynow credentials (or set in the admin panel) |
 | `GOOGLE_API_KEY` | Secret | Optional Drive API key for very large folders |

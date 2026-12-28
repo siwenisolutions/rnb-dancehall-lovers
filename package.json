@@ -17,13 +17,13 @@
     "@neondatabase/serverless": "^1.2.1",
     "aws4fetch": "^1.0.20",
     "express": "^4.21.2",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "chart.js": "^4.6.3",
     "jsbarcode": "^3.12.3",
     "pg": "^8.23.1",
-    "qrcode-generator": "^2.0.4",
     "wrangler": "^4.176.0"
   }
 }

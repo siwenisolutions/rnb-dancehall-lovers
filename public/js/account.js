@@ -9,6 +9,9 @@
   var orders = null;
   var ready = false; // true once /api/buyer has answered (no sign-in flash before then)
   var authMode = 'login';
+  // The emailed "choose a new password" link. Taken out of the address straight away.
+  var resetToken = (/^#reset=([\w.-]+)$/.exec(location.hash) || [])[1] || '';
+  if (resetToken) history.replaceState(null, '', location.pathname);
   try { if (new URLSearchParams(location.search).get('mode') === 'register') authMode = 'register'; } catch (e) { /* old browser */ }
 
   // /settings serves this same page; label it as Settings in the menu.
@@ -72,6 +75,43 @@
     return s;
   }
 
+  // Forgot password: ask for the email, or (from the emailed link) choose the new password.
+  function passwordCard(token, typed) {
+    var msg = el('p', { class: 'shop-msg', hidden: true });
+    var form = el('form', { class: 'co-form auth-form', novalidate: true, 'data-reset': '1' });
+    form.appendChild(token
+      ? field('New password', 'password', { type: 'password', autocomplete: 'new-password', required: true, minlength: '10' })
+      : field('Email', 'email', { type: 'email', autocomplete: 'email', maxlength: '200', required: true }, { email: typed || '' }));
+    if (token) form.appendChild(el('p', { class: 'co-hint', text: 'At least 10 characters. A short sentence is easiest to remember.' }));
+    var tsBox = el('div', { class: 'ts-box' });
+    var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, 'buyer_login') : null;
+    var submit = el('button', { class: 'btn btn-primary btn-block auth-go', type: 'submit', text: token ? 'Save password' : 'Email me a link' });
+    [tsBox, msg, submit].forEach(function (n) { form.appendChild(n); });
+    var title = el('h2', { class: 'auth-h', text: token ? 'Choose a new password' : 'Forgot password' });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      msg.hidden = true; submit.disabled = true;
+      (check ? check.token(8000) : Promise.resolve('')).then(function (t) {
+        var data = token ? { token: token, password: form.elements.password.value } : { email: form.elements.email.value.trim() };
+        if (t) data.turnstile = t;
+        return post(token ? '/api/buyer/reset' : '/api/buyer/forgot', data);
+      }).then(function (j) {
+        if (token) { account = j.account; render(); return; }
+        title.textContent = 'Check your email';
+        form.textContent = '';
+        form.appendChild(el('p', { text: 'If that email has an account, a link to choose a new password is on its way. It works for one hour.' }));
+      }).catch(function (err) {
+        msg.textContent = err.message; msg.hidden = false; submit.disabled = false;
+        if (check) check.reset();
+      });
+    });
+    main.textContent = '';
+    main.appendChild(headerVideo());
+    main.appendChild(el('div', { class: 'account-auth solo' }, [el('div', { class: 'auth-panel' }, [title, form,
+      el('p', { class: 'auth-alt' }, [el('button', { type: 'button', class: 'auth-link', text: 'Back to log in', onclick: function () { authCard('login'); } })])])]));
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
   function authCard(mode) {
     var login = mode !== 'register';
     function go(next) { return function () { authCard(next); }; }
@@ -114,6 +154,9 @@
     }
     form.appendChild(email);
     form.appendChild(password);
+    // Shown only once the website can send email (see /api/buyer/providers).
+    var forgot = el('p', { class: 'auth-alt', hidden: true }, [el('button', { type: 'button', class: 'auth-link', text: 'Forgot password?', onclick: function () { passwordCard('', form.elements.email.value.trim()); } })]);
+    if (login) form.appendChild(forgot);
     form.appendChild(el('p', { class: 'co-hint', text: login
       ? 'Use the email and password you signed up with.'
       : 'At least 10 characters. A short sentence is easiest to remember.' }));
@@ -262,6 +305,7 @@
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (p) {
         if (!p) return;
+        forgot.hidden = !p.reset;
         var any = false;
         if (p.google) {
           any = true;
@@ -913,6 +957,7 @@
   function render() {
     if (!ready) return; // still checking: keep the "Loading your account…" line
     main.textContent = '';
+    if (resetToken) { var once = resetToken; resetToken = ''; passwordCard(once); return; }
     if (!account) { authCard(authMode); return; }
     // On a computer the account wears the same app shell as the gallery (a
     // profile rail on the left, the feed column on the right). Phones keep the
@@ -1141,6 +1186,6 @@
   // prefilled register form). Absent for brand-new browsers.
   Promise.resolve(R.visitor || R.api('/api/visitor')).then(function (v) {
     visitor = v && v.profile !== undefined ? v.profile : (v || null);
-    if (ready && !account) render();
+    if (ready && !account && !main.querySelector('.auth-panel form[data-reset]')) render();
   }).catch(function () { /* no profile */ });
 })();

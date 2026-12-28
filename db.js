@@ -639,6 +639,9 @@ END $$;
 
 -- The gateway's own card page for an unpaid order.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_url text;
+-- When the tickets or receipt were emailed (mail.js), and when a password link was last asked for.
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS mailed_at timestamptz;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS reset_sent_at timestamptz;
 
 -- Vendors (vendors.js): stalls that pay us ('in') and suppliers we pay ('out').
 CREATE TABLE IF NOT EXISTS vendors (
@@ -716,7 +719,7 @@ ${APP_TABLES}
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-27';
+const SCHEMA_VERSION = 'cf-28';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -752,6 +755,8 @@ const CRITICAL_REPAIRS = [
   // Paying with account credit and starting a card payment use these.
   'ALTER TABLE buyers ADD COLUMN IF NOT EXISTS credit_cents integer NOT NULL DEFAULT 0;',
   'ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_url text;',
+  'ALTER TABLE orders ADD COLUMN IF NOT EXISTS mailed_at timestamptz;',
+  'ALTER TABLE buyers ADD COLUMN IF NOT EXISTS reset_sent_at timestamptz;',
   // events.door_options is in eventColumns, so every events query fails until
   // this column exists, it must land on the first run, not a slice later.
   "ALTER TABLE events ADD COLUMN IF NOT EXISTS door_options text NOT NULL DEFAULT '';",

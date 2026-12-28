@@ -2,6 +2,9 @@
 const { hourly, zimMobile } = require('./shared');
 const { PHASE_NOW } = require('./tierstock');
 const pesepay = require('./pesepay');
+const mail = require('./mail');
+const ops = require('./ops');
+const { later } = require('./db');
 // Merchandise shop: products (with photos and sizes), orders, and payment
 // through Paynow (EcoCash, InnBucks). Delivery within 14 days.
 //
@@ -217,6 +220,8 @@ module.exports = function shop(app, admin, d) {
     if (status === 'paid') {
       await credits.addTopup(orderId);
       await pool.query("UPDATE tickets SET status = 'sold', sold_at = COALESCE(sold_at, now()) WHERE order_id = $1 AND status = 'reserved'", [orderId]);
+      // The tickets or receipt by email. A failed email never undoes a payment: it is reported and the order stays paid.
+      later(mail.sendOrder(pool, orderId, siteUrl()).catch((err) => ops.reportInBackground({ source: 'api', message: `Order email failed: ${err.message}`, page: 'order email' })));
     } else if (status === 'cancelled' || status === 'failed') {
       await credits.giveBack(orderId);
       await pool.query("UPDATE tickets SET status = 'available', order_id = NULL, buyer_name = '', buyer_phone = '', buyer_email = '' WHERE order_id = $1 AND status = 'reserved'", [orderId]);

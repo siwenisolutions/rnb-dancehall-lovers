@@ -14,6 +14,9 @@ const express = require('express');
 const auth = require('./auth');
 const security = require('./security');
 const audit = require('./audit');
+const mail = require('./mail');
+const ops = require('./ops');
+const { later } = require('./db');
 const { CONSENT_TEXT } = require('./contacts');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
@@ -296,6 +299,47 @@ module.exports = function buyers(app, d) {
     res.json({ ok: true, account: accountView(buyer) });
   }));
 
+  // ---------- forgot password ----------
+  // The emailed link carries a signed value good for one hour. It names the account's
+  // session_version, which goes up when the password changes, so a link works once.
+  const signReset = (payload) => sign('reset.' + payload);
+  app.post('/api/buyer/forgot', body, wrap(async (req, res) => {
+    if (!mail.on()) throw httpError(404, 'Not found');
+    const ip = await guard(req, 'buyer_login');
+    const email = auth.normaliseEmail((req.body || {}).email);
+    if (!auth.validEmail(email)) throw httpError(400, 'Please enter a valid email address.');
+    // At most one email every 5 minutes per account. The answer never says whether the account exists.
+    later(pool.query(
+      `UPDATE buyers SET reset_sent_at = now() WHERE email = $1 AND (reset_sent_at IS NULL OR reset_sent_at < now() - interval '5 minutes')
+       RETURNING id, session_version`, [email]).then(({ rows }) => {
+      if (!rows[0]) return null;
+      const payload = `r1.${rows[0].id}.${rows[0].session_version}.${Date.now() + 3600000}`;
+      security.log('buyer_reset_sent', { ip, buyer: rows[0].id });
+      return mail.sendReset({ to: email, site: siteBase(), link: `${siteBase()}/account#reset=${payload}.${signReset(payload)}` });
+    }).catch((err) => ops.reportInBackground({ source: 'api', message: `Password email failed: ${err.message}`, page: 'POST /api/buyer/forgot' })));
+    res.json({ ok: true });
+  }));
+  app.post('/api/buyer/reset', body, wrap(async (req, res) => {
+    const ip = await guard(req, 'buyer_login');
+    const b = req.body || {};
+    const link = SESSION_SECRET.length < 32 ? null : readSigned(b.token, 'r1', signReset);
+    const old = 'That link has expired or was already used. Please ask for a new one.';
+    if (!link) { recordFailure(ip); throw httpError(400, old); }
+    const { rows } = await pool.query('SELECT email FROM buyers WHERE id = $1 AND session_version = $2', [link.id, link.version]);
+    if (!rows[0]) throw httpError(400, old);
+    const password = String(b.password || '').slice(0, 1000);
+    const problem = auth.passwordProblem(password, rows[0].email);
+    if (problem) throw httpError(400, problem);
+    const r = await pool.query(
+      `UPDATE buyers SET password_hash = $3, session_version = session_version + 1, password_changed_at = now(), failed_logins = 0, locked_until = NULL, last_login_at = now()
+       WHERE id = $1 AND session_version = $2 RETURNING ${FIELDS}`, [link.id, link.version, await auth.hashPassword(password)]);
+    if (!r.rows[0]) throw httpError(400, old);
+    setCookie(res, makeToken(r.rows[0]), DAYS * 86400);
+    security.log('buyer_reset_done', { ip, buyer: link.id });
+    audit.log('web', 'password', rows[0].email, 'New password from the emailed link');
+    res.json({ ok: true, account: accountView(r.rows[0]) });
+  }));
+
   app.post('/api/buyer/logout', (req, res) => {
     if (security.crossSite(req)) return res.status(403).json({ error: 'Request blocked.' });
     currentBuyer(req).then(function (b) {
@@ -532,7 +576,7 @@ module.exports = function buyers(app, d) {
   // Which buttons the login page should show.
   app.get('/api/buyer/providers', (req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json({ password: true, google: googleOn(), apple: appleOn(), phone: phoneOn() });
+    res.json({ password: true, google: googleOn(), apple: appleOn(), phone: phoneOn(), reset: mail.on() });
   });
 
   // Find the account behind a provider account, or make one. The same email
