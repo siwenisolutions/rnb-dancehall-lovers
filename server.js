@@ -2,6 +2,7 @@
 // The website and admin panel as an Express app, run on Cloudflare Workers
 // (worker.js hands requests to it; photos and videos at /media/ and the
 // scheduled jobs are handled in worker.js itself).
+const { readSigned } = require('./shared');
 const crypto = require('crypto');
 const express = require('express');
 const multer = require('multer');
@@ -167,18 +168,7 @@ function makeSession(admin, remember) {
 }
 
 // Returns { id, version } for a well-formed, unexpired, correctly signed cookie.
-function readSession(token) {
-  if (typeof token !== 'string') return null;
-  const i = token.lastIndexOf('.');
-  if (i < 0) return null;
-  const payload = token.slice(0, i);
-  const expected = Buffer.from(sign(payload));
-  const given = Buffer.from(token.slice(i + 1));
-  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return null;
-  const [v, id, version, exp] = payload.split('.');
-  if (v !== 'v2' || !(Number(exp) > Date.now())) return null;
-  return { id: Number(id), version: Number(version) };
-}
+function readSession(token) { return readSigned(token, 'v2', sign); }
 
 async function currentAdmin(req) {
   const sess = readSession(readCookie(req, COOKIE));

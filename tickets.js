@@ -13,6 +13,7 @@
 // and key, the same /api/paynow/result answer, and "Cash" as a third way to
 // pay next to EcoCash and InnBucks.
 
+const { hourly, zimMobile } = require('./shared');
 const crypto = require('crypto');
 const express = require('express');
 const security = require('./security');
@@ -177,21 +178,9 @@ module.exports = function tickets(app, admin, d) {
   }));
 
   const orderBody = express.json({ limit: '10kb' });
-  const recent = new Map(); // ip -> [times]
-  function limit(ip) {
-    const now = Date.now();
-    const list = (recent.get(ip) || []).filter((t) => now - t < 3600000);
-    list.push(now);
-    recent.set(ip, list);
-    if (recent.size > 5000) recent.clear();
-    return list.length > 10;
-  }
-  function cleanPhone(v, field) {
-    let p = String(v || '').replace(/[\s()-]/g, '');
-    if (/^\+?263/.test(p)) p = '0' + p.replace(/^\+?263/, '');
-    if (!/^07\d{8}$/.test(p)) throw httpError(400, `${field}: please type a Zimbabwe mobile number, e.g. 0771 234 567.`);
-    return p;
-  }
+  const limited = hourly();
+  const limit = (ip) => limited(ip, 10);
+  const cleanPhone = (v, field) => zimMobile(v, field, httpError);
 
   async function fetchOrder(ref) {
     const { rows } = await pool.query(

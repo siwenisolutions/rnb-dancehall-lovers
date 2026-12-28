@@ -1,4 +1,5 @@
 'use strict';
+const { decodeEntities } = require('./shared');
 // Reads photos from a Google Drive folder shared as "Anyone with the link".
 // With GOOGLE_API_KEY set, the Drive API is used (any folder size). Without
 // it, the folder's public embed page is read, which needs no setup.
@@ -68,13 +69,7 @@ async function get(url, { maxBytes = 5 * 1024 * 1024, asBuffer = false, timeout 
   throw new DriveError('Google Drive redirected too many times.');
 }
 
-function decode(s) {
-  return String(s || '')
-    .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(Number(d)))
-    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
-}
+const decode = (s) => decodeEntities(s).trim();
 
 function kindOf(name, mime) {
   if (mime) {

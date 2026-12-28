@@ -12,6 +12,7 @@
 // lists everyone, can export a CSV for WhatsApp/email tools, and can delete a
 // contact when someone asks to be removed.
 
+const { hourly } = require('./shared');
 const express = require('express');
 const crypto = require('crypto');
 const security = require('./security');
@@ -24,17 +25,9 @@ const SOURCES = { signup: 'Website signup', tickets: 'Ticket buyer', order: 'Sho
 module.exports = function contacts(app, admin, d) {
   const { pool, httpError, wrap, cleanText } = d;
 
-  const recent = new Map(); // ip -> [times]
   // Many phones share one address on mobile networks and venue Wi-Fi, so the
   // ticket step (one quick form per buyer) allows more than the signup prompt.
-  function limited(ip, max) {
-    const now = Date.now();
-    const list = (recent.get(ip) || []).filter((t) => now - t < 3600000);
-    list.push(now);
-    recent.set(ip, list);
-    if (recent.size > 5000) recent.clear();
-    return list.length > max;
-  }
+  const limited = hourly();
 
   function cleanPhone(v) {
     let p = String(v || '').replace(/[\s()-]/g, '');

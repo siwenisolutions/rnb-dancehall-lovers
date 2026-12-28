@@ -4921,11 +4921,6 @@
     set('tkUsedNote', sum('void') + ' void');
     set('tkRevenue', dollars(d.revenue_cents || 0));
   }
-  function tkCopy(text, btn) {
-    var done = function () { var t = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 1500); };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { RnbUI.copyBox('Copy this', text); });
-    else RnbUI.copyBox('Copy this', text);
-  }
   // Ticket and vendor packages for each upcoming event: name, price, how many
   // people it lets in, what it includes and how many to sell. A QR code is made
   // by itself for every order, so nothing has to be printed first.

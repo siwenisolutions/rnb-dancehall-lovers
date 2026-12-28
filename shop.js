@@ -1,4 +1,5 @@
 'use strict';
+const { hourly, zimMobile } = require('./shared');
 const { PHASE_NOW } = require('./tierstock');
 // Merchandise shop: products (with photos and sizes), orders, and payment
 // through Paynow (EcoCash, InnBucks). Delivery within 14 days.
@@ -275,21 +276,9 @@ module.exports = function shop(app, admin, d) {
   }));
 
   const ordersBody = express.json({ limit: '20kb' });
-  const recent = new Map(); // ip -> [times]
-  function limitOrders(ip) {
-    const now = Date.now();
-    const list = (recent.get(ip) || []).filter((t) => now - t < 3600000);
-    list.push(now);
-    recent.set(ip, list);
-    if (recent.size > 5000) recent.clear();
-    return list.length > 15;
-  }
-  function cleanPhone(v, field) {
-    let p = String(v || '').replace(/[\s()-]/g, '');
-    if (/^\+?263/.test(p)) p = '0' + p.replace(/^\+?263/, '');
-    if (!/^07\d{8}$/.test(p)) throw httpError(400, `${field}: please type a Zimbabwe mobile number, e.g. 0771 234 567.`);
-    return p;
-  }
+  const limited = hourly();
+  const limitOrders = (ip) => limited(ip, 15);
+  const cleanPhone = (v, field) => zimMobile(v, field, httpError);
 
   app.options('/api/orders', appCors);
   app.post('/api/orders', appCors, ordersBody, wrap(async (req, res) => {

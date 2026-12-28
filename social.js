@@ -2,6 +2,7 @@
 // Reads a public social media post from its link: the caption and its picture.
 // Uses public routes only (TikTok's oEmbed, Instagram's embed page, and the
 // Open Graph preview tags that public posts publish for link previews).
+const { decodeEntities } = require('./shared');
 const { shrink, formatOf, MIME } = require('./images');
 
 // Only these sites (and their image servers) are ever fetched.
@@ -50,14 +51,6 @@ async function safeFetch(url, { hosts, headers = {}, maxBytes = 3 * 1024 * 1024,
     return { status: res.status, url: current, body: asBuffer ? buf : buf.toString('utf8'), type: res.headers.get('content-type') || '' };
   }
   throw new ImportError('That link redirects too many times.');
-}
-
-function decodeEntities(s) {
-  return String(s || '')
-    .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(Number(d)))
-    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
 }
 
 function metaTag(html, prop) {

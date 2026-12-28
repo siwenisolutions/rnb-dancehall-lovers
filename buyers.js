@@ -8,6 +8,7 @@
 // password, hashed with scrypt (auth.js), and the cookie is signed with
 // SESSION_SECRET just like the admin one.
 
+const { readSigned } = require('./shared');
 const crypto = require('crypto');
 const express = require('express');
 const auth = require('./auth');
@@ -103,16 +104,7 @@ function makeToken(buyer) {
 }
 // Returns { id, version } for a well-formed, unexpired, correctly signed token.
 function readToken(token) {
-  if (typeof token !== 'string' || SESSION_SECRET.length < 32) return null;
-  const i = token.lastIndexOf('.');
-  if (i < 0) return null;
-  const payload = token.slice(0, i);
-  const expected = Buffer.from(sign(payload));
-  const given = Buffer.from(token.slice(i + 1));
-  if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return null;
-  const [v, id, version, exp] = payload.split('.');
-  if (v !== 'b1' || !(Number(exp) > Date.now())) return null;
-  return { id: Number(id), version: Number(version) };
+  return SESSION_SECRET.length < 32 ? null : readSigned(token, 'b1', sign);
 }
 function readCookie(req, name) {
   const header = req.headers.cookie || '';
@@ -227,17 +219,44 @@ module.exports = function buyers(app, d) {
     }
   }
 
-  app.post('/api/buyer/register', body, wrap(async (req, res) => {
-    const ip = await guard(req, 'buyer_register');
-    const b = req.body || {};
-    if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true }); // honeypot
+  // The website and the app share one sign-up check and one password check.
+  function signupDetails(b) {
     const email = auth.normaliseEmail(b.email);
     if (!auth.validEmail(email)) throw httpError(400, 'Please enter a valid email address.');
     const password = String(b.password || '').slice(0, 1000);
     const problem = auth.passwordProblem(password, email);
     if (problem) throw httpError(400, problem);
-    const name = cleanText(b.name, 120, 'Your name');
-    const phone = cleanText(b.phone, 30, 'Phone');
+    return { email, password, name: cleanText(b.name, 120, 'Your name'), phone: cleanText(b.phone, 30, 'Phone') };
+  }
+  // Every fifth wrong password locks the account for longer, up to an hour.
+  async function checkLogin(email, typed, ip, log) {
+    const { rows } = await pool.query('SELECT * FROM buyers WHERE email = $1', [email]);
+    const buyer = rows[0];
+    if (buyer && buyer.locked_until && new Date(buyer.locked_until) > new Date()) {
+      log.locked(buyer);
+      throw httpError(429, 'Too many wrong passwords. Please try again in a few minutes.');
+    }
+    // An unknown email takes the same time as a wrong password.
+    const ok = await auth.verifyPassword(String(typed || '').slice(0, 1000), buyer && buyer.password_hash);
+    if (buyer && ok) return buyer;
+    recordFailure(ip);
+    if (buyer) {
+      const fails = (buyer.failed_logins || 0) + 1;
+      const lock = fails % 5 === 0 ? Math.min(60, 15 * 2 ** (Math.floor(fails / 5) - 1)) : 0;
+      await pool.query(
+        `UPDATE buyers SET failed_logins = failed_logins + 1,
+           locked_until = CASE WHEN $2 > 0 THEN now() + make_interval(mins => $2) ELSE locked_until END
+         WHERE id = $1`, [buyer.id, lock]);
+    }
+    log.failed(buyer);
+    throw httpError(401, 'Wrong email or password.');
+  }
+
+  app.post('/api/buyer/register', body, wrap(async (req, res) => {
+    const ip = await guard(req, 'buyer_register');
+    const b = req.body || {};
+    if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true }); // honeypot
+    const { email, password, name, phone } = signupDetails(b);
     // The handle of the member whose invite link brought them here (optional).
     const ref = String(b.ref || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 40);
     const taken = await pool.query('SELECT 1 FROM buyers WHERE email = $1', [email]);
@@ -265,28 +284,10 @@ module.exports = function buyers(app, d) {
     const b = req.body || {};
     if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true });
     const email = auth.normaliseEmail(b.email);
-    const password = String(b.password || '').slice(0, 1000);
-    const { rows } = await pool.query('SELECT * FROM buyers WHERE email = $1', [email]);
-    const buyer = rows[0];
-    if (buyer && buyer.locked_until && new Date(buyer.locked_until) > new Date()) {
-      security.log('buyer_login_locked', { ip, buyer: buyer.id });
-      throw httpError(429, 'Too many wrong passwords. Please try again in a few minutes.');
-    }
-    const ok = await auth.verifyPassword(password, buyer && buyer.password_hash);
-    if (!buyer || !ok) {
-      recordFailure(ip);
-      if (buyer) {
-        const fails = (buyer.failed_logins || 0) + 1;
-        const lock = fails % 5 === 0 ? Math.min(60, 15 * 2 ** (Math.floor(fails / 5) - 1)) : 0;
-        await pool.query(
-          `UPDATE buyers SET failed_logins = failed_logins + 1,
-             locked_until = CASE WHEN $2 > 0 THEN now() + make_interval(mins => $2) ELSE locked_until END
-           WHERE id = $1`, [buyer.id, lock]);
-      }
-      security.log('buyer_login_failed', { ip, known: !!buyer });
-      audit.log('web', 'login_failed', email || 'unknown', 'Website sign-in');
-      throw httpError(401, 'Wrong email or password.');
-    }
+    const buyer = await checkLogin(email, b.password, ip, {
+      locked: (who) => security.log('buyer_login_locked', { ip, buyer: who.id }),
+      failed: (who) => { security.log('buyer_login_failed', { ip, known: !!who }); audit.log('web', 'login_failed', email || 'unknown', 'Website sign-in'); }
+    });
     failed.delete(ip);
     await pool.query('UPDATE buyers SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [buyer.id]);
     setCookie(res, makeToken(buyer), DAYS * 86400);
@@ -811,13 +812,7 @@ module.exports = function buyers(app, d) {
     if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true }); // honeypot
     const ip = clientIp(req);
     await appLimited(ip);
-    const email = auth.normaliseEmail(b.email);
-    if (!auth.validEmail(email)) throw httpError(400, 'Please enter a valid email address.');
-    const password = String(b.password || '').slice(0, 1000);
-    const problem = auth.passwordProblem(password, email);
-    if (problem) throw httpError(400, problem);
-    const name = cleanText(b.name, 120, 'Your name');
-    const phone = cleanText(b.phone, 30, 'Phone');
+    const { email, password, name, phone } = signupDetails(b);
     const taken = await pool.query('SELECT 1 FROM buyers WHERE email = $1', [email]);
     if (taken.rowCount) throw httpError(400, 'An account already uses that email. Please log in instead.');
     let buyer;
@@ -842,29 +837,10 @@ module.exports = function buyers(app, d) {
     const ip = clientIp(req);
     await appLimited(ip);
     const email = auth.normaliseEmail(b.email);
-    const password = String(b.password || '').slice(0, 1000);
-    const { rows } = await pool.query('SELECT * FROM buyers WHERE email = $1', [email]);
-    const buyer = rows[0];
-    if (buyer && buyer.locked_until && new Date(buyer.locked_until) > new Date()) {
-      security.log('app_login_locked', { ip, buyer: buyer.id });
-      appEvent('login_locked', buyer.name || email);
-      throw httpError(429, 'Too many wrong passwords. Please try again in a few minutes.');
-    }
-    const ok = await auth.verifyPassword(password, buyer && buyer.password_hash);
-    if (!buyer || !ok) {
-      recordFailure(ip);
-      if (buyer) {
-        const fails = (buyer.failed_logins || 0) + 1;
-        const lock = fails % 5 === 0 ? Math.min(60, 15 * 2 ** (Math.floor(fails / 5) - 1)) : 0;
-        await pool.query(
-          `UPDATE buyers SET failed_logins = failed_logins + 1,
-             locked_until = CASE WHEN $2 > 0 THEN now() + make_interval(mins => $2) ELSE locked_until END
-           WHERE id = $1`, [buyer.id, lock]);
-      }
-      security.log('app_login_failed', { ip, known: !!buyer });
-      appEvent('login_failed', buyer ? (buyer.name || email) : 'unknown account');
-      throw httpError(401, 'Wrong email or password.');
-    }
+    const buyer = await checkLogin(email, b.password, ip, {
+      locked: (who) => { security.log('app_login_locked', { ip, buyer: who.id }); appEvent('login_locked', who.name || email); },
+      failed: (who) => { security.log('app_login_failed', { ip, known: !!who }); appEvent('login_failed', who ? (who.name || email) : 'unknown account'); }
+    });
     failed.delete(ip);
     await pool.query('UPDATE buyers SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [buyer.id]);
     await logContact({ name: buyer.name, phone: buyer.phone, email: buyer.email, consent: false });
