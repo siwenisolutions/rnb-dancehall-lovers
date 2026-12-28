@@ -12,7 +12,7 @@
   // The emailed "choose a new password" link. Taken out of the address straight away.
   var resetToken = (/^#reset=([\w.-]+)$/.exec(location.hash) || [])[1] || '';
   if (resetToken) history.replaceState(null, '', location.pathname);
-  try { if (new URLSearchParams(location.search).get('mode') === 'register') authMode = 'register'; } catch (e) { /* old browser */ }
+  try { var asked = new URLSearchParams(location.search); if (asked.get('mode') === 'register') authMode = 'register'; if (asked.get('forgot')) authMode = 'forgot'; } catch (e) { /* old browser */ }
 
   // /settings serves this same page; label it as Settings in the menu.
   if (/^\/settings\/?$/.test(location.pathname)) {
@@ -1006,6 +1006,7 @@
     if (!ready) return; // still checking: keep the "Loading your account…" line
     main.textContent = '';
     if (resetToken) { var once = resetToken; resetToken = ''; passwordCard(once); return; }
+    if (!account && authMode === 'forgot') { passwordCard(''); return; } // from the apps
     if (!account) { authCard(authMode); return; }
     // On a computer the account wears the same app shell as the gallery (a
     // profile rail on the left, the feed column on the right). Phones keep the
