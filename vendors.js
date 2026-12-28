@@ -45,10 +45,20 @@ module.exports = function vendors(admin, d) {
     return [cleanText(b.stall, 60, 'Stall'), fee, paid, pick(b.status, BOOKING_STATUS, 'requested', 'status'), cleanText(b.note, 500, 'Note')];
   }
 
+  // Two vendors can't share an email: it is what they log in with.
+  async function saved(run) {
+    try { return await run(); } catch (err) {
+      if (/duplicate key|vendors_email_idx/i.test(err.message)) throw httpError(400, 'Another vendor already uses that email.');
+      throw err;
+    }
+  }
+
   async function all() {
     const [v, b, e] = await Promise.all([
-      pool.query('SELECT id, name, kind, money, contact_name, phone, email, city, notes, status, created_at FROM vendors ORDER BY lower(name), id'),
-      pool.query(`SELECT b.id, b.vendor_id, b.event_id, b.stall, b.fee_cents, b.paid_cents, b.status, b.note, e.title AS event_title, e.starts_at
+      pool.query(`SELECT id, name, kind, money, contact_name, phone, email, city, about, notes, status, created_at, last_login_at,
+                         password_hash <> '' AS can_log_in, (invite_expires > now()) IS TRUE AS invited,
+                         (SELECT count(*)::int FROM vendor_items i WHERE i.vendor_id = vendors.id) AS item_count FROM vendors ORDER BY lower(name), id`),
+      pool.query(`SELECT b.id, b.vendor_id, b.event_id, b.stall, b.fee_cents, b.paid_cents, b.status, b.note, b.ask, e.title AS event_title, e.starts_at
                     FROM vendor_bookings b JOIN events e ON e.id = b.event_id ORDER BY e.starts_at DESC, b.id`),
       pool.query('SELECT id, title, starts_at FROM events ORDER BY starts_at DESC'),
     ]);
@@ -61,18 +71,18 @@ module.exports = function vendors(admin, d) {
 
   admin.post('/vendors', wrap(async (req, res) => {
     const v = vendorFrom(req.body || {});
-    const { rows } = await pool.query(
+    const { rows } = await saved(() => pool.query(
       `INSERT INTO vendors (name, kind, money, contact_name, phone, email, city, notes, status)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, v);
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, v));
     audit.log('admin', 'vendor_added', v[0], v[1]);
     res.status(201).json({ id: rows[0].id, ...(await all()) });
   }));
 
   admin.put('/vendors/:id', wrap(async (req, res) => {
     const v = vendorFrom(req.body || {});
-    const r = await pool.query(
-      `UPDATE vendors SET name = $2, kind = $3, money = $4, contact_name = $5, phone = $6, email = $7, city = $8, notes = $9, status = $10, updated_at = now()
-        WHERE id = $1`, [parseId(req.params.id), ...v]);
+    const r = await saved(() => pool.query(
+      `UPDATE vendors SET name = $2, kind = $3, money = $4, contact_name = $5, phone = $6, email = $7, city = $8, notes = $9, status = $10, updated_at = now(), session_version = session_version + (CASE WHEN $10 = 'blocked' THEN 1 ELSE 0 END)
+        WHERE id = $1`, [parseId(req.params.id), ...v]));
     if (!r.rowCount) throw httpError(404, 'That vendor is no longer in your list.');
     audit.log('admin', 'vendor_changed', v[0], v[8]);
     res.json(await all());

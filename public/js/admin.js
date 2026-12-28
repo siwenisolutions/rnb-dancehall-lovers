@@ -158,13 +158,9 @@
     if (ok) setTimeout(function () { if (box.textContent === text) box.hidden = true; }, 5000);
   }
 
-  var toastTimer;
   function toast(text) {
-    var t = $('toast');
-    t.textContent = text;
-    t.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.hidden = true; }, 3000);
+    // Anything that says it went wrong looks like it.
+    RnbUI.toast(text, /could|can.t|wrong|must|please|fail|error|not |too /i.test(text) ? 'bad' : 'ok');
   }
 
   function busy(btn, on, label) {
@@ -664,7 +660,7 @@
   }
 
   function removeOpsUser(u, btn) {
-    if (!window.confirm('Remove ' + (u.name || u.email) + ' from Operations access? They will no longer be able to sign in.')) return;
+    if (!RnbUI.sure('Remove ' + (u.name || u.email) + ' from Operations access? They will no longer be able to sign in.')) return;
     busy(btn, true, 'Removing…');
     call('DELETE', '/api/admin/ops/access/users/' + u.id).then(function () {
       toast('Access removed');
@@ -1081,7 +1077,7 @@
         var del = el('button', { class: 'btn btn-outline btn-sm', type: 'button', text: 'Remove' });
         del.addEventListener('click', function () {
           var who = b.name || b.email || ('#' + b.id);
-          if (!window.confirm('Remove the account for ' + who + '? Their orders are kept, but they will not be able to sign in.')) return;
+          if (!RnbUI.sure('Remove the account for ' + who + '? Their orders are kept, but they will not be able to sign in.')) return;
           del.disabled = true; del.textContent = 'Removing…';
           call('DELETE', '/api/admin/ops/accounts/' + b.id).then(function () {
             toast('Removed ' + who);
@@ -1648,13 +1644,13 @@
   }
 
   function deleteEvent(ev) {
-    if (!confirm('Delete "' + ev.title + '" and all of its photos? This cannot be undone.')) return;
+    if (!RnbUI.sure('Delete "' + ev.title + '" and all of its photos? This cannot be undone.')) return;
     call('DELETE', '/api/admin/events/' + ev.id).then(function () {
       toast('Event deleted');
       if (currentEvent && currentEvent.id === ev.id) closeDrawers();
       if ($('evId').value === String(ev.id)) resetEventForm();
       loadAll();
-    }).catch(function (err) { alert(err.message); });
+    }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
   }
 
   // ---------- event photos drop zone (in the event form) ----------
@@ -1830,7 +1826,7 @@
     box.textContent = '';
     pfSavedPhotos.forEach(function (mid) {
       box.appendChild(pfThumb(media(mid, true), 'Saved photo', function () {
-        if (!confirm('Remove this photo?')) return;
+        if (!RnbUI.sure('Remove this photo?')) return;
         call('DELETE', '/api/admin/shop/products/' + $('pfId').value + '/photos/' + mid)
           .then(function () { pfSavedPhotos.splice(pfSavedPhotos.indexOf(mid), 1); renderPfPhotos(); loadShop(); })
           .catch(function (err) { toast(err.message); });
@@ -2073,7 +2069,7 @@
       });
       var unlink = el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Stop linking', title: 'Photos already brought in stay' });
       unlink.addEventListener('click', function () {
-        if (!confirm('Stop bringing in new photos from this folder? Photos already on the website stay.')) return;
+        if (!RnbUI.sure('Stop bringing in new photos from this folder? Photos already on the website stay.')) return;
         call('DELETE', '/api/admin/events/' + ev.id + '/drive').then(function () { loadEventDrive(ev); }).catch(function (err) { toast(err.message); });
       });
       box.appendChild(el('div', { class: 'btn-row' }, [syncBtn, unlink]));
@@ -2104,7 +2100,7 @@
           onOpen: function () { var i = albumPhotos.indexOf(p); openPhotoViewer(albumPhotos, i < 0 ? 0 : i); },
           extra: isCover ? [] : [el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Make cover', onclick: function () {
             call('POST', '/api/admin/events/' + ev.id + '/cover', { media_id: p.id }).then(function () { toast('Cover updated'); refreshAlbum(); loadAll(); })
-              .catch(function (err) { alert(err.message); });
+              .catch(function (err) { RnbUI.toast(err.message, 'bad'); });
           } })],
           onChange: function () { refreshAlbum(); loadAll(); }
         }));
@@ -2163,7 +2159,7 @@
         toast(r && r.compressing ? 'Video replaced. It is being made smaller in the background.' : 'Photo replaced');
         after();
       }).catch(function (err) {
-        alert(err.message);
+        RnbUI.toast(err.message, 'bad');
         if (btn) { btn.disabled = false; btn.textContent = 'Replace'; }
       });
     });
@@ -2177,7 +2173,7 @@
     var caption = el('input', { type: 'text', value: p.caption || '', maxlength: '200', placeholder: 'Add a caption', 'aria-label': 'Caption' });
     var save = el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Save', hidden: true, onclick: function () {
       call('PUT', '/api/admin/photos/' + p.id, { caption: caption.value }).then(function () { save.hidden = true; p.caption = caption.value; toast('Caption saved'); })
-        .catch(function (err) { alert(err.message); });
+        .catch(function (err) { RnbUI.toast(err.message, 'bad'); });
     } });
     caption.addEventListener('input', function () { save.hidden = caption.value === (p.caption || ''); });
     caption.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!save.hidden) save.click(); } });
@@ -2208,8 +2204,8 @@
           save,
           replaceBtn,
           el('button', { class: 'btn btn-danger btn-sm', type: 'button', text: 'Delete', onclick: function () {
-            if (!confirm('Delete this photo from the website?')) return;
-            call('DELETE', '/api/admin/photos/' + p.id).then(function () { toast('Photo deleted'); opts.onChange(); }).catch(function (err) { alert(err.message); });
+            if (!RnbUI.sure('Delete this photo from the website?')) return;
+            call('DELETE', '/api/admin/photos/' + p.id).then(function () { toast('Photo deleted'); opts.onChange(); }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
           } })
         ]))
       ])
@@ -2259,8 +2255,8 @@
       var deleteBtn = el('button', { type: 'button', class: 'slot-btn danger', title: 'Delete', 'aria-label': 'Delete this ' + (isVideo ? 'video' : 'photo') },
         [svgIcon('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'), el('span', { text: 'Delete' })]);
       deleteBtn.addEventListener('click', function () {
-        if (!confirm('Remove this ' + (isVideo ? 'video' : 'photo') + ' from "' + slot.label + '"?')) return;
-        call('DELETE', '/api/admin/photos/' + item.id).then(function () { toast('Removed'); afterSlotChange(); }).catch(function (err) { alert(err.message); });
+        if (!RnbUI.sure('Remove this ' + (isVideo ? 'video' : 'photo') + ' from "' + slot.label + '"?')) return;
+        call('DELETE', '/api/admin/photos/' + item.id).then(function () { toast('Removed'); afterSlotChange(); }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
       });
       return el('div', { class: 'slot-tile' }, [
         preview,
@@ -2281,7 +2277,7 @@
         call('POST', '/api/admin/slots/' + slot.key, fd).then(function (r) {
           toast(r.compressing ? 'Video added. It is being made smaller in the background, the website keeps working.' : (files.some(function (f) { return /^video\//.test(f.type); }) ? 'Video added to ' : plural(r.ids.length, 'photo') + ' added to ') + slot.label);
           afterSlotChange();
-        }).catch(function (err) { alert(err.message); addLabel.textContent = '+ Add photo'; input.value = ''; });
+        }).catch(function (err) { RnbUI.toast(err.message, 'bad'); addLabel.textContent = '+ Add photo'; input.value = ''; });
       });
       tiles.unshift(addTile); // the Add tile comes first; photos follow on its right
     }
@@ -2453,7 +2449,7 @@
     var ids = Object.keys(albumState.ids);
     call('POST', '/api/admin/drive/send', ids.length ? { ids: ids.map(Number) } : {}).then(function () {
       toast('Sent to Google Drive');
-    }).catch(function (err) { alert(err.message); });
+    }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
   }
 
   // The album tools at the top of the drawer: Select, Download album, Send to
@@ -2487,7 +2483,7 @@
     var bar = el('div', { class: 'sel-bar' }, [el('b', { text: plural(n, 'photo') + ' selected' })]);
     bar.appendChild(el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Set cover', onclick: function () {
       var id = Number(Object.keys(albumState.ids)[0]);
-      call('POST', '/api/admin/events/' + a.id + '/cover', { media_id: id }).then(function () { toast('Cover updated'); refreshAlbum(); loadAll(); }).catch(function (err) { alert(err.message); });
+      call('POST', '/api/admin/events/' + a.id + '/cover', { media_id: id }).then(function () { toast('Cover updated'); refreshAlbum(); loadAll(); }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
     } }));
     var moveSel = el('select', { class: 'sel-move', 'aria-label': 'Move the picked photos to another album' });
     moveSel.appendChild(el('option', { value: '', text: 'Move to…' }));
@@ -2498,15 +2494,15 @@
       var ids = Object.keys(albumState.ids).map(Number);
       call('POST', '/api/admin/photos/move', { event_id: Number(moveSel.value), ids: ids }).then(function (r) {
         toast(plural(r.moved, 'photo') + ' moved'); albumState.ids = {}; refreshAlbum(); loadAll();
-      }).catch(function (err) { alert(err.message); });
+      }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
     } }));
     bar.appendChild(el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Download', onclick: function () { exportZip('selection', null); } }));
     bar.appendChild(el('button', { class: 'btn btn-danger btn-sm', type: 'button', text: 'Delete', onclick: function () {
       var ids = Object.keys(albumState.ids);
-      if (!confirm('Delete ' + plural(ids.length, 'photo') + ' from the website?')) return;
+      if (!RnbUI.sure('Delete ' + plural(ids.length, 'photo') + ' from the website?')) return;
       Promise.all(ids.map(function (id) { return call('DELETE', '/api/admin/photos/' + id); })).then(function () {
         toast('Photos deleted'); albumState.ids = {}; refreshAlbum(); loadAll();
-      }).catch(function (err) { alert(err.message); refreshAlbum(); });
+      }).catch(function (err) { RnbUI.toast(err.message, 'bad'); refreshAlbum(); });
     } }));
     box.appendChild(bar);
   }
@@ -3101,7 +3097,7 @@
       .then(function () { busy(btn, false); });
   });
   $('signOutAll').addEventListener('click', function () {
-    if (!confirm('Log out on every phone and computer, including this one?')) return;
+    if (!RnbUI.sure('Log out on every phone and computer, including this one?')) return;
     call('POST', '/api/admin/account/sign-out-everywhere').then(showLogin, function (err) { toast(err.message); });
   });
 
@@ -3343,7 +3339,7 @@
   function txClose(saved) {
     var f = txField(tx.key);
     if (!saved && f && txInput() && txInput().value !== tx.before) {
-      if (!confirm('Close without saving? The new words will be thrown away.')) return;
+      if (!RnbUI.sure('Close without saving? The new words will be thrown away.')) return;
     }
     if (!saved && f) txShowEverywhere(f, txValue(f));
     $('txSheet').hidden = true;
@@ -3404,7 +3400,7 @@
     var word = card.querySelector('.slot-word input');
     if (word) word.addEventListener('change', function () {
       var b = {}; b[key + '_label'] = word.value;
-      call('PUT', '/api/admin/settings', b).then(function (ns) { settings = ns; toast('Saved'); txReloadFrame(); }).catch(function (err) { alert(err.message); });
+      call('PUT', '/api/admin/settings', b).then(function (ns) { settings = ns; toast('Saved'); txReloadFrame(); }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
     });
     edOpen(s.label, tx.page + ' · picture spot', card, s.where + (s.video ? ' Photos, or one short video.' : ''), false);
   }
@@ -3676,9 +3672,32 @@
     $('vnMsg').hidden = true;
     $('vnDelete').hidden = !v;
     $('vnBookings').hidden = !v;
+    vnPortal(v);
     if (v) renderBookings();
     openDrawer('vendorDrawer');
   }
+  // Where the vendor stands with their own login (/vendor).
+  function vnPortal(v) {
+    $('vnPortal').hidden = !v;
+    if (!v) return;
+    $('vnPortalText').textContent = v.can_log_in
+      ? 'They log in at ' + location.host + '/vendor' + (v.last_login_at ? ', last on ' + fmtDate(v.last_login_at) : '') + '. ' + (v.item_count ? v.item_count + ' items listed. ' : '') + 'A new link lets them choose a new password.'
+      : v.invited ? 'Invited, but they have not opened the link yet. A new link replaces the old one.' : 'No login yet. Send them a link and they choose their own password.';
+    $('vnInvite').textContent = v.can_log_in ? 'Make a new password link' : 'Make invite link';
+  }
+  $('vnInvite').addEventListener('click', function () {
+    var btn = this, v = vn.list.filter(function (x) { return x.id === vn.id; })[0];
+    busy(btn, true, 'Making the link…');
+    call('POST', '/api/admin/vendors/' + vn.id + '/invite').then(function (r) {
+      var text = 'Hi' + (v.contact_name ? ' ' + v.contact_name : '') + '! Here is your RnB Dancehall Lovers vendor workspace for ' + v.name + '. Open this link to choose your password: ' + r.link;
+      var input = el('input', { type: 'text', class: 'ui-copy', readonly: true }); input.value = r.link;
+      RnbUI.popup({ title: 'Invite link for ' + v.name, text: 'It works once and lasts ' + r.days + ' days. Only send it to them.', icon: 'link', body: input, no: v.phone ? 'Copy' : 'Close', yes: v.phone ? 'Send on WhatsApp' : 'Copy' }).then(function (yes) {
+        if (yes && v.phone) window.open('https://wa.me/' + (v.phone.charAt(0) === '+' ? v.phone.slice(1) : '263' + v.phone.replace(/^0/, '')) + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
+        else if (yes || (yes === false && v.phone)) RnbUI.copy(r.link, 'Copy the invite link');
+      });
+      return loadVendors();
+    }).catch(function (err) { toast(err.message); }).then(function () { busy(btn, false); });
+  });
   function renderBookings() {
     var v = vn.list.filter(function (x) { return x.id === vn.id; })[0];
     if (!v) return;
@@ -3743,7 +3762,7 @@
     }).catch(function (err) { say($('vnMsg'), err.message, false); }).then(function () { busy(btn, false); });
   });
   $('vnDelete').addEventListener('click', function () {
-    if (!confirm('Delete ' + $('vnName').value + ' and their bookings? This can’t be undone.')) return;
+    if (!RnbUI.sure('Delete ' + $('vnName').value + ' and their bookings? This can’t be undone.')) return;
     call('DELETE', '/api/admin/vendors/' + vn.id).then(function (r) { vn.id = 0; vnTake(r); closeDrawers(); toast('Vendor deleted'); }).catch(function (err) { say($('vnMsg'), err.message, false); });
   });
   $('vnBookForm').addEventListener('submit', function (e) {
@@ -3777,6 +3796,16 @@
       renderContacts();
       if (r.unseen) call('POST', '/api/admin/contacts/seen').then(function () { ctBadge(0); }).catch(function () {});
     }).catch(function (err) { toast(err.message); });
+  }
+  // Add credit for money received another way, or take a mistake back off.
+  function creditBox(c) {
+    var amount = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'Amount in dollars, e.g. 20 or -5', 'aria-label': 'Amount' });
+    var note = el('input', { type: 'text', maxlength: '200', placeholder: 'Reason, e.g. Paid cash at the door', 'aria-label': 'Reason' });
+    RnbUI.popup({ title: 'Credit for ' + (c.name || c.buyer_email), text: c.buyer_email + ' has ' + dollars(c.credit_cents || 0) + ' now.', body: el('div', { class: 'cr-form' }, [amount, note]), yes: 'Save', no: 'Cancel', focus: amount, onYes: function () {
+      var v = amount.value.replace(/[$,\s]/g, '');
+      if (!/^-?\d+(\.\d{1,2})?$/.test(v) || !Number(v) || !note.value.trim()) { RnbUI.toast('Please type an amount and a reason.', 'bad'); return false; }
+      call('POST', '/api/admin/accounts/' + c.buyer_id + '/credit', { cents: Math.round(Number(v) * 100), note: note.value }).then(function (r) { RnbUI.toast('Saved. The balance is now ' + dollars(r.balance_cents) + '.'); loadContacts(); }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
+    } });
   }
   function renderContacts() {
     var q = ($('ctSearch').value || '').trim().toLowerCase();
@@ -3813,6 +3842,7 @@
       (c.interests || []).forEach(function (i) { it.appendChild(badge(i)); });
       if (c.source === 'account') {
         if (c.orders) it.appendChild(badge(c.orders + ' order' + (c.orders === 1 ? '' : 's')));
+        if (c.credit_cents) it.appendChild(badge(dollars(c.credit_cents) + ' credit', 'ok'));
         if (c.spent_cents) it.appendChild(badge(dollars(Number(c.spent_cents) || 0) + ' spent'));
         if (c.last_login_at) it.appendChild(badge('Last login ' + fmtDate(c.last_login_at)));
         if (c.last_order_at) it.appendChild(badge('Last order ' + fmtDate(c.last_order_at)));
@@ -3820,6 +3850,7 @@
       cell().appendChild(badge(c.consent ? 'Agreed' : 'Not agreed', c.consent ? 'ok' : 'off'));
       var added = cell(); added.textContent = fmtDate(c.created_at); added.className = 'crm-date';
       var act = cell(); act.className = 'crm-act';
+      if (c.buyer_id) act.appendChild(el('button', { class: 'crm-del crm-chat', type: 'button', text: 'Credit', title: 'Add or take off account credit', onclick: function () { creditBox(c); } }));
       if (c.phone) {
         var chat = document.createElement('button');
         chat.type = 'button'; chat.className = 'crm-del crm-chat'; chat.textContent = 'Chat';
@@ -3831,7 +3862,7 @@
         var del = document.createElement('button');
         del.type = 'button'; del.className = 'crm-del'; del.textContent = 'Remove';
         del.addEventListener('click', function () {
-          if (!confirm('Remove ' + c.name + ' from your contacts? Do this when someone asks you to stop messaging them.')) return;
+          if (!RnbUI.sure('Remove ' + c.name + ' from your contacts? Do this when someone asks you to stop messaging them.')) return;
           call('DELETE', '/api/admin/contacts/' + c.id).then(function () { toast(c.name + ' removed'); loadContacts(); }).catch(function (err) { toast(err.message); });
         });
         act.appendChild(del);
@@ -4015,7 +4046,7 @@
         el('td', { style: 'text-align:right;white-space:nowrap' }, [
           el('button', { class: 'crm-del', type: 'button', text: 'Edit', onclick: function () { editLegal(d); } }),
           el('button', { class: 'crm-del', type: 'button', text: 'Remove', style: 'margin-left:6px', onclick: function () {
-            if (!confirm('Remove "' + d.name + '" from your compliance list?')) return;
+            if (!RnbUI.sure('Remove "' + d.name + '" from your compliance list?')) return;
             call('DELETE', '/api/admin/legal/' + d.id).then(function (r) { legalState.docs = r.documents; renderLegal(); toast('Document removed'); })
               .catch(function (err) { toast(err.message); });
           } })
@@ -4181,7 +4212,7 @@
         var actions = [];
         function act(label, status, cls, ask) {
           actions.push(el('button', { class: 'btn btn-sm ' + (cls || 'btn-light'), type: 'button', text: label, onclick: function () {
-            if (ask && !confirm(ask)) return;
+            if (ask && !RnbUI.sure(ask)) return;
             call('PUT', '/api/admin/shop/orders/' + o.id, { status: status }).then(function () { toast('Order ' + o.ref + ': ' + (ORDER_WORDS[status] || status)); loadShop(); })
               .catch(function (err) { toast(err.message); });
           } }));
@@ -4306,7 +4337,7 @@
           el('div', { class: 'btn-row', style: 'margin-top:8px;flex-wrap:wrap' }, [
             el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Edit', onclick: function () { editProduct(p); } }),
             el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Delete', onclick: function () {
-              if (!confirm('Delete ' + p.name + ' from the shop? Past orders keep their details.')) return;
+              if (!RnbUI.sure('Delete ' + p.name + ' from the shop? Past orders keep their details.')) return;
               call('DELETE', '/api/admin/shop/products/' + p.id).then(function () { toast('Item deleted'); loadShop(); }).catch(function (err) { toast(err.message); });
             } })
           ])
@@ -4435,7 +4466,7 @@
       .catch(function (err) { say($('payMsg'), err.message, false); }).then(function () { busy(btn, false); });
   });
   $('payClear').addEventListener('click', function () {
-    if (!confirm('Remove the Paynow details? Online payments stop until you add them again.')) return;
+    if (!RnbUI.sure('Remove the Paynow details? Online payments stop until you add them again.')) return;
     call('PUT', '/api/admin/shop/settings', { clear_paynow: true }).then(loadShop).catch(function (err) { toast(err.message); });
   });
 
@@ -4854,8 +4885,8 @@
   ];
   function tkCopy(text, btn) {
     var done = function () { var t = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 1500); };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this:', text); });
-    else window.prompt('Copy this:', text);
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { RnbUI.copyBox('Copy this', text); });
+    else RnbUI.copyBox('Copy this', text);
   }
   // The ticket-type editor inside an expanded event: name, price, codes per
   // purchase, note and stock per type, plus presets and per-type code printing.
@@ -5076,7 +5107,7 @@
         var acts = [];
         function st(label, status, cls, ask) {
           acts.push(el('button', { class: 'btn btn-sm ' + (cls || 'btn-light'), type: 'button', text: label, onclick: function () {
-            if (ask && !confirm(ask)) return;
+            if (ask && !RnbUI.sure(ask)) return;
             call('POST', '/api/admin/tickets/' + tk.id + '/status', { status: status }).then(function () { toast('Ticket ' + tk.code + ' → ' + ((d.words || TK_WORDS)[status] || status)); loadTickets(); })
               .catch(function (err) { toast(err.message); });
           } }));
@@ -5092,12 +5123,12 @@
         if (tk.status === 'reserved' && tk.order_ref) {
           acts.push(el('button', { class: 'btn btn-green btn-sm', type: 'button', text: 'Approve and release tickets', onclick: function () { tkOrderAction(tk, 'paid'); } }));
           acts.push(el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Decline', onclick: function () {
-            if (!confirm('Decline order ' + tk.order_ref + '? The held codes go back to available.')) return;
+            if (!RnbUI.sure('Decline order ' + tk.order_ref + '? The held codes go back to available.')) return;
             tkOrderAction(tk, 'cancelled');
           } }));
         }
         if (tk.status !== 'sold' && tk.status !== 'used') acts.push(el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Delete', onclick: function () {
-          if (!confirm('Delete ticket ' + tk.code + ' for good? This cannot be undone.')) return;
+          if (!RnbUI.sure('Delete ticket ' + tk.code + ' for good? This cannot be undone.')) return;
           call('DELETE', '/api/admin/tickets/' + tk.id).then(function () { toast('Ticket ' + tk.code + ' deleted'); loadTickets(); loadDatabase(); })
             .catch(function (err) { toast(err.message); });
         } }));

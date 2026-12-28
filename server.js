@@ -1327,8 +1327,9 @@ admin.delete('/ops/accounts/:id', wrap(async (req, res) => {
 // Read-only numbers for the admin Finance page: money taken, money still
 // waiting, the best sellers and how each order was paid. Every figure is
 // summed from the real orders and products tables, nothing is estimated.
-const PAID_SQL = "status IN ('paid', 'sent', 'delivered')";
-const PAID_SQL_O = "o.status IN ('paid', 'sent', 'delivered')";
+// Credit being loaded is not a sale; it becomes one when it is spent.
+const PAID_SQL = "status IN ('paid', 'sent', 'delivered') AND kind <> 'credit'";
+const PAID_SQL_O = "o.status IN ('paid', 'sent', 'delivered') AND o.kind <> 'credit'";
 admin.get('/finance', wrap(async (req, res) => {
   const totals = (await pool.query(
     `SELECT
@@ -1422,7 +1423,7 @@ admin.get('/finance', wrap(async (req, res) => {
 // no password hashes, no session internals, no tracking data.
 admin.get('/accounts', wrap(async (req, res) => {
   const { rows } = await pool.query(
-    `SELECT b.id, b.name, b.email, b.phone, b.city, b.address, b.created_at, b.last_login_at,
+    `SELECT b.id, b.name, b.email, b.phone, b.city, b.address, b.created_at, b.last_login_at, b.credit_cents,
             (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders,
             (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
               WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) AS spent_cents,
@@ -1909,6 +1910,7 @@ require('./tickets')(app, admin, {
 });
 
 // Visitor contacts: "Get event updates" signups and shop customers (contacts.js).
+require('./vendorportal')(app, admin, { pool, httpError, wrap, cleanText, parseId, clientIp, siteUrl: () => SITE_URL });
 require('./vendors')(admin, { pool, httpError, wrap, cleanText, parseId });
 require('./contacts')(app, admin, { pool, httpError, wrap, cleanText, parseId, clientIp });
 
@@ -2335,7 +2337,7 @@ function assetVersion(urlPath) {
 function sendPage(res, file, status = 200) {
   const html = pages.html[file];
   if (!html) return res.status(404).type('text').send('Not found');
-  if (file === 'admin.html') return res.status(status).set('Cache-Control', 'no-cache').type('html').send(html);
+  if (file === 'admin.html' || file === 'vendor.html') return res.status(status).set('Cache-Control', 'no-cache').type('html').send(html);
   // Public pages: fill in the website text and hand the scripts their words.
   // The home page also gets its header video (or first photo) in the HTML,
   // so it starts loading at once instead of after the page's scripts run.
@@ -2350,7 +2352,7 @@ function sendPage(res, file, status = 200) {
       .then(({ rows }) => {
         const video = rows.find((r) => r.mime.startsWith('video/'));
         if (video) {
-          return `<div class="slides" aria-hidden="true" data-ssr-video="${video.id}"><video class="slide on" src="/media/${video.id}" autoplay muted loop playsinline preload="auto" disablepictureinpicture></video></div>`;
+          return `<div class="slides" aria-hidden="true" data-ssr-video="${video.id}"><video class="slide on" autoplay muted loop playsinline preload="auto" disablepictureinpicture><source src="/video/home-desktop.mp4" type="video/mp4" media="(min-width:1025px)"><source src="/media/${video.id}"></video></div>`;
         }
         return rows[0] ? `<div class="slides" aria-hidden="true"><div class="slide on" style="background-image:url('/media/${rows[0].id}.webp')"></div></div>` : '';
       }).then((html) => { heroCache = { html, exp: Date.now() + API_TTL }; return html; }).catch(() => '');
@@ -2396,7 +2398,7 @@ function sendPage(res, file, status = 200) {
 
 const PAGES = {
   '/': 'index.html', '/index.html': 'index.html',
-  '/admin': 'admin.html', '/events': 'events.html', '/gallery': 'gallery.html', '/shop': 'shop.html', '/account': 'account.html',
+  '/admin': 'admin.html', '/vendor': 'vendor.html', '/events': 'events.html', '/gallery': 'gallery.html', '/shop': 'shop.html', '/account': 'account.html',
   // Explore and Reels are the gallery's other views as their own pages; the
   // rail menu on the gallery links to them.
   '/explore': 'gallery.html', '/reels': 'gallery.html', '/settings': 'account.html',

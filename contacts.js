@@ -212,10 +212,11 @@ module.exports = function contacts(app, admin, d) {
                 WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) END AS spent_cents,
               b.last_login_at,
               CASE WHEN b.id IS NULL THEN NULL::timestamptz ELSE (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) END AS last_order_at,
-              COALESCE(b.city, '') AS city, COALESCE(b.address, '') AS address
+              COALESCE(b.city, '') AS city, COALESCE(b.address, '') AS address,
+              b.id AS buyer_id, b.email AS buyer_email, b.credit_cents
          FROM contacts c
          LEFT JOIN LATERAL (
-           SELECT bx.id, bx.last_login_at, bx.city, bx.address FROM buyers bx
+           SELECT bx.id, bx.email, bx.credit_cents, bx.last_login_at, bx.city, bx.address FROM buyers bx
             WHERE (c.phone <> '' AND bx.phone = c.phone) OR (c.email <> '' AND bx.email = c.email)
             ORDER BY (bx.password_hash IS NOT NULL) DESC, bx.id LIMIT 1
          ) b ON true
@@ -225,7 +226,7 @@ module.exports = function contacts(app, admin, d) {
                 ARRAY[]::text[] AS interests, false AS consent, NULL::timestamptz AS consent_at, '' AS page, true AS seen,
                 o.created_at, o.created_at AS updated_at,
                 NULL::int AS orders, NULL::bigint AS spent_cents, NULL::timestamptz AS last_login_at, NULL::timestamptz AS last_order_at,
-                '' AS city, '' AS address
+                '' AS city, '' AS address, NULL::int AS buyer_id, NULL::text AS buyer_email, NULL::int AS credit_cents
            FROM orders o
           WHERE o.kind = 'merch' AND NOT EXISTS (SELECT 1 FROM contacts c WHERE c.phone <> '' AND c.phone = o.phone)
           ORDER BY o.phone, o.created_at DESC
@@ -238,7 +239,7 @@ module.exports = function contacts(app, admin, d) {
               (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
                 WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered')) AS spent_cents,
               b.last_login_at, (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) AS last_order_at,
-              b.city, b.address
+              b.city, b.address, b.id AS buyer_id, b.email AS buyer_email, b.credit_cents
          FROM buyers b
         WHERE NOT EXISTS (SELECT 1 FROM contacts c
                 WHERE (c.phone <> '' AND c.phone = b.phone) OR (c.email <> '' AND c.email = b.email))`);
@@ -257,7 +258,7 @@ module.exports = function contacts(app, admin, d) {
 
   admin.get('/contacts.csv', wrap(async (req, res) => {
     const list = await everyone();
-    const esc = (s) => { const v = String(s ?? ''); return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+    const esc = (s) => { let v = String(s ?? ''); if (/^[=@\t\r]|^[+-](?![\d\s]+$)/.test(v)) v = `'${v}`; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
     const lines = ['Name,WhatsApp,Email,Source,Interests,Agreed to updates,Agreed on,Signed up'];
     for (const c of list) {
       lines.push([c.name, c.phone, c.email, SOURCES[c.source] || 'Website signup', (c.interests || []).join('; '),

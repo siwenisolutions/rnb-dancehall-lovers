@@ -1,0 +1,20 @@
+/* Toasts and pop-ups (js/ui.js): light, flat cards; only pop-ups cast a shadow. */
+.ui-tray{position:fixed; z-index:10000; top:max(14px, env(safe-area-inset-top)); left:0; right:0; display:grid; justify-items:center; gap:8px; padding:0 14px; pointer-events:none}
+.ui-toast{display:flex; align-items:center; gap:12px; max-width:460px; padding:12px 18px 12px 12px; border-radius:18px; background:#fff; color:#141210; font:600 14px/1.4 'Inter','Archivo',system-ui,sans-serif; box-shadow:0 14px 40px rgba(20,18,16,.18); transform:translateY(-140%); opacity:0; transition:transform .26s cubic-bezier(.2,.8,.2,1), opacity .2s; pointer-events:auto; cursor:pointer}
+.ui-toast.on{transform:none; opacity:1}
+.ui-ic{flex:none; display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:#aaff5f; color:#141210}
+.ui-ic svg{width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.ui-bad,.ui-bin{background:#ffe1dc; color:#a32a1c} .ui-ask{background:#ffe95f} .ui-link{background:#4fa8ff}
+.ui-back{position:fixed; z-index:9999; inset:0; display:grid; place-items:center; padding:20px; background:rgba(20,18,16,.45); opacity:0; transition:opacity .16s}
+.ui-back.on{opacity:1}
+.ui-box{width:min(400px,100%); padding:26px 24px 22px; border-radius:26px; background:#fff; color:#141210; text-align:center; font-family:'Inter','Archivo',system-ui,sans-serif; box-shadow:0 30px 80px rgba(20,18,16,.3); transform:scale(.96); transition:transform .18s}
+.ui-back.on .ui-box{transform:none}
+.ui-box .ui-ic{width:52px; height:52px; margin:0 auto 14px} .ui-box .ui-ic svg{width:26px; height:26px}
+.ui-box h3{margin:0; font:700 19px/1.3 'Inter','Archivo',system-ui,sans-serif; letter-spacing:-.01em; text-transform:none; overflow-wrap:anywhere}
+.ui-box p{margin:8px 0 0; color:#68655f; font-size:14.5px; line-height:1.5; overflow-wrap:anywhere}
+.ui-copy{box-sizing:border-box; width:100%; height:48px; margin-top:16px; padding:0 14px; border:1px solid #cfccc5; border-radius:14px; background:#f7f6f3; color:#141210; font:500 14px 'Inter',system-ui,sans-serif}
+.ui-row{display:flex; gap:10px; margin-top:20px}
+.ui-btn{flex:1; min-height:48px; border:0; border-radius:999px; background:#f0efec; color:#141210; font:700 15px 'Inter','Archivo',system-ui,sans-serif; cursor:pointer}
+.ui-main{background:#141210; color:#fff} .ui-danger{background:#c5341f; color:#fff}
+.ui-btn:focus-visible,.ui-copy:focus-visible{outline:3px solid #ffe95f; outline-offset:2px}
+@media (prefers-reduced-motion:reduce){ .ui-toast,.ui-back,.ui-box{transition:none} }

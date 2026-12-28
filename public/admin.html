@@ -1397,6 +1397,11 @@
     <div class="msg err" id="vnMsg" hidden></div>
     <div class="btn-row"><button class="btn btn-dark" type="submit" id="vnSave">Save vendor</button><button class="btn btn-danger" type="button" id="vnDelete" hidden>Delete</button></div>
   </form>
+  <div class="vn-portal" id="vnPortal" hidden>
+    <h3>Their own workspace</h3>
+    <p class="muted" id="vnPortalText"></p>
+    <div class="btn-row"><button class="btn btn-light btn-sm" type="button" id="vnInvite">Make invite link</button></div>
+  </div>
   <div class="vn-bookings" id="vnBookings" hidden>
     <h3>Bookings</h3>
     <div id="vnBookList"></div>
@@ -1507,6 +1512,7 @@
 
 <script src="/vendor/chart.umd.min.js"></script>
 <script src="/vendor/jsQR.js"></script>
+<script src="/js/ui.js"></script>
 <script src="/js/admin.js?v=20261224l"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>

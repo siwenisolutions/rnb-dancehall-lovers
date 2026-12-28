@@ -15,11 +15,12 @@ const crypto = require('crypto');
 const express = require('express');
 const security = require('./security');
 const audit = require('./audit');
+const makeCredits = require('./credits');
 
 // Cards are typed on Paynow's own page, never on ours, so no card number ever reaches this server.
 const PAYNOW_CARD = process.env.PAYNOW_CARD_URL || 'https://www.paynow.co.zw/interface/initiatetransaction';
 const PAYNOW_INIT = process.env.PAYNOW_INIT_URL || 'https://www.paynow.co.zw/interface/remotetransaction';
-const METHODS = { ecocash: 'EcoCash', onemoney: 'OneMoney', innbucks: 'InnBucks', omari: "O'mari", zimswitch: 'ZimSwitch', card: 'Visa / Mastercard', cash: 'Cash' };
+const METHODS = { ecocash: 'EcoCash', onemoney: 'OneMoney', innbucks: 'InnBucks', omari: "O'mari", zimswitch: 'ZimSwitch', card: 'Visa / Mastercard', credit: 'Account credit', cash: 'Cash' };
 const PAY_METHODS = [
   { id: 'card', name: 'Visa / Mastercard', kind: 'card', hint: 'You type your card on the secure payment page' },
 ];
@@ -36,6 +37,8 @@ const MAX_QTY = 20;
 
 module.exports = function shop(app, admin, d) {
   const { pool, insertMedia, forgetMediaFiles, processImage, assertRoomFor, httpError, wrap, cleanText, parseId, upload, siteUrl, clearPublicCache, currentBuyer, currentAppBuyer } = d;
+
+  const credits = makeCredits(pool);
 
   // ---------- settings ----------
   const SETTINGS = ['shop_paynow_id', 'shop_paynow_key', 'shop_paynow_email', 'shop_manual_pay', 'shop_methods', 'shop_open', 'shop_cash'];
@@ -135,8 +138,8 @@ module.exports = function shop(app, admin, d) {
       id: s.paynowId,
       reference: order.ref,
       amount: (order.total_cents / 100).toFixed(2),
-      additionalinfo: order.kind === 'ticket' ? 'RnB-Dancehall-Lovers-tickets' : 'RnB-Dancehall-Lovers-merch',
-      returnurl: order.kind === 'ticket' && order.event_id
+      additionalinfo: order.kind === 'credit' ? 'RnB-Dancehall-Lovers-credit' : order.kind === 'ticket' ? 'RnB-Dancehall-Lovers-tickets' : 'RnB-Dancehall-Lovers-merch',
+      returnurl: order.kind === 'credit' ? `${siteUrl()}/account?credit=${order.ref}` : order.kind === 'ticket' && order.event_id
         ? `${siteUrl()}/events/${order.event_id}?order=${order.ref}`
         : `${siteUrl()}/shop?order=${order.ref}`,
       resulturl: `${siteUrl()}/api/paynow/result`,
@@ -184,8 +187,10 @@ module.exports = function shop(app, admin, d) {
   // them sold, cancelled/failed hands reserved ones back to the pool.
   async function syncTickets(orderId, status) {
     if (status === 'paid') {
+      await credits.addTopup(orderId);
       await pool.query("UPDATE tickets SET status = 'sold', sold_at = COALESCE(sold_at, now()) WHERE order_id = $1 AND status = 'reserved'", [orderId]);
     } else if (status === 'cancelled' || status === 'failed') {
+      await credits.giveBack(orderId);
       await pool.query("UPDATE tickets SET status = 'available', order_id = NULL, buyer_name = '', buyer_phone = '', buyer_email = '' WHERE order_id = $1 AND status = 'reserved'", [orderId]);
       await pool.query("UPDATE tickets SET status = 'void' WHERE order_id = $1 AND status = 'sold'", [orderId]);
     }
@@ -197,6 +202,18 @@ module.exports = function shop(app, admin, d) {
         WHERE id = $1 AND (status = 'pending' OR (status = 'failed' AND $2 = 'paid'))`, [id, status, paynowRef || null]);
     if (r.rowCount > 0) await syncTickets(id, status).catch((err) => console.warn('[tickets] sync failed:', err.message));
     return r.rowCount > 0;
+  }
+
+  // Takes an order's total from the buyer's credit. When it can't, the order is
+  // closed and nothing is taken.
+  async function payWithCredit(order) {
+    if (await credits.pay(order)) {
+      await syncTickets(order.id, 'paid');
+      security.log('payment_status', { order: order.ref, status: 'paid', via: 'credit' });
+      return;
+    }
+    await setPaid(order.id, 'failed');
+    throw httpError(400, 'You don’t have enough credit for this. Add credit in your account, or pay by card.');
   }
 
   // Ask Paynow how a pending order is doing (at most every 4 seconds per order).
@@ -324,18 +341,20 @@ module.exports = function shop(app, admin, d) {
     const online = paynowOn(s) && !reserve;
     const method = String(b.method || '');
     const cash = method === 'cash';
+    const credit = method === 'credit' && !reserve;
     if (cash && online) throw httpError(400, 'Please pay with your Visa or Mastercard.');
     // Cash is always offered (pay on delivery / at pickup); the Paynow methods
     // only when online payments are set up.
-    if (online && !cash && !s.methods.includes(method)) throw httpError(400, 'Choose how you want to pay.');
-    const payPhone = online && !cash && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
-    if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
+    if (online && !cash && !credit && !s.methods.includes(method)) throw httpError(400, 'Choose how you want to pay.');
+    const payPhone = online && !cash && !credit && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
+    if (online && !cash && !credit && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const buyer = appBuyer || (currentBuyer ? await currentBuyer(req) : null);
     // 16 hex characters (64 bits), same reasoning as ticket orders: the
     // reference is the key to the order page, so it must not be guessable.
     const ref = `RDL${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
-    const payMethod = reserve ? 'reserve' : cash ? 'cash' : online ? method : 'manual';
+    if (credit && (!buyer || await credits.balance(buyer.id) < total)) throw httpError(400, buyer ? 'You don’t have enough credit for this. Add credit in your account, or pay by card.' : 'Please log in to pay with your credit.');
+    const payMethod = reserve ? 'reserve' : credit ? 'credit' : cash ? 'cash' : online ? method : 'manual';
     const ins = await pool.query(
       `INSERT INTO orders (ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id, channel)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
@@ -351,7 +370,8 @@ module.exports = function shop(app, admin, d) {
     security.log('order_created', { order: ref, cents: total, lines: items.length, method: payMethod, ip });
     audit.log(appBuyer ? 'app' : 'web', 'order', (buyer && (buyer.email || buyer.name)) || email || name,
       `${ref} · ${items.length} item${items.length === 1 ? '' : 's'} · $${(total / 100).toFixed(2)}`);
-    if (online && !cash) await startPayment(order, s);
+    if (credit) await payWithCredit(order);
+    else if (online && !cash) await startPayment(order, s);
     res.status(201).json(await orderView(ref));
   }));
 
@@ -388,6 +408,51 @@ module.exports = function shop(app, admin, d) {
     if (!/^RDL[0-9A-F]{8,64}$/.test(ref)) throw httpError(404, 'Order not found.');
     res.set('Cache-Control', 'no-store');
     res.json(await orderView(ref));
+  }));
+
+  // ---------- account credit ----------
+  app.get('/api/buyer/credits', wrap(async (req, res) => {
+    const buyer = await currentBuyer(req);
+    if (!buyer) throw httpError(401, 'Please log in.');
+    res.set('Cache-Control', 'no-store');
+    // Coming back from the card page: check that payment straight away.
+    const waiting = await pool.query("SELECT * FROM orders WHERE buyer_id = $1 AND kind = 'credit' AND status = 'pending' AND created_at > now() - interval '1 day' ORDER BY id DESC LIMIT 1", [buyer.id]);
+    if (waiting.rowCount) await poll(waiting.rows[0]);
+    const s = await shopSettings();
+    res.json({ balance_cents: await credits.balance(buyer.id), history: await credits.history(buyer.id), cards: paynowOn(s),
+      min_cents: credits.MIN_TOPUP, max_cents: credits.MAX_TOPUP });
+  }));
+  app.post('/api/buyer/credits/topup', express.json({ limit: '5kb' }), wrap(async (req, res) => {
+    const ip = d.clientIp(req);
+    if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
+    const buyer = await currentBuyer(req);
+    if (!buyer) throw httpError(401, 'Please log in.');
+    if (await security.limited('orders', ip)) throw httpError(429, 'Too many tries. Please wait a few minutes.');
+    const cents = Number((req.body || {}).cents);
+    if (!Number.isInteger(cents) || cents < credits.MIN_TOPUP || cents > credits.MAX_TOPUP) throw httpError(400, `Choose an amount between $${credits.MIN_TOPUP / 100} and $${credits.MAX_TOPUP / 100}.`);
+    if (await credits.balance(buyer.id) + cents > credits.MAX_BALANCE) throw httpError(400, `An account can hold up to $${credits.MAX_BALANCE / 100}.`);
+    const s = await shopSettings();
+    if (!paynowOn(s)) throw httpError(400, 'Card payments are not open yet. The R&B team can add credit for you.');
+    const ref = `RDL${crypto.randomBytes(8).toString('hex').toUpperCase()}`;
+    const ins = await pool.query(
+      `INSERT INTO orders (ref, kind, name, phone, email, items, total_cents, pay_method, buyer_id, channel)
+       VALUES ($1, 'credit', $2, $3, $4, $5, $6, 'card', $7, 'web') RETURNING *`,
+      [ref, buyer.name || 'Account', buyer.phone || '', buyer.email, JSON.stringify([{ name: 'Account credit', qty: 1, price_cents: cents }]), cents, buyer.id]);
+    await startPayment(ins.rows[0], s);
+    const o = await pool.query('SELECT pay_url FROM orders WHERE id = $1', [ins.rows[0].id]);
+    security.log('credit_topup_started', { ip, buyer: buyer.id, cents });
+    res.status(201).json({ ref, pay_url: o.rows[0].pay_url });
+  }));
+  // The team adds credit for money received another way, or corrects a mistake.
+  admin.post('/accounts/:id/credit', wrap(async (req, res) => {
+    const b = req.body || {}; const cents = Number(b.cents);
+    if (!Number.isInteger(cents) || cents === 0 || Math.abs(cents) > credits.MAX_TOPUP) throw httpError(400, `Type an amount up to $${credits.MAX_TOPUP / 100}.`);
+    const note = cleanText(b.note, 200, 'Reason');
+    if (!note) throw httpError(400, 'Please write a reason, for example "Paid cash at the door".');
+    const left = await credits.adjust(parseId(req.params.id), cents, note, (req.admin && req.admin.email) || 'team');
+    if (left === null) throw httpError(400, `That would take the balance below zero or above $${credits.MAX_BALANCE / 100}.`);
+    audit.log('admin', 'credit_changed', '#' + parseId(req.params.id), `${cents > 0 ? '+' : '-'}$${(Math.abs(cents) / 100).toFixed(2)} · ${note}`);
+    res.json({ balance_cents: left });
   }));
 
   // Paynow's status update for an order. The update is saved before Paynow
@@ -564,7 +629,7 @@ module.exports = function shop(app, admin, d) {
     await pool.query('UPDATE orders SET seen = true WHERE NOT seen');
     res.json({ ok: true });
   }));
-  return { shopSettings, startPayment, pollOrder: poll, paidEnough, mapStatus, METHODS, PAY_METHODS, syncTickets };
+  return { credits, payWithCredit, shopSettings, startPayment, pollOrder: poll, paidEnough, mapStatus, METHODS, PAY_METHODS, syncTickets };
 };
 
 // Pending orders older than a day were never paid (run by the scheduled job).

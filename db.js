@@ -608,12 +608,47 @@ CREATE TABLE IF NOT EXISTS vendor_bookings (
   UNIQUE (vendor_id, event_id)
 );
 CREATE INDEX IF NOT EXISTS vendor_bookings_event_idx ON vendor_bookings (event_id);
+-- The vendor portal (vendorportal.js): a login of their own, an invite, their items.
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS about text NOT NULL DEFAULT '';
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS password_hash text NOT NULL DEFAULT '';
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS session_version integer NOT NULL DEFAULT 1;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS failed_logins integer NOT NULL DEFAULT 0;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS locked_until timestamptz;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS last_login_at timestamptz;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS invite_hash text NOT NULL DEFAULT '';
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS invite_expires timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS vendors_email_idx ON vendors (lower(email)) WHERE email <> '';
+ALTER TABLE vendor_bookings ADD COLUMN IF NOT EXISTS ask text NOT NULL DEFAULT '';
+CREATE TABLE IF NOT EXISTS vendor_items (
+  id          serial PRIMARY KEY,
+  vendor_id   integer NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
+  name        text NOT NULL,
+  price_cents integer NOT NULL DEFAULT 0 CHECK (price_cents >= 0),
+  available   boolean NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS vendor_items_vendor_idx ON vendor_items (vendor_id);
+-- Account credit (credits.js). The balance can never go below zero.
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS credit_cents integer NOT NULL DEFAULT 0 CHECK (credit_cents >= 0);
+CREATE TABLE IF NOT EXISTS credit_log (
+  id            serial PRIMARY KEY,
+  buyer_id      integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  cents         integer NOT NULL CHECK (cents <> 0),
+  balance_cents integer NOT NULL,
+  kind          text NOT NULL CHECK (kind IN ('topup', 'spend', 'refund', 'team')),
+  order_id      integer REFERENCES orders(id) ON DELETE SET NULL,
+  note          text NOT NULL DEFAULT '',
+  made_by       text NOT NULL DEFAULT '',
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS credit_log_once_idx ON credit_log (order_id, kind) WHERE order_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS credit_log_buyer_idx ON credit_log (buyer_id, id DESC);
 -- Already on the live database (added by a version that never reached this repository).
 ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '';
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-21';
+const SCHEMA_VERSION = 'cf-22';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -646,7 +681,8 @@ const CRITICAL_REPAIRS = [
      last_login_at   timestamptz,
      created_at      timestamptz NOT NULL DEFAULT now()
    );`,
-  // Starting a card payment writes this column.
+  // Paying with account credit and starting a card payment use these.
+  'ALTER TABLE buyers ADD COLUMN IF NOT EXISTS credit_cents integer NOT NULL DEFAULT 0;',
   'ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_url text;',
   // events.door_options is in eventColumns, so every events query fails until
   // this column exists, it must land on the first run, not a slice later.

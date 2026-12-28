@@ -256,14 +256,16 @@ module.exports = function tickets(app, admin, d) {
     const method = String(b.method || 'cash');
     const cash = method === 'cash';
     if (cash && online) throw httpError(400, 'Please pay with your Visa or Mastercard.');
-    if (!cash && !(online && s.methods.includes(method))) throw httpError(400, 'Choose how you want to pay.');
+    const credit = method === 'credit';
+    if (credit && !buyer) throw httpError(401, 'Please log in to pay with your credit.');
+    if (!cash && !credit && !(online && s.methods.includes(method))) throw httpError(400, 'Choose how you want to pay.');
     const name = cleanText(b.name, 120, 'Name') || (buyer && buyer.name) || '';
     if (!name) throw httpError(400, 'Please type your name.');
     const phone = cleanPhone(cleanText(b.phone, 30, 'Phone') || (buyer && buyer.phone) || '', 'Phone');
     const email = cleanText(b.email, 200, 'Email') || (buyer && buyer.email) || '';
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw httpError(400, 'That email address looks wrong.');
-    const payPhone = online && !cash && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
-    if (online && !cash && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
+    const payPhone = online && !cash && !credit && method !== 'card' ? cleanPhone(b.pay_phone || phone, `${METHODS[method]} number`) : '';
+    if (online && !cash && !credit && !email && !s.paynowEmail) throw httpError(400, 'Please type your email address for the payment receipt.');
 
     const total = unitCents * qty;
     // 16 hex characters (64 bits): the reference is the only key a cash buyer
@@ -313,7 +315,8 @@ module.exports = function tickets(app, admin, d) {
     await upsertBuyerContact({ name, phone, email, page: `/events/${e.id}` }).catch(() => {});
     security.log('ticket_order_created', { order: ref, event: e.id, qty, cents: total, method: order.pay_method, ip, app });
 
-    if (!cash && online) {
+    if (credit) await shop.payWithCredit(order);
+    else if (!cash && online) {
       try {
         await shop.startPayment(order, s);
       } catch (err) {

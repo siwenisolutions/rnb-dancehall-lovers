@@ -556,8 +556,8 @@
 
   function shareUrl(url, title) {
     if (navigator.share) { navigator.share({ title: title, url: url }).catch(function () {}); return; }
-    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(url).then(function () { alert('Link copied.'); }, function () {}); return; }
-    window.prompt('Copy this link:', url);
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(url).then(function () { RnbUI.toast('Link copied'); }, function () {}); return; }
+    RnbUI.copyBox('Copy this link', url);
   }
   // The member's own invite link: it carries their handle as ?ref=, so anyone
   // who joins through it is credited to them (see common.js and buyers.js).
@@ -567,8 +567,8 @@
   function shareProfile() { shareUrl(inviteLink('/account'), 'RnB Dancehall Lovers'); }
   function copyText(text, okNode) {
     function done() { if (okNode) { okNode.hidden = false; setTimeout(function () { okNode.hidden = true; }, 2500); } }
-    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this link:', text); }); return; }
-    window.prompt('Copy this link:', text);
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () { RnbUI.copyBox('Copy this link', text); }); return; }
+    RnbUI.copyBox('Copy this link', text);
   }
   // Invite friends: the member's own link, ready to copy or share, so it is
   // clear who is inviting who.
@@ -666,6 +666,42 @@
     ]);
   }
   function openPayments() { openCard('Payments and refunds', el('div', { class: 'sheet-stack' }, [orders === null ? loadingCard() : ordersCard(orders), refundsCard()])); }
+  // ---------- account credit ----------
+  // Load money once, then pay for tickets and merch with a tap.
+  function creditCard() {
+    var card = el('div', { class: 'account-card credit-card' }, [el('p', { class: 'account-sub', text: 'Loading your credit…' })]);
+    var WORDS = { topup: 'Added by card', spend: 'Spent', refund: 'Given back', team: 'From the R&B team' };
+    function draw() {
+      fetch('/api/buyer/credits', { credentials: 'same-origin' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error); return j; }); }).then(function (c) {
+        card.textContent = '';
+        card.appendChild(el('div', { class: 'cr-top' }, [el('small', { text: 'Your credit' }), el('b', { text: money(c.balance_cents) }), el('span', { text: 'Use it for tickets and merch' })]));
+        if (c.cards) {
+          var amount = el('input', { type: 'text', inputmode: 'decimal', id: 'crAmount', placeholder: 'Another amount', 'aria-label': 'Amount in dollars' });
+          var picks = el('div', { class: 'cr-picks' }, [10, 20, 50].map(function (n) { return el('button', { type: 'button', text: '$' + n, onclick: function () { amount.value = String(n); } }); }));
+          var go = el('button', { type: 'submit', class: 'btn btn-primary btn-block', text: 'Add credit with Visa or Mastercard' });
+          var form = el('form', { class: 'co-form', novalidate: true }, [picks, amount, go]);
+          form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var v = amount.value.replace(/[$,\s]/g, '');
+            if (!/^\d+(\.\d{1,2})?$/.test(v)) { RnbUI.toast('Please choose or type an amount.', 'bad'); return; }
+            go.disabled = true;
+            post('/api/buyer/credits/topup', { cents: Math.round(Number(v) * 100) }).then(function (r) {
+              if (!/^https:\/\/([a-z0-9-]+\.)*paynow\.co\.zw\//i.test(r.pay_url || '')) throw new Error('The payment page could not open. Please try again.');
+              location.href = r.pay_url;
+            }).catch(function (err) { RnbUI.toast(err.message, 'bad'); go.disabled = false; });
+          });
+          card.appendChild(form);
+        } else card.appendChild(el('p', { class: 'account-sub', text: 'Adding credit by card opens soon. Until then the R&B team can add it for you.' }));
+        if (c.history.length) card.appendChild(el('div', { class: 'cr-list' }, c.history.map(function (h) {
+          return el('div', {}, [el('span', {}, [el('b', { text: h.kind === 'spend' && h.item ? h.item : WORDS[h.kind] || 'Credit' }), el('small', { text: [when(h.created_at), h.note].filter(Boolean).join(' · ') })]), el('b', { class: h.cents > 0 ? 'in' : '', text: (h.cents > 0 ? '+' : '-') + money(Math.abs(h.cents)) })]);
+        })));
+      }).catch(function (err) { card.textContent = ''; card.appendChild(el('p', { class: 'account-sub', text: err.message || 'Your credit could not load.' })); });
+    }
+    draw();
+    return card;
+  }
+  function openCredit() { openCard('My credit', creditCard()); }
+
   function openNotifications() { if (R.openUpdates) R.openUpdates(); }
 
   // The menu rows, in the same order as the app: some open a sheet, some link
@@ -676,6 +712,7 @@
     { icon: 'archive', label: 'Archive', href: '/gallery' },
     { icon: 'bookmark', label: 'Saved', href: '/events' },
     { icon: 'ticket', label: 'Your tickets', href: '/tickets' },
+    { icon: 'archive', label: 'My credit', act: openCredit },
     { icon: 'lock', label: 'Payments and refunds', act: openPayments },
     { icon: 'bell', label: 'Notifications', act: openNotifications },
     { icon: 'userplus', label: 'Invite friends', act: inviteFriends },
@@ -920,6 +957,8 @@
     account = d && d.account ? d.account : null;
     ready = true;
     render();
+    // Back from the card page after adding credit.
+    if (account && /[?&]credit=/.test(location.search)) { history.replaceState(null, '', '/account'); openCredit(); }
   }).catch(function () { ready = true; render(); });
   // Signed visitor cookie → their updates-signup profile (welcome-back card,
   // prefilled register form). Absent for brand-new browsers.

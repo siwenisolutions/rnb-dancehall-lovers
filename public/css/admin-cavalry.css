@@ -494,6 +494,8 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .vn-two,.vn-four{display:grid; grid-template-columns:1fr 1fr; gap:0 14px} .vn-two .wide{grid-column:1/-1}
 .vn-form select,.vn-bookings select,.vn-form input,.vn-bookings input,.vn-form textarea{width:100%; box-sizing:border-box}
 .vn-form .btn-row,.vn-book .btn-row{margin-top:16px} .vn-money button{flex:1} .vn-money{display:flex}
+.vn-portal{margin-top:24px; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--soft)} .vn-portal h3{font-size:15px; font-weight:600} .vn-portal p{margin-top:4px; font-size:13.5px; line-height:1.5} .vn-portal .btn-row{margin-top:12px}
+.cr-form{display:grid; gap:10px; margin-top:16px} .cr-form input{box-sizing:border-box; width:100%; height:46px; margin:0}
 .vn-bookings{margin-top:26px; padding-top:20px; border-top:1px solid var(--line)}
 .vn-bookings h3{font-size:16px; font-weight:600; margin-bottom:12px} .vn-bookings h4{font-size:14px; font-weight:600}
 .vn-book,.vn-book-new{border:1px solid var(--line); border-radius:16px; padding:14px; margin-bottom:12px}

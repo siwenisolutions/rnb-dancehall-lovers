@@ -122,7 +122,14 @@
   // bought tickets, kept in a signed cookie on this browser. Checkout fills
   // itself in from it and the Account page offers to make it a real account.
   var visitorP = api('/api/visitor').then(function (d) { return d && d.profile ? d.profile : null; }).catch(function () { return null; });
+  // A logged-in buyer's own account details come first, then what this browser remembers.
   function fillFromVisitor() {
+    return fetch('/api/buyer', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (d) {
+      var a = d && d.account;
+      return a && a.name ? { name: a.name, phone: a.phone, email: a.email } : fromVisitor();
+    });
+  }
+  function fromVisitor() {
     return visitorP.then(function (v) {
       if (!v) return null;
       return { name: v.name || '', phone: v.phone || '', email: v.email || '' };
@@ -351,8 +358,8 @@
       var copyBtn = el('button', { type: 'button', class: 'mail-opt', text: 'Copy' });
       copyBtn.addEventListener('click', function () {
         var done = function () { copyBtn.textContent = 'Copied!'; setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000); };
-        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(email).then(done, function () { window.prompt('Copy this email address:', email); });
-        else window.prompt('Copy this email address:', email);
+        if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(email).then(done, function () { RnbUI.copyBox('Copy this email address', email); });
+        else RnbUI.copyBox('Copy this email address', email);
       });
       contact.push(el('a', { href: 'mailto:' + email, text: email, style: 'word-break:break-all;' }));
       contact.push(el('div', { class: 'mail-opts' }, [
@@ -863,8 +870,8 @@
   function copyText(text, btn) {
     var label = btn.textContent;
     var done = function () { btn.textContent = 'Link copied!'; btn.classList.add('copied'); setTimeout(function () { btn.textContent = label; btn.classList.remove('copied'); }, 2200); };
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { window.prompt('Copy this link:', text); });
-    else window.prompt('Copy this link:', text);
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, function () { RnbUI.copyBox('Copy this link', text); });
+    else RnbUI.copyBox('Copy this link', text);
   }
   function tableLink(o) {
     var mine = safeLink(o.tablesUrl);
@@ -1332,13 +1339,21 @@
         methods.length ? cardGroup : null,
         trap, tsBox
       ]));
+      var useCredit = false, creditBtn = el('button', { type: 'button', class: 'btn btn-outline btn-block ckx-credit', hidden: true });
       var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
         el('div', { class: 'ckx-left' }, leftKids),
         el('div', { class: 'ckx-right' }, [
           ticketPv, sum,
-          el('div', { class: 'ckx-actions' }, [msg, payBtn, cancelBtn, fine])
+          el('div', { class: 'ckx-actions' }, [msg, creditBtn, payBtn, cancelBtn, fine])
         ])
       ]);
+      if (isMerch && !isReserve) myCredit().then(function (cents) {
+        if (!(merchCents > 0) || cents < merchCents) return;
+        creditBtn.textContent = 'Use my credit (' + money(cents) + ')';
+        creditBtn.hidden = false;
+      });
+      // Same checks as the pay button, only the way of paying differs.
+      creditBtn.addEventListener('click', function () { useCredit = true; form.requestSubmit(); useCredit = false; });
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         msg.textContent = '';
@@ -1367,7 +1382,7 @@
         var data = {
           name: name.value.trim(), phone: phone.value.trim(), email: email.value.trim(),
           city: city.value.trim(), address: addr.value.trim(), note: note.value.trim(),
-          method: method, website: trap.value,
+          method: useCredit ? 'credit' : method, website: trap.value,
           items: (o.items || []).map(function (it) { return { product_id: it.product_id, size: it.size, qty: it.qty }; })
         };
         if (isReserve) data.reserve = true;
@@ -1965,6 +1980,7 @@
       var back = el('button', { type: 'button', class: 'btn btn-outline btn-pill', text: '← All tickets', onclick: function () { drawCards(); } });
       var payLabel = el('span', { text: byCard ? 'Pay ' + tierPrice(c) + ' by card' : 'Reserve my ticket' });
       var payBtn = el('button', { type: 'submit', class: 'ckx-pay' }, [payLabel]);
+      var creditBtn = el('button', { type: 'button', class: 'btn btn-outline btn-block ckx-credit', hidden: true });
       var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
         el('div', { class: 'ckx-fields' }, [
           el('label', { class: 'ckx-field' }, [el('span', { text: 'Your name' }), name]),
@@ -1979,11 +1995,24 @@
             el('b', { text: c.name }),
             el('span', { text: ' · ' + tierPrice(c) + (c.pack > 1 ? ' · ' + c.pack + ' tickets' : ' · 1 ticket') })
           ]),
+          creditBtn,
           el('div', { class: 'ckx-cashrow' }, [payBtn, back])
         ])
       ]);
-      function refresh() { payBtn.disabled = !(name.value.trim() && phoneOk(phone.value)); }
+      function refresh() { creditBtn.disabled = payBtn.disabled = !(name.value.trim() && phoneOk(phone.value)); }
       name.addEventListener('input', refresh); phone.addEventListener('input', refresh);
+      if (reserve) myCredit().then(function (cents) {
+        if (!(c.priceCents > 0) || cents < c.priceCents) return;
+        creditBtn.textContent = 'Use my credit (' + tkDollars(cents) + ')';
+        creditBtn.hidden = false;
+      });
+      creditBtn.addEventListener('click', function () {
+        creditBtn.disabled = payBtn.disabled = true;
+        remember();
+        (check ? check.token(8000) : Promise.resolve('')).then(function (tk) { return placeOrder('credit', tk); }).then(function (ord) {
+          showTicketOrder(ord, sh, null);
+        }).catch(function (err) { msg.textContent = err.message; if (check) check.reset(); refresh(); });
+      });
       fillFromVisitor().then(function (v) {
         if (!v) return;
         if (v.name && !name.value) name.value = v.name;
@@ -2438,6 +2467,11 @@
     biObs.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
     document.addEventListener('DOMContentLoaded', function () { biScan(document.body); });
     if (document.body) biScan(document.body);
+  }
+
+  // The buyer's account credit, when they are logged in (0 otherwise).
+  function myCredit() {
+    return fetch('/api/buyer/credits', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) { return c ? c.balance_cents : 0; }).catch(function () { return 0; });
   }
 
   // ---------- receipt ----------

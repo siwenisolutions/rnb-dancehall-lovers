@@ -41,7 +41,7 @@
   function shareUrl(url) {
     if (navigator.share) { navigator.share({ title: document.title, url: url }).catch(function () {}); return; }
     if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(url).then(function () { toast('Link copied.'); }, function () {}); return; }
-    window.prompt('Copy this link:', url);
+    RnbUI.copyBox('Copy this link', url);
   }
 
   // Line icons (same stroke style as the account page's .bi set).

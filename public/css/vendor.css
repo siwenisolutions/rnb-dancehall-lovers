@@ -1,0 +1,22 @@
+/* The vendor workspace: the CRM's own look (admin-cavalry.css), plus a few pieces. */
+.vendor .login{min-height:100vh}
+.vendor .login-card{max-width:460px; margin:28px 0}
+.vendor .login-card .two{display:grid; grid-template-columns:1fr 1fr; gap:0 12px} .vendor .login-card select{width:100%; height:50px; padding:0 14px; border:1px solid var(--n300); border-radius:14px; background:#fff; font-size:16px}
+.vendor .swap{margin-top:16px; text-align:center; font-size:14px; color:var(--muted)} .vendor .swap button{border:0; background:none; padding:4px; font:inherit; font-weight:700; color:#141210; text-decoration:underline; cursor:pointer}
+.vendor .page-main{padding-top:24px} .vendor .page-main>*+*{margin-top:18px}
+.vn-hello{display:flex; align-items:center; gap:18px; padding:22px; border-radius:var(--radius); background:#141210; color:#fff}
+.vn-hello .ini{flex:none; display:grid; place-items:center; width:62px; height:62px; border-radius:18px; background:#ffe95f; color:#141210; font-size:26px; font-weight:700}
+.vn-hello h2{margin:0; font-size:22px; font-weight:600; line-height:1.25} .vn-hello p{margin:5px 0 0; color:#cfcac2; font-size:14px; line-height:1.5}
+.vendor div.wait{padding:16px 18px; border-radius:18px; background:#fff6c4; color:#5c4a00; font-size:14.5px; line-height:1.5}
+.vendor .cards{display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:14px; margin-top:14px}
+.vendor .bk{overflow:hidden; padding:0} .vendor .bk .pic{height:130px; margin:10px 10px 0; border-radius:16px; background:#eceae5 center/cover} .vendor .bk .in{padding:16px 18px 18px}
+.vendor .bk h3{display:block; margin:8px 0 2px; font-size:16px} .vendor .facts2{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px} .vendor .facts2 small{display:block; color:var(--muted); font-size:12px} .vendor .facts2 b{font-size:15px; font-weight:600}
+.vendor .bar{height:8px; margin-top:14px; border-radius:99px; background:var(--n100); overflow:hidden} .vendor .bar i{display:block; height:100%; border-radius:99px; background:#5fe3c0}
+.vendor .item{display:grid; grid-template-columns:1fr 110px auto auto; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line)} .vendor .item:last-child{border-bottom:0} .vendor .item input[type=text]{width:100%; box-sizing:border-box; margin:0}
+.vendor form.plain{display:grid; grid-template-columns:1fr 1fr; gap:0 16px; max-width:760px} .vendor form.plain .wide{grid-column:1/-1} .vendor form.plain input,.vendor form.plain select,.vendor form.plain textarea{width:100%; box-sizing:border-box}
+.vendor .none{padding:26px 0; text-align:center; color:var(--muted)}
+.vendor .nav-pill [data-tab="home"]{--c:#ffe95f} .vendor .nav-pill [data-tab="events"]{--c:#f2994a} .vendor .nav-pill [data-tab="items"]{--c:#aaff5f} .vendor .nav-pill [data-tab="money"]{--c:#5fe3c0} .vendor .nav-pill [data-tab="me"]{--c:#4fa8ff}
+.vendor .nav-pill .bi{display:inline-grid; place-items:center} .vendor .nav-pill .bi svg{width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+@media (max-width:640px){ .vendor form.plain,.vendor .login-card .two{grid-template-columns:1fr} .vendor .item{grid-template-columns:1fr 92px} .vn-hello{align-items:flex-start} }
+.vendor form.plain .btn{margin-top:16px} .vendor .item .btn-row{margin:0}
+@media (max-width:640px){ .vendor .crm-stats{grid-template-columns:1fr 1fr; gap:10px} .vendor .crm-stat{padding:14px} }
