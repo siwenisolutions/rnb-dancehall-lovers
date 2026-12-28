@@ -64,7 +64,7 @@ WhatsApp for confirmation — it never claims a payment succeeded. Before real t
 
 - [ ] Rework the paywall into a full order + payment flow using the same verified-callback rules above.
 - [ ] **Sign tickets on the server** (never with a key that ships to the browser).
-- [ ] Check each ticket against the database at the door and admit it **once** (duplicate-entry prevention).
+- [x] Check each ticket against the database at the door and admit it **once** (see `door.md`).
 - [ ] Handle refunds/voiding so an old downloaded PDF can never be reused.
 
 ## Monitoring

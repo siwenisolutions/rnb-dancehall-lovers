@@ -22,6 +22,21 @@ const audit = require('./audit');
 const MAX_QTY = 10;
 const BATCH = 20;          // "create more tickets" adds this many at a time
 const MAX_BATCH = 100;
+// Is it the night of this ticket's event? People may come in from 12 hours before the start until 6 hours after the end
+// (an event without an end time counts as 12 hours long).
+const DOOR = `CASE WHEN now() < e.starts_at - interval '12 hours' THEN 'early'
+              WHEN now() > COALESCE(e.ends_at, e.starts_at + interval '12 hours') + interval '6 hours' THEN 'over' ELSE 'open' END AS door`;
+// Why a ticket may not come in, in words for the person at the door, or '' when it may.
+function doorNo(t) {
+  if (t.test) return 'Practice ticket';
+  if (t.status === 'used') return 'Already checked in';
+  if (t.status === 'void') return 'Cancelled ticket';
+  if (t.status === 'reserved') return 'Not paid yet';
+  if (t.status !== 'sold') return 'This code was never sold';
+  if (t.door === 'early') return 'Paid, but the event is on another day';
+  if (t.door === 'over') return 'The event is over';
+  return '';
+}
 const TICKET_WORDS = { available: 'Available', reserved: 'Held', sold: 'Sold', used: 'Checked in', void: 'Void' };
 // One continuous ticket code, letters and numbers, no dashes, easy to read out
 // and type at the door: "RNB" plus 8 characters that skip look-alikes (I, O, 0, 1).
@@ -596,17 +611,34 @@ module.exports = function tickets(app, admin, d) {
     if (!code) throw httpError(400, 'Type or scan a ticket code.');
     const { rows } = await pool.query(
       `SELECT t.code, t.status, t.buyer_name, t.buyer_phone, t.used_at, t.used_by, e.id AS event_id, e.title AS event_title,
-              e.starts_at, e.venue, o.ref AS order_ref
+              e.starts_at, e.venue, o.ref AS order_ref, o.pay_method = 'test' AS test, ${DOOR}
          FROM tickets t JOIN events e ON e.id = t.event_id LEFT JOIN orders o ON o.id = t.order_id
         WHERE t.code = $1`, [code]);
     const t = rows[0];
     if (!t) return res.json({ found: false });
     res.json({
-      found: true, code: t.code, status: t.status, valid: t.status === 'available' || t.status === 'sold' || t.status === 'reserved',
-      words: TICKET_WORDS[t.status] || t.status,
+      found: true, code: t.code, status: t.status, valid: !doorNo(t), words: doorNo(t),
       event: { id: t.event_id, title: t.event_title, starts_at: t.starts_at, venue: t.venue },
       buyer: t.buyer_name, phone: t.buyer_phone, used_at: t.used_at, used_by: t.used_by, order_ref: t.order_ref,
     });
+  }));
+
+  // Lets one ticket in. One statement, so when two phones scan the same ticket only the first gets a yes.
+  admin.post('/tickets/check/:code/in', wrap(async (req, res) => {
+    const code = String(req.params.code || '').trim().toUpperCase().slice(0, 40);
+    const who = (req.admin && req.admin.name) || 'admin';
+    const r = await pool.query(
+      `UPDATE tickets t SET status = 'used', used_at = now(), used_by = $2
+         FROM (SELECT e.id, ${DOOR} FROM events e) e
+        WHERE t.code = $1 AND t.status = 'sold' AND e.id = t.event_id AND e.door = 'open'
+          AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.id = t.order_id AND o.pay_method = 'test') RETURNING t.code`, [code, who]);
+    if (!r.rowCount) {
+      const { rows } = await pool.query("SELECT t.status, t.used_by, e.starts_at, o.pay_method = 'test' AS test, " + DOOR + ' FROM tickets t JOIN events e ON e.id = t.event_id LEFT JOIN orders o ON o.id = t.order_id WHERE t.code = $1', [code]);
+      if (!rows.length) throw httpError(404, 'Ticket not found.');
+      throw httpError(409, `${doorNo(rows[0]) || 'That did not work. Scan the ticket again'}${rows[0].status === 'used' && rows[0].used_by ? ` by ${rows[0].used_by}` : ''}. Do not let this ticket in.`);
+    }
+    security.log('ticket_status', { ticket: code, status: 'used', by: who });
+    res.json({ ok: true });
   }));
 
   // Change a ticket's state at the door: used (checked in), void, or put back.

@@ -5336,6 +5336,15 @@
       }).catch(function (err) { toast(err.message); });
     }).catch(function (err) { toast(err.message); });
   }
+  function tkNext() { return el('button', { class: 'btn btn-dark tk-in', type: 'button', text: 'Scan next ticket', onclick: function () { $('tkCheckResult').textContent = ''; $('tkScanBtn').click(); } }); }
+  // Our QR codes hold the ticket's link (…/ticket/CODE); a plain code works too.
+  function scanned(text) {
+    var m = String(text || '').trim().match(/(?:^|\/ticket\/)([A-Za-z0-9][A-Za-z0-9-]{3,39})(?:[?#].*)?$/);
+    stopScan();
+    if (!m) { $('tkCheckResult').textContent = ''; $('tkCheckResult').appendChild(el('div', { class: 'tk-check bad' }, [el('b', { text: 'Do not let in: this is not one of our tickets' })])); $('tkCheckResult').appendChild(tkNext()); return; }
+    $('tkCheckInput').value = m[1].toUpperCase();
+    $('tkCheckForm').requestSubmit();
+  }
   $('tkCheckForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var code = $('tkCheckInput').value.trim().toUpperCase();
@@ -5347,13 +5356,24 @@
       if (!r.found) { out.appendChild(el('p', { class: 'tk-check-bad', text: 'No ticket with that code. It was never printed here.' })); return; }
       var ok = r.valid;
       out.appendChild(el('div', { class: 'tk-check ' + (ok ? 'ok' : 'bad') }, [
-        el('b', { text: ok ? 'Valid, let them in' : 'Not valid: ' + (r.words || r.status) }),
+        el('b', { text: ok ? 'Good ticket' : 'Do not let in: ' + r.words }),
         el('span', { text: r.event.title + (r.event.venue ? ' · ' + r.event.venue : '') + ' · ' + fmtDate(r.event.starts_at) }),
         r.buyer ? el('span', { text: 'Buyer: ' + r.buyer + (r.phone ? ' · ' + r.phone : '') }) : null,
         r.order_ref ? el('span', { text: 'Order ' + r.order_ref }) : null,
         r.used_at ? el('span', { text: 'Checked in ' + fmtDate(r.used_at) + ' ' + fmtTime(r.used_at) + (r.used_by ? ' by ' + r.used_by : '') }) : null
       ]));
-      if (ok) { var b = $('tkCheckInput'); b.select(); }
+      if (ok) out.appendChild(el('button', { class: 'btn btn-green tk-in', type: 'button', text: 'Let in', onclick: function (ev) {
+        ev.target.disabled = true;
+        call('POST', '/api/admin/tickets/check/' + encodeURIComponent(r.code) + '/in').then(function () {
+          out.textContent = '';
+          out.appendChild(el('div', { class: 'tk-check ok' }, [el('b', { text: 'Checked in. Let them in.' }), el('span', { text: r.code + (r.buyer ? ' · ' + r.buyer : '') })]));
+          out.appendChild(tkNext()); $('tkCheckInput').value = ''; loadTickets();
+        }).catch(function (err) {
+          out.textContent = '';
+          out.appendChild(el('div', { class: 'tk-check bad' }, [el('b', { text: err.message })])); out.appendChild(tkNext());
+        });
+      } }));
+      else out.appendChild(tkNext());
     }).catch(function (err) { out.textContent = err.message; });
   });
 
@@ -5377,16 +5397,7 @@
     var code = detector
       ? null // BarcodeDetector path is promise-based, handled below
       : (window.jsQR ? window.jsQR(img.data, img.width, img.height) : null);
-    if (code && code.data) {
-      var raw = String(code.data).trim();
-      var m = raw.match(/([A-Za-z0-9][A-Za-z0-9-]{3,40})/);
-      if (m) {
-        $('tkCheckInput').value = m[1].toUpperCase();
-        stopScan();
-        $('tkCheckForm').requestSubmit();
-        return;
-      }
-    }
+    if (code && code.data) scanned(code.data);
   }
   $('tkScanBtn').addEventListener('click', function () {
     var video = $('tkScanVideo'), canvas = $('tkScanCanvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -5401,11 +5412,8 @@
       scanTimer = setInterval(function () {
         if (detector) {
           detector.detect(video).then(function (codes) {
-            if (codes && codes.length && codes[0].rawValue) {
-              var raw = String(codes[0].rawValue).trim();
-              var m = raw.match(/([A-Za-z0-9][A-Za-z0-9-]{3,40})/);
-              if (m) { $('tkCheckInput').value = m[1].toUpperCase(); stopScan(); $('tkCheckForm').requestSubmit(); }
-            }
+            // one answer a scan: a second frame may still be on its way
+            if (scanStream && codes && codes.length && codes[0].rawValue) scanned(codes[0].rawValue);
           }).catch(function () {});
         } else {
           scanFrame(null, canvas, ctx, video);

@@ -723,6 +723,7 @@ input:focus,textarea:focus,select:focus,.btn:focus-visible,[tabindex]:focus-visi
 .tk-check input:focus{outline:2px solid var(--purple); outline-offset:1px; border-color:var(--purple);}
 .tk-check.ok{border:1.5px solid var(--green); background:#eef7e8; border-radius:14px; padding:14px 16px; display:grid; gap:5px;}
 .tk-check.bad{border:1.5px solid var(--red); background:#fdf1f0; border-radius:14px; padding:14px 16px; font-weight:700; color:var(--red);}
+.tk-in{width:100%; min-height:52px; margin-top:12px; font-size:17px;}
 .tk-code-text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:14px; font-weight:700; letter-spacing:.08em; background:var(--soft); border-radius:8px; padding:5px 10px;}
 .tk-list{margin-top:16px; display:flex; flex-direction:column;}
 .tk-row{border-top:1px solid var(--line);}
