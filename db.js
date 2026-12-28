@@ -650,13 +650,13 @@ ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT ''
 -- How many packages to sell (empty = no limit), and who they are for: guests or vendors.
 ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS stock integer;
 ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'guest';
--- Release phases: 0 = on sale in every phase; events.ticket_phase is the one open now.
+-- Release phases: 0 = on sale in every phase. The open one follows from tickets_from (tierstock.js).
 ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS phase integer NOT NULL DEFAULT 0;
-ALTER TABLE events ADD COLUMN IF NOT EXISTS ticket_phase integer NOT NULL DEFAULT 1;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS tickets_from timestamptz;
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-24';
+const SCHEMA_VERSION = 'cf-25';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -699,7 +699,7 @@ const CRITICAL_REPAIRS = [
   'ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS stock integer;',
   "ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT 'guest';",
   'ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS phase integer NOT NULL DEFAULT 0;',
-  'ALTER TABLE events ADD COLUMN IF NOT EXISTS ticket_phase integer NOT NULL DEFAULT 1;',
+  'ALTER TABLE events ADD COLUMN IF NOT EXISTS tickets_from timestamptz;',
 ];
 
 // The whole schema is ~95 statements, but a Worker invocation may only make

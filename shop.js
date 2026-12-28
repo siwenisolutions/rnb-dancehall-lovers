@@ -1,4 +1,5 @@
 'use strict';
+const { PHASE_NOW } = require('./tierstock');
 // Merchandise shop: products (with photos and sizes), orders, and payment
 // through Paynow (EcoCash, InnBucks). Delivery within 14 days.
 //
@@ -341,6 +342,8 @@ module.exports = function shop(app, admin, d) {
     const online = paynowOn(s) && !reserve;
     const method = String(b.method || '');
     const test = method === 'test';
+    if (reserve) throw httpError(400, 'This item has no price yet. It can be bought as soon as the price is set.');
+    if (!online && !['test', 'credit'].includes(method)) throw httpError(409, 'Card payments are not open yet, so nothing was ordered. Please check back soon.');
     if (test && !(await d.currentAdmin(req))) throw httpError(403, 'The practice card is only for staff who are logged in to the CRM.');
     const cash = method === 'cash';
     const credit = method === 'credit' && !reserve;
@@ -645,6 +648,13 @@ module.exports = function shop(app, admin, d) {
 // Pending orders older than a day were never paid (run by the scheduled job).
 // Cash, manual and reservation orders are left alone: the admin confirms those
 // by hand. Ticket orders that do time out give their held codes back.
+// The "from" price on event cards follows the phase that is on sale (scheduled job).
+module.exports.refreshFromPrices = async (pool) => pool.query(
+  `UPDATE events e SET ticket_price_cents = x.cents FROM (
+     SELECT e.id, min(t.price_cents) AS cents FROM events e JOIN ticket_tiers t ON t.event_id = e.id
+      WHERE t.active AND t.audience = 'guest' AND e.starts_at > now() AND (t.phase = 0 OR t.phase = ${PHASE_NOW}) GROUP BY e.id) x
+    WHERE x.id = e.id AND e.ticket_price_cents IS DISTINCT FROM x.cents`);
+
 module.exports.cancelStaleOrders = async (pool) => {
   const stale = await pool.query(
     `UPDATE orders SET status = 'cancelled', error = 'Not paid within a day', updated_at = now()

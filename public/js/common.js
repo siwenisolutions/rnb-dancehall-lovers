@@ -1052,8 +1052,8 @@
   // (not connected, but this is staff: the practice card) or 'none'.
   function payMode() { return fetch('/api/pay/mode', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) { return d.mode; }).catch(function () { return 'none'; }); }
   function payNote(mode, wait) {
-    return wait ? 'We confirm the price with you before you pay anything.'
-      : mode === 'none' ? 'Your order is saved the moment you check out. Pay with Visa or Mastercard and your order is confirmed here.'
+    return wait ? 'This item has no price yet. You can buy it as soon as the price is set.'
+      : mode === 'none' ? 'Card payments are opening soon. You will be able to pay here with Visa or Mastercard.'
       : 'Pay with Visa or Mastercard from any country. Your confirmation opens as soon as you have paid.';
   }
   function pkNote(text) { return el('p', { class: 'pk-note' }, [payIcon('card'), el('span', { text: text })]); }
@@ -1062,7 +1062,6 @@
   function pkDetails(sh, c) {
     var page = sh.view('pk pk-form');
     sh.back = c.back;
-    sh.hold(900, c.back);
     var msg = el('p', { class: 'upd-msg', role: 'status' }), saved = c.saved || {};
     function input(name, type, holder, auto, max, mode) { return el('input', { class: 'ckx-input', type: type, name: name, placeholder: holder, autocomplete: auto, maxlength: String(max), inputmode: mode || null, value: saved[name] || '' }); }
     var f = {
@@ -1076,10 +1075,10 @@
     var tsBox = el('div', { class: 'ts-box' });
     var check = window.RnbCheck ? window.RnbCheck.attach(tsBox, c.action) : null;
     var go = pkGo(null, 'submit'), credit = el('button', { type: 'button', class: 'btn btn-outline btn-block ckx-credit', hidden: true });
-    function label() { go.say(c.wait ? 'Checkout' : 'Checkout · ' + c.total); }
+    function label() { go.say(c.wait ? 'Price coming soon' : 'Checkout · ' + c.total); }
     label();
     function field(text, node) { return el('label', { class: 'ckx-field' }, [el('span', { text: text }), node]); }
-    var mode = 'none', note = el('div'), cardBox = el('div', { hidden: true });
+    var mode = 'none', note = el('div'), cardBox = el('div');
     var form = el('form', { class: 'pk-details', novalidate: true, autocomplete: 'on' }, [
       el('h2', { class: 'pk-title', text: 'Checkout' }),
       el('div', { class: 'ckx-fields' }, [c.business ? field('Business name', f.business) : null, field('Your name', f.name), field('WhatsApp number', f.phone), field('Email (optional)', f.email)]),
@@ -1089,15 +1088,19 @@
     ]);
     page.appendChild(receipt(c.slip));
     page.appendChild(form);
-    note.appendChild(pkNote(payNote('none', c.wait)));
+    // The card is always asked for. The boxes stay locked, and Checkout stays off, until cards can really be taken.
+    cardBox.appendChild(el('h3', { class: 'pk-sub' }, [el('span', { text: 'Card details' }), payIcon('card')]));
+    cardBox.appendChild(el('div', { class: 'ckx-fields' }, [field('Card number', card.no), el('div', { class: 'pk-two' }, [field('Expiry', card.exp), field('CVC', card.cvc)])]));
+    function lock(on) { [card.no, card.exp, card.cvc].forEach(function (i) { i.disabled = on; }); }
+    lock(true);
+    note.appendChild(el('p', { class: 'pk-text pk-soon', text: payNote('none', c.wait) }));
     if (!c.wait) payMode().then(function (m) {
       mode = m; note.textContent = '';
       if (m === 'test') {
-        cardBox.hidden = false;
-        cardBox.appendChild(el('h3', { class: 'pk-sub' }, [el('span', { text: 'Card details' }), payIcon('card')]));
-        cardBox.appendChild(el('div', { class: 'ckx-fields' }, [field('Card number', card.no), el('div', { class: 'pk-two' }, [field('Expiry', card.exp), field('CVC', card.cvc)])]));
+        lock(false);
         note.appendChild(el('p', { class: 'pk-note' }, [el('span', { text: 'Practice mode. Only you see this, because you are logged in to the CRM. Use card 4242 4242 4242 4242, any future date and any CVC. No money moves and the ticket is marked as a test.' })]));
-      } else note.appendChild(pkNote(payNote(m)));
+      } else { cardBox.hidden = m === 'card'; note.appendChild(pkNote(payNote(m))); } // Paynow asks for the card on its own page
+      if (m !== 'none') sh.hold(900, c.back);
       refresh();
     });
     card.no.addEventListener('input', function () { card.no.value = card.no.value.replace(/\D/g, '').slice(0, 19).replace(/(.{4})(?=.)/g, '$1 '); });
@@ -1105,7 +1108,9 @@
     card.cvc.addEventListener('input', function () { card.cvc.value = card.cvc.value.replace(/\D/g, ''); });
 
     function refresh() {
-      credit.disabled = go.disabled = !(f.name.value.trim() && phoneOk(f.phone.value) && (!c.business || f.business.value.trim()) && (!c.delivery || f.city.value.trim() && f.address.value.trim()));
+      var ready = f.name.value.trim() && phoneOk(f.phone.value) && (!c.business || f.business.value.trim()) && (!c.delivery || f.city.value.trim() && f.address.value.trim());
+      credit.disabled = !ready;
+      go.disabled = !ready || c.wait || mode === 'none' || mode === 'test' && !(card.no.value && card.exp.value && card.cvc.value);
     }
     form.addEventListener('input', refresh);
     refresh();
@@ -1190,7 +1195,7 @@
     info.appendChild(el('div', { class: 'pk-label', text: p.sizes.length ? 'Choose your size' : 'Size' }));
     info.appendChild(rows);
     if (!sold) info.appendChild(pkQty(function () { return qty; }, function (n) { qty = Math.max(1, Math.min(20, n)); paint(); }));
-    if (!sold) info.appendChild(pkNote(payNote('none', !priced)));
+    if (!sold) info.appendChild(pkNote(priced ? 'Pay with Visa or Mastercard from any country.' : payNote('none', true)));
     if (!sold && priced) info.appendChild(el('button', { type: 'button', class: 'pk-more', text: 'Add to bag and keep shopping', onclick: function () { c.bag(size, qty); } }));
     info.appendChild(el('div', { class: 'pk-bar' }, [go]));
     paint();
@@ -1198,19 +1203,18 @@
     if (c.more) page.appendChild(c.more);
   }
 
-  var PHASES = ['', 'First release', 'Second release', 'Final release'];
   function openTicketTiers(o) {
     if (!o) return;
     var sh = pkPage();
     if (!sh) return;
     var page = sh.view('pk');
     page.appendChild(el('p', { class: 'status-msg', text: 'Loading tickets…' }));
-    var info = {}, ev = {}, shots = [], who = o.vendors ? 'vendor' : 'guest', phase = 1, qty = 1, pick = { guest: null, vendor: null };
+    var info = {}, ev = {}, shots = [], who = o.vendors ? 'vendor' : 'guest', qty = 1, pick = { guest: null, vendor: null };
     var packs = { guest: [], vendor: [] };
     function when() { return ev.starts_at ? fmtLong(ev.starts_at) : (o.dateLine || o.when || ''); }
-    function shown() { return packs[who].filter(function (p) { return who === 'vendor' || !p.phase || p.phase === phase; }); }
+    function shown() { return packs[who].filter(function (p) { return !p.closed; }); } // the phase on sale today, chosen by the date
     function open(p) { return p && !p.soldOut && !p.closed; }
-    function choose() { var L = shown(), c = pick[who]; if (!c || L.indexOf(c) < 0 || !open(c)) pick[who] = L.filter(function (p) { return open(p) && (who === 'vendor' || phase === (info.phase || 1) || !L.some(function (x) { return x.phase; })); })[0] || null; }
+    function choose() { var L = shown(), c = pick[who]; if (!c || L.indexOf(c) < 0 || !open(c)) pick[who] = L.filter(open)[0] || null; }
     function total(c) { return tkDollars(c.priceCents * qty); }
 
     Promise.all([
@@ -1219,7 +1223,6 @@
     ]).then(function (r) {
       info = r[0] || {}; ev = (r[1] && r[1].event) || {};
       packs.guest = tierCardsOf(info.tiers); packs.vendor = tierCardsOf(info.vendor_tiers);
-      phase = info.phase || 1;
       if (who === 'vendor' && !packs.vendor.length) who = 'guest';
       // A shared link can name the package: /events/6?tickets=1#vip
       packs[who].forEach(function (c) { if (location.hash && '#' + tierSlug(c.name) === location.hash && open(c)) pick[who] = c; });
@@ -1253,19 +1256,15 @@
       if (!packs[who].length && safeLink(ev.ticket_url)) { box.appendChild(el('div', { class: 'pk-bar' }, [el('a', { class: 'pk-go', href: safeLink(ev.ticket_url), text: 'Checkout' })])); return; }
       if (!packs[who].length) { box.appendChild(el('p', { class: 'pk-text', text: 'Tickets for this event are not on sale yet.' })); return; }
       var price = el('div', { class: 'pk-price' }), go = pkGo(function () { details(pick[who]); });
-      var now = info.phase || 1, have = [1, 2, 3].filter(function (n) { return packs.guest.some(function (p) { return p.phase === n; }); });
       box.appendChild(price);
-      if (who === 'guest' && have.length) {
-        box.appendChild(tabs(have.map(function (n) { return [n, 'Phase ' + n]; }), phase, 'Release phase', function (n) { phase = n; pick.guest = null; packages(box); }));
-        box.appendChild(el('div', { class: 'pk-label', text: PHASES[phase] + (phase === now ? ', on sale now' : phase > now ? ', opens after phase ' + (phase - 1) : ', has ended') }));
-      } else box.appendChild(el('div', { class: 'pk-label', text: who === 'vendor' ? 'Vendor packages' : 'Ticket packages' }));
+      box.appendChild(el('div', { class: 'pk-label', text: who === 'vendor' ? 'Vendor packages' : 'Ticket packages' }));
       var rows = el('div', { class: 'pk-rows', role: 'radiogroup', 'aria-label': 'Packages' }), L = shown();
       function paint() {
         var c = pick[who];
         price.textContent = c ? tkDollars(c.priceCents) : '';
         price.hidden = !c;
         go.disabled = !c;
-        go.say(c ? 'Checkout · ' + total(c) : phase > now ? 'Not on sale yet' : phase < now ? 'This phase has ended' : 'Sold out');
+        go.say(c ? 'Checkout · ' + total(c) : 'Sold out');
         [].forEach.call(rows.children, function (b, i) { b.setAttribute('aria-checked', String(L[i] === c)); });
       }
       L.forEach(function (p) {
@@ -1276,7 +1275,7 @@
       });
       box.appendChild(rows);
       box.appendChild(pkQty(function () { return qty; }, function (n) { qty = Math.min(info.max_per_order || 10, Math.max(1, n)); paint(); }));
-      box.appendChild(pkNote(payNote('none')));
+      box.appendChild(pkNote('Pay with Visa or Mastercard from any country. Your QR ticket opens as soon as you have paid.'));
       box.appendChild(el('div', { class: 'pk-bar' }, [go]));
       paint();
     }
@@ -1286,7 +1285,7 @@
       pkDetails(sh, {
         url: '/api/ticket-orders', action: 'tickets', business: vendor, cents: c.priceCents * qty, total: total(c), back: draw,
         slip: { photo: shots[0] ? mediaUrl(shots[0], true) : '', title: ev.title || o.title || 'Your ticket', sub: [when(), ev.venue || o.venue].filter(Boolean).join(' · '),
-          idLabel: vendor ? 'Vendor package' : 'Ticket', id: (c.phase ? 'Phase ' + c.phase + ' ' : '') + c.name + (qty > 1 ? ' × ' + qty : ''), amountText: total(c), code: 'RNB' },
+          idLabel: vendor ? 'Vendor package' : 'Ticket', id: c.name + (qty > 1 ? ' × ' + qty : ''), amountText: total(c), code: 'RNB' },
         body: function (d) { return Object.assign(d, { event_id: o.eventId, qty: qty, tier_id: c.tierId, business: vendor ? d.business : undefined }); },
         done: function (ord) { showTicketOrder(ord, sh, draw); }
       });
@@ -1304,14 +1303,15 @@
   // Step 3 for tickets: the QR passes once paid, or the order waiting for its payment.
   function showTicketOrder(ord, sh, retry, back) {
     if (!back && goPay(ord)) return;
-    var ev = ord.event || {}, where = [ev.title, ev.starts_at ? fmtLong(ev.starts_at) : '', ev.venue].filter(Boolean).join(' · ');
+    var ev = ord.event || {}, where = [ev.starts_at ? fmtLong(ev.starts_at) : '', ev.venue].filter(Boolean).join(' · '), pic = ev.photo_id ? mediaUrl(ev.photo_id, true) : '';
     if (ord.tickets && ord.tickets.length) {
       var page = sh.view('pk-done'), passes = el('div', { class: 'tk-passes' });
       sh.back = null;
       page.appendChild(el('span', { class: 'pk-tickmark' }, [pkIcon('check')]));
       page.appendChild(el('h2', { class: 'pk-title', text: ord.tickets.length > 1 ? 'Your tickets are ready' : 'Your ticket is ready' }));
       page.appendChild(el('p', { class: 'pk-text', text: 'Payment confirmed, ' + tkDollars(ord.total_cents) + '. Show this at the door.' }));
-      page.appendChild(el('p', { class: 'pk-text', text: where }));
+      if (pic) page.appendChild(el('img', { class: 'pk-evpic', src: mediaUrl(ev.photo_id, false), alt: '', onerror: function () { this.remove(); } }));
+      page.appendChild(el('p', { class: 'pk-text' }, [el('b', { text: ev.title || '' }), el('br'), where]));
       if (ord.test) page.appendChild(el('p', { class: 'pk-test', text: 'Practice ticket. It is not valid at the door.' }));
       page.appendChild(passes);
       ticketLibs().then(function () {
@@ -1333,7 +1333,7 @@
       title: 'Order received', pay: pay, every: pay ? 4000 : 15000,
       text: pay ? 'Your ticket is held. Finish paying with your Visa or Mastercard and it opens here.'
         : 'Your ticket is held in your name. We contact you on your number to take the card payment, then your QR ticket opens on this page.',
-      slip: { title: ev.title || 'Your ticket', sub: where, idLabel: 'Order', id: ord.ref, amountText: tkDollars(ord.total_cents), payer: ord.name, payLine: 'Waiting for payment', code: ord.ref },
+      slip: { photo: pic, title: ev.title || 'Your ticket', sub: where, idLabel: 'Order', id: ord.ref, amountText: tkDollars(ord.total_cents), payer: ord.name, payLine: 'Waiting for payment', code: ord.ref },
       poll: '/api/ticket-orders/' + ord.ref, changed: function (n) { return n.status !== 'pending' || (n.tickets && n.tickets.length); }, update: function (n) { showTicketOrder(n, sh, retry); }
     });
   }

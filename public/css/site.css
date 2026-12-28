@@ -1825,12 +1825,13 @@ body.tk-page .burger span{background:#3a3733;}
 .pk-sizes{display:flex; flex-wrap:wrap; gap:8px;} .pk-sizes button{min-width:54px; height:46px; padding:0 16px; border:2px solid var(--line); border-radius:999px; background:#fff; color:inherit; font:inherit; font-weight:800; cursor:pointer;} .pk-sizes [aria-checked="true"]{border-color:#0a0a0f;}
 .pk-more{display:block; width:100%; margin-top:14px; padding:10px; border:0; background:none; color:inherit; font:inherit; font-weight:700; text-align:center; text-decoration:underline; text-underline-offset:4px; cursor:pointer;} .shop-sheet.wide .pk{max-width:1100px; margin:0 auto;} .shop-sheet.wide .pk-bar{bottom:-32px;}
 .pk-done{display:grid; gap:14px; width:100%; max-width:520px; margin:0 auto; font-family:'Archivo',sans-serif;}
+.pk-done{text-align:center; justify-items:stretch;} .pk-done .pk-tickmark{justify-self:center;} .pk-done .bag-lines,.pk-done .bag-line{text-align:left;}  .pk-soon{font-size:14px;} .pk-evpic{display:block; width:100%; max-height:320px; object-fit:cover; border-radius:22px;} .ckx-input:disabled{background:#f4f4f2; color:#8a867e; opacity:1; cursor:not-allowed;}
 .pk-tickmark{display:grid; place-items:center; width:58px; height:58px; border-radius:50%; background:var(--green); color:#0f2400;} .pk-tickmark .pk-ic{width:32px; height:32px;}
 .pk-text{margin:0; color:var(--muted); font-size:15px; line-height:1.5; white-space:pre-line;} .pk-sub{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:8px 0 0; font-family:'Archivo',sans-serif; font-size:19px; font-weight:800;}
 .pk-two{display:grid; grid-template-columns:1fr 1fr; gap:12px;} .pk-test{margin:0; padding:12px 14px; border-radius:14px; background:var(--yellow); color:#141210; font-size:14px; font-weight:700;}
 .pk-rel{position:relative; z-index:1; grid-column:1/-1; margin-top:14px; padding-top:22px; background:var(--bg);} .pk:has(.pk-rel) .pk-media{position:static!important;} .pk-rel .pk-sub{margin:0 0 14px;} .pk-price[hidden]{display:none;} .pk-price{margin-bottom:12px;}
 @media (max-width:899px){ .pk-form>.pk-details{order:-1;} }
-.pk-details{display:grid; gap:14px; align-content:start;} .pk-details .ckx-fields{margin:0;}
+.pk-details{display:grid; gap:14px; align-content:start;} .pk-details .ckx-fields{margin:0;} .pk-details .pk-sub + .ckx-fields{margin-top:14px;}
 @media (min-width:900px){
   .pk{grid-template-columns:minmax(0,1.02fr) minmax(0,1fr); gap:44px; align-items:start;} .pk-media{position:sticky; top:52px;}
 }

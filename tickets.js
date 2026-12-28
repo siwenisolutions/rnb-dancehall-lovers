@@ -32,7 +32,7 @@ function newTicketCode() {
   return out;
 }
 
-const { TIER_LEFT } = require('./tierstock');
+const { TIER_LEFT, PHASE_NOW } = require('./tierstock');
 
 module.exports = function tickets(app, admin, d) {
   const { pool, httpError, wrap, cleanText, parseId, clientIp, clearPublicCache, currentBuyer, currentAppBuyer, currentAdmin, shop } = d;
@@ -58,7 +58,7 @@ module.exports = function tickets(app, admin, d) {
   }
   async function eventForSale(id) {
     const { rows } = await pool.query(
-      `SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.ticket_price_cents, e.ticket_phase,
+      `SELECT e.id, e.title, e.venue, e.starts_at, e.ends_at, e.ticket_price_cents, ${PHASE_NOW} AS ticket_phase,
               ${upcomingSql('e')} AS upcoming
          FROM events e WHERE e.id = $1`, [id]);
     const e = rows[0];
@@ -195,7 +195,9 @@ module.exports = function tickets(app, admin, d) {
 
   async function fetchOrder(ref) {
     const { rows } = await pool.query(
-      `SELECT o.*, e.title AS event_title, e.starts_at AS event_starts, e.venue AS event_venue
+      `SELECT o.*, e.title AS event_title, e.starts_at AS event_starts, e.venue AS event_venue,
+              COALESCE(e.cover_media_id, (SELECT min(m.id) FROM media m WHERE m.event_id = e.id AND m.category = 'flyer' AND m.mime LIKE 'image/%'),
+                (SELECT min(m.id) FROM media m WHERE m.event_id = e.id AND m.mime LIKE 'image/%')) AS event_photo
          FROM orders o LEFT JOIN events e ON e.id = o.event_id WHERE o.ref = $1 AND o.kind = 'ticket'`, [ref]);
     return rows[0] || null;
   }
@@ -222,7 +224,7 @@ module.exports = function tickets(app, admin, d) {
       pay_url: o.status === 'pending' ? o.pay_url || null : null,
       manual: o.pay_method === 'manual' ? s.manual : '', cash: o.pay_method === 'cash',
       error: o.status === 'failed' ? o.error : null,
-      event: { id: o.event_id, title: o.event_title, starts_at: o.event_starts, venue: o.event_venue },
+      event: { id: o.event_id, title: o.event_title, starts_at: o.event_starts, venue: o.event_venue, photo_id: o.event_photo },
       tickets: showCodes ? tix.map((t) => ({ code: t.code, status: t.status })) : [],
       waiting: o.status === 'pending' && !showCodes,
       created_at: o.created_at,
@@ -238,6 +240,10 @@ module.exports = function tickets(app, admin, d) {
     const online = paynowOn(s);
     const qty = parseInt(b.qty, 10);
     if (!(qty >= 1 && qty <= MAX_QTY)) throw httpError(400, `Please choose between 1 and ${MAX_QTY} tickets.`);
+
+    // Nothing is ordered without paying: until a card company is connected only account
+    // credit and the staff practice card work.
+    if (!online && !['test', 'credit'].includes(b.method)) throw httpError(409, 'Card payments are not open yet, so nothing was ordered. Please check back soon.');
 
     // Ticket types (VIP, packages, general) when the event has them; the app
     // sends the tier name, the website sends tier_id. Without types the event
@@ -442,7 +448,7 @@ module.exports = function tickets(app, admin, d) {
   // ---------- admin: events on sale + ticket batches ----------
   admin.get('/tickets', wrap(async (req, res) => {
     const { rows: events } = await pool.query(
-      `SELECT e.id, e.title, e.venue, e.starts_at, e.ticket_price_cents, e.ticket_phase, e.ticket_url, e.tables_url, e.cover_media_id, ${upcomingSql('e')} AS upcoming,
+      `SELECT e.id, e.title, e.venue, e.starts_at, e.ticket_price_cents, ${PHASE_NOW} AS ticket_phase, COALESCE(e.tickets_from, e.created_at) AS tickets_from, e.ticket_url, e.tables_url, e.cover_media_id, ${upcomingSql('e')} AS upcoming,
               (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'available') AS available,
               (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status IN ('reserved', 'sold')) AS sold,
               (SELECT count(*)::int FROM tickets t WHERE t.event_id = e.id AND t.status = 'used') AS used,
@@ -524,8 +530,13 @@ module.exports = function tickets(app, admin, d) {
     }
     // The single price doubles as the "from" price on event cards and as the
     // on-sale flag, so keep it at the cheapest active type.
-    const now = Math.min(3, Math.max(1, parseInt((req.body || {}).phase, 10) || ev.ticket_phase || 1));
-    await pool.query('UPDATE events SET ticket_phase = $2 WHERE id = $1', [id, now]);
+    const from = String((req.body || {}).from || '');
+    if (from) {
+      if (!/^\d{4}-\d\d-\d\d$/.test(from)) throw httpError(400, 'Choose the day tickets go on sale.');
+      const r = await pool.query("UPDATE events SET tickets_from = ($2 || ' 00:00+02')::timestamptz WHERE id = $1 AND ($2 || ' 00:00+02')::timestamptz < starts_at", [id, from]);
+      if (!r.rowCount) throw httpError(400, 'Tickets must go on sale before the event starts.');
+    }
+    const now = (await eventForSale(id)).ticket_phase;
     const activePrices = clean.filter((t) => t.active && t.audience === 'guest' && (!t.phase || t.phase === now)).map((t) => t.price_cents);
     await pool.query('UPDATE events SET ticket_price_cents = $2 WHERE id = $1', [id, activePrices.length ? Math.min.apply(null, activePrices) : null]);
     security.log('ticket_tiers_saved', { event: id, event_title: ev.title, count: clean.length, admin: req.admin && req.admin.id });

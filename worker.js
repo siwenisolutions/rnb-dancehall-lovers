@@ -142,6 +142,7 @@ async function tidyUp() {
     ['storage sweep', () => sweepOrphanFiles({ max: 25 })],
     ['visitors', () => visits.tidy()],
     ['orders', () => shop.cancelStaleOrders(pool)],
+    ['prices', () => shop.refreshFromPrices(pool)],
     ['ops checks', () => ops.runChecks()],
     ['ops tidy', () => ops.tidy()],
   ];

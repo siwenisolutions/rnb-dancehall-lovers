@@ -338,7 +338,7 @@ async function getSettings() {
 }
 
 // Google finding the site: robots.txt, sitemap.xml and page tags (seo.js).
-const { TIER_LEFT } = require('./tierstock');
+const { TIER_LEFT, PHASE_NOW } = require('./tierstock');
 const seo = require('./seo')({ pool, siteUrl: () => SITE_URL, getSettings, eventColumns, UPCOMING });
 const seoCache = new Map();
 app.get('/robots.txt', (req, res) => res.type('text/plain').set('Cache-Control', 'public, max-age=3600').send(seo.robots()));
@@ -659,7 +659,7 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
        FROM products p WHERE p.active ORDER BY p.sort, p.id`),
     getSlots(),
     // Ticket types for on-site events, with live stock per type.
-    pool.query(`SELECT t.event_id, t.name, t.note, t.price_cents, t.qty, t.phase, e.ticket_phase,
+    pool.query(`SELECT t.event_id, t.name, t.note, t.price_cents, t.qty, t.phase, ${PHASE_NOW} AS ticket_phase,
           ${TIER_LEFT} AS left, t.audience,
           (SELECT count(*)::int FROM tickets k WHERE k.tier_id = t.id AND k.status IN ('reserved', 'sold', 'used')) AS sold
          FROM ticket_tiers t JOIN events e ON e.id = t.event_id
@@ -693,7 +693,9 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
     e.reserve = e.own_tiers.length > 0 && e.own_tiers.every((t) => t.sold_out);
     if (e.reserve) e.own_tiers.forEach((t) => { t.sold_out = false; t.left = null; });
   }
+  const paySet = await shopApi.shopSettings();
   res.json({
+    pay_ready: !!(paySet.paynowId && paySet.paynowKey),
     site: {
       name: 'RnB Dancehall Lovers', url: SITE_URL, hero_text: settings.hero_text, about_text: settings.about_text,
       phone: settings.phone, email: settings.contact_email, address: settings.address,

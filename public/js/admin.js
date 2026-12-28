@@ -4982,7 +4982,7 @@
       });
       return el('div', { class: 'pkg-group' }, [
         el('div', { class: 'pkg-head' }, [el('div', null, [el('b', { text: title }), el('small', { text: hint })]),
-          el('button', { type: 'button', class: 'btn btn-light btn-sm', text: '+ Add package', onclick: function () { draft.push(tkBlank(who)); draw(); } })]),
+          el('button', { type: 'button', class: 'btn btn-light btn-sm', text: 'Add package', onclick: function () { draft.push(tkBlank(who)); draw(); } })]),
         rows
       ]);
     }
@@ -4990,9 +4990,16 @@
       card.textContent = '';
       var spare = (tkState.data.tickets || []).filter(function (t) { return t.event_id === ev.id && t.status === 'available'; }).length ? ev.available : 0;
       card.appendChild(el('div', { class: 'pkg-title' }, [el('b', { text: ev.title }), el('small', { text: fmtDate(ev.starts_at) + (ev.venue ? ' · ' + ev.venue : '') })]));
-      var now = el('select', { 'aria-label': 'Phase on sale now' }, [1, 2, 3].map(function (n) { return el('option', { value: String(n), text: 'Phase ' + n, selected: n === (ev.ticket_phase || 1) }); }));
-      now.addEventListener('change', function () { ev.ticket_phase = Number(now.value); });
-      card.appendChild(el('div', { class: 'pkg-phase' }, [el('div', null, [el('b', { text: 'Phase on sale now' }), el('small', { text: 'Guests see every phase but can only buy this one. Change it and press Save packages.' })]), now]));
+      // Phases change by themselves: three equal parts between the first day of sales and the event.
+      var iso = function (d) { return new Date(new Date(d).getTime() + 72e5).toISOString().slice(0, 10); };
+      var from = el('input', { type: 'date', value: ev.from || iso(ev.tickets_from), max: iso(ev.starts_at), 'aria-label': 'Tickets on sale from' }), plan = el('small', { style: 'white-space:pre-line' });
+      function showPlan() {
+        var a = Date.parse(from.value + 'T00:00:00+02:00'), z = Date.parse(ev.starts_at), third = (z - a) / 3, n = Math.min(3, Math.max(1, 1 + Math.floor((Date.now() - a) / third)));
+        plan.textContent = !(third > 0) ? 'Choose a day before the event.' : [1, 2, 3].map(function (k) { return 'Phase ' + k + ' from ' + fmtDate(new Date(a + third * (k - 1)).toISOString()) + (k === n ? ' (now)' : ''); }).join('\n');
+      }
+      from.addEventListener('change', function () { ev.from = from.value; showPlan(); });
+      showPlan();
+      card.appendChild(el('div', { class: 'pkg-phase' }, [el('div', null, [el('b', { text: 'Tickets on sale from' }), plan, el('small', { text: 'Prices move to the next phase by themselves. Guests only see the prices on sale that day.' })]), from]));
       card.appendChild(group('guest', 'Ticket packages', 'What guests see when they tap Get Tickets.'));
       card.appendChild(group('vendor', 'Vendor packages', 'Stalls and trading spots, with their own prices. They show under Vendors on the same page.'));
       var msg = el('span', { class: 'pkg-msg', role: 'status' });
@@ -5000,7 +5007,7 @@
       save.addEventListener('click', function () {
         msg.textContent = '';
         busy(save, true, 'Saving…');
-        call('PUT', '/api/admin/tickets/events/' + ev.id + '/tiers', { phase: ev.ticket_phase || 1, tiers: draft.filter(function (t) { return t.name.trim(); }) }).then(function () {
+        call('PUT', '/api/admin/tickets/events/' + ev.id + '/tiers', { from: from.value, tiers: draft.filter(function (t) { return t.name.trim(); }) }).then(function () {
           busy(save, false); toast('Packages saved. They are on the website now.'); tkDraft[ev.id] = null; loadTickets();
         }).catch(function (err) { busy(save, false); msg.textContent = err.message; });
       });

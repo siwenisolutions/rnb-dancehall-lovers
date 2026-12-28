@@ -387,12 +387,13 @@
   function showOrder(o) {
     if (!page()) return;
     var total = o.total_cents ? money(o.total_cents) : 'Price on request';
-    var slip = { title: o.items.length === 1 ? o.items[0].name : o.items.length + ' items', sub: 'Delivered in 14 days', idLabel: 'Order', id: o.ref, amountText: total, whenText: stamp(o.created_at), payer: o.name, code: o.ref };
+    var bought = shop.products.filter(function (p) { return p.name === o.items[0].name && p.photo_ids.length; })[0];
+    var slip = { photo: bought ? photo(bought.photo_ids[0], true) : '', title: o.items.length === 1 ? o.items[0].name : o.items.length + ' items', sub: 'Delivered in 14 days', idLabel: 'Order', id: o.ref, amountText: total, whenText: stamp(o.created_at), payer: o.name, code: o.ref };
     if (['paid', 'sent', 'delivered'].indexOf(o.status) !== -1) {
-      open([el('span', { class: 'pk-tickmark' }, [R.pkIcon('check')]), el('p', { class: 'pk-text', text: 'Payment confirmed, ' + total + '. We deliver within 14 days.' }),
+      open([el('span', { class: 'pk-tickmark' }, [R.pkIcon('check')]), el('h2', { class: 'pk-title', text: 'Thank you' }), el('p', { class: 'pk-text', text: 'Payment confirmed, ' + total + '. We deliver within 14 days.' }),
         o.test ? el('p', { class: 'pk-test', text: 'Practice order. Nothing will be sent.' }) : null,
         receipt(Object.assign(slip, { payLine: o.method_name })), summary(o),
-        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: done })], 'Thank you');
+        el('button', { class: 'btn btn-outline btn-block', type: 'button', text: 'Back to the shop', onclick: done })]);
       return;
     }
     if (o.status === 'failed' || o.status === 'cancelled') return R.failed(cur, o, function () { showBag(); });
