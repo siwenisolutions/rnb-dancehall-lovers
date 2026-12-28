@@ -51,3 +51,5 @@ This is the website, the CRM (`/admin`), the vendor workspace (`/vendor`) and th
 - A vendor sees only their own rows. Every query in `vendorportal.js` is limited by the vendor's own id.
 - The Operations page has its own login and three places at most.
 - The R&B app reads the same API. Do not rename or remove a field without changing the app in the same piece of work.
+
+- R&B Dancehall Lovers is one account in `buyers` (`official`), with no email or password. People chosen in the CRM (Photos, "Who posts as R&B Dancehall Lovers") act for it from their own login: `people.js`. Never give it a password.

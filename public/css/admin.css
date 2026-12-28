@@ -1118,3 +1118,5 @@ html,body{overflow-x:clip;}
 .ct-sent h4{margin:18px 0 6px; font-size:13px} .ct-sent p{display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 14px; margin:0; padding:10px 0; border-top:1px solid var(--line); font-size:14px} .ct-sent span{color:var(--muted)}
 #loginCodeBox .link-btn{min-height:44px; margin-top:4px}
 #orgList{padding:16px}
+.app-team-row{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--line);}
+.app-team-row b,.app-team-row span{display:block; overflow-wrap:anywhere;}

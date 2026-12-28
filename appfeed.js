@@ -15,13 +15,14 @@ const security = require('./security');
 const audit = require('./audit');
 const auth = require('./auth');
 const { detectVideo } = require('./images');
+const social = require('./people');
 
 const KEY = /^(u[1-9]\d{0,8}|[ftm][1-9]\d{0,8}|p[1-9]\d{0,8}-\d{1,3}|g\d{1,3}|(tt|ig|yt)-[\w-]{5,40})$/;
 const FILTER = /^((contrast|saturate|brightness|grayscale|sepia)\(\d(\.\d+)?\)|hue-rotate\(-?\d{1,3}deg\))( ((contrast|saturate|brightness|grayscale|sepia)\(\d(\.\d+)?\)|hue-rotate\(-?\d{1,3}deg\))){0,7}$/;
 const MAX_FILES = 10;
 const PHOTO_MB = 15;
 const VIDEO_MB = 30;          // a Worker has 128 MB of memory
-const POSTS_A_DAY = 20;
+const POSTS_A_DAY = 20;       // R&B Dancehall Lovers itself: 100
 const HIDE_AT = 3;            // this many people reporting hides it until the team looks
 const REASONS = ['Spam', 'Nudity or sexual content', 'Hate speech or symbols', 'Violence or dangerous organizations', 'Scam or fraud', 'False information', 'I just do not like it'];
 
@@ -43,41 +44,44 @@ module.exports = function appFeed(app, admin, d) {
   function cors(req, res, next) {
     res.set({
       'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization', 'Access-Control-Max-Age': '86400',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-RNB-As', 'Access-Control-Max-Age': '86400',
       'Cross-Origin-Resource-Policy': 'cross-origin', 'Cache-Control': 'no-store',
     });
     if (req.method === 'OPTIONS') return res.status(204).end();
     next();
   }
   // Everything that changes something needs an account, and is limited per person.
-  const member = wrap(async (req, res, next) => {
-    const me = await currentAppBuyer(req);
+  // member: the person, or R&B Dancehall Lovers when they switched to it. self: always the person.
+  const who = social.identity(pool, currentAppBuyer, httpError);
+  const needs = (ask) => wrap(async (req, res, next) => {
+    const me = await ask(req);
     if (!me) throw httpError(401, 'Please log in.');
-    if (await security.limited('lookup', 'app:' + me.id)) throw httpError(429, 'You are going a little fast. Please wait a minute.');
+    if (await security.limited('lookup', 'app:' + (me.by || me).id)) throw httpError(429, 'You are going a little fast. Please wait a minute.');
     req.me = me;
     next();
   });
+  const member = needs(who), self = needs(currentAppBuyer);
   const key = (v) => { if (!KEY.test(String(v || ''))) throw httpError(400, 'That post does not exist.'); return String(v); };
   // A member's post must be there and visible; the official ones always are.
   async function openPost(k, me, { comments = false } = {}) {
     key(k);
     if (k[0] !== 'u') return null;
-    const { rows } = await pool.query("SELECT p.id, p.buyer_id, p.no_comments, p.hidden_at, b.is_public, p.kind = 'story' AND p.created_at < now() - interval '24 hours' AS over FROM app_posts p JOIN buyers b ON b.id = p.buyer_id WHERE p.id = $1", [Number(k.slice(1))]);
+    const { rows } = await pool.query("SELECT p.id, p.buyer_id, p.no_comments, p.hidden_at, b.is_public, p.kind = 'story' AND p.created_at < now() - interval '24 hours' AS over, " + social.FRIENDLY('p.buyer_id') + ' AS friendly FROM app_posts p JOIN buyers b ON b.id = p.buyer_id WHERE p.id = $2', [me ? me.id : 0, Number(k.slice(1))]);
     const p = rows[0], mine = p && me && p.buyer_id === me.id;
-    if (!p || (!mine && (p.hidden_at || p.over || p.is_public === false))) throw httpError(404, 'That post is no longer there.');
+    if (!p || (!mine && (p.hidden_at || p.over || p.is_public === false || !p.friendly))) throw httpError(404, 'That post is no longer there.');
     if (comments && p.no_comments) throw httpError(400, 'Comments are turned off for this post.');
     return p;
   }
 
-  const AUTHOR = "b.id AS author_id, b.name AS author_name, b.handle AS author_handle, CASE WHEN b.photo <> '' THEN left(md5(b.photo), 8) ELSE '' END AS author_photo";
-  const author = (r) => ({ id: r.author_id, name: r.author_name || 'Member', handle: r.author_handle || '', photo: r.author_photo ? `/api/app/people/${r.author_id}/photo?v=${r.author_photo}` : '' });
+  const { AUTHOR, author, FRIENDLY } = social;
 
   const POSTS = `SELECT p.id, p.buyer_id, p.kind, p.caption, p.place, p.event_id, p.product_id, p.track, p.no_comments, p.in_feed, p.look, p.created_at, ${AUTHOR},
+      (SELECT json_agg(json_build_object('id', t.id, 'name', t.name, 'handle', t.handle)) FROM app_mentions x JOIN buyers t ON t.id = x.buyer_id WHERE x.post = 'u' || p.id AND x.comment_id IS NULL) AS tagged,
       (SELECT json_agg(json_build_object('id', m.id, 'mime', m.mime, 'filter', pm.filter) ORDER BY pm.sort) FROM app_post_media pm JOIN media m ON m.id = pm.media_id WHERE pm.post_id = p.id) AS media
      FROM app_posts p JOIN buyers b ON b.id = p.buyer_id`;
   const postOut = (r, me) => ({
     key: 'u' + r.id, id: r.id, kind: r.kind, caption: r.caption, place: r.place, event_id: r.event_id, product_id: r.product_id, track: r.track,
-    no_comments: r.no_comments, in_feed: r.in_feed, at: r.created_at, author: author(r), media: r.media || [], mine: !!me && r.buyer_id === me.id,
+    no_comments: r.no_comments, in_feed: r.in_feed, at: r.created_at, author: author(r), tagged: r.tagged || [], media: r.media || [], mine: !!me && r.buyer_id === me.id,
   });
 
   app.options(/^\/api\/app\/(feed|likes|comments|posts|reports|privacy|delete-account)(\/|$)/, cors);
@@ -86,19 +90,21 @@ module.exports = function appFeed(app, admin, d) {
   const FRESH = "q.created_at > now() - interval '24 hours'";
   // The members' newest posts and stories, every like and comment count, and what this person liked.
   app.get('/api/app/feed', cors, wrap(async (req, res) => {
-    const me = await currentAppBuyer(req), id = me ? me.id : 0;
-    const [posts, stories, likes, comments, mine, said] = await Promise.all([
-      pool.query(`${POSTS} WHERE p.id IN (SELECT q.id FROM app_posts q JOIN buyers c ON c.id = q.buyer_id WHERE q.kind <> 'story' AND q.hidden_at IS NULL AND c.is_public ORDER BY q.id DESC LIMIT 60)
+    const me = await who(req), id = me ? me.id : 0;
+    const [posts, stories, likes, comments, mine, said, social_] = await Promise.all([
+      pool.query(`${POSTS} WHERE p.id IN (SELECT q.id FROM app_posts q JOIN buyers c ON c.id = q.buyer_id WHERE q.kind <> 'story' AND q.hidden_at IS NULL AND c.is_public AND ${FRIENDLY('q.buyer_id')} ORDER BY q.id DESC LIMIT 60)
+                     OR p.id IN (SELECT q.id FROM app_posts q JOIN buyer_follows f ON f.followee_id = q.buyer_id JOIN buyers c ON c.id = q.buyer_id WHERE f.follower_id = $1 AND q.kind <> 'story' AND q.hidden_at IS NULL AND c.is_public ORDER BY q.id DESC LIMIT 60)
                      OR p.id IN (SELECT q.id FROM app_posts q WHERE q.kind <> 'story' AND q.buyer_id = $1 ORDER BY q.id DESC LIMIT 60) ORDER BY p.id DESC`, [id]),
-      pool.query(`${POSTS} WHERE p.id IN (SELECT q.id FROM app_posts q JOIN buyers c ON c.id = q.buyer_id WHERE q.kind = 'story' AND ${FRESH} AND q.hidden_at IS NULL AND c.is_public ORDER BY q.id DESC LIMIT 100)
+      pool.query(`${POSTS} WHERE p.id IN (SELECT q.id FROM app_posts q JOIN buyers c ON c.id = q.buyer_id WHERE q.kind = 'story' AND ${FRESH} AND q.hidden_at IS NULL AND c.is_public AND ${FRIENDLY('q.buyer_id')} ORDER BY q.id DESC LIMIT 100)
                      OR p.id IN (SELECT q.id FROM app_posts q WHERE q.kind = 'story' AND q.buyer_id = $1 ORDER BY q.id DESC LIMIT 60) ORDER BY p.id`, [id]),
       pool.query('SELECT post, count(*)::int AS n FROM app_likes GROUP BY post'),
       pool.query('SELECT post, count(*)::int AS n FROM app_comments WHERE hidden_at IS NULL GROUP BY post'),
       id ? pool.query('SELECT post FROM app_likes WHERE buyer_id = $1', [id]) : { rows: [] },
       id ? pool.query('SELECT count(*)::int AS n FROM app_comments WHERE buyer_id = $1', [id]) : { rows: [{ n: 0 }] },
+      members.mine(me),
     ]);
     const sum = (r) => Object.fromEntries(r.rows.map((x) => [x.post, x.n]));
-    res.json({ me: id || null, posts: posts.rows.map((r) => postOut(r, me)), stories: stories.rows.map((r) => ({ ...postOut(r, me), look: r.look })), likes: sum(likes), comments: sum(comments), liked: mine.rows.map((x) => x.post), commented: said.rows[0].n, private: !!me && me.is_public === false });
+    res.json({ me: id || null, posts: posts.rows.map((r) => postOut(r, me)), stories: stories.rows.map((r) => ({ ...postOut(r, me), look: r.look })), likes: sum(likes), comments: sum(comments), liked: mine.rows.map((x) => x.post), commented: said.rows[0].n, private: !!me && me.is_public === false, ...social_ });
   }));
 
   // A member's photo is kept in their account as text; this serves it as a picture.
@@ -120,7 +126,7 @@ module.exports = function appFeed(app, admin, d) {
     res.json({ post: k, liked: on, likes: rows[0].n });
   }));
   app.get('/api/app/likes', cors, wrap(async (req, res) => {
-    const me = await currentAppBuyer(req), k = String(req.query.post || '');
+    const me = await who(req), k = String(req.query.post || '');
     await openPost(k, me);
     const { rows } = await pool.query(`SELECT ${AUTHOR} FROM app_likes l JOIN buyers b ON b.id = l.buyer_id WHERE l.post = $1 AND (b.is_public OR b.id = $2) ORDER BY l.created_at DESC LIMIT 100`, [k, me ? me.id : 0]);
     res.json({ people: rows.map(author) });
@@ -133,9 +139,9 @@ module.exports = function appFeed(app, admin, d) {
      FROM app_comments c JOIN buyers b ON b.id = c.buyer_id`;
   const commentOut = (r, me) => ({ id: r.id, text: r.body, at: r.created_at, author: author(r), likes: r.likes, liked: r.liked, mine: !!me && r.buyer_id === me.id });
   app.get('/api/app/comments', cors, wrap(async (req, res) => {
-    const me = await currentAppBuyer(req), k = String(req.query.post || '');
+    const me = await who(req), k = String(req.query.post || '');
     await openPost(k, me);
-    const { rows } = await pool.query(`${COMMENTS} WHERE c.post = $1 AND c.hidden_at IS NULL ORDER BY c.id DESC LIMIT 200`, [k, me ? me.id : 0]);
+    const { rows } = await pool.query(`${COMMENTS} WHERE c.post = $1 AND c.hidden_at IS NULL AND NOT EXISTS (SELECT 1 FROM app_blocks x WHERE (x.buyer_id = $2 AND x.blocked_id = c.buyer_id) OR (x.buyer_id = c.buyer_id AND x.blocked_id = $2)) ORDER BY c.id DESC LIMIT 200`, [k, me ? me.id : 0]);
     res.json({ comments: rows.reverse().map((r) => commentOut(r, me)) });
   }));
   app.post('/api/app/comments', cors, body, member, wrap(async (req, res) => {
@@ -143,17 +149,18 @@ module.exports = function appFeed(app, admin, d) {
     await openPost(k, req.me, { comments: true });
     const text = cleanText(b.text, 300, 'Your comment');
     if (!text) throw httpError(400, 'Please write something first.');
-    if (/https?:\/\/|www\./i.test(text)) throw httpError(400, 'Links are not allowed in comments.');
+    if (!req.me.official && /https?:\/\/|www\./i.test(text)) throw httpError(400, 'Links are not allowed in comments.');
     const same = await pool.query("SELECT 1 FROM app_comments WHERE buyer_id = $1 AND post = $2 AND body = $3 AND created_at > now() - interval '10 minutes'", [req.me.id, k, text]);
     if (same.rowCount) throw httpError(400, 'You already posted that comment.');
-    const ins = await pool.query('INSERT INTO app_comments (buyer_id, post, body) VALUES ($1, $2, $3) RETURNING id', [req.me.id, k, text]);
+    const ins = await pool.query('INSERT INTO app_comments (buyer_id, post, body, by_id) VALUES ($1, $2, $3, $4) RETURNING id', [req.me.id, k, text, req.me.by ? req.me.by.id : null]);
+    await members.tag(req.me.id, k, ins.rows[0].id, text);
     const { rows } = await pool.query(`${COMMENTS} WHERE c.id = $1`, [ins.rows[0].id, req.me.id]);
     res.status(201).json({ comment: commentOut(rows[0], req.me) });
   }));
-  // Your own comment, or any comment under your own post.
+  // Your own comment, or any comment under your own post. The website's posts belong to R&B Dancehall Lovers.
   app.delete('/api/app/comments/:id', cors, member, wrap(async (req, res) => {
     const r = await pool.query(`DELETE FROM app_comments c WHERE c.id = $1 AND (c.buyer_id = $2
-        OR EXISTS (SELECT 1 FROM app_posts p WHERE 'u' || p.id = c.post AND p.buyer_id = $2))`, [parseId(req.params.id), req.me.id]);
+        OR EXISTS (SELECT 1 FROM app_posts p WHERE 'u' || p.id = c.post AND p.buyer_id = $2) OR ($3::boolean AND c.post !~ '^u'))`, [parseId(req.params.id), req.me.id, req.me.official === true]);
     if (!r.rowCount) throw httpError(404, 'That comment is no longer there.');
     res.json({ ok: true });
   }));
@@ -174,6 +181,8 @@ module.exports = function appFeed(app, admin, d) {
     await pool.query('DELETE FROM app_posts WHERE id = $1', [id]);
     await pool.query('DELETE FROM app_likes WHERE post = $1', ['u' + id]);
     await pool.query('DELETE FROM app_comments WHERE post = $1', ['u' + id]);
+    await pool.query('DELETE FROM app_mentions WHERE post = $1', ['u' + id]);
+    await pool.query('DELETE FROM app_saves WHERE post = $1', ['u' + id]);
     await removeFiles(files.rows);
   }
   // Before an account is deleted: its pictures and what others wrote under them go too.
@@ -187,6 +196,8 @@ module.exports = function appFeed(app, admin, d) {
     await pool.query('DELETE FROM app_posts WHERE buyer_id = $1', [buyerId]);
     await pool.query('DELETE FROM app_likes WHERE post = ANY($1::text[])', [keys]);
     await pool.query('DELETE FROM app_comments WHERE post = ANY($1::text[])', [keys]);
+    await pool.query('DELETE FROM app_mentions WHERE post = ANY($1::text[])', [keys]);
+    await pool.query('DELETE FROM app_saves WHERE post = ANY($1::text[])', [keys]);
     await removeFiles(files.rows);
   }
 
@@ -194,6 +205,7 @@ module.exports = function appFeed(app, admin, d) {
     const b = req.body || {}, files = req.files || [], kind = ['reel', 'story'].includes(b.kind) ? b.kind : 'post';
     const id = (v) => (/^[1-9]\d{0,8}$/.test(String(v || '')) ? Number(v) : null);
     const caption = cleanText(b.caption, 2200, 'Your caption'), place = cleanText(b.place, 60, 'The place');
+    const tags = cleanText(b.tags, 400, 'The people'); // "@ann @ben": tagged without being in the caption
     let eventId = id(b.event_id), productId = id(b.product_id);
     if (eventId && !(await pool.query('SELECT 1 FROM events WHERE id = $1', [eventId])).rowCount) eventId = null;
     if (productId && !(await pool.query('SELECT 1 FROM products WHERE id = $1 AND active', [productId])).rowCount) productId = null;
@@ -203,7 +215,8 @@ module.exports = function appFeed(app, admin, d) {
     if (kind === 'story' && files.length > 1) throw httpError(400, 'A story is one photo or video.');
     if (!files.length && !eventId && !productId && !words) throw httpError(400, 'Choose a photo or video first.');
     const today = await pool.query("SELECT count(*)::int AS n FROM app_posts WHERE buyer_id = $1 AND created_at > now() - interval '1 day'", [req.me.id]);
-    if (today.rows[0].n >= POSTS_A_DAY) throw httpError(429, `You can share up to ${POSTS_A_DAY} posts a day. Please try again tomorrow.`);
+    const most = req.me.official ? 100 : POSTS_A_DAY;
+    if (today.rows[0].n >= most) throw httpError(429, `You can share up to ${most} posts a day. Please try again tomorrow.`);
     const videos = files.map((f) => detectVideo(f.buffer));
     if (kind === 'reel' && !videos[0]) throw httpError(400, 'A reel needs a video.');
     if (files.reduce((n, f) => n + f.size, 0) > 60 * 1024 * 1024) throw httpError(400, 'That is too much for one post. Please choose fewer or shorter files.');
@@ -219,11 +232,12 @@ module.exports = function appFeed(app, admin, d) {
         media.push(await insertMedia({ category: 'app', caption: '', eventId: null, img }));
       }
       const { rows } = await pool.query(
-        `WITH p AS (INSERT INTO app_posts (buyer_id, kind, caption, place, event_id, product_id, track, no_comments, in_feed, look) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $11, $12) RETURNING id),
+        `WITH p AS (INSERT INTO app_posts (buyer_id, kind, caption, place, event_id, product_id, track, no_comments, in_feed, look, by_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $11, $12, $13) RETURNING id),
               m AS (INSERT INTO app_post_media (post_id, media_id, sort, filter) SELECT p.id, x.id, x.n, x.f FROM p, unnest($9::int[], $10::text[]) WITH ORDINALITY AS x(id, f, n))
          SELECT id FROM p`,
-        [req.me.id, kind, caption, place, eventId, productId, JSON.stringify(goodTrack(b.track)), b.no_comments === '1', media, media.map((_, i) => goodFilter(filters[i])), kind === 'post' || (kind === 'reel' && b.in_feed !== '0'), words ? Math.abs(Number(b.look) | 0) % 10 : null]);
-      audit.log('web', 'app_post', req.me.email || req.me.name || 'member', 'Post #' + rows[0].id);
+        [req.me.id, kind, caption, place, eventId, productId, JSON.stringify(goodTrack(b.track)), b.no_comments === '1', media, media.map((_, i) => goodFilter(filters[i])), kind === 'post' || (kind === 'reel' && b.in_feed !== '0'), words ? Math.abs(Number(b.look) | 0) % 10 : null, req.me.by ? req.me.by.id : null]);
+      await members.tag(req.me.id, 'u' + rows[0].id, null, caption + ' ' + tags);
+      audit.log('web', 'app_post', (req.me.by || req.me).email || req.me.name || 'member', 'Post #' + rows[0].id + (req.me.official ? ' as R&B Dancehall Lovers' : ''));
       const out = await pool.query(`${POSTS} WHERE p.id = $1`, [rows[0].id]);
       res.status(201).json({ post: { ...postOut(out.rows[0], req.me), look: out.rows[0].look } });
     } catch (err) {
@@ -232,10 +246,11 @@ module.exports = function appFeed(app, admin, d) {
     }
   }));
   app.put('/api/app/posts/:id', cors, body, member, wrap(async (req, res) => {
-    const b = req.body || {};
+    const b = req.body || {}, old = b.caption === undefined ? '' : ((await pool.query('SELECT caption FROM app_posts WHERE id = $1 AND buyer_id = $2', [parseId(req.params.id), req.me.id])).rows[0] || {}).caption;
     const r = await pool.query('UPDATE app_posts SET caption = COALESCE($3, caption), no_comments = COALESCE($4, no_comments) WHERE id = $1 AND buyer_id = $2',
       [parseId(req.params.id), req.me.id, b.caption === undefined ? null : cleanText(b.caption, 2200, 'Your caption'), typeof b.no_comments === 'boolean' ? b.no_comments : null]);
     if (!r.rowCount) throw httpError(404, 'That post is no longer there.');
+    if (b.caption !== undefined) await members.retag(req.me.id, 'u' + parseId(req.params.id), old, String(b.caption));
     res.json({ ok: true });
   }));
   app.delete('/api/app/posts/:id', cors, member, wrap(async (req, res) => {
@@ -245,7 +260,7 @@ module.exports = function appFeed(app, admin, d) {
     res.json({ ok: true });
   }));
 
-  // ---------- reports: the team decides in the CRM; three people hide it until then ----------
+  // ---------- reports: the team decides in the CRM; three people hide it until then (never R&B's own posts) ----------
   app.post('/api/app/reports', cors, body, member, wrap(async (req, res) => {
     const b = req.body || {}, reason = REASONS.includes(b.reason) ? b.reason : 'Other';
     const onPost = b.post !== undefined, id = onPost ? null : parseId(b.comment);
@@ -256,21 +271,22 @@ module.exports = function appFeed(app, admin, d) {
     if (r.rowCount) {
       const t = onPost ? 'app_posts' : 'app_comments', c = onPost ? 'post_id' : 'comment_id';
       await pool.query(`UPDATE ${t} SET hidden_at = now() WHERE id = $1 AND hidden_at IS NULL AND NOT cleared
+          AND NOT EXISTS (SELECT 1 FROM buyers o WHERE o.id = ${t}.buyer_id AND o.official)
           AND (SELECT count(*) FROM app_reports WHERE ${c} = $1 AND closed_at IS NULL) >= ${HIDE_AT}`, [onPost ? postId : id]);
     }
     res.json({ ok: true });
   }));
 
   // A private account's posts and profile are seen by nobody else.
-  app.post('/api/app/privacy', cors, body, member, wrap(async (req, res) => {
-    const off = (req.body || {}).private === true;
-    await pool.query('UPDATE buyers SET is_public = $2 WHERE id = $1', [req.me.id, !off]);
+  app.post('/api/app/privacy', cors, body, self, wrap(async (req, res) => {
+    const b = req.body || {}, off = typeof b.private === 'boolean' ? b.private : req.me.is_public === false;
+    await pool.query('UPDATE buyers SET is_public = $2, allow_tags = COALESCE($3::boolean, allow_tags) WHERE id = $1', [req.me.id, !off, typeof b.tags === 'boolean' ? b.tags : null]);
     res.json({ private: off });
   }));
 
   // ---------- deleting your account from inside the app (Apple and Google both require it) ----------
   // Orders and tickets already bought stay on record; everything else goes.
-  app.post('/api/app/delete-account', cors, body, member, wrap(async (req, res) => {
+  app.post('/api/app/delete-account', cors, body, self, wrap(async (req, res) => {
     const id = req.me.id;
     if (await security.limited('login', 'delete:' + id)) throw httpError(429, 'Too many tries. Please wait a minute.');
     const { rows } = await pool.query('SELECT password_hash, credit_cents FROM buyers WHERE id = $1', [id]);
@@ -305,6 +321,7 @@ module.exports = function appFeed(app, admin, d) {
     res.json({ ok: true });
   }));
 
-  return { removeMember, cors, member };
+  const members = social.people(app, admin, { pool, httpError, wrap, parseId, cors, member, who, saveProfile: d.saveProfile, goodKey: key, posts: { POSTS, postOut } });
+  return { removeMember, cors, member: self };
 };
 Object.assign(module.exports, { KEY, goodFilter, goodTrack });

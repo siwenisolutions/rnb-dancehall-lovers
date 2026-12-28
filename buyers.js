@@ -20,6 +20,7 @@ const analytics = require('./analytics');
 const ops = require('./ops');
 const { later } = require('./db');
 const { CONSENT_TEXT } = require('./contacts');
+const { likeOfficial } = require('./people');
 
 const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
@@ -425,7 +426,7 @@ module.exports = function buyers(app, d) {
       `SELECT id, name, handle, category,
               CASE WHEN length(photo) <= 120000 THEN photo ELSE '' END AS photo
          FROM buyers
-        WHERE is_public AND (name <> '' OR photo <> '')
+        WHERE is_public AND NOT official AND (name <> '' OR photo <> '')
         ORDER BY last_login_at DESC NULLS LAST, created_at DESC
         LIMIT 20`);
     res.json({ members: rows.map(publicMember) });
@@ -465,7 +466,7 @@ module.exports = function buyers(app, d) {
       pool.query(
         `SELECT id, name, handle, category,
                 CASE WHEN length(photo) <= 120000 THEN photo ELSE '' END AS photo
-           FROM buyers WHERE id <> $1 AND is_public AND (name <> '' OR photo <> '')
+           FROM buyers WHERE id <> $1 AND is_public AND NOT official AND (name <> '' OR photo <> '')
           ORDER BY last_login_at DESC NULLS LAST, created_at DESC LIMIT 6`, [id]),
       // What they shared in the app: the first photo of each post (appfeed.js).
       pool.query(
@@ -622,8 +623,8 @@ module.exports = function buyers(app, d) {
   // ---------- everything we hold about you, as a file ----------
   app.get('/api/buyer/my-data', requireBuyer, careful, wrap(async (req, res) => {
     const id = req.buyer.id, all = (sql, a = [id]) => pool.query(sql, a).then((r) => r.rows);
-    const [me, orders, tickets, posts, organiser, comments, likes, following, credit, contact] = await Promise.all([
-      all('SELECT name, email, phone, city, address, handle, category, bio, link, is_public, channel, created_at, last_login_at, email_ok_at, consent_at, guardian_name, guardian_email, guardian_ok_at, credit_cents FROM buyers WHERE id = $1'),
+    const [me, orders, tickets, posts, organiser, comments, likes, following, saved, blocked, tagged, credit, contact] = await Promise.all([
+      all('SELECT name, email, phone, city, address, handle, category, bio, link, is_public, allow_tags, channel, created_at, last_login_at, email_ok_at, consent_at, guardian_name, guardian_email, guardian_ok_at, credit_cents FROM buyers WHERE id = $1'),
       all('SELECT ref, kind, status, items, total_cents, pay_method, name, phone, email, city, address, note, created_at, paid_at FROM orders WHERE buyer_id = $1 ORDER BY id'),
       all('SELECT t.code, t.tier_name, t.status, t.price_cents, t.sold_at, t.used_at, e.title AS event FROM tickets t JOIN orders o ON o.id = t.order_id LEFT JOIN events e ON e.id = t.event_id WHERE o.buyer_id = $1 ORDER BY t.id'),
       all('SELECT id, kind, caption, place, created_at FROM app_posts WHERE buyer_id = $1 ORDER BY id'),
@@ -631,11 +632,14 @@ module.exports = function buyers(app, d) {
       all('SELECT post, body, created_at FROM app_comments WHERE buyer_id = $1 ORDER BY id'),
       all('SELECT post, created_at FROM app_likes WHERE buyer_id = $1 ORDER BY created_at'),
       all('SELECT b.name, f.created_at FROM buyer_follows f JOIN buyers b ON b.id = f.followee_id WHERE f.follower_id = $1'),
+      all('SELECT post, created_at FROM app_saves WHERE buyer_id = $1 ORDER BY created_at'),
+      all('SELECT b.name, x.created_at FROM app_blocks x JOIN buyers b ON b.id = x.blocked_id WHERE x.buyer_id = $1'),
+      all('SELECT t.post, t.created_at, b.name AS by FROM app_mentions t JOIN buyers b ON b.id = t.by_id WHERE t.buyer_id = $1 ORDER BY t.id'),
       all('SELECT cents, kind, created_at FROM credit_log WHERE buyer_id = $1 ORDER BY id').catch(() => []),
       all("SELECT name, phone, email, interests, consent, consent_text, consent_at, source, created_at FROM contacts WHERE email <> '' AND lower(email) = $1", [String(req.buyer.email || '-').toLowerCase()]),
     ]);
     res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': 'attachment; filename="my-rnb-dancehall-lovers-data.json"' });
-    res.send(JSON.stringify({ made: new Date().toISOString(), account: me[0], orders, tickets, posts, organiser: organiser[0], comments, likes, following, credit, event_news: contact }, null, 2));
+    res.send(JSON.stringify({ made: new Date().toISOString(), account: me[0], orders, tickets, posts, organiser: organiser[0], comments, likes, following, saved, blocked, tagged, credit, event_news: contact }, null, 2));
   }));
 
   // ---------- profile (Instagram-style, for the account page and the app) ----------
@@ -665,24 +669,31 @@ module.exports = function buyers(app, d) {
 
   app.put('/api/buyer/profile', profileBody, requireBuyer, wrap(async (req, res) => {
     if (security.crossSite(req)) throw httpError(403, 'Request blocked.');
-    const b = req.body || {};
-    const name = cleanText(b.name, 120, 'Your name');
-    const handle = cleanHandle(b.handle);
-    const category = cleanText(b.category, 60, 'Category');
-    const bio = cleanText(b.bio, 300, 'Bio');
-    const link = cleanProfileLink(b.link);
-    const photo = cleanPhoto(b.photo);
+    const account = await saveProfile(req.buyer, req.body || {});
+    audit.log('web', 'profile', req.buyer.email, 'Profile updated');
+    res.json({ ok: true, account: accountView(account) });
+  }));
+  // The website's account page and the app (people.js) both save a profile here. What is not sent stays as it was.
+  async function saveProfile(buyer, b) {
+    const has = (k) => b[k] !== undefined;
+    const name = has('name') ? cleanText(b.name, 120, 'Your name') : buyer.name;
+    const handle = has('handle') ? cleanHandle(b.handle) : buyer.handle;
+    const category = has('category') ? cleanText(b.category, 60, 'Category') : buyer.category;
+    const bio = has('bio') ? cleanText(b.bio, 300, 'Bio') : buyer.bio;
+    const link = has('link') ? cleanProfileLink(b.link) : buyer.link;
+    const photo = has('photo') ? cleanPhoto(b.photo) : buyer.photo;
+    if (!buyer.official && handle !== buyer.handle && likeOfficial(handle)) throw httpError(400, 'That username is not available.');
+    if (handle && handle !== buyer.handle && (await pool.query('SELECT 1 FROM buyers WHERE lower(handle) = $1 AND id <> $2', [handle, buyer.id])).rowCount) throw httpError(400, 'That username is taken. Please choose another one.');
     // Public/private is optional in the payload: the app may not send it, and
     // an absent value must leave the current setting alone.
     const isPublic = typeof b.is_public === 'boolean' ? b.is_public : null;
     const r = await pool.query(
       `UPDATE buyers SET name = $2, handle = $3, category = $4, bio = $5, link = $6, photo = $7,
          is_public = COALESCE($8::boolean, is_public)
-       WHERE id = $1 RETURNING ${FIELDS}`, [req.buyer.id, name, handle, category, bio, link, photo, isPublic]);
-    await logContact({ name, phone: req.buyer.phone, email: req.buyer.email, consent: false });
-    audit.log('web', 'profile', req.buyer.email, 'Profile updated');
-    res.json({ ok: true, account: accountView(r.rows[0]) });
-  }));
+       WHERE id = $1 RETURNING ${FIELDS}`, [buyer.id, name, handle, category, bio, link, photo, isPublic]);
+    if (!buyer.official) await logContact({ name, phone: buyer.phone, email: buyer.email, consent: false });
+    return r.rows[0];
+  }
 
   // The buyer's own orders, newest first, in the same shape the shop page uses.
   app.get('/api/buyer/orders', requireBuyer, wrap(async (req, res) => {
@@ -1106,5 +1117,5 @@ module.exports = function buyers(app, d) {
     res.json({ ok: true });
   }));
 
-  return { currentBuyer, currentAppBuyer, knownBrowser };
+  return { currentBuyer, currentAppBuyer, knownBrowser, saveProfile };
 };

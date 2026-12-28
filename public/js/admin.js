@@ -2379,6 +2379,7 @@
     if (!grid) return;
     if (!massLoaded) { massLoaded = true; loadMassPhotos(); }
     loadAppPosts();
+    loadAppTeam();
     get('/api/admin/albums').then(function (d) {
       photoAlbums = d.albums || [];
       renderPhotoLibrary();
@@ -2432,6 +2433,30 @@
       });
     }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
   }
+
+  // Who may post as R&B Dancehall Lovers in the app (people.js).
+  function loadAppTeam() {
+    get('/api/admin/app-team').then(function (d) {
+      var box = $('appTeam');
+      box.textContent = '';
+      if (!d.team.length) box.appendChild(el('p', { class: 'muted', text: 'Nobody yet.' }));
+      d.team.forEach(function (p) {
+        box.appendChild(el('div', { class: 'app-team-row' }, [
+          el('div', null, [el('b', { text: p.name }), el('span', { class: 'muted', text: p.email + (p.two_step ? ' · Two-step login on' : ' · Two-step login off') })]),
+          el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Remove', onclick: function () {
+            RnbUI.ask('Remove ' + p.name + '? They can no longer post as R&B Dancehall Lovers. What they posted stays.').then(function (y) {
+              if (y) call('DELETE', '/api/admin/app-team/' + p.id).then(function () { toast('Removed'); loadAppTeam(); }).catch(function (err) { toast(err.message); });
+            });
+          } })
+        ]));
+      });
+    }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
+  }
+  $('appTeamForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    call('POST', '/api/admin/app-team', { email: $('appTeamEmail').value }).then(function (r) { $('appTeamEmail').value = ''; toast(r.name + ' can now post as R&B Dancehall Lovers'); loadAppTeam(); })
+      .catch(function (err) { RnbUI.toast(err.message, 'bad'); });
+  });
 
   // Posts and comments people shared in the app (appfeed.js). Keep closes the
   // reports and shows it again; Remove deletes it for everyone.

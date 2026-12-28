@@ -1310,7 +1310,7 @@ admin.get('/ops/app', wrap(async (req, res) => {
          count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS new_7d,
          count(*) FILTER (WHERE created_at > now() - interval '30 days')::int AS new_30d,
          count(*) FILTER (WHERE last_login_at > now() - interval '7 days')::int AS active_7d
-       FROM buyers`),
+       FROM buyers WHERE NOT official`),
     q(`SELECT id, name, email, phone, handle, channel, created_at, last_login_at
          FROM buyers WHERE channel = 'app'
         ORDER BY created_at DESC LIMIT 15`),
@@ -1373,7 +1373,7 @@ admin.get('/ops/accounts', wrap(async (req, res) => {
     `SELECT b.id, b.name, b.email, b.phone, b.handle, b.channel, b.created_at, b.last_login_at,
             (SELECT count(*)::int FROM orders o WHERE o.buyer_id = b.id) AS orders
        FROM buyers b
-      WHERE $1 = '' OR b.name ILIKE $2 OR b.email ILIKE $2 OR b.phone ILIKE $2 OR b.handle ILIKE $2
+      WHERE NOT b.official AND ($1 = '' OR b.name ILIKE $2 OR b.email ILIKE $2 OR b.phone ILIKE $2 OR b.handle ILIKE $2)
       ORDER BY b.last_login_at DESC NULLS LAST, b.created_at DESC
       LIMIT 50`, [q, like]);
   res.json({ accounts: rows });
@@ -1381,6 +1381,7 @@ admin.get('/ops/accounts', wrap(async (req, res) => {
 admin.delete('/ops/accounts/:id', wrap(async (req, res) => {
   const id = parseInt(req.params.id, 10);
   if (!Number.isInteger(id) || id < 1) throw httpError(400, 'Bad account.');
+  if ((await pool.query('SELECT 1 FROM buyers WHERE id = $1 AND official', [id])).rowCount) throw httpError(400, 'This is the R&B Dancehall Lovers account. It cannot be removed.');
   await appFeed.removeMember(id);
   const gone = await pool.query('DELETE FROM buyers WHERE id = $1 RETURNING name, email', [id]);
   if (!gone.rowCount) throw httpError(404, 'That account does not exist.');
@@ -1493,7 +1494,7 @@ admin.get('/accounts', wrap(async (req, res) => {
             (SELECT COALESCE(sum(o.total_cents), 0)::bigint FROM orders o
               WHERE o.buyer_id = b.id AND o.status IN ('paid', 'sent', 'delivered') AND o.pay_method <> 'test') AS spent_cents,
             (SELECT max(o.created_at) FROM orders o WHERE o.buyer_id = b.id) AS last_order_at
-       FROM buyers b ORDER BY b.created_at DESC LIMIT 500`);
+       FROM buyers b WHERE NOT b.official ORDER BY b.created_at DESC LIMIT 500`);
   res.json({
     accounts: rows.map((r) => ({
       ...r, spent_cents: Number(r.spent_cents),
@@ -1997,7 +1998,7 @@ const shopApi = require('./shop')(app, admin, {
 
 // The R&B app's posts, likes, comments and reports (appfeed.js).
 const appFeed = require('./appfeed')(app, admin, {
-  pool, httpError, wrap, cleanText, parseId, currentAppBuyer: buyers.currentAppBuyer, upload: makeUpload, processImage, insertMedia, forgetMediaFiles,
+  pool, httpError, wrap, cleanText, parseId, currentAppBuyer: buyers.currentAppBuyer, saveProfile: buyers.saveProfile, upload: makeUpload, processImage, insertMedia, forgetMediaFiles,
   assertRoomFor: (n) => assertRoomFor(n),
 });
 // Organiser accounts, and the events and merch they send in (organisers.js).
@@ -2555,7 +2556,7 @@ app.use((err, req, res, next) => {
   }
   if (req.path.startsWith('/api/') || req.path.startsWith('/media/')) {
     if (err.code === 'duplicate_event') return res.status(status).json({ error: message, code: err.code, duplicate: err.duplicate });
-    return res.status(status).json(['must_change', 'must_2fa', 'need_2fa'].includes(err.code) ? { error: message, code: err.code } : { error: message });
+    return res.status(status).json(['must_change', 'must_2fa', 'need_2fa', 'not_team'].includes(err.code) ? { error: message, code: err.code } : { error: message });
   }
   sendPage(res, '404.html', status);
 });

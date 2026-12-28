@@ -131,6 +131,46 @@ BEGIN
   RETURN need;
 END $$;`;
 
+// The social side of the app (people.js): the R&B account, who may act for it, tags, blocks and saves.
+const SOCIAL = `DO $$ BEGIN
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS official boolean NOT NULL DEFAULT false;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS team boolean NOT NULL DEFAULT false;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS allow_tags boolean NOT NULL DEFAULT true;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS alerts_seen_at timestamptz;
+CREATE UNIQUE INDEX IF NOT EXISTS buyers_official_idx ON buyers (official) WHERE official;
+CREATE INDEX IF NOT EXISTS buyers_handle_idx ON buyers (lower(handle));
+-- by_id: which team member posted or commented as R&B Dancehall Lovers.
+ALTER TABLE app_posts ADD COLUMN IF NOT EXISTS by_id integer REFERENCES buyers(id) ON DELETE SET NULL;
+ALTER TABLE app_comments ADD COLUMN IF NOT EXISTS by_id integer REFERENCES buyers(id) ON DELETE SET NULL;
+-- comment_id empty = tagged in the post itself.
+CREATE TABLE IF NOT EXISTS app_mentions (
+  id         serial PRIMARY KEY,
+  buyer_id   integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  by_id      integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  post       text NOT NULL CHECK (length(post) <= 50),
+  comment_id integer REFERENCES app_comments(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS app_mentions_buyer_idx ON app_mentions (buyer_id, id DESC);
+CREATE INDEX IF NOT EXISTS app_mentions_post_idx ON app_mentions (post);
+CREATE TABLE IF NOT EXISTS app_blocks (
+  buyer_id   integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  blocked_id integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (buyer_id, blocked_id)
+);
+CREATE INDEX IF NOT EXISTS app_blocks_blocked_idx ON app_blocks (blocked_id);
+CREATE TABLE IF NOT EXISTS app_saves (
+  buyer_id   integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  post       text NOT NULL CHECK (length(post) <= 50),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (buyer_id, post)
+);
+-- No email and no password: nobody can log in to it.
+INSERT INTO buyers (name, handle, category, official) SELECT 'RnB Dancehall Lovers', 'rnbdancehalllovers', 'Music · Live events', true
+  WHERE NOT EXISTS (SELECT 1 FROM buyers WHERE official);
+END $$;`;
+
 const APP_TABLES = `DO $$ BEGIN
 CREATE TABLE IF NOT EXISTS app_posts (
   id          serial PRIMARY KEY,
@@ -807,11 +847,12 @@ ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT
 ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS phase integer NOT NULL DEFAULT 0;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS tickets_from timestamptz;
 ${APP_TABLES}
+${SOCIAL}
 ${HOLD_TICKETS}
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-32';
+const SCHEMA_VERSION = 'cf-33';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -885,6 +926,7 @@ const CRITICAL_REPAIRS = [
   'ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS phase integer NOT NULL DEFAULT 0;',
   'ALTER TABLE events ADD COLUMN IF NOT EXISTS tickets_from timestamptz;',
   APP_TABLES,
+  SOCIAL,
   HOLD_TICKETS,
 ];
 
