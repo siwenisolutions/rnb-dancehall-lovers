@@ -39,7 +39,7 @@ This is the website, the CRM (`/admin`), the vendor workspace (`/vendor`) and th
 | Styles | Website: `site.css`. Vibes: `gallery.css`. CRM: `admin.css` then `admin-cavalry.css`. Vendor: `vendor.css`. |
 | Site text | Editable in the CRM (`content.js`). Never hard-code words that can be edited there. |
 | Tests | `node --test test/*.test.js` |
-| Publish | Push to `cloudflare`. Cloudflare builds it. Check the "Workers Builds" result on the commit. |
+| Publish | Push to `cloudflare` only (pushing a second branch at the same moment makes its build fail). Cloudflare builds it. Check the "Workers Builds" result on the commit. |
 
 ### Things that must stay as they are
 
