@@ -113,6 +113,24 @@ const SLOTS = {
 // The R&B app's posts, likes, comments and reports (appfeed.js), and 'app' as a
 // kind of photo. One statement, so it can also run before everything else and
 // the app works from the first request after a deploy.
+// Holds tickets of one type for an order: printed codes first, then new ones. The ticket type is locked
+// while it counts, so on a busy sale buyers are served one after the other: never too many sold, and
+// nobody is turned away while there are some left. Gives back how many were held (all, or 0).
+const HOLD_TICKETS = `CREATE OR REPLACE FUNCTION hold_tickets(p_tier integer, p_order integer, p_codes text[], p_name text, p_phone text, p_email text, p_cents integer) RETURNS integer LANGUAGE plpgsql AS $$
+DECLARE tt ticket_tiers; need integer := cardinality(p_codes); got integer; taken integer;
+BEGIN
+  SELECT * INTO tt FROM ticket_tiers WHERE id = p_tier FOR UPDATE;
+  IF NOT FOUND THEN RETURN 0; END IF;
+  SELECT count(*) INTO taken FROM tickets WHERE tier_id = p_tier AND status IN ('reserved', 'sold', 'used');
+  IF tt.stock IS NOT NULL AND taken + need > tt.stock * tt.qty THEN RETURN 0; END IF;
+  UPDATE tickets SET status = 'reserved', order_id = p_order, buyer_name = p_name, buyer_phone = p_phone, buyer_email = p_email, price_cents = p_cents, tier_name = tt.name, sold_at = now()
+   WHERE id IN (SELECT id FROM tickets WHERE tier_id = p_tier AND status = 'available' ORDER BY id LIMIT need FOR UPDATE SKIP LOCKED);
+  GET DIAGNOSTICS got = ROW_COUNT;
+  INSERT INTO tickets (event_id, code, status, order_id, buyer_name, buyer_phone, buyer_email, price_cents, tier_id, tier_name, sold_at)
+    SELECT tt.event_id, c, 'reserved', p_order, p_name, p_phone, p_email, p_cents, p_tier, tt.name, now() FROM unnest(p_codes[got + 1:]) AS c;
+  RETURN need;
+END $$;`;
+
 const APP_TABLES = `DO $$ BEGIN
 CREATE TABLE IF NOT EXISTS app_posts (
   id          serial PRIMARY KEY,
@@ -788,10 +806,11 @@ ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS audience text NOT NULL DEFAULT
 ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS phase integer NOT NULL DEFAULT 0;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS tickets_from timestamptz;
 ${APP_TABLES}
+${HOLD_TICKETS}
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-30';
+const SCHEMA_VERSION = 'cf-31';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -865,6 +884,7 @@ const CRITICAL_REPAIRS = [
   'ALTER TABLE ticket_tiers ADD COLUMN IF NOT EXISTS phase integer NOT NULL DEFAULT 0;',
   'ALTER TABLE events ADD COLUMN IF NOT EXISTS tickets_from timestamptz;',
   APP_TABLES,
+  HOLD_TICKETS,
 ];
 
 // The whole schema is ~95 statements, but a Worker invocation may only make

@@ -295,42 +295,19 @@ module.exports = function tickets(app, admin, d) {
     audit.log(app ? 'app' : 'web', 'order', (buyer && (buyer.email || buyer.name)) || email || name,
       `${ref} · ${qty} ticket${qty === 1 ? '' : 's'} · ${e.title} · $${(total / 100).toFixed(2)}`);
 
-    // Hold the next codes for this order, from the chosen tier's printed pool
-    // when the event has types, otherwise the shared pool. The status check in
-    // the UPDATE keeps two buyers from ever holding the same code.
-    const held = tier
-      ? await pool.query(
-        `UPDATE tickets SET status = 'reserved', order_id = $1, buyer_name = $2, buyer_phone = $3, buyer_email = $4,
-                price_cents = $5, tier_id = $8, tier_name = $9, sold_at = now()
-          WHERE status = 'available' AND event_id = $6 AND tier_id = $8
-            AND id IN (SELECT id FROM tickets WHERE event_id = $6 AND tier_id = $8 AND status = 'available' ORDER BY id LIMIT $7)
-          RETURNING id`,
-        [order.id, name, phone, email, unitCents, e.id, codesNeeded, tier.id, tier.name])
-      : await pool.query(
-        `UPDATE tickets SET status = 'reserved', order_id = $1, buyer_name = $2, buyer_phone = $3, buyer_email = $4,
-                price_cents = $5, sold_at = now()
-          WHERE status = 'available' AND event_id = $6
-            AND id IN (SELECT id FROM tickets WHERE event_id = $6 AND status = 'available' ORDER BY id LIMIT $7)
-          RETURNING id`,
-        [order.id, name, phone, email, unitCents, e.id, qty]);
-    // Packages make the codes they still need, then check the limit again, so two
-    // buyers can't both take the last one.
-    if (tier && held.rowCount < codesNeeded) {
-      const codes = Array.from({ length: codesNeeded - held.rowCount }, newTicketCode);
-      const made = await pool.query(
-        `INSERT INTO tickets (event_id, code, status, order_id, buyer_name, buyer_phone, buyer_email, price_cents, tier_id, tier_name, sold_at)
-         SELECT $1, c, 'reserved', $3, $4, $5, $6, $7, $8, $9, now() FROM unnest($2::text[]) AS c RETURNING id`,
-        [e.id, codes, order.id, name, phone, email, unitCents, tier.id, tier.name]);
-      held.rowCount += made.rowCount;
-      if (tier.stock != null) {
-        const { rows: taken } = await pool.query(`SELECT count(*)::int AS n FROM tickets WHERE tier_id = $1 AND status IN ('reserved', 'sold', 'used')`, [tier.id]);
-        if (taken[0].n > tier.stock * tier.qty) {
-          await pool.query("DELETE FROM tickets WHERE order_id = $1 AND status = 'reserved'", [order.id]);
-          held.rowCount = 0;
-        }
-      }
+    // Hold the codes for this order: a ticket type through hold_tickets (db.js), or the event's
+    // shared printed pool. SKIP LOCKED gives two buyers at the same moment different codes.
+    let held;
+    if (tier) {
+      const r = await pool.query('SELECT hold_tickets($1, $2, $3::text[], $4, $5, $6, $7) AS n', [tier.id, order.id, Array.from({ length: codesNeeded }, newTicketCode), name, phone, email, unitCents]);
+      held = r.rows[0].n;
+    } else {
+      held = (await pool.query(
+        `UPDATE tickets SET status = 'reserved', order_id = $1, buyer_name = $2, buyer_phone = $3, buyer_email = $4, price_cents = $5, sold_at = now()
+          WHERE id IN (SELECT id FROM tickets WHERE event_id = $6 AND status = 'available' ORDER BY id LIMIT $7 FOR UPDATE SKIP LOCKED) RETURNING id`,
+        [order.id, name, phone, email, unitCents, e.id, qty])).rowCount;
     }
-    if (held.rowCount < codesNeeded) {
+    if (held < codesNeeded) {
       await pool.query("UPDATE tickets SET status = 'available', order_id = NULL, buyer_name = '', buyer_phone = '', buyer_email = '' WHERE order_id = $1 AND status = 'reserved'", [order.id]);
       await pool.query('DELETE FROM orders WHERE id = $1', [order.id]);
       throw httpError(400, 'Sorry, those tickets were just taken. Please try again.');
