@@ -403,7 +403,7 @@
     if (name === 'finance') { loadFinance(); loadShop(); }
     if (name === 'ops') loadOps();
     if (name === 'contacts') { loadContacts(); loadNews(); }
-    if (name === 'vendors') loadVendors();
+    if (name === 'vendors') { loadVendors(); loadOrganisers(); }
     if (name === 'overview') loadAttention();
     if (name === 'legal') loadLegal();
     if (name === 'account') loadAccount();
@@ -2383,6 +2383,54 @@
       photoAlbums = d.albums || [];
       renderPhotoLibrary();
     }).catch(function (err) { grid.textContent = ''; grid.appendChild(el('p', { class: 'empty', text: err.message })); });
+  }
+
+  // Organiser accounts asked for in the app, and the events and merch they send in (organisers.js).
+  // Nothing goes on the website until someone here says so.
+  function loadOrganisers() {
+    get('/api/admin/organisers').then(function (d) {
+      var people = d.organisers.filter(function (o) { return o.status === 'waiting'; }), items = d.items.filter(function (i) { return i.status === 'waiting'; });
+      var others = d.organisers.filter(function (o) { return o.status !== 'waiting'; });
+      $('orgCard').hidden = !d.organisers.length;
+      $('orgCount').textContent = people.length + items.length ? (people.length + items.length) + ' waiting for you' : 'Nothing is waiting';
+      var list = $('orgList');
+      list.textContent = '';
+      function act(url, done, ask) {
+        return function () {
+          if (ask && !RnbUI.sure(ask)) return;
+          call('POST', url, {}).then(function () { toast(done); loadOrganisers(); }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
+        };
+      }
+      function row(kids) { return el('div', { class: 'btn-row' }, kids); }
+      people.concat(others).forEach(function (o) {
+        var url = '/api/admin/organisers/' + o.id + '/';
+        list.appendChild(el('div', { class: 'app-post' }, [
+          el('strong', { text: o.name }),
+          el('p', { text: o.category + (o.bio ? '. ' + o.bio : '') }),
+          el('p', { class: 'muted', text: [o.person, o.phone, o.email].filter(Boolean).join(' · ') }),
+          el('p', { class: 'muted', text: { waiting: 'Wants an organiser account', yes: 'Approved', no: 'Not approved' }[o.status] }),
+          row([
+            o.status !== 'yes' ? el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Approve', onclick: act(url + 'yes', 'Approved') }) : null,
+            o.status !== 'no' ? el('button', { class: 'btn btn-light btn-sm', type: 'button', text: o.status === 'yes' ? 'Stop' : 'Decline', onclick: act(url + 'no', 'Saved', o.status === 'yes' ? 'Stop ' + o.name + ' from sending in events and merch?' : '') }) : null
+          ])
+        ]));
+      });
+      items.forEach(function (i) {
+        var url = '/api/admin/organiser-items/' + i.id + '/';
+        list.insertBefore(el('div', { class: 'app-post' }, [
+          i.photo ? el('span', { class: 'alb-tile', style: "background-image:url('" + i.photo + "')" }) : null,
+          el('strong', { text: i.title }),
+          el('p', { text: i.kind === 'event' ? i.starts_at.replace('T', ' at ') + ', ' + [i.venue, i.city].filter(Boolean).join(', ') : dollars(i.price_cents) + (i.sizes ? ' · ' + i.sizes : '') }),
+          i.tiers ? el('p', { text: i.tiers.map(function (t) { return t.name + ' ' + dollars(t.price_cents) + ' (' + t.stock + ')'; }).join(', ') }) : null,
+          i.about ? el('p', { class: 'muted', text: i.about }) : null,
+          el('p', { class: 'muted', text: 'Sent in by ' + i.organiser }),
+          row([
+            el('button', { class: 'btn btn-dark btn-sm', type: 'button', text: 'Put it live', onclick: act(url + 'live', 'It is on the website now', 'Put ' + i.title + ' on the website and in the app?') }),
+            el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Decline', onclick: act(url + 'no', 'Declined') })
+          ])
+        ]), list.firstChild);
+      });
+    }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
   }
 
   // Posts and comments people shared in the app (appfeed.js). Keep closes the

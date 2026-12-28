@@ -1,0 +1,137 @@
+'use strict';
+// Organiser accounts in the app: a member asks for one, the team says yes or no in the CRM
+// (Vendors → Organisers from the app). An organiser sends in events and merch; each one waits
+// until the team puts it live, and then it is an ordinary event or shop item on the website.
+const express = require('express');
+const security = require('./security');
+const audit = require('./audit');
+const mail = require('./mail');
+const { detectVideo } = require('./images');
+
+const CATS = ['Event organiser', 'Venue', 'Artist', 'DJ', 'Brand'];
+const MERCH = ['clothing', 'headwear', 'accessories', 'drinkware'];
+const MAX_WAITING = 10;
+
+module.exports = function organisers(app, admin, d) {
+  const { pool, httpError, wrap, cleanText, parseId, parseEventTime, upload, processImage, insertMedia, forgetMediaFiles, assertRoomFor, cors, member, clearPublicCache, later, siteUrl } = d;
+  const body = express.json({ limit: '10kb' });
+  app.options(/^\/api\/app\/organiser(\/|$)/, cors);
+
+  const mine = async (id) => (await pool.query('SELECT * FROM organisers WHERE buyer_id = $1', [id])).rows[0];
+  const orgOut = (o) => o && { name: o.name, category: o.category, bio: o.bio, status: o.status };
+  const ITEMS = `SELECT i.*, COALESCE((SELECT count(*)::int FROM tickets t WHERE t.event_id = i.event_id AND t.status IN ('sold', 'used')), 0) AS sold,
+      (i.event_id IS NOT NULL OR i.product_id IS NOT NULL) AS on_site FROM organiser_items i`;
+  const itemOut = (i) => ({ id: i.id, kind: i.kind, ...i.data, status: i.status === 'live' && !i.on_site ? 'removed' : i.status, note: i.note, photo: i.media_id ? `/media/${i.media_id}.webp` : '', event_id: i.event_id, product_id: i.product_id, sold: i.sold, at: i.created_at });
+
+  app.get('/api/app/organiser', cors, member, wrap(async (req, res) => {
+    const [o, items] = await Promise.all([mine(req.me.id), pool.query(`${ITEMS} WHERE i.buyer_id = $1 ORDER BY i.id DESC LIMIT 50`, [req.me.id])]);
+    res.json({ organiser: orgOut(o) || null, items: items.rows.map(itemOut) });
+  }));
+  app.post('/api/app/organiser', cors, body, member, wrap(async (req, res) => {
+    const b = req.body || {}, name = cleanText(b.name, 60, 'The organisation name'), bio = cleanText(b.bio, 150, 'The bio');
+    if (name.length < 2) throw httpError(400, 'Add the organisation name.');
+    if (b.agree !== true) throw httpError(400, 'Confirm that you can run this account.');
+    const r = await pool.query(`INSERT INTO organisers (buyer_id, name, category, bio) VALUES ($1, $2, $3, $4)
+        ON CONFLICT (buyer_id) DO UPDATE SET name = $2, category = $3, bio = $4, status = 'waiting', created_at = now() WHERE organisers.status = 'no' RETURNING *`,
+      [req.me.id, name, CATS.includes(b.category) ? b.category : CATS[0], bio]);
+    if (!r.rowCount) throw httpError(400, 'You already have an organiser account.');
+    audit.log('web', 'organiser_asked', req.me.email || 'member', name);
+    res.status(201).json({ organiser: orgOut(r.rows[0]) });
+  }));
+
+  // What was typed, checked the way the CRM checks its own events and shop items.
+  function eventFrom(b) {
+    const title = cleanText(b.title, 120, 'The event name'), venue = cleanText(b.venue, 80, 'The venue'), city = cleanText(b.city, 40, 'The city');
+    if (title.length < 3) throw httpError(400, 'Give the event a name.');
+    if (venue.length < 2) throw httpError(400, 'Add the venue.');
+    if (new Date(parseEventTime(b.starts_at)) < Date.now() + 3600000) throw httpError(400, 'Pick a start time at least an hour from now.');
+    let list; try { list = JSON.parse(b.tiers || '[]'); } catch { list = []; }
+    if (!Array.isArray(list) || !list.length || list.length > 6) throw httpError(400, 'Add between 1 and 6 ticket types.');
+    const tiers = list.map((t) => {
+      const name = cleanText(t && t.name, 40, 'The ticket name'), cents = Math.round(Number(t && t.price) * 100), stock = Number(t && t.qty);
+      if (name.length < 2) throw httpError(400, 'Name every ticket type.');
+      if (!(cents > 0 && cents <= 500000)) throw httpError(400, 'Ticket prices must be between $0.01 and $5,000.');
+      if (!Number.isInteger(stock) || stock < 1 || stock > 20000) throw httpError(400, 'Each ticket type needs 1 to 20,000 tickets.');
+      return { name, price_cents: cents, stock };
+    });
+    return { title, venue, city, starts_at: b.starts_at, about: cleanText(b.about, 1000, 'About'), tiers };
+  }
+  function merchFrom(b) {
+    const title = cleanText(b.title, 80, 'The product name'), cents = Math.round(Number(b.price) * 100);
+    if (title.length < 2) throw httpError(400, 'Give the product a name.');
+    if (!(cents > 0 && cents <= 200000)) throw httpError(400, 'The price must be between $0.01 and $2,000.');
+    return { title, price_cents: cents, category: MERCH.includes(b.category) ? b.category : '', sizes: cleanText(b.sizes, 120, 'The sizes'), about: cleanText(b.about, 1000, 'The description') };
+  }
+  app.post('/api/app/organiser/items', cors, member, upload.single('photo'), wrap(async (req, res) => {
+    const o = await mine(req.me.id), b = req.body || {}, kind = b.kind === 'merch' ? 'merch' : 'event';
+    if (!o || o.status !== 'yes') throw httpError(403, 'The team has to approve your organiser account first.');
+    const data = kind === 'event' ? eventFrom(b) : merchFrom(b);
+    const n = await pool.query("SELECT count(*)::int AS n FROM organiser_items WHERE buyer_id = $1 AND status = 'waiting'", [req.me.id]);
+    if (n.rows[0].n >= MAX_WAITING) throw httpError(429, `You already have ${MAX_WAITING} waiting for the team.`);
+    if (!req.file) throw httpError(400, 'Add a photo.');
+    if (detectVideo(req.file.buffer)) throw httpError(400, 'Please add a photo, not a video.');
+    await assertRoomFor(req.file.size);
+    const media = await insertMedia({ category: 'app', caption: '', eventId: null, img: await processImage(req.file.buffer, req.file.thumb && req.file.thumb.buffer) });
+    const { rows } = await pool.query('INSERT INTO organiser_items (buyer_id, kind, data, media_id) VALUES ($1, $2, $3, $4) RETURNING id', [req.me.id, kind, JSON.stringify(data), media]);
+    audit.log('web', 'organiser_sent', req.me.email || 'member', `${kind}: ${data.title}`);
+    res.status(201).json({ item: itemOut((await pool.query(`${ITEMS} WHERE i.id = $1`, [rows[0].id])).rows[0]) });
+  }));
+  const dropPhoto = async (id) => { if (!id) return; await pool.query('DELETE FROM media WHERE id = $1', [id]); forgetMediaFiles(id); };
+  // Something not live yet can simply be taken back.
+  app.delete('/api/app/organiser/items/:id', cors, member, wrap(async (req, res) => {
+    const r = await pool.query("DELETE FROM organiser_items WHERE id = $1 AND buyer_id = $2 AND status <> 'live' RETURNING media_id", [parseId(req.params.id), req.me.id]);
+    if (!r.rowCount) throw httpError(400, 'This is already live. Message the team to change or cancel it.');
+    await dropPhoto(r.rows[0].media_id);
+    res.json({ ok: true });
+  }));
+
+  // ---------- CRM ----------
+  admin.get('/organisers', wrap(async (req, res) => {
+    const [people, items] = await Promise.all([
+      pool.query("SELECT o.buyer_id AS id, o.name, o.category, o.bio, o.status, o.created_at, b.name AS person, b.email, b.phone FROM organisers o JOIN buyers b ON b.id = o.buyer_id ORDER BY o.status = 'waiting' DESC, o.created_at DESC LIMIT 100"),
+      pool.query(`SELECT x.*, o.name AS organiser FROM (${ITEMS}) x JOIN organisers o ON o.buyer_id = x.buyer_id ORDER BY x.status = 'waiting' DESC, x.id DESC LIMIT 60`)]);
+    res.json({ organisers: people.rows, items: items.rows.map((i) => ({ ...itemOut(i), organiser: i.organiser })) });
+  }));
+  const tell = (email, subject, lines) => { if (mail.on() && email) later(mail.sendNote({ to: email, subject, lines, site: siteUrl() }).catch((err) => security.log('organiser_mail_failed', { message: String(err.message).slice(0, 120) }))); };
+  admin.post('/organisers/:id/:what', wrap(async (req, res) => {
+    const id = parseId(req.params.id), what = req.params.what;
+    if (!['yes', 'no'].includes(what)) throw httpError(404, 'Not found.');
+    const r = await pool.query('UPDATE organisers o SET status = $2 FROM buyers b WHERE b.id = o.buyer_id AND o.buyer_id = $1 AND o.status <> $2 RETURNING o.name, b.email', [id, what]);
+    if (r.rowCount) {
+      audit.log('admin', 'organiser_' + what, req.admin.email, r.rows[0].name);
+      tell(r.rows[0].email, what === 'yes' ? 'Your organiser account is approved' : 'About your organiser account',
+        what === 'yes' ? ['You can now send in events and merch from the app: open your profile, then Organiser tools.', 'The team checks each one before it goes live.'] : ['The team could not approve your organiser account. Reply to this email if you have questions.']);
+    }
+    res.json({ ok: true });
+  }));
+  admin.post('/organiser-items/:id/:what', wrap(async (req, res) => {
+    const id = parseId(req.params.id), what = req.params.what, note = cleanText((req.body || {}).note, 300, 'The reason');
+    if (!['live', 'no'].includes(what)) throw httpError(404, 'Not found.');
+    const { rows: [i] } = await pool.query("SELECT i.kind, i.data, b.email FROM organiser_items i JOIN buyers b ON b.id = i.buyer_id WHERE i.id = $1", [id]);
+    if (!i) throw httpError(404, 'Not found.');
+    const x = i.data;
+    if (what === 'live' && i.kind === 'event' && new Date(parseEventTime(x.starts_at)) < new Date()) throw httpError(400, 'The start time has passed.');
+    // One statement each, so it all happens or none of it does, and two taps make one event.
+    const claim = (col) => `n AS (SELECT nextval(pg_get_serial_sequence('${col}s', 'id'))::int AS id),
+      i AS (UPDATE organiser_items SET status = 'live', ${col}_id = (SELECT id FROM n) WHERE id = $1 AND status = 'waiting' RETURNING media_id)`;
+    let r;
+    if (what === 'no') r = await pool.query("UPDATE organiser_items SET status = 'no', note = $2 WHERE id = $1 AND status = 'waiting'", [id, note]);
+    else if (i.kind === 'event') {
+      r = await pool.query(`WITH ${claim('event')},
+        e AS (INSERT INTO events (id, title, venue, starts_at, description, cover_media_id) SELECT n.id, $2, $3, $4, $5, i.media_id FROM n, i RETURNING id),
+        m AS (UPDATE media SET category = 'flyer', slot = 'tickets', event_id = n.id FROM n, i WHERE media.id = i.media_id),
+        t AS (INSERT INTO ticket_tiers (event_id, name, price_cents, stock, sort) SELECT e.id, x.name, x.cents, x.stock, x.sort FROM e, unnest($6::text[], $7::int[], $8::int[]) WITH ORDINALITY AS x(name, cents, stock, sort))
+        SELECT id FROM e`, [id, x.title, [x.venue, x.city].filter(Boolean).join(', '), parseEventTime(x.starts_at), x.about, x.tiers.map((t) => t.name), x.tiers.map((t) => t.price_cents), x.tiers.map((t) => t.stock)]);
+    } else {
+      r = await pool.query(`WITH ${claim('product')},
+        p AS (INSERT INTO products (id, name, description, price_cents, sizes, category, sort) SELECT n.id, $2, $3, $4, $5, $6, (SELECT COALESCE(max(sort), 0) + 1 FROM products) FROM n, i RETURNING id),
+        m AS (UPDATE media SET category = 'product', product_id = n.id FROM n, i WHERE media.id = i.media_id)
+        SELECT id FROM p`, [id, x.title, x.about, x.price_cents, x.sizes.split(',').map((s) => s.trim().slice(0, 20)).filter(Boolean).slice(0, 15).join('\n'), x.category]);
+    }
+    if (!r.rowCount) throw httpError(400, 'This one has already been decided.');
+    clearPublicCache();
+    audit.log('admin', `organiser_item_${what}`, req.admin.email, x.title);
+    tell(i.email, what === 'live' ? `${x.title} is live` : `About ${x.title}`, what === 'live' ? ['The team approved it. It is now on the website and in the app.'] : ['The team did not put this live.', note || 'Reply to this email if you have questions.']);
+    res.json({ ok: true });
+  }));
+};

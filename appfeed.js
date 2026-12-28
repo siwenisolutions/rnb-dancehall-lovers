@@ -62,9 +62,9 @@ module.exports = function appFeed(app, admin, d) {
   async function openPost(k, me, { comments = false } = {}) {
     key(k);
     if (k[0] !== 'u') return null;
-    const { rows } = await pool.query('SELECT p.id, p.buyer_id, p.no_comments, p.hidden_at, b.is_public FROM app_posts p JOIN buyers b ON b.id = p.buyer_id WHERE p.id = $1', [Number(k.slice(1))]);
+    const { rows } = await pool.query("SELECT p.id, p.buyer_id, p.no_comments, p.hidden_at, b.is_public, p.kind = 'story' AND p.created_at < now() - interval '24 hours' AS over FROM app_posts p JOIN buyers b ON b.id = p.buyer_id WHERE p.id = $1", [Number(k.slice(1))]);
     const p = rows[0], mine = p && me && p.buyer_id === me.id;
-    if (!p || (!mine && (p.hidden_at || p.is_public === false))) throw httpError(404, 'That post is no longer there.');
+    if (!p || (!mine && (p.hidden_at || p.over || p.is_public === false))) throw httpError(404, 'That post is no longer there.');
     if (comments && p.no_comments) throw httpError(400, 'Comments are turned off for this post.');
     return p;
   }
@@ -72,7 +72,7 @@ module.exports = function appFeed(app, admin, d) {
   const AUTHOR = "b.id AS author_id, b.name AS author_name, b.handle AS author_handle, CASE WHEN b.photo <> '' THEN left(md5(b.photo), 8) ELSE '' END AS author_photo";
   const author = (r) => ({ id: r.author_id, name: r.author_name || 'Member', handle: r.author_handle || '', photo: r.author_photo ? `/api/app/people/${r.author_id}/photo?v=${r.author_photo}` : '' });
 
-  const POSTS = `SELECT p.id, p.buyer_id, p.kind, p.caption, p.place, p.event_id, p.product_id, p.track, p.no_comments, p.in_feed, p.created_at, ${AUTHOR},
+  const POSTS = `SELECT p.id, p.buyer_id, p.kind, p.caption, p.place, p.event_id, p.product_id, p.track, p.no_comments, p.in_feed, p.look, p.created_at, ${AUTHOR},
       (SELECT json_agg(json_build_object('id', m.id, 'mime', m.mime, 'filter', pm.filter) ORDER BY pm.sort) FROM app_post_media pm JOIN media m ON m.id = pm.media_id WHERE pm.post_id = p.id) AS media
      FROM app_posts p JOIN buyers b ON b.id = p.buyer_id`;
   const postOut = (r, me) => ({
@@ -82,19 +82,23 @@ module.exports = function appFeed(app, admin, d) {
 
   app.options(/^\/api\/app\/(feed|likes|comments|posts|reports|privacy|delete-account)(\/|$)/, cors);
 
-  // The members' newest posts, every like and comment count, and what this person liked.
+  // A story is for others to see for 24 hours. The person who shared it keeps it in their archive.
+  const FRESH = "q.created_at > now() - interval '24 hours'";
+  // The members' newest posts and stories, every like and comment count, and what this person liked.
   app.get('/api/app/feed', cors, wrap(async (req, res) => {
     const me = await currentAppBuyer(req), id = me ? me.id : 0;
-    const [posts, likes, comments, mine, said] = await Promise.all([
-      pool.query(`${POSTS} WHERE p.id IN (SELECT q.id FROM app_posts q JOIN buyers c ON c.id = q.buyer_id WHERE q.hidden_at IS NULL AND c.is_public ORDER BY q.id DESC LIMIT 60)
-                     OR p.id IN (SELECT q.id FROM app_posts q WHERE q.buyer_id = $1 ORDER BY q.id DESC LIMIT 60) ORDER BY p.id DESC`, [id]),
+    const [posts, stories, likes, comments, mine, said] = await Promise.all([
+      pool.query(`${POSTS} WHERE p.id IN (SELECT q.id FROM app_posts q JOIN buyers c ON c.id = q.buyer_id WHERE q.kind <> 'story' AND q.hidden_at IS NULL AND c.is_public ORDER BY q.id DESC LIMIT 60)
+                     OR p.id IN (SELECT q.id FROM app_posts q WHERE q.kind <> 'story' AND q.buyer_id = $1 ORDER BY q.id DESC LIMIT 60) ORDER BY p.id DESC`, [id]),
+      pool.query(`${POSTS} WHERE p.id IN (SELECT q.id FROM app_posts q JOIN buyers c ON c.id = q.buyer_id WHERE q.kind = 'story' AND ${FRESH} AND q.hidden_at IS NULL AND c.is_public ORDER BY q.id DESC LIMIT 100)
+                     OR p.id IN (SELECT q.id FROM app_posts q WHERE q.kind = 'story' AND q.buyer_id = $1 ORDER BY q.id DESC LIMIT 60) ORDER BY p.id`, [id]),
       pool.query('SELECT post, count(*)::int AS n FROM app_likes GROUP BY post'),
       pool.query('SELECT post, count(*)::int AS n FROM app_comments WHERE hidden_at IS NULL GROUP BY post'),
       id ? pool.query('SELECT post FROM app_likes WHERE buyer_id = $1', [id]) : { rows: [] },
       id ? pool.query('SELECT count(*)::int AS n FROM app_comments WHERE buyer_id = $1', [id]) : { rows: [{ n: 0 }] },
     ]);
     const sum = (r) => Object.fromEntries(r.rows.map((x) => [x.post, x.n]));
-    res.json({ me: id || null, posts: posts.rows.map((r) => postOut(r, me)), likes: sum(likes), comments: sum(comments), liked: mine.rows.map((x) => x.post), commented: said.rows[0].n, private: !!me && me.is_public === false });
+    res.json({ me: id || null, posts: posts.rows.map((r) => postOut(r, me)), stories: stories.rows.map((r) => ({ ...postOut(r, me), look: r.look })), likes: sum(likes), comments: sum(comments), liked: mine.rows.map((x) => x.post), commented: said.rows[0].n, private: !!me && me.is_public === false });
   }));
 
   // A member's photo is kept in their account as text; this serves it as a picture.
@@ -176,6 +180,8 @@ module.exports = function appFeed(app, admin, d) {
   async function removeMember(buyerId) {
     const { rows } = await pool.query('SELECT id FROM app_posts WHERE buyer_id = $1', [buyerId]);
     const files = await pool.query('SELECT pm.media_id FROM app_post_media pm JOIN app_posts p ON p.id = pm.post_id WHERE p.buyer_id = $1', [buyerId]);
+    const sent = await pool.query("SELECT media_id FROM organiser_items WHERE buyer_id = $1 AND status <> 'live' AND media_id IS NOT NULL", [buyerId]);
+    await removeFiles(sent.rows);
     const keys = rows.map((r) => 'u' + r.id);
     if (!keys.length) return;
     await pool.query('DELETE FROM app_posts WHERE buyer_id = $1', [buyerId]);
@@ -185,13 +191,17 @@ module.exports = function appFeed(app, admin, d) {
   }
 
   app.post('/api/app/posts', cors, member, upload({ fileSize: VIDEO_MB * 1024 * 1024, files: MAX_FILES }).array('files', MAX_FILES), wrap(async (req, res) => {
-    const b = req.body || {}, files = req.files || [], kind = b.kind === 'reel' ? 'reel' : 'post';
+    const b = req.body || {}, files = req.files || [], kind = ['reel', 'story'].includes(b.kind) ? b.kind : 'post';
     const id = (v) => (/^[1-9]\d{0,8}$/.test(String(v || '')) ? Number(v) : null);
     const caption = cleanText(b.caption, 2200, 'Your caption'), place = cleanText(b.place, 60, 'The place');
     let eventId = id(b.event_id), productId = id(b.product_id);
     if (eventId && !(await pool.query('SELECT 1 FROM events WHERE id = $1', [eventId])).rowCount) eventId = null;
     if (productId && !(await pool.query('SELECT 1 FROM products WHERE id = $1 AND active', [productId])).rowCount) productId = null;
-    if (!files.length && !eventId && !productId) throw httpError(400, 'Choose a photo or video first.');
+    // A story is one photo, one video, or only words on a colour.
+    const words = kind === 'story' && !files.length;
+    if (words && !caption) throw httpError(400, 'Write something first.');
+    if (kind === 'story' && files.length > 1) throw httpError(400, 'A story is one photo or video.');
+    if (!files.length && !eventId && !productId && !words) throw httpError(400, 'Choose a photo or video first.');
     const today = await pool.query("SELECT count(*)::int AS n FROM app_posts WHERE buyer_id = $1 AND created_at > now() - interval '1 day'", [req.me.id]);
     if (today.rows[0].n >= POSTS_A_DAY) throw httpError(429, `You can share up to ${POSTS_A_DAY} posts a day. Please try again tomorrow.`);
     const videos = files.map((f) => detectVideo(f.buffer));
@@ -209,13 +219,13 @@ module.exports = function appFeed(app, admin, d) {
         media.push(await insertMedia({ category: 'app', caption: '', eventId: null, img }));
       }
       const { rows } = await pool.query(
-        `WITH p AS (INSERT INTO app_posts (buyer_id, kind, caption, place, event_id, product_id, track, no_comments, in_feed) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $11) RETURNING id),
+        `WITH p AS (INSERT INTO app_posts (buyer_id, kind, caption, place, event_id, product_id, track, no_comments, in_feed, look) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $11, $12) RETURNING id),
               m AS (INSERT INTO app_post_media (post_id, media_id, sort, filter) SELECT p.id, x.id, x.n, x.f FROM p, unnest($9::int[], $10::text[]) WITH ORDINALITY AS x(id, f, n))
          SELECT id FROM p`,
-        [req.me.id, kind, caption, place, eventId, productId, JSON.stringify(goodTrack(b.track)), b.no_comments === '1', media, media.map((_, i) => goodFilter(filters[i])), kind === 'post' || b.in_feed !== '0']);
+        [req.me.id, kind, caption, place, eventId, productId, JSON.stringify(goodTrack(b.track)), b.no_comments === '1', media, media.map((_, i) => goodFilter(filters[i])), kind === 'post' || (kind === 'reel' && b.in_feed !== '0'), words ? Math.abs(Number(b.look) | 0) % 10 : null]);
       audit.log('web', 'app_post', req.me.email || req.me.name || 'member', 'Post #' + rows[0].id);
       const out = await pool.query(`${POSTS} WHERE p.id = $1`, [rows[0].id]);
-      res.status(201).json({ post: postOut(out.rows[0], req.me) });
+      res.status(201).json({ post: { ...postOut(out.rows[0], req.me), look: out.rows[0].look } });
     } catch (err) {
       await removeFiles(media.map((m) => ({ media_id: m }))).catch(() => {});
       throw err;
@@ -295,6 +305,6 @@ module.exports = function appFeed(app, admin, d) {
     res.json({ ok: true });
   }));
 
-  return { removeMember };
+  return { removeMember, cors, member };
 };
 Object.assign(module.exports, { KEY, goodFilter, goodTrack });

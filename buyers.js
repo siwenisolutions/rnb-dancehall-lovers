@@ -620,11 +620,12 @@ module.exports = function buyers(app, d) {
   // ---------- everything we hold about you, as a file ----------
   app.get('/api/buyer/my-data', requireBuyer, careful, wrap(async (req, res) => {
     const id = req.buyer.id, all = (sql, a = [id]) => pool.query(sql, a).then((r) => r.rows);
-    const [me, orders, tickets, posts, comments, likes, following, credit, contact] = await Promise.all([
+    const [me, orders, tickets, posts, organiser, comments, likes, following, credit, contact] = await Promise.all([
       all('SELECT name, email, phone, city, address, handle, category, bio, link, is_public, channel, created_at, last_login_at, email_ok_at, consent_at, guardian_name, guardian_email, guardian_ok_at, credit_cents FROM buyers WHERE id = $1'),
       all('SELECT ref, kind, status, items, total_cents, pay_method, name, phone, email, city, address, note, created_at, paid_at FROM orders WHERE buyer_id = $1 ORDER BY id'),
       all('SELECT t.code, t.tier_name, t.status, t.price_cents, t.sold_at, t.used_at, e.title AS event FROM tickets t JOIN orders o ON o.id = t.order_id LEFT JOIN events e ON e.id = t.event_id WHERE o.buyer_id = $1 ORDER BY t.id'),
       all('SELECT id, kind, caption, place, created_at FROM app_posts WHERE buyer_id = $1 ORDER BY id'),
+      all('SELECT o.name, o.category, o.bio, o.status, o.created_at, (SELECT json_agg(json_build_object($$kind$$, i.kind, $$details$$, i.data, $$status$$, i.status) ORDER BY i.id) FROM organiser_items i WHERE i.buyer_id = o.buyer_id) AS sent FROM organisers o WHERE o.buyer_id = $1'),
       all('SELECT post, body, created_at FROM app_comments WHERE buyer_id = $1 ORDER BY id'),
       all('SELECT post, created_at FROM app_likes WHERE buyer_id = $1 ORDER BY created_at'),
       all('SELECT b.name, f.created_at FROM buyer_follows f JOIN buyers b ON b.id = f.followee_id WHERE f.follower_id = $1'),
@@ -632,7 +633,7 @@ module.exports = function buyers(app, d) {
       all("SELECT name, phone, email, interests, consent, consent_text, consent_at, source, created_at FROM contacts WHERE email <> '' AND lower(email) = $1", [String(req.buyer.email || '-').toLowerCase()]),
     ]);
     res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': 'attachment; filename="my-rnb-dancehall-lovers-data.json"' });
-    res.send(JSON.stringify({ made: new Date().toISOString(), account: me[0], orders, tickets, posts, comments, likes, following, credit, event_news: contact }, null, 2));
+    res.send(JSON.stringify({ made: new Date().toISOString(), account: me[0], orders, tickets, posts, organiser: organiser[0], comments, likes, following, credit, event_news: contact }, null, 2));
   }));
 
   // ---------- profile (Instagram-style, for the account page and the app) ----------

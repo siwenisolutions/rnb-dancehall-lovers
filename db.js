@@ -177,6 +177,32 @@ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'media_category_check
   ALTER TABLE media ADD CONSTRAINT media_category_check
     CHECK (category IN ('experience', 'gallery', 'event', 'site', 'flyer', 'product', 'document', 'app'));
 END IF;
+-- Stories: posts that others see for 24 hours. look = the background of a story that is only words.
+ALTER TABLE app_posts DROP CONSTRAINT IF EXISTS app_posts_kind_check;
+ALTER TABLE app_posts ADD CONSTRAINT app_posts_kind_check CHECK (kind IN ('post', 'reel', 'story'));
+ALTER TABLE app_posts ADD COLUMN IF NOT EXISTS look smallint;
+-- Organiser accounts and what they send in (organisers.js).
+CREATE TABLE IF NOT EXISTS organisers (
+  buyer_id   integer PRIMARY KEY REFERENCES buyers(id) ON DELETE CASCADE,
+  name       text NOT NULL,
+  category   text NOT NULL DEFAULT '',
+  bio        text NOT NULL DEFAULT '',
+  status     text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'yes', 'no')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS organiser_items (
+  id         serial PRIMARY KEY,
+  buyer_id   integer NOT NULL REFERENCES buyers(id) ON DELETE CASCADE,
+  kind       text NOT NULL CHECK (kind IN ('event', 'merch')),
+  data       jsonb NOT NULL,
+  media_id   integer REFERENCES media(id) ON DELETE SET NULL,
+  status     text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'live', 'no')),
+  note       text NOT NULL DEFAULT '',
+  event_id   integer REFERENCES events(id) ON DELETE SET NULL,
+  product_id integer REFERENCES products(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS organiser_items_buyer_idx ON organiser_items (buyer_id, id DESC);
 END $$;`;
 
 const SCHEMA = `
@@ -765,7 +791,7 @@ ${APP_TABLES}
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-29';
+const SCHEMA_VERSION = 'cf-30';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer

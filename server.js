@@ -2000,6 +2000,11 @@ const appFeed = require('./appfeed')(app, admin, {
   pool, httpError, wrap, cleanText, parseId, currentAppBuyer: buyers.currentAppBuyer, upload: makeUpload, processImage, insertMedia, forgetMediaFiles,
   assertRoomFor: (n) => assertRoomFor(n),
 });
+// Organiser accounts, and the events and merch they send in (organisers.js).
+require('./organisers')(app, admin, {
+  pool, httpError, wrap, cleanText, parseId, parseEventTime, upload, processImage, insertMedia, forgetMediaFiles, later,
+  assertRoomFor: (n) => assertRoomFor(n), cors: appFeed.cors, member: appFeed.member, clearPublicCache, siteUrl: () => SITE_URL,
+});
 
 // How the checkout takes a card right now: the payment company, the staff practice card, or not yet.
 app.get('/api/pay/mode', wrap(async (req, res) => {

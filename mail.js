@@ -50,6 +50,9 @@ const sendGuardian = ({ to, guardian, child, link, site }) => simple({ to, site,
   lines: [`Hello ${guardian}. ${child} is under 16 and wants an RnB Dancehall Lovers account. They gave your email as their parent or guardian.`,
     'We keep their name, email and phone number, and what they buy or post. The account stays closed unless you agree. You can ask us to delete it at any time.'], button: { label: 'Read and decide', url: link } });
 
+// A short plain note, for example "your event is live".
+const sendNote = ({ to, subject, lines, site }) => simple({ to, site, subject, title: subject, lines });
+
 // Many emails in one request (at most 100), each with its own text. Gives back Resend's ids in order.
 async function sendMany(list) {
   const r = await fetch(`${process.env.RESEND_API_URL || 'https://api.resend.com/emails'}/batch`, {
@@ -125,4 +128,4 @@ async function sendOrder(pool, id, site) {
   }
 }
 
-module.exports = { on, send, sendMany, sendReset, sendCode, sendLoginAlert, sendConfirm, sendGuardian, sendOrder, orderEmail, newsEmail, reminderEmail };
+module.exports = { on, send, sendNote, sendMany, sendReset, sendCode, sendLoginAlert, sendConfirm, sendGuardian, sendOrder, orderEmail, newsEmail, reminderEmail };
