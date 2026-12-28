@@ -65,6 +65,8 @@ const SETTING_DEFAULTS = {
   whatsapp_url: 'https://whatsapp.com/channel/0029Vb6xj0D47Xe6bVFhv92q',
   // Google Search Console's HTML-tag verification code (Details → Google).
   google_verification: '',
+  // Videos shown in the app's Reels: one TikTok, Instagram or YouTube link on each line, with words after it if wanted.
+  reel_links: 'https://www.instagram.com/p/DhSnu_nsajr/ The R&B Shutdown, 31 December, Tiger’s Milk, Harare',
   youtube_url: '',
   // Ticket cards on the home page (also used for the footer buttons).
   ticket1_title: '1 Year Anniversary',

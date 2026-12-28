@@ -426,7 +426,7 @@
       } else {
         var add = el('button', { class: 'btn pdp-add', type: 'button' }, [icon('bag'), el('span', { text: tx('shop_add', 'Add to bag') })]);
         add.addEventListener('click', function () { if (putInBag()) showBag(p.name + (size ? ' (' + size + ')' : '') + ' added.'); });
-        var buy = el('button', { class: 'btn btn-outline pdp-buy', type: 'button', text: tx('shop_pay', 'Pay') + ' · ' + money(p.price_cents) });
+        var buy = el('button', { class: 'btn btn-outline pdp-buy', type: 'button', text: tx('shop_pay', 'Checkout') + ' · ' + money(p.price_cents) });
         buy.addEventListener('click', function () { if (putInBag()) openMerch(); });
         actions = pick.concat([
           add, buy,
@@ -626,7 +626,7 @@
     // Waiting for the customer to approve the payment.
     if (o.pay_url) {
       open([el('p', { class: 'shop-desc', text: 'Your order is saved. Finish paying ' + money(o.total_cents) + ' with your Visa or Mastercard on the secure payment page.' }),
-        el('a', { class: 'btn btn-primary btn-block', href: o.pay_url, text: 'Pay with card' }),
+        el('a', { class: 'btn btn-primary btn-block', href: o.pay_url, text: 'Checkout' }),
         el('p', { class: 'shop-note wait', text: 'This page updates by itself once you’ve paid.' }), ref, summary(o)], 'Finish your payment');
       if (tries < 120) pollTimer = setTimeout(function () {
         R.api('/api/orders/' + o.ref).then(function (n) { showOrder(n, tries + 1); }, function () { showOrder(o, tries + 1); });

@@ -392,7 +392,7 @@
         buttons.push(el('a', { class: 'btn btn-outline btn-ticket btn-tables', href: tables, target: '_blank', rel: 'noopener', 'data-ticket': '' }, [
           (tk.flag || tk.country) ? el('span', { class: 'flag', 'aria-hidden': 'true' }, [biEl('pin')]) : null,
           el('span', { class: 'bt-txt' }, [
-            el('b', { text: (t('tables_btn') || 'Buy Tables') + (tk.country ? ' · ' + tk.country : '') }),
+            el('b', { text: (t('tables_btn') || 'Book a table') + (tk.country ? ' · ' + tk.country : '') }),
             where ? el('small', { text: where }) : null
           ]),
           el('span', { class: 'bt-arrow', 'aria-hidden': 'true', text: '→' })
@@ -891,7 +891,7 @@
     // the second choice.
     var tiered = !!(o.tiers && o.tiers.length);
     if (onsite && !tiered) {
-      var buy = el('button', { type: 'button', class: 'btn btn-primary btn-buy ' + (cls || ''), 'data-ticket': '', text: o.buyText || 'Buy tickets', 'aria-label': 'Buy tickets to ' + (o.title || t('site_name')) });
+      var buy = el('button', { type: 'button', class: 'btn btn-primary btn-buy ' + (cls || ''), 'data-ticket': '', text: o.buyText || 'Checkout', 'aria-label': 'Checkout for tickets to ' + (o.title || t('site_name')) });
       buy.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openTicketSale(o); });
       out.push(buy);
     }
@@ -908,7 +908,7 @@
     // Physical tickets sold at the venue/stockists: the buyer picks an option
     // and WhatsApp opens with a ready-made message (openDoorSale below).
     if (o.detail && o.door) {
-      var door = el('button', { type: 'button', class: 'btn btn-outline ' + (cls || ''), text: o.doorText || 'Buy in person', 'aria-label': 'Buy physical tickets for ' + (o.title || t('site_name')) });
+      var door = el('button', { type: 'button', class: 'btn btn-outline ' + (cls || ''), text: o.doorText || 'Pay cash in person', 'aria-label': 'Buy physical tickets for ' + (o.title || t('site_name')) });
       door.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openDoorSale(o); });
       out.push(door);
     }
@@ -1201,7 +1201,7 @@
           amountText: pvAmount() || '-',
           whenText: when || stamp(),
           payer: (name.value || '').trim() || 'Your name',
-          payLine: methodOf(method).name || (methods.length ? '' : 'Pay on delivery'),
+          payLine: methodOf(method).name || (methods.length ? '' : 'Pay cash on delivery'),
           code: 'RNB',
           // The slip names what is being bought: the event, or the item itself.
           title: isMerch ? (one ? one.name : count + ' items') : (o.title || t('site_name') || 'Your ticket'),
@@ -1267,7 +1267,7 @@
       sum.appendChild(el('div', { class: 'ckx-dash' }));
       sum.appendChild(el('div', { class: 'ckx-due' }, [el('span', { text: 'Due today' }), totalVal]));
 
-      var payLabel = el('span', { text: 'Pay' });
+      var payLabel = el('span', { text: 'Checkout' });
       // Deactivated until the buyer's required details are in - for security the
       // button cannot be triggered before a name and a valid WhatsApp number exist.
       var payBtn = el('button', { type: 'submit', class: 'ckx-pay', disabled: true }, [iconSpan(LOCK_SVG), payLabel]);
@@ -1281,10 +1281,10 @@
         qtyN.textContent = String(qty);
         sumName.textContent = selTier ? (selTier.name || o.title || t('site_name')) : (o.title || t('site_name'));
         sumQty.textContent = String(qty);
-        sumMethod.textContent = isReserve ? (o.priceText || 'To be confirmed') : (methodOf(method).name || (methods.length ? '' : 'Pay on delivery'));
+        sumMethod.textContent = isReserve ? (o.priceText || 'To be confirmed') : (methodOf(method).name || (methods.length ? '' : 'Pay cash on delivery'));
         var total = pvAmount();
         totalVal.textContent = total || '-';
-        payLabel.textContent = isReserve ? 'Reserve now' : (total ? 'Pay ' + total : (isMerch ? 'Place order' : 'Pay'));
+        payLabel.textContent = isReserve ? 'Reserve now' : (total ? 'Checkout · ' + total : 'Checkout');
         syncPay();
         // Keep the live ticket/order preview in step with the choices above.
         refreshPv();
@@ -1349,7 +1349,7 @@
       ]);
       if (isMerch && !isReserve) myCredit().then(function (cents) {
         if (!(merchCents > 0) || cents < merchCents) return;
-        creditBtn.textContent = 'Use my credit (' + money(cents) + ')';
+        creditBtn.textContent = 'Checkout with my credit (' + money(cents) + ')';
         creditBtn.hidden = false;
       });
       // Same checks as the pay button, only the way of paying differs.
@@ -1499,7 +1499,7 @@
     pwOpen = true;
     var sh = tkSheet();
     sh.box.appendChild(sh.x());
-    sh.box.appendChild(el('h3', { class: 'display', text: o.title || 'Buy tickets' }));
+    sh.box.appendChild(el('h3', { class: 'display', text: o.title || 'Tickets' }));
     sh.box.appendChild(el('p', { class: 'upd-msg', text: 'Checking what is left…' }));
     sh.open();
     api('/api/tickets/event/' + o.eventId).then(function (info) {
@@ -1602,7 +1602,7 @@
         var b = el('button', { type: 'button', role: 'radio', class: 'ckx-method', 'data-m': m.id, 'aria-checked': m.id === method ? 'true' : 'false' }, [
           payIcon(m.id),
           el('span', { class: 'ckx-mn', text: m.name }),
-          el('span', { class: 'ckx-ms', text: m.id === 'cash' ? 'Pay on the night' : 'Approve the prompt on your phone' })
+          el('span', { class: 'ckx-ms', text: m.id === 'cash' ? 'Pay cash on the night' : 'Approve the prompt on your phone' })
         ]);
         b.addEventListener('click', function () {
           method = m.id;
@@ -1705,7 +1705,7 @@
 
       sh.box.textContent = '';
       sh.box.appendChild(sh.x());
-      sh.box.appendChild(el('h3', { class: 'display', text: ev.title || o.title || 'Buy tickets' }));
+      sh.box.appendChild(el('h3', { class: 'display', text: ev.title || o.title || 'Tickets' }));
       sh.box.appendChild(el('p', { class: 'pw-price', text: [when, ev.venue || o.venue].filter(Boolean).join(' · ') }));
       sh.box.appendChild(el('p', { class: 'pw-note', text: 'Sold out on Megaticket? These tickets are sold exclusively by ' + t('site_name') + ', with no third-party queues.' }));
       sh.box.appendChild(form);
@@ -1814,7 +1814,7 @@
     // Only truly sold out when this site is the one selling. Otherwise the buyer
     // can still send their details on WhatsApp and have a ticket held.
     function gone(c) { return !!c.soldOut && canReserve; }
-    function buyText(c) { return byCard ? 'Pay ' + tierPrice(c) : 'Reserve my ticket'; }
+    function buyText(c) { return byCard ? 'Checkout · ' + tierPrice(c) : 'Reserve my ticket'; }
     var grid = el('div', { class: 'tt-grid' });
     pickWrap.appendChild(grid);
     sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-outline btn-block', text: 'Close', onclick: sh.close }));
@@ -1981,7 +1981,7 @@
       var tsBox = el('div', { class: 'ts-box' });
       var check = reserve && window.RnbCheck ? window.RnbCheck.attach(tsBox, 'tickets') : null;
       var back = el('button', { type: 'button', class: 'btn btn-outline btn-pill', text: '← All tickets', onclick: function () { drawCards(); } });
-      var payLabel = el('span', { text: byCard ? 'Pay ' + tierPrice(c) + ' by card' : 'Reserve my ticket' });
+      var payLabel = el('span', { text: byCard ? 'Checkout · ' + tierPrice(c) : 'Reserve my ticket' });
       var payBtn = el('button', { type: 'submit', class: 'ckx-pay' }, [payLabel]);
       var creditBtn = el('button', { type: 'button', class: 'btn btn-outline btn-block ckx-credit', hidden: true });
       var form = el('form', { class: 'ckx', novalidate: true, autocomplete: 'on' }, [
@@ -2006,7 +2006,7 @@
       name.addEventListener('input', refresh); phone.addEventListener('input', refresh);
       if (reserve) myCredit().then(function (cents) {
         if (!(c.priceCents > 0) || cents < c.priceCents) return;
-        creditBtn.textContent = 'Use my credit (' + tkDollars(cents) + ')';
+        creditBtn.textContent = 'Checkout with my credit (' + tkDollars(cents) + ')';
         creditBtn.hidden = false;
       });
       creditBtn.addEventListener('click', function () {
@@ -2075,7 +2075,7 @@
           }).catch(function (err) {
             msg.textContent = err.message;
             if (check) check.reset();
-            payBtn.disabled = false; payLabel.textContent = 'Pay ' + tierPrice(c) + ' by card';
+            payBtn.disabled = false; payLabel.textContent = 'Checkout · ' + tierPrice(c);
           });
           return;
         }
@@ -2183,7 +2183,7 @@
     pwOpen = true;
     var sh = tkSheet();
     sh.box.appendChild(sh.x());
-    sh.box.appendChild(el('h3', { class: 'display', text: 'Buy in person' }));
+    sh.box.appendChild(el('h3', { class: 'display', text: 'Pay cash in person' }));
     sh.box.appendChild(el('p', { class: 'pw-price', text: [o.title, o.when || o.dateLine, o.venue].filter(Boolean).join(' · ') }));
     sh.box.appendChild(el('p', { class: 'pw-note', text: 'Pick your ticket. WhatsApp opens with the message ready to send.' }));
     var list = el('div', { class: 'ckx-methods', role: 'radiogroup', 'aria-label': 'Ticket options' });
@@ -2284,7 +2284,7 @@
       var marker = el('span');
       sh.box.appendChild(marker);
       sh.box.appendChild(el('p', { class: 'pw-ref', text: 'Order ' + ord.ref }));
-      if (ord.pay_url) sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-primary btn-block', text: 'Pay with card', onclick: function () { goPay(ord); } }));
+      if (ord.pay_url) sh.box.appendChild(el('button', { type: 'button', class: 'btn btn-primary btn-block', text: 'Checkout', onclick: function () { goPay(ord); } }));
       closeBtn('Close, I’ll check later');
       var tries = 0;
       function tick() {

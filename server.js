@@ -625,6 +625,20 @@ function appCors(req, res, next) {
   res.set({ 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' });
   next();
 }
+// One line of the Reels box: a link, then the words to show under the video.
+function reelOf(line) {
+  const m = /^(\S+)\s*[|,-]?\s*(.*)$/.exec(String(line || '').trim());
+  if (!m) return null;
+  let u;
+  try { u = new URL(/^https?:/i.test(m[1]) ? m[1] : `https://${m[1]}`); } catch (e) { return null; }
+  const h = u.hostname.replace(/^(www|m)\./, ''), p = u.pathname;
+  let x, k = '';
+  if (h === 'tiktok.com' && (x = /\/video\/(\d{8,})/.exec(p))) k = `tt:${x[1]}`;
+  else if (h === 'instagram.com' && (x = /\/(?:reels?|p|tv)\/([\w-]{5,})/.exec(p))) k = `ig:${x[1]}`;
+  else if (h === 'youtu.be' && (x = /^\/([\w-]{11})/.exec(p))) k = `yt:${x[1]}`;
+  else if (h === 'youtube.com' && (x = /\/(?:shorts|embed)\/([\w-]{11})/.exec(p) || /[?&]v=([\w-]{11})/.exec(u.search))) k = `yt:${x[1]}`;
+  return k ? { key: k, text: m[2].slice(0, 220) } : null;
+}
 app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
   const [settings, events, gallery, products, slots, appTiers] = await Promise.all([
     getSettings(),
@@ -679,6 +693,7 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
       instagram_url: settings.instagram_url, whatsapp_url: settings.whatsapp_url, facebook_url: settings.facebook_url, tiktok_url: settings.tiktok_url,
     },
     events: out,
+    reels: String(settings.reel_links || '').split(/\r?\n/).map(reelOf).filter(Boolean),
     gallery: gallery.rows.map((r) => ({ id: r.id, at: r.created_at })),
     slots,
     products: products.rows.map((p) => ({
@@ -1571,7 +1586,7 @@ admin.post('/legal/upload', (req, res, next) => uploadMedia.single('file')(req, 
 // Names used in error messages, matching the labels in the admin panel.
 const SETTING_LABELS = {
   hero_text: 'Home page tagline', about_text: 'About us', contact_email: 'Email', phone: 'Phone', address: 'Address',
-  instagram_url: 'Instagram', facebook_url: 'Facebook', tiktok_url: 'TikTok', whatsapp_url: 'WhatsApp channel', google_verification: 'Google verification code', youtube_url: 'YouTube',
+  instagram_url: 'Instagram', facebook_url: 'Facebook', tiktok_url: 'TikTok', whatsapp_url: 'WhatsApp channel', google_verification: 'Google verification code', reel_links: 'Reels in the app', youtube_url: 'YouTube',
   ticket1_title: 'Ticket card 1 event name', ticket1_subtitle: 'Ticket card 1 where', ticket1_label: 'Ticket card 1 button text', ticket1_url: 'Ticket card 1 ticket website',
   exp1_label: 'Experience card 1 word', exp2_label: 'Experience card 2 word', exp3_label: 'Experience card 3 word',
   ticket1_date: 'Ticket card 1 event date', ticket2_date: 'Ticket card 2 event date',
@@ -1596,6 +1611,12 @@ admin.put('/settings', wrap(async (req, res) => {
       const v = (/content=["']([^"']+)["']/i.exec(raw) || [null, raw])[1].trim();
       if (v && !/^[A-Za-z0-9_-]{10,100}$/.test(v)) throw httpError(400, 'Google verification: paste the code (or the whole meta tag) from Google Search Console.');
       updates[key] = v;
+    }
+    else if (key === 'reel_links') {
+      const raw = cleanText(body[key], 6000, label), lines = raw.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+      const bad = lines.find((l) => !reelOf(l));
+      if (bad) throw httpError(400, `Reels: this link could not be read: ${bad.slice(0, 80)}. Open the video, press Share, choose Copy link, and use the full link (not a short one).`);
+      updates[key] = lines.slice(0, 60).join('\n');
     }
     else if (key === 'contact_email') updates[key] = cleanEmail(body[key]);
     else updates[key] = cleanText(body[key], 2000, label);

@@ -130,11 +130,11 @@ const FIELDS = [
   { key: 'shop_title2', page: 'Shop page', section: 'Top of the page', label: 'Title, second line', type: 'line', def: 'SHOP' },
   { key: 'shop_intro', page: 'Shop page', section: 'Top of the page', label: 'Text under the title', type: 'text', def: 'Rep the movement. Pick your item and size, pay with Visa or Mastercard, and we deliver to your door.' },
   { key: 'shop_delivery', page: 'Shop page', section: 'Top of the page', label: 'Delivery promise', type: 'line', def: 'Delivery within 14 days', client: true },
-  { key: 'shop_buy', page: 'Shop page', section: 'Items and checkout', label: 'Buy button on each item', type: 'line', def: 'Buy', client: true },
+  { key: 'shop_buy', page: 'Shop page', section: 'Items and checkout', label: 'Buy button on each item', type: 'line', def: 'Checkout', client: true },
   { key: 'shop_add', page: 'Shop page', section: 'Items and checkout', label: 'Add to bag button', type: 'line', def: 'Add to bag', client: true },
   { key: 'shop_bag', page: 'Shop page', section: 'Items and checkout', label: 'Bag title', type: 'line', def: 'Your bag', client: true },
   { key: 'shop_checkout', page: 'Shop page', section: 'Items and checkout', label: 'Checkout button and title', type: 'line', def: 'Checkout', client: true },
-  { key: 'shop_pay', page: 'Shop page', section: 'Items and checkout', label: 'Pay button', type: 'line', def: 'Pay', client: true },
+  { key: 'shop_pay', page: 'Shop page', section: 'Items and checkout', label: 'Pay button', type: 'line', def: 'Checkout', client: true },
   { key: 'shop_thanks', page: 'Shop page', section: 'Items and checkout', label: 'Message once paid', type: 'text', def: 'Thank you! Your order is paid. We\u2019ll deliver within 14 days and call you on the number you gave us.', client: true },
   { key: 'shop_empty', page: 'Shop page', section: 'Items and checkout', label: 'When there are no items', type: 'line', def: 'New merch is on the way. Check back soon.', client: true },
 

@@ -678,7 +678,7 @@
         if (c.cards) {
           var amount = el('input', { type: 'text', inputmode: 'decimal', id: 'crAmount', placeholder: 'Another amount', 'aria-label': 'Amount in dollars' });
           var picks = el('div', { class: 'cr-picks' }, [10, 20, 50].map(function (n) { return el('button', { type: 'button', text: '$' + n, onclick: function () { amount.value = String(n); } }); }));
-          var go = el('button', { type: 'submit', class: 'btn btn-primary btn-block', text: 'Add credit with Visa or Mastercard' });
+          var go = el('button', { type: 'submit', class: 'btn btn-primary btn-block', text: 'Checkout with Visa or Mastercard' });
           var form = el('form', { class: 'co-form', novalidate: true }, [picks, amount, go]);
           form.addEventListener('submit', function (e) {
             e.preventDefault();
