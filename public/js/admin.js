@@ -4127,6 +4127,7 @@
   function loadNews() {
     return get('/api/admin/news').then(function (r) {
       newsState = r;
+      $('ctPhones').hidden = !r.phones;
       updateBroadcastNote();
       var box = $('ctSent');
       box.textContent = '';
@@ -4142,6 +4143,15 @@
   }
   $('ctWaAll').addEventListener('click', broadcastWhatsApp);
   $('ctEmailAll').addEventListener('click', function () { sendNews(false); });
+  // A notification on every phone with "Event news" switched on in the app.
+  $('ctPhones').addEventListener('click', function () {
+    var msg = $('ctBcMsg'), btn = this, body = { subject: $('ctSubject').value.trim(), body: $('ctMsg').value.trim() };
+    if (!body.subject || !body.body) { say(msg, 'Write a subject and a message first.', false); return; }
+    if (!RnbUI.sure('Send this to every phone with event news switched on? It cannot be taken back.')) return;
+    busy(btn, true, 'Sending…');
+    call('POST', '/api/admin/news/phones', body).then(function () { say(msg, 'Sent to phones.', true); })
+      .catch(function (err) { say(msg, err.message, false); }).then(function () { busy(btn, false); });
+  });
   $('ctEmailTest').addEventListener('click', function () { sendNews(true); });
 
   // ---------- Legal & compliance (Governance) ----------

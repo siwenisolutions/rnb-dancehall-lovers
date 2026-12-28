@@ -25,6 +25,7 @@ const shop = require('./shop');
 const ops = require('./ops');
 const { seedMerch } = require('./merch-seed');
 const news = require('./news');
+const push = require('./push');
 const backup = require('./backup');
 
 const PORT = 3000;
@@ -217,6 +218,7 @@ export default {
     // Straight after it, on its own so it has its own allowance: reminders for tomorrow's event.
     if (hour % 6 === 0 && minute >= 35 && minute < 40) {
       await news.remind(siteUrl()).catch((err) => jobFailed('event reminders', err));
+      await push.remind(siteUrl()).catch((err) => jobFailed('phone reminders', err));
       return;
     }
     // 03:10 in Harare: the nightly copy of the database.

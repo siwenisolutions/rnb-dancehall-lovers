@@ -53,6 +53,8 @@
     // website forms"). Its secret key is the Worker secret TURNSTILE_SECRET_KEY.
     "TURNSTILE_SITE_KEY": "0x4AAAAAAG2MazxageXTkCok",
     // Where errors go in Sentry (org siweni, project rnb-website). It can only send, not read, so it is not a secret.
+    // PostHog (EU, project 422723). The token can only send, so it is not a secret either.
+    "POSTHOG_KEY": "phc_ysWkoV2AKaFZU2LfWVsjiAe8aPmJJ9QcDAawuhB5fvuj",
     "SENTRY_DSN": "https://6e59fccbb1d330c65300d7e18bd37537@o4512679584137216.ingest.de.sentry.io/4512679588790352"
   },
   // The test copy (docs/deployment.md → Test copy). Its own name, flags, database and files; no timed jobs.

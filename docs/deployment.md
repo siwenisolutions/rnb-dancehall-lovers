@@ -32,7 +32,8 @@ Plain values live in `wrangler.jsonc`; secrets are set in the Cloudflare dashboa
 | `RESEND_API_KEY` | Secret | Resend (account infornbdls@gmail.com). Switches on every email (`mail.js`): tickets, password links, login codes, event news (`news.js`) |
 | `RESEND_WEBHOOK_SECRET` | Secret | From Resend → Webhooks → `/api/resend/webhook` (delivered, bounced, complained). Shows what arrived and stops writing to dead addresses |
 | `NEWS_A_DAY` | Var | Most news emails a day (default `60`: Resend's free plan allows 100 in all) |
-| `POSTHOG_KEY` | Var or secret | PostHog project key, EU region (`analytics.js`). Counts sign-ups and orders, nothing personal. Off without it |
+| `FIREBASE_SERVICE_ACCOUNT` | Secret | The whole service account file from Firebase (project `rnb-dancehall-lovers`). Switches on phone notifications (`push.js`) |
+| `POSTHOG_KEY` | Var (in `wrangler.jsonc`) | PostHog project key, EU region (`analytics.js`). Counts sign-ups and orders, nothing personal. Off without it |
 | `TURNSTILE_SECRET_KEY` | Secret | Turnstile secret — switches on server-side bot checking |
 | `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` / `PAYNOW_AUTH_EMAIL` | Secret | Paynow credentials (or set in the admin panel) |
 | `GOOGLE_API_KEY` | Secret | Optional Drive API key for very large folders |

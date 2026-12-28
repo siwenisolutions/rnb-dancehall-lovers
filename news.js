@@ -9,6 +9,7 @@ const express = require('express');
 const mail = require('./mail');
 const security = require('./security');
 const audit = require('./audit');
+const push = require('./push');
 const { pool, later } = require('./db');
 
 const BATCH = 50;
@@ -118,7 +119,17 @@ module.exports = function news(app, admin, { httpError, wrap, cleanText, siteUrl
       pool.query(`SELECT j.id, j.subject, j.made_by, j.created_at, count(q.*)::int AS total, count(q.*) FILTER (WHERE q.status <> 'waiting')::int AS sent,
           count(q.*) FILTER (WHERE q.status = 'delivered')::int AS delivered, count(q.*) FILTER (WHERE q.status IN ('bounced', 'complained'))::int AS failed
         FROM mail_jobs j LEFT JOIN mail_queue q ON q.job_id = j.id GROUP BY j.id ORDER BY j.id DESC LIMIT 5`)]);
-    res.json({ on: mail.on(), people: people.rows[0].n, daily: DAILY, jobs: jobs.rows, tracked: !!process.env.RESEND_WEBHOOK_SECRET });
+    res.json({ on: mail.on(), phones: push.on(), people: people.rows[0].n, daily: DAILY, jobs: jobs.rows, tracked: !!process.env.RESEND_WEBHOOK_SECRET });
+  }));
+  // The same message on phones with "Event news" switched on in the Android app.
+  admin.post('/news/phones', wrap(async (req, res) => {
+    if (!push.on()) throw httpError(400, 'Phone notifications are not connected yet.');
+    if (await security.limited('orders', 'phones')) throw httpError(429, 'Please wait a minute before you send another one.');
+    const b = req.body || {}, title = cleanText(b.subject, 120, 'The subject'), text = cleanText(b.body, 1000, 'The message');
+    if (!title || !text) throw httpError(400, 'Write a subject and a message first.');
+    await push.send('news', { title, text, url: `${siteUrl()}/events` });
+    audit.log('admin', 'news_phones', req.admin.email, title);
+    res.json({ ok: true });
   }));
   admin.post('/news', wrap(async (req, res) => {
     if (!mail.on()) throw httpError(400, 'Email is not connected yet.');

@@ -199,6 +199,7 @@ END IF;
 ALTER TABLE app_posts DROP CONSTRAINT IF EXISTS app_posts_kind_check;
 ALTER TABLE app_posts ADD CONSTRAINT app_posts_kind_check CHECK (kind IN ('post', 'reel', 'story'));
 ALTER TABLE app_posts ADD COLUMN IF NOT EXISTS look smallint;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS push_reminded_at timestamptz;
 -- Organiser accounts and what they send in (organisers.js).
 CREATE TABLE IF NOT EXISTS organisers (
   buyer_id   integer PRIMARY KEY REFERENCES buyers(id) ON DELETE CASCADE,
@@ -810,7 +811,7 @@ ${HOLD_TICKETS}
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-31';
+const SCHEMA_VERSION = 'cf-32';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
