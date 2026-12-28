@@ -55,6 +55,17 @@
     // Where errors go in Sentry (org siweni, project rnb-website). It can only send, not read, so it is not a secret.
     "SENTRY_DSN": "https://6e59fccbb1d330c65300d7e18bd37537@o4512679584137216.ingest.de.sentry.io/4512679588790352"
   },
+  // The test copy (docs/deployment.md → Test copy). Its own name, flags, database and files; no timed jobs.
+  "env": {
+    "staging": {
+      "name": "rnb-staging",
+      "workers_dev": true,
+      "images": { "binding": "IMAGES" },
+      "kv_namespaces": [{ "binding": "FLAGS" }],
+      "triggers": { "crons": [] },
+      "vars": { "NODE_ENV": "production", "STAGING": "1", "SITE_URL": "https://rnb-staging.rnbdance.workers.dev", "AWS_REGION": "eu-central-1", "AWS_ENDPOINT_URL_S3": "", "MEDIA_BUCKET": "rnb-media" }
+    }
+  },
   // Keep variables added in the dashboard (such as CANONICAL_HOST) on each deploy.
   "keep_vars": true,
   "observability": { "enabled": true }

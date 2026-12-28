@@ -1,4 +1,5 @@
 'use strict';
+const analytics = require('./analytics');
 const { hourly, zimMobile, csvLine } = require('./shared');
 const { PHASE_NOW } = require('./tierstock');
 const pesepay = require('./pesepay');
@@ -221,6 +222,7 @@ module.exports = function shop(app, admin, d) {
       await credits.addTopup(orderId);
       await pool.query("UPDATE tickets SET status = 'sold', sold_at = COALESCE(sold_at, now()) WHERE order_id = $1 AND status = 'reserved'", [orderId]);
       // The tickets or receipt by email. A failed email never undoes a payment: it is reported and the order stays paid.
+      analytics.paid((await pool.query('SELECT ref, kind, pay_method, total_cents, channel FROM orders WHERE id = $1', [orderId])).rows[0]);
       later(mail.sendOrder(pool, orderId, siteUrl()).catch((err) => ops.reportInBackground({ source: 'api', message: `Order email failed: ${err.message}`, page: 'order email' })));
     } else if (status === 'cancelled' || status === 'failed') {
       await credits.giveBack(orderId);
@@ -404,6 +406,7 @@ module.exports = function shop(app, admin, d) {
       `INSERT INTO orders (ref, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, buyer_id, channel)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING *`,
       [ref, name, phone, email, city, address, note, JSON.stringify(items), total, payMethod, payPhone, buyer ? buyer.id : null, appBuyer ? 'app' : 'web']);
+    analytics.started(ins.rows[0]);
     // A logged-in buyer's account keeps the latest delivery details, so the
     // next order (any device) is already filled in.
     if (buyer) {

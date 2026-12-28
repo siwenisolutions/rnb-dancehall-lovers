@@ -16,6 +16,7 @@ const security = require('./security');
 const audit = require('./audit');
 const mail = require('./mail');
 const twofactor = require('./twofactor');
+const analytics = require('./analytics');
 const ops = require('./ops');
 const { later } = require('./db');
 const { CONSENT_TEXT } = require('./contacts');
@@ -323,6 +324,7 @@ module.exports = function buyers(app, d) {
       throw err;
     }
     welcome(buyer);
+    analytics.signedUp(buyer, 'website');
     if (waitsForParent(buyer)) return res.status(202).json({ waiting: true, message: PARENT_WAIT });
     twofactor.noteLogin('buyers', buyer, req, siteBase());
     setCookie(res, makeToken(buyer), DAYS * 86400);
@@ -1017,6 +1019,7 @@ module.exports = function buyers(app, d) {
       throw err;
     }
     welcome(buyer);
+    analytics.signedUp(buyer, 'app');
     if (waitsForParent(buyer)) return res.status(202).json({ waiting: true, message: PARENT_WAIT });
     twofactor.noteLogin('buyers', buyer, req, siteBase());
     await logContact({ name, phone, email, consent: b.news === true });

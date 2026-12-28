@@ -72,6 +72,7 @@ const BASE_HEADERS = {
 function headers(req, res, next) {
   res.set(BASE_HEADERS);
   res.set('Content-Security-Policy', CSP);
+  if (process.env.STAGING) res.set('X-Robots-Tag', 'noindex'); // the test copy stays out of Google
   // The CRM scans ticket codes at the door with the phone's camera.
   if (/^\/admin(\/|$)/.test(req.path)) res.set('Permissions-Policy', PERMISSIONS.replace('camera=()', 'camera=(self)'));
   // Pages and API answers are for this site only.

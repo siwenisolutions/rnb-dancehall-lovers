@@ -32,6 +32,7 @@ Plain values live in `wrangler.jsonc`; secrets are set in the Cloudflare dashboa
 | `RESEND_API_KEY` | Secret | Resend (account infornbdls@gmail.com). Switches on every email (`mail.js`): tickets, password links, login codes, event news (`news.js`) |
 | `RESEND_WEBHOOK_SECRET` | Secret | From Resend → Webhooks → `/api/resend/webhook` (delivered, bounced, complained). Shows what arrived and stops writing to dead addresses |
 | `NEWS_A_DAY` | Var | Most news emails a day (default `60`: Resend's free plan allows 100 in all) |
+| `POSTHOG_KEY` | Var or secret | PostHog project key, EU region (`analytics.js`). Counts sign-ups and orders, nothing personal. Off without it |
 | `TURNSTILE_SECRET_KEY` | Secret | Turnstile secret — switches on server-side bot checking |
 | `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` / `PAYNOW_AUTH_EMAIL` | Secret | Paynow credentials (or set in the admin panel) |
 | `GOOGLE_API_KEY` | Secret | Optional Drive API key for very large folders |
@@ -53,6 +54,25 @@ To deploy manually (requires Wrangler auth):
 ```bash
 npx wrangler deploy        # runs the build first
 ```
+
+### Test copy (staging)
+
+`npx wrangler deploy --env staging` (or a second Workers Build with that deploy command) publishes a separate
+Worker, `rnb-staging`, at its own `workers.dev` address. It never shares anything with the live site:
+
+1. In Neon, make a branch called `staging` and an Object Storage credential for it.
+2. Set `AWS_ENDPOINT_URL_S3` under `env.staging` in `wrangler.jsonc` to that branch's storage address.
+3. In Cloudflare → `rnb-staging` → Settings, add its own secrets: `DATABASE_URL` (the **staging** branch),
+   `SESSION_SECRET` (a new one), `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`.
+   Do not add the Resend or payment keys, so it can never email a customer or take money.
+
+It runs no timed jobs. A branch uses the same monthly database hours as the live site.
+
+### Many people at once
+
+`node tools/dev/load-test.js 200 60` against a **local** copy (it refuses any other address). 28 December 2026:
+200 people for 60 seconds, 4,771 requests, none failed, 95% answered within 33 ms. Separately, 200 buyers
+raced for 20 tickets: exactly 20 were sold. This measures our code on one computer, not Neon or Cloudflare.
 
 ### Cache busting
 

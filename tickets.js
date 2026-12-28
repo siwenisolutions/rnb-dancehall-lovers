@@ -33,6 +33,7 @@ function newTicketCode() {
   return out;
 }
 
+const analytics = require('./analytics');
 const { TIER_LEFT, PHASE_NOW } = require('./tierstock');
 
 module.exports = function tickets(app, admin, d) {
@@ -292,6 +293,7 @@ module.exports = function tickets(app, admin, d) {
         JSON.stringify([{ name: (vendor ? 'Vendor · ' : '') + (tierLabel ? tierLabel + ' · ' : '') + `Ticket · ${e.title}`, qty, price_cents: unitCents }]),
         total, cash ? 'cash' : method, payPhone, buyer ? buyer.id : null, app ? 'app' : 'web', business ? `Business: ${business}` : '']);
     const order = ins.rows[0];
+    analytics.started(order);
     audit.log(app ? 'app' : 'web', 'order', (buyer && (buyer.email || buyer.name)) || email || name,
       `${ref} · ${qty} ticket${qty === 1 ? '' : 's'} · ${e.title} · $${(total / 100).toFixed(2)}`);
 
