@@ -685,6 +685,9 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
     e.own_tiers = e.upcoming && tl && tl.length
       ? tl.map((t) => ({ name: t.name, note: t.note, price_cents: t.price_cents, qty: t.qty, left: t.left, sold_out: t.left < t.qty }))
       : (e.upcoming && e.ticket_price_cents > 0 ? [{ name: 'R&B Dancehall Lovers ticket', price_cents: e.ticket_price_cents, left: e.ticket_left || 0, sold_out: !(e.ticket_left > 0) }] : []);
+    // No codes left to sell: buyers can still reserve on the event page, as on the website.
+    e.reserve = e.own_tiers.length > 0 && e.own_tiers.every((t) => t.sold_out);
+    if (e.reserve) e.own_tiers.forEach((t) => { t.sold_out = false; t.left = null; });
   }
   res.json({
     site: {
