@@ -500,7 +500,7 @@
         <div class="card-row wrap">
           <div>
             <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>App links &amp; setup</h3>
-            <p class="muted">The files the app needs so a link shared to it opens inside the app, plus the push-notification service. Each one is checked live: nothing says “In place” until it is really deployed.</p>
+            <p class="muted">What the apps need so a shared link opens inside them, plus app notifications. Each one is checked for real before it says “In place”.</p>
           </div>
           <span class="chip" id="appLinksSummary">-</span>
         </div>
@@ -1175,10 +1175,10 @@
           <p class="hint" id="payState"></p>
           <label class="check"><input type="checkbox" id="payOpen"> The shop is open</label>
           <p class="shop-label-admin">Card payments with Paynow (Visa, Mastercard)</p>
-          <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Copy the Integration ID and Integration Key here. Ask Paynow to switch on Visa and Mastercard, and to switch the other methods off.</p>
+          <p class="hint">Sign in to <a href="https://www.paynow.co.zw" target="_blank" rel="noopener" style="text-decoration:underline">paynow.co.zw</a> → Receive Payment Links → 3rd Party Shopping Cart or Link Profile → Create (choose US$). Paynow then shows an Integration ID and an Integration Key. Copy both here. Ask Paynow to switch on Visa and Mastercard, and to switch the other methods off.</p>
           <div class="form-row">
-            <div><label for="payId">Integration ID</label><input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345"></div>
-            <div><label for="payKey">Integration key</label><input type="password" id="payKey" autocomplete="off" placeholder="Paste the key"></div>
+            <div><label for="payId">Paynow ID (Integration ID)</label><input type="text" id="payId" inputmode="numeric" autocomplete="off" placeholder="e.g. 12345"></div>
+            <div><label for="payKey">Paynow key (Integration Key)</label><input type="password" id="payKey" autocomplete="off" placeholder="Paste the key"></div>
           </div>
           <label for="payEmail">Email of your Paynow account</label>
           <input type="email" id="payEmail" autocomplete="off" placeholder="e.g. payments@rnbdancehalllovers.co.zw">
@@ -1513,7 +1513,7 @@
 <script src="/vendor/chart.umd.min.js"></script>
 <script src="/vendor/jsQR.js"></script>
 <script src="/js/ui.js"></script>
-<script src="/js/admin.js?v=20261224l"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/js/admin.js?v=20261228a"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
 </body>

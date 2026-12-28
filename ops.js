@@ -67,19 +67,19 @@ async function runChecks() {
   const results = [];
   results.push({ name: 'database', ...(await timed(async () => {
     const r = await pool.query('SELECT 1 AS ok');
-    if (!r.rows[0]) throw new Error('No answer from the database');
-    return 'Database answered';
+    if (!r.rows[0]) throw new Error('The records did not answer');
+    return 'Records are answering';
   })) });
   results.push({
     name: 'storage', ok: true, ms: 0,
-    detail: storage.enabled ? `Object storage (${storage.BUCKET || 'bucket'})` : 'Files kept in the database',
+    detail: storage.enabled ? 'Photos and videos are kept in the media store' : 'Photos and videos are kept with the records',
   });
   results.push({ name: 'website', ...(await timed(async () => {
     const base = (process.env.SITE_URL || '').replace(/\/+$/, '');
-    if (!base) throw new Error('SITE_URL is not set');
+    if (!base) throw new Error('The website address is not set');
     const r = await fetch(`${base}/api/home`, { signal: AbortSignal.timeout(5000) });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return 'Home API answered';
+    if (!r.ok) throw new Error(`The website answered with a problem (${r.status})`);
+    return 'The home page is answering';
   })) });
 
   for (const r of results) {
@@ -93,24 +93,24 @@ async function runChecks() {
 // The catalogue of services the panel can watch. `fields` marked secret are
 // stored encrypted; the rest are plain (a project id, a host name…).
 const INTEGRATIONS = [
-  { key: 'cloudflare', label: 'Cloudflare', what: 'Deployments, DNS, traffic & WAF',
-    fields: [{ k: 'account_id', label: 'Account ID' }, { k: 'zone_id', label: 'Zone ID' }, { k: 'token', label: 'API token', secret: true }] },
+  { key: 'cloudflare', label: 'Cloudflare', what: 'Website hosting, visitors and protection',
+    fields: [{ k: 'account_id', label: 'Account ID' }, { k: 'zone_id', label: 'Zone ID' }, { k: 'token', label: 'Access key', secret: true }] },
   { key: 'sentry', label: 'Sentry', what: 'Website & app crash reports',
-    fields: [{ k: 'org', label: 'Organisation slug' }, { k: 'token', label: 'Auth token', secret: true }] },
-  { key: 'posthog', label: 'PostHog', what: 'Product analytics & session replay',
-    fields: [{ k: 'host', label: 'Host', hint: 'https://eu.posthog.com' }, { k: 'project', label: 'Project ID' }, { k: 'token', label: 'Personal API key', secret: true }] },
-  { key: 'google', label: 'Google Analytics / Search Console', what: 'Search visibility & audience',
-    fields: [{ k: 'measurement_id', label: 'Measurement ID', hint: 'G-XXXXXXX' }, { k: 'property_id', label: 'Analytics property ID' }, { k: 'token', label: 'Service token', secret: true }] },
-  { key: 'firebase', label: 'Firebase / Crashlytics', what: 'Android & iOS crashes',
-    fields: [{ k: 'project_id', label: 'Project ID' }, { k: 'app_id', label: 'App ID' }, { k: 'token', label: 'Access token', secret: true }] },
-  { key: 'uptime', label: 'Uptime monitor', what: 'External uptime & latency',
-    fields: [{ k: 'url', label: 'Status page / API URL' }, { k: 'token', label: 'API token', secret: true }] },
+    fields: [{ k: 'org', label: 'Organisation name' }, { k: 'token', label: 'Access key', secret: true }] },
+  { key: 'posthog', label: 'PostHog', what: 'How people use the website and apps',
+    fields: [{ k: 'host', label: 'Host', hint: 'https://eu.posthog.com' }, { k: 'project', label: 'Project ID' }, { k: 'token', label: 'Access key', secret: true }] },
+  { key: 'google', label: 'Google Analytics / Search Console', what: 'Google searches and visitors',
+    fields: [{ k: 'measurement_id', label: 'Measurement ID', hint: 'G-XXXXXXX' }, { k: 'property_id', label: 'Analytics property ID' }, { k: 'token', label: 'Access key', secret: true }] },
+  { key: 'firebase', label: 'Firebase / Crashlytics', what: 'Android and iPhone crashes',
+    fields: [{ k: 'project_id', label: 'Project ID' }, { k: 'app_id', label: 'App ID' }, { k: 'token', label: 'Access key', secret: true }] },
+  { key: 'uptime', label: 'Uptime monitor', what: 'Tells you if the website goes down',
+    fields: [{ k: 'url', label: 'Status page address' }, { k: 'token', label: 'Access key', secret: true }] },
   { key: 'sms', label: 'SMS gateway', what: 'Delivery of text messages',
-    fields: [{ k: 'provider', label: 'Provider' }, { k: 'sender', label: 'Sender ID' }, { k: 'token', label: 'API key', secret: true }] },
-  { key: 'email', label: 'Email / SMTP', what: 'Delivery of email',
-    fields: [{ k: 'host', label: 'SMTP host' }, { k: 'from', label: 'From address' }, { k: 'token', label: 'Password', secret: true }] },
+    fields: [{ k: 'provider', label: 'Provider' }, { k: 'sender', label: 'Sender ID' }, { k: 'token', label: 'Access key', secret: true }] },
+  { key: 'email', label: 'Email', what: 'Delivery of email',
+    fields: [{ k: 'host', label: 'Mail server' }, { k: 'from', label: 'From address' }, { k: 'token', label: 'Password', secret: true }] },
   { key: 'push', label: 'Push notifications', what: 'App push delivery',
-    fields: [{ k: 'project_id', label: 'Project ID' }, { k: 'token', label: 'Server key', secret: true }] },
+    fields: [{ k: 'project_id', label: 'Project ID' }, { k: 'token', label: 'Access key', secret: true }] },
 ];
 const BY_KEY = new Map(INTEGRATIONS.map((i) => [i.key, i]));
 
@@ -123,26 +123,26 @@ async function probe(key, cfg, secret) {
     return { ok: r.ok, status: r.status, body: body.slice(0, 300) };
   };
   if (key === 'cloudflare') {
-    if (!secret) throw new Error('No API token saved');
+    if (!secret) throw new Error('No access key saved');
     const r = await get('https://api.cloudflare.com/client/v4/user/tokens/verify', { Authorization: `Bearer ${secret}` });
-    if (!r.ok) throw new Error(`Cloudflare rejected the token (HTTP ${r.status})`);
-    return 'Token is valid';
+    if (!r.ok) throw new Error(`Cloudflare did not accept the access key (${r.status})`);
+    return 'The access key works';
   }
   if (key === 'sentry') {
-    if (!secret || !cfg.org) throw new Error('Organisation slug and auth token are needed');
+    if (!secret || !cfg.org) throw new Error('The organisation name and access key are needed');
     const r = await get(`https://sentry.io/api/0/organizations/${encodeURIComponent(cfg.org)}/`, { Authorization: `Bearer ${secret}` });
-    if (!r.ok) throw new Error(`Sentry rejected the token (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(`Sentry did not accept the access key (${r.status})`);
     return 'Organisation reachable';
   }
   if (key === 'posthog') {
     const host = (cfg.host || 'https://us.posthog.com').replace(/\/+$/, '');
-    if (!secret) throw new Error('No personal API key saved');
+    if (!secret) throw new Error('No access key saved');
     const r = await get(`${host}/api/projects/`, { Authorization: `Bearer ${secret}` });
-    if (!r.ok) throw new Error(`PostHog rejected the key (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(`PostHog did not accept the access key (${r.status})`);
     return 'Project key accepted';
   }
   if (key === 'uptime') {
-    if (!cfg.url) throw new Error('A status URL is needed');
+    if (!cfg.url) throw new Error('The status page address is needed');
     // Only public https addresses: the probe runs on our server, so a saved
     // URL must not be able to reach our own network or metadata services.
     let target;
@@ -151,14 +151,14 @@ async function probe(key, cfg, secret) {
     const privateHost = host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal') ||
       /^(127\.|0\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) ||
       host === '[::1]' || host === '::1';
-    if (target.protocol !== 'https:') throw new Error('The status URL must start with https://');
+    if (target.protocol !== 'https:') throw new Error('The address must start with https://');
     if (privateHost) throw new Error('That address is not reachable from the internet');
     const r = await get(target.href, secret ? { Authorization: `Bearer ${secret}` } : {});
-    if (!r.ok) throw new Error(`Status page answered HTTP ${r.status}`);
+    if (!r.ok) throw new Error(`The status page answered with a problem (${r.status})`);
     return 'Status page reachable';
   }
   if (key === 'google' || key === 'firebase') {
-    if (!secret) throw new Error('No access token saved');
+    if (!secret) throw new Error('No access key saved');
     throw new Error('No self-test for this service yet. It will report once real events arrive');
   }
   throw new Error('No self-test for this service yet. It will report once real events arrive');

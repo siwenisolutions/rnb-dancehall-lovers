@@ -3532,7 +3532,7 @@
       });
     }
     box.appendChild(el('h3', { text: 'Site settings', style: 'margin-top:20px;' }));
-    box.appendChild(el('p', { class: 'hint', text: 'To show up on Google: open Google Search Console, add https://www.rnbdancehalllovers.co.zw/ as a "URL prefix" property, choose "HTML tag", paste the tag (or just its code) here, save, then press Verify in Google. After that, add the sitemap: sitemap.xml.' }));
+    box.appendChild(el('p', { class: 'hint', text: 'This code proves to Google that the website is yours, so it can show up in searches. Siweni sets it up for you.' }));
     [{ k: 'about_text', label: 'About us', type: 'textarea', rows: 4 }, { k: 'google_verification', label: 'Google verification code' }].forEach(function (fd) {
       box.appendChild(el('label', { text: fd.label, for: 'x_' + fd.k }));
       var input = fd.type === 'textarea'
@@ -4675,7 +4675,7 @@
     pb.textContent = '';
     pb.appendChild(el('div', { class: 'fn-paynow-grid' }, [
       el('div', null, [el('small', { text: 'Status' }), el('b', { text: pm.online ? 'Online: ' + (pm.methods || []).join(' + ') : 'Offline' })]),
-      el('div', null, [el('small', { text: 'Integration ID' }), el('b', { text: pm.id || 'None' })]),
+      el('div', null, [el('small', { text: 'Paynow ID' }), el('b', { text: pm.id || 'None' })]),
       el('div', null, [el('small', { text: 'Paynow email' }), el('b', { text: pm.email || 'None' })]),
       el('div', null, [el('small', { text: 'Manual payments' }), el('b', { text: pm.manual ? 'Instructions set' : 'Not set' })])
     ]));
