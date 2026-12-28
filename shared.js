@@ -36,6 +36,8 @@ exports.zimMobile = (v, field, httpError) => {
   return p;
 };
 
+// One line of a spreadsheet file. A value that a spreadsheet would run as a formula is made plain text.
+exports.csvLine = (values) => values.map((s) => { let v = String(s ?? ''); if (/^[=@\t\r]|^[+-](?![\d\s]+$)/.test(v)) v = `'${v}`; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; }).join(',');
 exports.decodeEntities = (s) => String(s || '')
   .replace(/&#x([0-9a-f]+);/gi, (m, h) => String.fromCodePoint(parseInt(h, 16)))
   .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(Number(d)))

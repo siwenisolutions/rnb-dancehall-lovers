@@ -8,8 +8,8 @@
 // the admin login (auth.js), an account lockout after repeated wrong
 // passwords, and an optional second factor (TOTP, RFC 6238) that each person
 // can switch on for themselves.
-const crypto = require('crypto');
 const auth = require('./auth');
+const totp = require('./totp');
 const security = require('./security');
 const { pool } = require('./db');
 
@@ -20,61 +20,6 @@ const MAX_USERS = 3;
 const ACCOUNT_MAX_FAILS = 5;
 
 function fail(status, message) { return Object.assign(new Error(message), { status }); }
-
-// ---------- base32 (RFC 4648, no padding) for TOTP secrets ----------
-const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-function base32Encode(buf) {
-  let bits = 0, value = 0, out = '';
-  for (const b of buf) {
-    value = (value << 8) | b;
-    bits += 8;
-    while (bits >= 5) { out += B32[(value >>> (bits - 5)) & 31]; bits -= 5; }
-  }
-  if (bits > 0) out += B32[(value << (5 - bits)) & 31];
-  return out;
-}
-function base32Decode(str) {
-  let bits = 0, value = 0;
-  const out = [];
-  for (const ch of String(str || '').toUpperCase()) {
-    const i = B32.indexOf(ch);
-    if (i < 0) continue;
-    value = (value << 5) | i;
-    bits += 5;
-    if (bits >= 8) { out.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
-  }
-  return Buffer.from(out);
-}
-
-// ---------- TOTP (RFC 6238: HMAC-SHA1, 30-second step, 6 digits) ----------
-function generateSecret() { return base32Encode(crypto.randomBytes(20)); }
-function codeAt(secret, counter) {
-  const msg = Buffer.alloc(8);
-  msg.writeUInt32BE(Math.floor(counter / 4294967296), 0);
-  msg.writeUInt32BE(counter >>> 0, 4);
-  const h = crypto.createHmac('sha1', base32Decode(secret)).update(msg).digest();
-  const off = h[h.length - 1] & 15;
-  const bin = ((h[off] & 127) << 24) | ((h[off + 1] & 255) << 16) | ((h[off + 2] & 255) << 8) | (h[off + 3] & 255);
-  return String(bin % 1000000).padStart(6, '0');
-}
-// True when the 6-digit token matches the current 30-second window (or the one
-// on either side, for a clock that is a little out).
-function totpVerify(secret, token) {
-  if (!secret) return false;
-  const given = String(token || '').replace(/\D/g, '');
-  if (given.length !== 6) return false;
-  const step = Math.floor(Date.now() / 30000);
-  for (let i = -1; i <= 1; i++) {
-    const want = codeAt(secret, step + i);
-    if (crypto.timingSafeEqual(Buffer.from(want), Buffer.from(given))) return true;
-  }
-  return false;
-}
-function otpauthURL(secret, email) {
-  const label = encodeURIComponent('RnB Operations:' + email);
-  return 'otpauth://totp/' + label + '?secret=' + secret
-    + '&issuer=' + encodeURIComponent('RnB Dancehall Lovers') + '&algorithm=SHA1&digits=6&period=30';
-}
 
 // ---------- what the panel is allowed to see ----------
 function publicUser(u) {
@@ -157,7 +102,7 @@ async function authenticate(email, password, token) {
   }
   const ok = await auth.verifyPassword(password, user && user.password_hash);
   if (user && ok && user.totp_enabled) {
-    if (!totpVerify(user.totp_secret, token)) {
+    if (!totp.stepOf(user.totp_secret, token)) {
       await recordFailure(user, 'ops_2fa_failed');
       throw fail(403, 'Enter the current 6-digit code from your authenticator app.');
     }
@@ -176,15 +121,15 @@ async function authenticate(email, password, token) {
 async function twoFactorSetup(id) {
   const user = await find(id);
   if (!user) throw fail(404, 'That sign-in no longer exists.');
-  const secret = generateSecret();
+  const secret = totp.newSecret();
   // Stored but not yet required: only switching it on (a correct code) counts.
   await pool.query('UPDATE ops_users SET totp_secret = $2, totp_enabled = false WHERE id = $1', [id, secret]);
-  return { secret, url: otpauthURL(secret, user.email) };
+  return { secret, url: totp.link(secret, user.email, 'RnB Operations') };
 }
 async function twoFactorEnable(id, token) {
   const user = await find(id);
   if (!user || !user.totp_secret) throw fail(400, 'Start the two-factor setup again.');
-  if (!totpVerify(user.totp_secret, token)) throw fail(400, 'That code did not match. Check your phone and try again.');
+  if (!totp.stepOf(user.totp_secret, token)) throw fail(400, 'That code did not match. Check your phone and try again.');
   await pool.query('UPDATE ops_users SET totp_enabled = true WHERE id = $1', [id]);
 }
 async function twoFactorDisable(id, password) {

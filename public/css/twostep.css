@@ -1,0 +1,14 @@
+/* Two-step login card (public/js/twostep.js) */
+.ts2 p{margin:0 0 12px; font-size:14px; line-height:1.5}
+.ts2-form label span{display:block; font-size:13px; font-weight:700; margin-bottom:6px}
+.ts2-form input{width:100%; max-width:320px; height:48px; padding:0 14px; border:1px solid #cfccc5; border-radius:14px; font:inherit; font-size:16px; background:#fff; box-sizing:border-box}
+.ts2-row{display:flex; flex-wrap:wrap; gap:10px; margin-top:14px}
+.ts2-row .btn{min-height:44px}
+.ts2-steps{margin:0 0 14px; padding-left:20px; font-size:14px; line-height:1.6}
+.ts2-qr{width:190px; height:190px; margin:0 0 14px; border:1px solid #e4e1da; border-radius:14px; overflow:hidden; background:#fff}
+.ts2-qr svg{display:block; width:100%; height:100%}
+.ts2-key{display:block; margin:0 0 12px; font-size:15px; letter-spacing:.04em; overflow-wrap:anywhere}
+.ts2 .ts2-small{margin-bottom:6px; font-size:13px}
+.ts2-link{display:inline-flex; align-items:center; min-height:44px; color:inherit; font-weight:700; text-decoration:underline; text-underline-offset:3px}
+.ts2-codes{list-style:none; margin:0; padding:14px; display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px 16px; border:1px solid #e4e1da; border-radius:14px; font:600 15px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.ts2 .ts2-msg{margin:10px 0 0; color:#b3261e; font-weight:600}

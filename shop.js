@@ -1,5 +1,5 @@
 'use strict';
-const { hourly, zimMobile } = require('./shared');
+const { hourly, zimMobile, csvLine } = require('./shared');
 const { PHASE_NOW } = require('./tierstock');
 const pesepay = require('./pesepay');
 const mail = require('./mail');
@@ -681,6 +681,20 @@ module.exports = function shop(app, admin, d) {
   }));
 
   // ---------- admin: orders ----------
+  // Every ticket, merch and credit order as a spreadsheet, for the accounts (dates in Zimbabwe time).
+  admin.get('/shop/orders.csv', wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT o.*, e.title AS event_title, to_char(o.created_at AT TIME ZONE 'Africa/Harare', 'YYYY-MM-DD HH24:MI') AS made, to_char(o.paid_at AT TIME ZONE 'Africa/Harare', 'YYYY-MM-DD HH24:MI') AS paid
+         FROM orders o LEFT JOIN events e ON e.id = o.event_id WHERE o.pay_method <> 'test' ${req.query.paid === '1' ? "AND o.status IN ('paid', 'sent', 'delivered')" : ''} ORDER BY o.id`);
+    const lines = ['Order,Type,Event,Items,Quantity,Total USD,Status,Paid with,Payment reference,Name,Phone,Email,Bought on,Ordered,Paid'];
+    for (const o of rows) {
+      const items = Array.isArray(o.items) ? o.items : [];
+      lines.push(csvLine([o.ref, { ticket: 'Tickets', merch: 'Merch', credit: 'Credit' }[o.kind] || o.kind, o.event_title, items.map((i) => `${i.qty || 1} x ${i.name}${i.size ? ` (${i.size})` : ''}`).join('; '),
+        items.reduce((n, i) => n + (Number(i.qty) || 1), 0), (o.total_cents / 100).toFixed(2), o.status, METHODS[o.pay_method] || o.pay_method, o.paynow_ref, o.name, o.phone, o.email, o.channel === 'app' ? 'App' : 'Website', o.made, o.paid]));
+    }
+    res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': `attachment; filename="rnb-sales-${new Date().toISOString().slice(0, 10)}.csv"` });
+    res.send('\ufeff' + lines.join('\n'));
+  }));
   admin.get('/shop/orders', wrap(async (req, res) => {
     const { rows } = await pool.query(
       `SELECT id, ref, kind, event_id, name, phone, email, city, address, note, items, total_cents, pay_method, pay_phone, status, paynow_ref,

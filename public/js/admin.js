@@ -143,6 +143,7 @@
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (r.status === 401 && url !== '/api/admin/login') showLogin();
         if (r.status === 403 && data.code === 'must_change') showSetPassword(false);
+        if (r.status === 403 && data.code === 'must_2fa') needTwoStep();
         if (r.status === 403 && data.code === 'ops_locked') showOpsGate();
         if (!r.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Please try again.'), { status: r.status, data: data });
         return data;
@@ -185,6 +186,7 @@
   }
   function media(id, thumb) { return '/media/' + id + (thumb ? '?size=thumb' : ''); }
   function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
+  function peopleCount(n) { return n + (n === 1 ? ' person' : ' people'); }
   function catLabel(c) { return c === 'experience' ? 'Experience' : c === 'event' ? 'Event' : 'Highlight'; }
 
   // ---------- login ----------
@@ -285,22 +287,38 @@
   $('welcomeModal').addEventListener('click', function (e) { if (e.target === $('welcomeModal')) closeWelcome(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('welcomeModal').hidden) closeWelcome(); });
 
-  $('loginForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var btn = this.querySelector('button');
-    busy(btn, true, 'Logging in…');
+  // Required two-step login that is not set up yet: straight to Account, where it is turned on.
+  var twoStepAsked = false;
+  function needTwoStep() {
+    if (twoStepAsked) return;
+    twoStepAsked = true;
+    goTo('account');
+    toast('Please turn on two-step login to carry on.');
+  }
+
+  function codeStep(on) { $('loginCodeBox').hidden = !on; $('loginCode').value = ''; if (on) $('loginCode').focus(); }
+  $('loginSendCode').addEventListener('click', function () { logIn(true); });
+  $('loginForm').addEventListener('submit', function (e) { e.preventDefault(); logIn(false); });
+  function logIn(sendCode) {
+    var btn = $('loginForm').querySelector('button[type=submit]');
+    busy(btn, true, sendCode ? 'Sending…' : 'Logging in…');
     var pw = $('password').value;
     (loginCheck ? loginCheck.token(8000) : Promise.resolve('')).then(function (t) {
-      return call('POST', '/api/admin/login', { email: $('loginEmail').value, password: pw, remember: $('loginRemember').checked, website: $('loginWebsite').value, turnstile: t });
+      return call('POST', '/api/admin/login', { email: $('loginEmail').value, password: pw, remember: $('loginRemember').checked, website: $('loginWebsite').value, turnstile: t,
+        code: $('loginCodeBox').hidden ? '' : $('loginCode').value.trim(), send_code: sendCode });
     }).then(function (r) {
       $('password').value = '';
+      codeStep(false);
       $('loginMsg').hidden = true;
       setMe(r);
       try { localStorage.setItem('rnbLoginEmail', me.email); } catch (e2) { /* ignore */ }
       if (r.mustChange) { lastPassword = pw; showSetPassword(true); } else showApp();
-    }).catch(function (err) { say($('loginMsg'), err.message, false); })
-      .then(function () { busy(btn, false); if (loginCheck) loginCheck.reset(); });
-  });
+    }).catch(function (err) {
+      var next = err.data && err.data.code === 'need_2fa';
+      if (next) codeStep(true); else if (err.status === 401) codeStep(false);
+      say($('loginMsg'), err.message, next && !/not right/.test(err.message));
+    }).then(function () { busy(btn, false); if (loginCheck) loginCheck.reset(); });
+  }
 
   $('logoutBtn').addEventListener('click', function (e) {
     e.stopPropagation();
@@ -384,7 +402,7 @@
     if (name === 'events') { loadMegaticket(); loadEventExtras(); setEvmTab(evm || 'events'); }
     if (name === 'finance') { loadFinance(); loadShop(); }
     if (name === 'ops') loadOps();
-    if (name === 'contacts') loadContacts();
+    if (name === 'contacts') { loadContacts(); loadNews(); }
     if (name === 'vendors') loadVendors();
     if (name === 'overview') loadAttention();
     if (name === 'legal') loadLegal();
@@ -3105,6 +3123,7 @@
       if (a.lastLoginAt) bits.push('Last login: ' + fmtDate(a.lastLoginAt) + ' at ' + fmtTime(a.lastLoginAt) + '.');
       bits.push(a.passwordChangedAt ? 'Password last changed ' + fmtDate(a.passwordChangedAt) + '.' : '');
       $('accountSeen').textContent = bits.join(' ');
+      RnbTwoStep.show($('twoStepBox'), a.twoStep, function (what, body) { return call('POST', '/api/admin/account/two-step/' + what, body); }, function (s) { if (s.on && s.required && twoStepAsked) { twoStepAsked = false; loadAll(); } });
     }).catch(function (err) { toast(err.message); });
   }
   $('accEmail').addEventListener('input', function () {
@@ -4016,16 +4035,14 @@
     if (url) window.open(url, '_blank', 'noopener');
   }
 
-  // A reminder of who a broadcast will reach. Nothing is sent from this panel:
-  // it opens your own WhatsApp or email app so the message goes from you.
+  // Who a broadcast will reach.
   function updateBroadcastNote() {
     var note = $('ctBcNote');
     if (!note) return;
     var agreed = agreedContacts();
     var wa = agreed.filter(function (c) { return c.phone; }).length;
-    var em = agreed.filter(function (c) { return c.email; }).length;
-    note.textContent = 'Only contacts marked Agreed are included: ' + wa + ' with a WhatsApp number, ' + em + ' with an email. ' +
-      'Nothing is sent from this panel - it opens your own WhatsApp or email app so the message comes from you.';
+    note.textContent = 'This reaches ' + peopleCount(wa) + ' on WhatsApp' + (newsState ? ' and ' + newsState.people + ' by email' : '') + '.' +
+      (newsState && newsState.people > newsState.daily ? ' Emails go out at up to ' + newsState.daily + ' a day, so everyone gets it within ' + Math.ceil(newsState.people / newsState.daily) + ' days.' : '');
   }
   function broadcastWhatsApp() {
     var msg = $('ctBcMsg');
@@ -4043,23 +4060,41 @@
       }, i * 700);
     });
   }
-  function broadcastEmail() {
-    var msg = $('ctBcMsg');
-    var text = $('ctMsg').value.trim();
-    var people = agreedContacts().filter(function (c) { return c.email; });
-    if (!people.length) { say(msg, 'No contacts who agreed have an email address yet.', false); return; }
-    var subject = $('ctSubject').value.trim() || 'RnB Dancehall Lovers';
-    var url = 'mailto:?bcc=' + encodeURIComponent(people.map(function (c) { return c.email; }).join(',')) +
-      '&subject=' + encodeURIComponent(subject) + (text ? '&body=' + encodeURIComponent(text) : '');
-    if (url.length > 1900) {
-      say(msg, 'That is too many email addresses for one mail app link (' + people.length + '). Remove some contacts, or use the CSV with a mailing tool.', false);
-      return;
-    }
-    say(msg, 'Opening your email app with ' + plural(people.length, 'address') + ' in BCC. The message goes from your own email address.', true);
-    window.location.href = url;
+  // Email goes out from the website itself (news.js), a batch at a time.
+  function sendNews(test) {
+    var msg = $('ctBcMsg'), btn = $(test ? 'ctEmailTest' : 'ctEmailAll');
+    var body = { subject: $('ctSubject').value.trim(), body: $('ctMsg').value.trim(), test: test };
+    if (!body.subject || !body.body) { say(msg, 'Write a subject and a message first.', false); return; }
+    var n = newsState ? newsState.people : 0;
+    if (!test && !n) { say(msg, 'No contacts who agreed have an email address yet.', false); return; }
+    if (!test && !RnbUI.sure('Email this to ' + peopleCount(n) + ' now? It cannot be taken back.')) return;
+    busy(btn, true, 'Sending…');
+    call('POST', '/api/admin/news', body).then(function (r) {
+      say(msg, test ? 'Test sent to ' + r.test + '.' : 'On its way to ' + peopleCount(r.people) + '.', true);
+      if (!test) { $('ctMsg').value = ''; $('ctSubject').value = ''; }
+      return loadNews();
+    }).catch(function (err) { say(msg, err.message, false); }).then(function () { busy(btn, false); });
+  }
+  var newsState = null;
+  function loadNews() {
+    return get('/api/admin/news').then(function (r) {
+      newsState = r;
+      updateBroadcastNote();
+      var box = $('ctSent');
+      box.textContent = '';
+      if (!r.jobs.length) return;
+      box.appendChild(el('h4', { text: 'Sent before' }));
+      r.jobs.forEach(function (j) {
+        var bits = [j.sent < j.total ? j.sent + ' of ' + j.total + ' sent so far' : peopleCount(j.total)];
+        if (r.tracked && j.delivered) bits.push(j.delivered + ' delivered');
+        if (j.failed) bits.push(j.failed + ' did not arrive');
+        box.appendChild(el('p', {}, [el('b', { text: j.subject }), el('span', { text: fmtDate(j.created_at) + ' · ' + bits.join(' · ') })]));
+      });
+    }).catch(function () { /* the note stays as it was */ });
   }
   $('ctWaAll').addEventListener('click', broadcastWhatsApp);
-  $('ctEmailAll').addEventListener('click', broadcastEmail);
+  $('ctEmailAll').addEventListener('click', function () { sendNews(false); });
+  $('ctEmailTest').addEventListener('click', function () { sendNews(true); });
 
   // ---------- Legal & compliance (Governance) ----------
   // The owner's own filing cabinet for registrations, licences, permits and

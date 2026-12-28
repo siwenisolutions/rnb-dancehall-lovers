@@ -7,6 +7,22 @@ Two things hold state and both need protecting:
 
 Static site code lives in Git and needs no separate backup.
 
+## Nightly copy (backup.js)
+
+At 03:10 Harare time the Worker copies every table (visitor counting aside), encrypts it with a key made
+from `SESSION_SECRET`, and keeps it for 14 days in the `FLAGS` KV namespace as `backup:YYYY-MM-DD`.
+Operations → checks shows the last one and reports an error when it is over two days old. Photos and videos
+are not in it (see Media).
+
+Restore into an **empty** database (a new Neon branch or project). The tool refuses one that has data:
+
+```bash
+npx wrangler kv key get --binding FLAGS --remote "backup:2026-12-28" > copy.bin
+SESSION_SECRET=... DATABASE_URL="$TARGET" TARGET_URL="$TARGET" node tools/restore-backup.js copy.bin
+```
+
+Tested on 28 December 2026 with local data: every table came back with the same rows.
+
 ## Database (Neon)
 
 Neon keeps a **restore window** on its plans; confirm the current window for the project (Neon → project →

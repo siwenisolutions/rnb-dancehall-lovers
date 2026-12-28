@@ -17,6 +17,7 @@ const { processImage, detectVideo } = require('./images');
 const { importPost } = require('./social');
 const megaticket = require('./megaticket');
 const auth = require('./auth');
+const twofactor = require('./twofactor');
 const content = require('./content');
 const security = require('./security');
 const ops = require('./ops');
@@ -174,7 +175,7 @@ async function currentAdmin(req) {
   const sess = readSession(readCookie(req, COOKIE));
   if (!sess) return null;
   const { rows } = await pool.query(
-    'SELECT id, email, name, must_change, session_version, password_changed_at, last_login_at, expires_at FROM admins WHERE id = $1', [sess.id]);
+    'SELECT id, email, name, must_change, session_version, password_changed_at, last_login_at, expires_at, totp_enabled, recovery_codes FROM admins WHERE id = $1', [sess.id]);
   const a = rows[0];
   if (a && a.expires_at && new Date(a.expires_at) < new Date()) return null;
   return a && a.session_version === sess.version ? a : null;
@@ -228,6 +229,9 @@ function lockMinutes(fails) {
 
 // Paths an admin may use before choosing their own password.
 const BEFORE_PASSWORD_CHANGE = new Set(['/account', '/account/password']);
+// From this moment every staff login needs two-step login (just after the 31 December event).
+const STAFF_2FA_FROM = Date.parse('2027-01-02T00:00:00+02:00');
+const BEFORE_2FA = /^\/account(\/(password|two-step\/(start|on)|sign-out-everywhere))?$/;
 
 function requireAdmin(req, res, next) {
   // Writes must come from our own admin page (custom header can't be sent cross-site
@@ -246,6 +250,9 @@ function requireAdmin(req, res, next) {
     }
     if (a.must_change && !BEFORE_PASSWORD_CHANGE.has(req.path)) {
       return next(Object.assign(httpError(403, 'Please choose your own password first.'), { code: 'must_change' }));
+    }
+    if (!a.totp_enabled && Date.now() >= STAFF_2FA_FROM && !BEFORE_2FA.test(req.path)) {
+      return next(Object.assign(httpError(403, 'Please turn on two-step login first.'), { code: 'must_2fa' }));
     }
     next();
   }, next);
@@ -904,7 +911,8 @@ app.post('/api/admin/login', express.json({ limit: '10kb' }), wrap(async (req, r
     security.log('login_expired', { ip, admin: a.id });
     throw httpError(401, 'This temporary login has expired. Ask Siweni Innovative Solutions for a new one.');
   }
-  if (!a || !ok) {
+  // A wrong password or a wrong login code: both count towards the lock.
+  const countFailure = async () => {
     recordFailure(ip);
     if (a) {
       const fails = (a.failed_logins || 0) + 1;
@@ -915,10 +923,18 @@ app.post('/api/admin/login', express.json({ limit: '10kb' }), wrap(async (req, r
          WHERE id = $1`, [a.id, lock]);
       if (lock) security.log('login_lockout', { ip, admin: a.id, minutes: lock, fails });
     }
+  };
+  if (!a || !ok) {
+    await countFailure();
     security.log('login_failed', { ip, known: !!a, bot });
     audit.log('admin', 'login_failed', email || 'unknown', 'Website admin sign-in');
     throw httpError(401, 'Wrong email or password.');
   }
+  await twofactor.gate('admins', a, body, async () => {
+    await countFailure();
+    audit.log('admin', 'login_failed', a.email, 'Wrong login code');
+  });
+  twofactor.noteLogin('admins', a, req, SITE_URL);
   failedLogins.delete(ip);
   await pool.query('UPDATE admins SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [a.id]);
   security.log('login_ok', { ip, admin: a.id, previous_failures: a.failed_logins || 0 });
@@ -950,8 +966,33 @@ admin.use(express.json({ limit: '100kb' }));
 
 admin.get('/account', (req, res) => {
   const a = req.admin;
-  res.json({ email: a.email, name: a.name, mustChange: a.must_change, passwordChangedAt: a.password_changed_at, lastLoginAt: a.last_login_at });
+  res.json({ email: a.email, name: a.name, mustChange: a.must_change, passwordChangedAt: a.password_changed_at, lastLoginAt: a.last_login_at,
+    twoStep: { ...twofactor.status(a), required: Date.now() >= STAFF_2FA_FROM } });
 });
+
+// Two-step login for this staff member (twofactor.js).
+admin.post('/account/two-step/:what', wrap(async (req, res) => {
+  const id = req.admin.id, what = req.params.what, b = req.body || {};
+  if (await security.limited('login', '2fa:a' + id)) throw httpError(429, 'Too many attempts. Please wait a minute.');
+  if (what === 'on') {
+    const { user, codes } = await twofactor.enable('admins', id, b.code);
+    const sess = makeSession(user, false);
+    setSessionCookie(res, sess.value, sess.maxAge);
+    audit.log('admin', 'two_step', req.admin.email, 'Two-step login turned on');
+    return res.json({ ok: true, codes });
+  }
+  const { rows } = await pool.query('SELECT password_hash FROM admins WHERE id = $1', [id]);
+  if (!(await auth.verifyPassword(String(b.password || '').slice(0, 1000), rows[0].password_hash))) throw httpError(400, 'Your password is not right.');
+  if (what === 'start') return res.json(await twofactor.setup('admins', id));
+  if (what === 'codes') return res.json({ codes: await twofactor.renewCodes('admins', id) });
+  if (what === 'off') {
+    // Allowed for moving to a new phone. Once two-step login is required, the next page asks to set it up again.
+    await twofactor.disable('admins', id);
+    audit.log('admin', 'two_step', req.admin.email, 'Two-step login turned off');
+    return res.json({ ok: true });
+  }
+  throw httpError(404, 'Not found.');
+}));
 
 // Change name and/or login email. Changing the email needs the current password.
 admin.put('/account', wrap(async (req, res) => {
@@ -1945,7 +1986,8 @@ function makeUpload(limits) {
 const upload = makeUpload({ fileSize: 15 * 1024 * 1024, files: 20 });
 
 // Website accounts for ticket buyers and shop customers (buyers.js).
-const buyers = require('./buyers')(app, { pool, httpError, wrap, cleanText, clientIp });
+const buyers = require('./buyers')(app, { pool, httpError, wrap, cleanText, clientIp, notice });
+require('./news')(app, admin, { httpError, wrap, cleanText, siteUrl: () => SITE_URL, notice });
 
 // Merchandise shop and its payments (shop.js).
 const shopApi = require('./shop')(app, admin, {
@@ -2396,6 +2438,11 @@ app.use('/api/admin', admin);
 function assetVersion(urlPath) {
   return pages.versions[urlPath] || '0';
 }
+// A small page for links from our emails: one message, and at most one decision.
+function notice(res, { title, text, button, no, action, link }, status = 200) {
+  const e = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  res.status(status).set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${e(title)}</title><link rel="stylesheet" href="/css/site.css?v=${assetVersion('/css/site.css')}"></head><body><main class="account-auth solo notice"><div class="auth-panel"><img src="/img/logo.png" alt="RnB Dancehall Lovers" width="84" height="84"><h1 class="auth-h">${e(title)}</h1><p>${e(text)}</p>${button ? `<form method="post" action="${e(action)}"><button class="btn btn-primary btn-block" type="submit">${e(button)}</button>${no ? `<button class="btn btn-ghost btn-block" type="submit" name="no" value="1">${e(no)}</button>` : ''}</form>` : ''}${link ? `<p class="auth-alt"><a class="auth-link" href="${e(link[0])}">${e(link[1])}</a></p>` : ''}</div></main></body></html>`);
+}
 function sendPage(res, file, status = 200) {
   const html = pages.html[file];
   if (!html) return res.status(404).type('text').send('Not found');
@@ -2503,7 +2550,7 @@ app.use((err, req, res, next) => {
   }
   if (req.path.startsWith('/api/') || req.path.startsWith('/media/')) {
     if (err.code === 'duplicate_event') return res.status(status).json({ error: message, code: err.code, duplicate: err.duplicate });
-    return res.status(status).json(err.code === 'must_change' ? { error: message, code: err.code } : { error: message });
+    return res.status(status).json(['must_change', 'must_2fa', 'need_2fa'].includes(err.code) ? { error: message, code: err.code } : { error: message });
   }
   sendPage(res, '404.html', status);
 });

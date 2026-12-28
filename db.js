@@ -639,6 +639,52 @@ END $$;
 
 -- The gateway's own card page for an unpaid order.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_url text;
+-- Two-step login, email confirmation, a parent's yes, and the news emails (twofactor.js, buyers.js, news.js).
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_secret text NOT NULL DEFAULT '';
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_step bigint NOT NULL DEFAULT 0;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS recovery_codes text[] NOT NULL DEFAULT '{}';
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS login_code text NOT NULL DEFAULT '';
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS login_code_until timestamptz;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS login_code_tries integer NOT NULL DEFAULT 0;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS known_devices text[] NOT NULL DEFAULT '{}';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS totp_secret text NOT NULL DEFAULT '';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS totp_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS totp_step bigint NOT NULL DEFAULT 0;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS recovery_codes text[] NOT NULL DEFAULT '{}';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS login_code text NOT NULL DEFAULT '';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS login_code_until timestamptz;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS login_code_tries integer NOT NULL DEFAULT 0;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS known_devices text[] NOT NULL DEFAULT '{}';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS email_ok_at timestamptz;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS confirm_sent_at timestamptz;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS consent_at timestamptz;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS guardian_name text NOT NULL DEFAULT '';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS guardian_email text NOT NULL DEFAULT '';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS guardian_ok_at timestamptz;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS reminded_at timestamptz;
+CREATE TABLE IF NOT EXISTS mail_jobs (
+  id         serial PRIMARY KEY,
+  subject    text NOT NULL,
+  body       text NOT NULL,
+  made_by    text NOT NULL DEFAULT '',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS mail_queue (
+  job_id     integer NOT NULL REFERENCES mail_jobs(id) ON DELETE CASCADE,
+  email      text NOT NULL,
+  name       text NOT NULL DEFAULT '',
+  status     text NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting', 'sent', 'delivered', 'bounced', 'complained', 'failed')),
+  resend_id  text,
+  sent_at    timestamptz,
+  PRIMARY KEY (job_id, email)
+);
+CREATE INDEX IF NOT EXISTS mail_queue_resend_idx ON mail_queue (resend_id) WHERE resend_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS mail_stopped (
+  email   text PRIMARY KEY,
+  reason  text NOT NULL DEFAULT 'unsubscribed',
+  at      timestamptz NOT NULL DEFAULT now()
+);
 -- When the tickets or receipt were emailed (mail.js), and when a password link was last asked for.
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS mailed_at timestamptz;
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS reset_sent_at timestamptz;
@@ -719,12 +765,37 @@ ${APP_TABLES}
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-28';
+const SCHEMA_VERSION = 'cf-29';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
 // account endpoints select these columns, so without them every sign-up and
 // log-in fails with "Something went wrong on our side".
+const LOGIN_COLUMNS = `DO $$ BEGIN
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_secret text NOT NULL DEFAULT '';
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS totp_step bigint NOT NULL DEFAULT 0;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS recovery_codes text[] NOT NULL DEFAULT '{}';
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS login_code text NOT NULL DEFAULT '';
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS login_code_until timestamptz;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS login_code_tries integer NOT NULL DEFAULT 0;
+ALTER TABLE admins ADD COLUMN IF NOT EXISTS known_devices text[] NOT NULL DEFAULT '{}';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS totp_secret text NOT NULL DEFAULT '';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS totp_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS totp_step bigint NOT NULL DEFAULT 0;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS recovery_codes text[] NOT NULL DEFAULT '{}';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS login_code text NOT NULL DEFAULT '';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS login_code_until timestamptz;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS login_code_tries integer NOT NULL DEFAULT 0;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS known_devices text[] NOT NULL DEFAULT '{}';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS email_ok_at timestamptz;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS confirm_sent_at timestamptz;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS consent_at timestamptz;
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS guardian_name text NOT NULL DEFAULT '';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS guardian_email text NOT NULL DEFAULT '';
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS guardian_ok_at timestamptz;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS reminded_at timestamptz;
+END $$;`;
 const CRITICAL_REPAIRS = [
   'ALTER TABLE buyers ADD COLUMN IF NOT EXISTS password_changed_at timestamptz;',
   // Profile fields the account page selects (buyers.js): without these every
@@ -757,6 +828,8 @@ const CRITICAL_REPAIRS = [
   'ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_url text;',
   'ALTER TABLE orders ADD COLUMN IF NOT EXISTS mailed_at timestamptz;',
   'ALTER TABLE buyers ADD COLUMN IF NOT EXISTS reset_sent_at timestamptz;',
+  // Every login reads these, for staff and customers. One statement, so it costs one request.
+  LOGIN_COLUMNS,
   // events.door_options is in eventColumns, so every events query fails until
   // this column exists, it must land on the first run, not a slice later.
   "ALTER TABLE events ADD COLUMN IF NOT EXISTS door_options text NOT NULL DEFAULT '';",
@@ -786,7 +859,7 @@ async function migrate({ force = false } = {}) {
     if (!force && v.rows[0] && v.rows[0].value === SCHEMA_VERSION) {
       await setUpAdmin(client);
       await setUpOpsUsers(client);
-      return false;
+      return 'current';
     }
     for (const repair of CRITICAL_REPAIRS) {
       try { await client.query(repair); } catch (err) { console.warn('[schema] critical repair failed:', err.message); }
@@ -866,7 +939,7 @@ async function setUpAdmin(db = pool) {
     if (!target.rowCount) { console.warn(`[admin] ADMIN_RESET_PASSWORD: no admin ${email}`); return; }
     await db.query(
       `UPDATE admins SET password_hash = $2, must_change = true, session_version = session_version + 1,
-              failed_logins = 0, locked_until = NULL WHERE id = $1`,
+              totp_enabled = false, totp_secret = '', recovery_codes = '{}', failed_logins = 0, locked_until = NULL WHERE id = $1`,
       [target.rows[0].id, await auth.hashPassword(reset)]);
     await db.query("INSERT INTO settings (key, value) VALUES ('_admin_reset', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [tag]);
     console.log(`[admin] password reset for ${target.rows[0].email}. Remove ADMIN_RESET_PASSWORD in Cloudflare now.`);
@@ -966,4 +1039,4 @@ async function sweepOrphanFiles({ max = 25 } = {}) {
   }
 }
 
-module.exports = { statements, pool, migrate, insertMedia, forgetMediaFiles, sweepOrphanFiles, later, SETTING_DEFAULTS, SLOTS, SLOT_MAX };
+module.exports = { SCHEMA_VERSION, statements, pool, migrate, insertMedia, forgetMediaFiles, sweepOrphanFiles, later, SETTING_DEFAULTS, SLOTS, SLOT_MAX };

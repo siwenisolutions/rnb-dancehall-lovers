@@ -31,7 +31,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body || {}),
-    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Something went wrong.'); return j; }); });
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw Object.assign(new Error(j.error || 'Something went wrong.'), { code: j.code }); return j; }); });
   }
 
   function put(path, body) {
@@ -96,6 +96,7 @@
         if (t) data.turnstile = t;
         return post(token ? '/api/buyer/reset' : '/api/buyer/forgot', data);
       }).then(function (j) {
+        if (token && j.login) { authCard('login'); return; } // two-step login still asks for its code
         if (token) { account = j.account; render(); return; }
         title.textContent = 'Check your email';
         form.textContent = '';
@@ -167,21 +168,41 @@
         el('span', { text: 'Send me event news and offers on WhatsApp or email. I can ask to stop at any time.' })
       ]));
     }
+    // Under 16: a parent or guardian is asked by email first (buyers.js).
+    var young = null, parent = null;
+    if (!login) {
+      young = el('input', { type: 'checkbox', id: 'ac_young' });
+      parent = el('div', { hidden: true }, [
+        el('p', { class: 'co-hint', text: 'We will email your parent or guardian. You can log in once they say yes.' }),
+        field('Parent or guardian’s name', 'guardian_name', { autocomplete: 'off', maxlength: '100' }),
+        field('Parent or guardian’s email', 'guardian_email', { type: 'email', autocomplete: 'off', maxlength: '200' })]);
+      young.addEventListener('change', function () { parent.hidden = !young.checked; });
+      form.appendChild(el('label', { class: 'auth-check', for: 'ac_young' }, [young, el('span', { text: 'I am under 16' })]));
+      form.appendChild(parent);
+    }
+    // Two-step login: shown once the password was right and the account asks for a code.
+    var codeBox = el('div', { class: 'auth-code', hidden: true }, [
+      field('Code from your authenticator app, or a recovery code', 'code', { autocomplete: 'one-time-code', maxlength: '12' }),
+      el('p', { class: 'auth-alt' }, [el('button', { type: 'button', class: 'auth-link', text: 'Email me a code instead', onclick: function () { send(true); } })])]);
+    if (login) form.appendChild(codeBox);
     form.appendChild(trap);
     form.appendChild(tsBox);
     form.appendChild(msg);
     var submit = el('button', { class: 'btn btn-primary btn-block auth-go', type: 'submit', text: login ? 'Log in' : 'Continue' });
     form.appendChild(submit);
 
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
+    form.addEventListener('submit', function (e) { e.preventDefault(); send(false); });
+    function send(emailCode) {
       msg.hidden = true;
       var data = { email: form.elements.email.value.trim(), password: form.elements.password.value };
+      if (login && !codeBox.hidden) data.code = form.elements.code.value.trim();
+      if (emailCode) data.send_code = true;
       if (!login) {
         data.name = form.elements.name.value.trim();
         data.phone = form.elements.phone.value.trim();
         data.website = trap.value;
         data.news = newsBox && newsBox.checked === true;
+        if (young.checked) { data.under16 = true; data.guardian_name = form.elements.guardian_name.value.trim(); data.guardian_email = form.elements.guardian_email.value.trim(); }
         try { var ref = localStorage.getItem('rnb_ref'); if (ref) data.ref = ref; } catch (e2) { /* no invite */ }
       }
       if (!login && !data.name) { msg.textContent = 'Please add your name.'; msg.hidden = false; return; }
@@ -191,16 +212,18 @@
         if (token) data.turnstile = token;
         return post(login ? '/api/buyer/login' : '/api/buyer/register', data);
       }).then(function (j) {
+        if (j.waiting) { form.textContent = ''; form.appendChild(el('p', { text: j.message })); return; }
         account = j.account;
         try { localStorage.setItem('rnbBuyer', JSON.stringify({ name: account.name, email: account.email, phone: account.phone })); } catch (err) { /* private mode */ }
         render(); goWallet();
       }).catch(function (err) {
+        if (login) { codeBox.hidden = err.code !== 'need_2fa'; form.elements.code.value = ''; if (!codeBox.hidden) form.elements.code.focus(); }
         msg.textContent = err.message; msg.hidden = false;
         submit.disabled = false;
         submit.textContent = login ? 'Log in' : 'Continue';
         if (check) check.reset();
       });
-    });
+    }
 
     // ---- the other ways in: Google, Apple, phone ----
     var methods = el('div', { class: 'auth-methods', hidden: true });
@@ -333,7 +356,7 @@
     var back = '';
     try { back = new URLSearchParams(location.search).get('error') || ''; } catch (e) { /* old browser */ }
     if (back) {
-      var ERRORS = { expired: 'That sign-in link expired. Please try again.', cancelled: 'Sign-in was cancelled.', google: 'Google sign-in did not finish. Please try again.', apple: 'Apple sign-in did not finish. Please try again.' };
+      var ERRORS = { expired: 'That sign-in link expired. Please try again.', cancelled: 'Sign-in was cancelled.', password: 'This account uses its email and password to log in.', google: 'Google sign-in did not finish. Please try again.', apple: 'Apple sign-in did not finish. Please try again.' };
       msg.textContent = ERRORS[back] || 'That sign-in did not finish. Please try again.';
       msg.hidden = false;
     }
@@ -589,6 +612,31 @@
     ]);
   }
 
+  function twoStepCard() {
+    var box = el('div');
+    window.RnbTwoStep.show(box, account.two_step || {}, function (what, body) { return post('/api/buyer/two-step/' + what, body); }, function (s) { account.two_step = s; });
+    return el('div', { class: 'account-card' }, [el('h2', { class: 'account-h', text: 'Two-step login' }), box]);
+  }
+  function dataCard() {
+    return el('div', { class: 'account-card' }, [
+      el('h2', { class: 'account-h', text: 'Your information' }),
+      el('p', { class: 'account-sub', text: 'Everything we hold about you, in one file: your details, orders, tickets, photos and comments.' }),
+      el('a', { class: 'btn btn-outline', href: '/api/buyer/my-data', download: '', text: 'Download my information' })
+    ]);
+  }
+  // A gentle reminder until the email is confirmed. Nothing is blocked.
+  function confirmNote() {
+    if (!account || account.email_ok !== false) return null;
+    var words = el('span', { text: 'Please confirm your email so your tickets reach you.' });
+    var b = el('button', { type: 'button', class: 'btn btn-outline', text: 'Send the email again' });
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      post('/api/buyer/confirm').then(function () { words.textContent = 'Sent to ' + account.email + '. Tap the button in it.'; b.hidden = true; })
+        .catch(function (err) { words.textContent = err.message; b.disabled = false; });
+    });
+    return el('div', { class: 'mail-note' }, [words, b]);
+  }
+
   // ---------- signed in: an app-style profile with a menu sheet ----------
   // The profile (photo, name, category, bio, link) is the same one the RNB app
   // shows, one account, both places. Editing, orders and password open in a
@@ -737,7 +785,7 @@
     showSheet();
   }
 
-  function openSettings() { openCard('Settings and privacy', el('div', { class: 'sheet-stack' }, [detailsCard(), securityCard()])); }
+  function openSettings() { openCard('Settings and privacy', el('div', { class: 'sheet-stack' }, [detailsCard(), securityCard(), twoStepCard(), dataCard()])); }
   function openActivity() { openCard('Your activity', orders === null ? loadingCard() : ordersCard(orders)); }
   // ---------- tickets and payments ----------
   // One place for tickets, credit, payments and refunds, laid out like the
@@ -962,8 +1010,13 @@
     // On a computer the account wears the same app shell as the gallery (a
     // profile rail on the left, the feed column on the right). Phones keep the
     // app-style profile cover.
-    if (window.matchMedia('(min-width:881px)').matches) { renderRail(); return; }
+    if (window.matchMedia('(min-width:881px)').matches) { renderRail(); placeNote(); return; }
     renderProfile();
+    placeNote();
+  }
+  function placeNote() {
+    var n = confirmNote(), col = main.querySelector('.ig-main'), cover = main.querySelector('.phero');
+    if (n && col) col.insertBefore(n, col.firstChild); else if (n && cover) cover.parentNode.insertBefore(n, cover.nextSibling);
   }
 
   function renderProfile() {

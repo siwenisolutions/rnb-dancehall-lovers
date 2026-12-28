@@ -34,6 +34,49 @@ ${button ? `<p style="margin:24px 0 0"><a href="${esc(button.url)}" style="displ
 </td></tr></table></body></html>`;
 }
 
+const simple = ({ to, subject, site, title, lines, button }) => send({
+  to, subject,
+  html: page({ site, title, button, body: lines.map((l, i) => `<p style="margin:${i ? '12px' : '0'} 0 0">${esc(l)}</p>`).join('') }),
+  text: [title, ...lines, button ? `${button.label}: ${button.url}` : ''].filter(Boolean).join('\n\n'),
+});
+const SITE = 'https://rnbdancehalllovers.co.zw';
+const sendCode = ({ to, code, minutes }) => simple({ to, site: SITE, subject: `${code} is your login code`, title: `Your login code is ${code}`,
+  lines: [`It works once, for ${minutes} minutes.`, 'We never ask for this code by phone or WhatsApp. If you are not logging in, change your password.'] });
+const sendLoginAlert = ({ to, what, country, site, page: at }) => simple({ to, site, subject: 'New login to your account', title: 'Was this you?',
+  lines: [`Someone logged in to your account from ${what}${country ? ` (${country})` : ''} on ${when(new Date())}.`, 'If it was you, there is nothing to do. If not, change your password now.'], button: { label: 'Open my account', url: site + at } });
+const sendConfirm = ({ to, link, site }) => simple({ to, site, subject: 'Confirm your email', title: 'Confirm your email',
+  lines: ['Tap the button so your tickets and receipts reach the right person.', 'If you did not make an account with us, ignore this email.'], button: { label: 'Confirm my email', url: link } });
+const sendGuardian = ({ to, guardian, child, link, site }) => simple({ to, site, subject: `${child} needs your permission`, title: `${child} needs your permission`,
+  lines: [`Hello ${guardian}. ${child} is under 16 and wants an RnB Dancehall Lovers account. They gave your email as their parent or guardian.`,
+    'We keep their name, email and phone number, and what they buy or post. The account stays closed unless you agree. You can ask us to delete it at any time.'], button: { label: 'Read and decide', url: link } });
+
+// Many emails in one request (at most 100), each with its own text. Gives back Resend's ids in order.
+async function sendMany(list) {
+  const r = await fetch(`${process.env.RESEND_API_URL || 'https://api.resend.com/emails'}/batch`, {
+    method: 'POST', signal: AbortSignal.timeout(20000),
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(list.map(({ to, ...m }) => ({ from: FROM, reply_to: REPLY_TO, to: [to], ...m }))),
+  });
+  if (!r.ok) throw new Error(`Resend answered ${r.status}: ${(await r.text().catch(() => '')).slice(0, 160)}`);
+  return ((await r.json()).data || []).map((x) => x.id);
+}
+// The news emails: what the team typed, one paragraph per line, and a way to stop.
+function newsEmail({ to, name, subject, text, stop, site }) {
+  const lines = String(text).split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const hello = name ? `Hello ${name.split(' ')[0]},` : 'Hello,';
+  return {
+    to, subject, headers: { 'List-Unsubscribe': `<${stop}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+    html: page({ site, title: subject, button: { label: 'See events', url: `${site}/events` },
+      body: [hello, ...lines].map((l, i) => `<p style="margin:${i ? '12px' : '0'} 0 0">${esc(l)}</p>`).join('') + `<p style="margin:24px 0 0;font-size:12px;color:#6c6c70">You get this because you agreed to event news. <a href="${esc(stop)}" style="color:#6c6c70">Stop these emails</a></p>` }),
+    text: [hello, ...lines, `Events: ${site}/events`, `Stop these emails: ${stop}`].join('\n\n'),
+  };
+}
+function reminderEmail(o, site) {
+  const title = `See you at ${o.title}`, lines = [when(o.starts_at), o.venue, 'Have your ticket code ready at the door. It is in your ticket email and in your account.'];
+  return { to: o.email, subject: `Reminder: ${o.title}`, text: [title, ...lines, `${site}/account?view=payments`].join('\n\n'),
+    html: page({ site, title, button: { label: 'See my tickets', url: `${site}/account?view=payments` }, body: lines.map((l, i) => `<p style="margin:${i ? '12px' : '0'} 0 0">${esc(l)}</p>`).join('') }) };
+}
+
 function sendReset({ to, link, site }) {
   return send({
     to, subject: 'Choose a new password',
@@ -82,4 +125,4 @@ async function sendOrder(pool, id, site) {
   }
 }
 
-module.exports = { on, send, sendReset, sendOrder, orderEmail };
+module.exports = { on, send, sendMany, sendReset, sendCode, sendLoginAlert, sendConfirm, sendGuardian, sendOrder, orderEmail, newsEmail, reminderEmail };

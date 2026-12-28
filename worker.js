@@ -16,7 +16,7 @@ globalThis.__env = env;
 globalThis.__waitUntil = waitUntil;
 
 const { app, clearPublicCache } = require('./server');
-const { pool, migrate, sweepOrphanFiles } = require('./db');
+const { pool, migrate, sweepOrphanFiles, SCHEMA_VERSION } = require('./db');
 const storage = require('./storage');
 const jobs = require('./jobs');
 const megaticket = require('./megaticket');
@@ -24,6 +24,8 @@ const visits = require('./visits');
 const shop = require('./shop');
 const ops = require('./ops');
 const { seedMerch } = require('./merch-seed');
+const news = require('./news');
+const backup = require('./backup');
 
 const PORT = 3000;
 app.listen(PORT);
@@ -136,6 +138,15 @@ function jobFailed(name, err) {
   return ops.reportInBackground({ source: 'worker', level: 'error', message: `${name}: ${err.message}`, page: 'timer', detail: err.stack || '' });
 }
 
+const siteUrl = () => (process.env.SITE_URL || 'https://rnbdancehalllovers.co.zw').replace(/\/+$/, '');
+
+// Asks the key-value store first, so a new Worker instance does not wake the database just to hear
+// that its tables are already right (the free database has 100 compute hours a month).
+async function upToDate() {
+  if (env.FLAGS && (await env.FLAGS.get('schema-ok')) === SCHEMA_VERSION) return;
+  if (await migrate() === 'current' && env.FLAGS) await env.FLAGS.put('schema-ok', SCHEMA_VERSION);
+}
+
 let schemaChecked = false;
 let merchSeeded = false;
 
@@ -166,7 +177,7 @@ export default {
     // 50-subrequest limit, which was leaving the merch import half-finished and rolled back.
     if (!schemaChecked) {
       schemaChecked = true;
-      ctx.waitUntil(migrate().catch((err) => jobFailed('schema', err)));
+      ctx.waitUntil(upToDate().catch((err) => jobFailed('schema', err)));
     } else if (!merchSeeded) {
       merchSeeded = true;
       ctx.waitUntil(seedMerch(env).then(clearPublicCache).catch((err) => console.warn('[merch]', err.message)));
@@ -201,6 +212,18 @@ export default {
       await tidyUp();
       return;
     }
+    // Straight after it, on its own so it has its own allowance: reminders for tomorrow's event.
+    if (hour % 6 === 0 && minute >= 35 && minute < 40) {
+      await news.remind(siteUrl()).catch((err) => jobFailed('event reminders', err));
+      return;
+    }
+    // 03:10 in Harare: the nightly copy of the database.
+    if (hour === 1 && minute >= 10 && minute < 15) {
+      await backup.run().catch((err) => jobFailed('backup', err));
+      return;
+    }
+    // Event news still waiting to go out.
+    if (await news.mayHaveWork()) await news.work(siteUrl()).catch((err) => jobFailed('news', err));
     // Otherwise: move a waiting Drive import one step on, if there is one.
     if (await jobs.mayHaveWork()) {
       await jobs.processDriveImports().catch((err) => jobFailed('drive', err));

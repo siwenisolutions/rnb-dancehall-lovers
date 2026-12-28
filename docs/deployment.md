@@ -21,7 +21,7 @@ Plain values live in `wrangler.jsonc`; secrets are set in the Cloudflare dashboa
 | Name | Type | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | Secret | Postgres connection string (Neon project, main branch) |
-| `SESSION_SECRET` | Secret | Signs login cookies **and** derives the key that encrypts the Paynow integration key. Changing it logs everyone out and requires re-entering the Paynow key |
+| `SESSION_SECRET` | Secret | Signs login cookies **and** derives the key that encrypts the Paynow integration key. It also protects two-step login and the nightly backups. Changing it logs everyone out, needs the payment keys typed in again, turns every authenticator app off, and older backups open only with the old value. Keep a copy somewhere safe |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Secret | Object-storage credential (`storage:read`, `storage:write`) |
 | `AWS_REGION` / `AWS_ENDPOINT_URL_S3` / `MEDIA_BUCKET` | Var | Object-storage endpoint and bucket (in `wrangler.jsonc`) |
 | `CANONICAL_HOST` | Var | Canonical domain; other hosts redirect here |
@@ -29,7 +29,9 @@ Plain values live in `wrangler.jsonc`; secrets are set in the Cloudflare dashboa
 | `ADMIN_RESET_PASSWORD` / `ADMIN_RESET_EMAIL` | Secret | Optional one-time password reset; remove after use |
 | `TURNSTILE_SITE_KEY` | Var | Turnstile site key (public; in `wrangler.jsonc`) |
 | `SENTRY_DSN` | Var | Where errors are sent in Sentry (send-only; in `wrangler.jsonc`). Remove it to stop sending |
-| `RESEND_API_KEY` | Secret | Resend (account infornbdls@gmail.com). Switches on password links and ticket and receipt emails (`mail.js`) |
+| `RESEND_API_KEY` | Secret | Resend (account infornbdls@gmail.com). Switches on every email (`mail.js`): tickets, password links, login codes, event news (`news.js`) |
+| `RESEND_WEBHOOK_SECRET` | Secret | From Resend → Webhooks → `/api/resend/webhook` (delivered, bounced, complained). Shows what arrived and stops writing to dead addresses |
+| `NEWS_A_DAY` | Var | Most news emails a day (default `60`: Resend's free plan allows 100 in all) |
 | `TURNSTILE_SECRET_KEY` | Secret | Turnstile secret — switches on server-side bot checking |
 | `PAYNOW_INTEGRATION_ID` / `PAYNOW_INTEGRATION_KEY` / `PAYNOW_AUTH_EMAIL` | Secret | Paynow credentials (or set in the admin panel) |
 | `GOOGLE_API_KEY` | Secret | Optional Drive API key for very large folders |

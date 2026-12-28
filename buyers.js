@@ -15,6 +15,7 @@ const auth = require('./auth');
 const security = require('./security');
 const audit = require('./audit');
 const mail = require('./mail');
+const twofactor = require('./twofactor');
 const ops = require('./ops');
 const { later } = require('./db');
 const { CONSENT_TEXT } = require('./contacts');
@@ -23,7 +24,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const COOKIE = 'rnb_buyer_id';
 const DAYS = 120;
-const FIELDS = 'id, email, name, phone, city, address, handle, category, bio, link, photo, is_public, session_version, password_changed_at, last_login_at, created_at';
+const FIELDS = 'id, email, name, phone, city, address, handle, category, bio, link, photo, is_public, session_version, password_changed_at, last_login_at, created_at, totp_enabled, recovery_codes, known_devices, email_ok_at, guardian_name, guardian_email, guardian_ok_at';
 
 // The same wording the "Get event updates" prompt uses.
 const NEWS_TEXT = CONSENT_TEXT;
@@ -127,11 +128,12 @@ function accountView(b) {
     id: b.id, email: b.email, name: b.name, phone: b.phone, city: b.city, address: b.address,
     handle: b.handle || '', category: b.category || '', bio: b.bio || '',
     link: b.link || '', photo: b.photo || '', is_public: b.is_public !== false, created_at: b.created_at,
+    email_ok: !b.email || !!b.email_ok_at || !mail.on(), two_step: twofactor.status(b),
   };
 }
 
 module.exports = function buyers(app, d) {
-  const { pool, httpError, wrap, cleanText, clientIp } = d;
+  const { pool, httpError, wrap, cleanText, clientIp, notice } = d;
 
   async function currentBuyer(req) {
     const sess = readToken(readCookie(req, COOKIE));
@@ -229,7 +231,41 @@ module.exports = function buyers(app, d) {
     const password = String(b.password || '').slice(0, 1000);
     const problem = auth.passwordProblem(password, email);
     if (problem) throw httpError(400, problem);
-    return { email, password, name: cleanText(b.name, 120, 'Your name'), phone: cleanText(b.phone, 30, 'Phone') };
+    return { email, password, name: cleanText(b.name, 120, 'Your name'), phone: cleanText(b.phone, 30, 'Phone'), guardian: guardianOf(b, email) };
+  }
+  // Under 16 a parent or guardian has to agree first (Cyber and Data Protection Act). They get an
+  // email with a page to read and decide on; until they say yes the account cannot be used.
+  function guardianOf(b, email) {
+    if (b.under16 !== true) return { name: '', email: '' };
+    if (!mail.on()) throw httpError(400, 'If you are under 16, please ask your parent or guardian to make the account.');
+    const g = { name: cleanText(b.guardian_name, 100, 'Your parent’s name'), email: auth.normaliseEmail(b.guardian_email) };
+    if (!g.name || !auth.validEmail(g.email)) throw httpError(400, 'Please add the name and email of your parent or guardian.');
+    if (g.email === email) throw httpError(400, 'Your parent’s email must be different from yours.');
+    return g;
+  }
+  const waitsForParent = (b) => !!b.guardian_email && !b.guardian_ok_at;
+  const PARENT_WAIT = 'We are waiting for your parent or guardian to say yes. Ask them to open our email.';
+  // Links in our emails: which account, until when, and signed together with the address it was sent to.
+  const mailToken = (kind, b, address, days) => { const p = `${kind}.${b.id}.0.${Date.now() + days * 86400000}`; return `${p}.${sign(`${kind}.${address}.${p}`)}`; };
+  async function fromMail(kind, token, addressOf) {
+    const id = Number(String(token || '').split('.')[1]);
+    if (!Number.isInteger(id) || id < 1 || id > 2147483647) return null;
+    const { rows } = await pool.query(`SELECT ${FIELDS} FROM buyers WHERE id = $1`, [id]);
+    return rows[0] && readSigned(String(token), kind, (p) => sign(`${kind}.${addressOf(rows[0])}.${p}`)) ? rows[0] : null;
+  }
+  const report = (what) => (err) => ops.reportInBackground({ source: 'api', message: `${what} failed: ${err.message}`, page: 'email' });
+  // The emails a new account needs. `Confirm` never blocks anyone: it only shows a reminder until done.
+  function welcome(b) {
+    if (!mail.on() || !b.email) return;
+    const site = siteBase();
+    if (waitsForParent(b)) {
+      later(mail.sendGuardian({ to: b.guardian_email, guardian: b.guardian_name, child: b.name || 'Your child', site, link: `${site}/parent?t=${mailToken('g1', b, b.guardian_email, 30)}` }).catch(report('Parent email')));
+    } else later(sendConfirm(b).catch(report('Confirm email')));
+  }
+  async function sendConfirm(b) {
+    const r = await pool.query("UPDATE buyers SET confirm_sent_at = now() WHERE id = $1 AND email_ok_at IS NULL AND (confirm_sent_at IS NULL OR confirm_sent_at < now() - interval '2 minutes')", [b.id]);
+    if (r.rowCount) await mail.sendConfirm({ to: b.email, site: siteBase(), link: `${siteBase()}/confirm-email?t=${mailToken('e1', b, b.email, 7)}` });
+    return !!r.rowCount;
   }
   // Every fifth wrong password locks the account for longer, up to an hour.
   async function checkLogin(email, typed, ip, log) {
@@ -255,11 +291,23 @@ module.exports = function buyers(app, d) {
     throw httpError(401, 'Wrong email or password.');
   }
 
+  // After the right password: a parent's yes when one is needed, then the second step when it is on.
+  async function finishCheck(buyer, b, ip, log) {
+    if (waitsForParent(buyer)) throw httpError(403, PARENT_WAIT);
+    await twofactor.gate('buyers', buyer, b, async () => {
+      recordFailure(ip);
+      const fails = (buyer.failed_logins || 0) + 1;
+      await pool.query(`UPDATE buyers SET failed_logins = failed_logins + 1,
+        locked_until = CASE WHEN $2 % 5 = 0 THEN now() + interval '15 minutes' ELSE locked_until END WHERE id = $1`, [buyer.id, fails]);
+      log.failed(buyer);
+    });
+  }
+
   app.post('/api/buyer/register', body, wrap(async (req, res) => {
     const ip = await guard(req, 'buyer_register');
     const b = req.body || {};
     if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true }); // honeypot
-    const { email, password, name, phone } = signupDetails(b);
+    const { email, password, name, phone, guardian } = signupDetails(b);
     // The handle of the member whose invite link brought them here (optional).
     const ref = String(b.ref || '').replace(/[^A-Za-z0-9._-]/g, '').slice(0, 40);
     const taken = await pool.query('SELECT 1 FROM buyers WHERE email = $1', [email]);
@@ -267,13 +315,16 @@ module.exports = function buyers(app, d) {
     let buyer;
     try {
       const ins = await pool.query(
-        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel, referred_by) VALUES ($1, $2, $3, $4, now(), 'web', $5)
-         RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password), ref]);
+        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel, referred_by, guardian_name, guardian_email, is_public, consent_at) VALUES ($1, $2, $3, $4, now(), 'web', $5, $6, $7, $7 = '', now())
+         RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password), ref, guardian.name, guardian.email]);
       buyer = ins.rows[0];
     } catch (err) {
       if (/duplicate key/i.test(err.message)) throw httpError(400, 'An account already uses that email. Please log in instead.');
       throw err;
     }
+    welcome(buyer);
+    if (waitsForParent(buyer)) return res.status(202).json({ waiting: true, message: PARENT_WAIT });
+    twofactor.noteLogin('buyers', buyer, req, siteBase());
     setCookie(res, makeToken(buyer), DAYS * 86400);
     await logContact({ name, phone, email, consent: b.news === true });
     if (ref) appEvent('referred', 'New account invited by ' + ref);
@@ -287,10 +338,12 @@ module.exports = function buyers(app, d) {
     const b = req.body || {};
     if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true });
     const email = auth.normaliseEmail(b.email);
-    const buyer = await checkLogin(email, b.password, ip, {
+    const who = {
       locked: (who) => security.log('buyer_login_locked', { ip, buyer: who.id }),
-      failed: (who) => { security.log('buyer_login_failed', { ip, known: !!who }); audit.log('web', 'login_failed', email || 'unknown', 'Website sign-in'); }
-    });
+      failed: (who) => { security.log('buyer_login_failed', { ip, known: !!who }); audit.log('web', 'login_failed', email || 'unknown', 'Website sign-in'); }};
+    const buyer = await checkLogin(email, b.password, ip, who);
+    await finishCheck(buyer, b, ip, who);
+    twofactor.noteLogin('buyers', buyer, req, siteBase());
     failed.delete(ip);
     await pool.query('UPDATE buyers SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [buyer.id]);
     setCookie(res, makeToken(buyer), DAYS * 86400);
@@ -331,9 +384,10 @@ module.exports = function buyers(app, d) {
     const problem = auth.passwordProblem(password, rows[0].email);
     if (problem) throw httpError(400, problem);
     const r = await pool.query(
-      `UPDATE buyers SET password_hash = $3, session_version = session_version + 1, password_changed_at = now(), failed_logins = 0, locked_until = NULL, last_login_at = now()
+      `UPDATE buyers SET password_hash = $3, session_version = session_version + 1, password_changed_at = now(), email_ok_at = COALESCE(email_ok_at, now()), failed_logins = 0, locked_until = NULL, last_login_at = now()
        WHERE id = $1 AND session_version = $2 RETURNING ${FIELDS}`, [link.id, link.version, await auth.hashPassword(password)]);
     if (!r.rows[0]) throw httpError(400, old);
+    if (needsPassword(r.rows[0])) return res.json({ ok: true, login: true }); // the second step still counts
     setCookie(res, makeToken(r.rows[0]), DAYS * 86400);
     security.log('buyer_reset_done', { ip, buyer: link.id });
     audit.log('web', 'password', rows[0].email, 'New password from the emailed link');
@@ -480,11 +534,12 @@ module.exports = function buyers(app, d) {
       }
     }
     const r = await pool.query(
-      `UPDATE buyers SET name = $2, phone = $3, city = $4, address = $5, email = $6 WHERE id = $1
+      `UPDATE buyers SET name = $2, phone = $3, city = $4, address = $5, email_ok_at = CASE WHEN email = $6 THEN email_ok_at END, confirm_sent_at = CASE WHEN email = $6 THEN confirm_sent_at END, email = $6 WHERE id = $1
        RETURNING ${FIELDS}`, [req.buyer.id, name, phone, city, address, email]);
     // Keep the stored contact in step (name and number, never the marketing
     // choice, that only changes when someone ticks the box).
     await logContact({ name, phone, email, consent: false });
+    if (email !== req.buyer.email) welcome(r.rows[0]);
     audit.log('web', 'details', email || req.buyer.email, 'Delivery details updated');
     res.json({ ok: true, account: accountView(r.rows[0]) });
   }));
@@ -506,6 +561,78 @@ module.exports = function buyers(app, d) {
     setCookie(res, makeToken(r.rows[0]), DAYS * 86400);
     audit.log('web', 'password', req.buyer.email, 'Password changed');
     res.json({ ok: true });
+  }));
+
+  // ---------- two-step login ----------
+  const ownPassword = async (req) => {
+    const { rows } = await pool.query('SELECT password_hash FROM buyers WHERE id = $1', [req.buyer.id]);
+    if (!(await auth.verifyPassword(String((req.body || {}).password || '').slice(0, 1000), rows[0].password_hash))) throw httpError(400, 'Your password is not right.');
+  };
+  const sameSite = (req, res, next) => next(security.crossSite(req) ? httpError(403, 'Request blocked.') : undefined);
+  const careful = wrap(async (req, res, next) => { if (await security.limited('login', '2fa:b' + req.buyer.id)) throw httpError(429, 'Too many attempts. Please wait a minute.'); next(); });
+  app.post('/api/buyer/two-step/:what', body, sameSite, requireBuyer, careful, wrap(async (req, res) => {
+    const id = req.buyer.id, what = req.params.what;
+    if (what === 'start') { await ownPassword(req); return res.json(await twofactor.setup('buyers', id)); }
+    if (what === 'on') {
+      const { user, codes } = await twofactor.enable('buyers', id, (req.body || {}).code);
+      setCookie(res, makeToken(user), DAYS * 86400);
+      security.log('buyer_2fa_on', { buyer: id });
+      return res.json({ ok: true, codes });
+    }
+    if (what === 'codes') { await ownPassword(req); return res.json({ codes: await twofactor.renewCodes('buyers', id) }); }
+    if (what === 'off') { await ownPassword(req); await twofactor.disable('buyers', id); security.log('buyer_2fa_off', { buyer: id }); return res.json({ ok: true }); }
+    throw httpError(404, 'Not found.');
+  }));
+
+  // ---------- confirming an email, and a parent's yes ----------
+  app.post('/api/buyer/confirm', body, sameSite, requireBuyer, wrap(async (req, res) => {
+    if (!mail.on() || !req.buyer.email) throw httpError(400, 'Email is not available right now.');
+    if (!await sendConfirm(req.buyer)) throw httpError(429, 'We just sent it. Please check your email, or wait two minutes.');
+    res.json({ ok: true });
+  }));
+  app.get('/confirm-email', wrap(async (req, res) => {
+    const b = await fromMail('e1', req.query.t, (x) => x.email);
+    if (!b) return notice(res, { title: 'That link has expired', text: 'Log in and ask for a new one from your account.', link: ['/account', 'My account'] }, 400);
+    await pool.query('UPDATE buyers SET email_ok_at = COALESCE(email_ok_at, now()) WHERE id = $1', [b.id]);
+    notice(res, { title: 'Email confirmed', text: 'Thank you. Your tickets and receipts will come here.', link: ['/account', 'My account'] });
+  }));
+  const parentOf = (req) => fromMail('g1', req.query.t, (x) => x.guardian_email);
+  const OLD_PARENT = { title: 'That link does not work any more', text: 'The account may have been decided on already, or the link is older than 30 days.' };
+  app.get('/parent', wrap(async (req, res) => {
+    const b = await parentOf(req);
+    if (!b || b.guardian_ok_at) return notice(res, OLD_PARENT, 400);
+    notice(res, { title: `Let ${b.name || 'your child'} have an account?`, action: req.originalUrl, button: 'Yes, I agree', no: 'No, delete it',
+      text: `${b.name || 'Your child'} is under 16. With an account they can buy tickets and merch, share photos and comment. We keep their name, email and phone number, never sell them, and delete them when you ask. Their profile starts as private. By agreeing you confirm you are their parent or guardian.`, link: ['/privacy', 'Read our privacy policy'] });
+  }));
+  app.post('/parent', express.urlencoded({ extended: false, limit: '4kb' }), wrap(async (req, res) => {
+    const b = await parentOf(req);
+    if (!b || b.guardian_ok_at) return notice(res, OLD_PARENT, 400);
+    if ((req.body || {}).no) {
+      await pool.query('DELETE FROM buyers WHERE id = $1 AND guardian_ok_at IS NULL', [b.id]);
+      security.log('guardian_no', { buyer: b.id });
+      return notice(res, { title: 'Deleted', text: 'The account and its details are gone.' });
+    }
+    await pool.query('UPDATE buyers SET guardian_ok_at = now() WHERE id = $1', [b.id]);
+    security.log('guardian_yes', { buyer: b.id });
+    notice(res, { title: 'Thank you', text: `${b.name || 'Your child'} can log in now. To change your mind, reply to our email and we will delete the account.` });
+  }));
+
+  // ---------- everything we hold about you, as a file ----------
+  app.get('/api/buyer/my-data', requireBuyer, careful, wrap(async (req, res) => {
+    const id = req.buyer.id, all = (sql, a = [id]) => pool.query(sql, a).then((r) => r.rows);
+    const [me, orders, tickets, posts, comments, likes, following, credit, contact] = await Promise.all([
+      all('SELECT name, email, phone, city, address, handle, category, bio, link, is_public, channel, created_at, last_login_at, email_ok_at, consent_at, guardian_name, guardian_email, guardian_ok_at, credit_cents FROM buyers WHERE id = $1'),
+      all('SELECT ref, kind, status, items, total_cents, pay_method, name, phone, email, city, address, note, created_at, paid_at FROM orders WHERE buyer_id = $1 ORDER BY id'),
+      all('SELECT t.code, t.tier_name, t.status, t.price_cents, t.sold_at, t.used_at, e.title AS event FROM tickets t JOIN orders o ON o.id = t.order_id LEFT JOIN events e ON e.id = t.event_id WHERE o.buyer_id = $1 ORDER BY t.id'),
+      all('SELECT id, kind, caption, place, created_at FROM app_posts WHERE buyer_id = $1 ORDER BY id'),
+      all('SELECT post, body, created_at FROM app_comments WHERE buyer_id = $1 ORDER BY id'),
+      all('SELECT post, created_at FROM app_likes WHERE buyer_id = $1 ORDER BY created_at'),
+      all('SELECT b.name, f.created_at FROM buyer_follows f JOIN buyers b ON b.id = f.followee_id WHERE f.follower_id = $1'),
+      all('SELECT cents, kind, created_at FROM credit_log WHERE buyer_id = $1 ORDER BY id').catch(() => []),
+      all("SELECT name, phone, email, interests, consent, consent_text, consent_at, source, created_at FROM contacts WHERE email <> '' AND lower(email) = $1", [String(req.buyer.email || '-').toLowerCase()]),
+    ]);
+    res.set({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Disposition': 'attachment; filename="my-rnb-dancehall-lovers-data.json"' });
+    res.send(JSON.stringify({ made: new Date().toISOString(), account: me[0], orders, tickets, posts, comments, likes, following, credit, event_news: contact }, null, 2));
   }));
 
   // ---------- profile (Instagram-style, for the account page and the app) ----------
@@ -592,10 +719,15 @@ module.exports = function buyers(app, d) {
     if (email) {
       const found = await pool.query(`SELECT ${FIELDS} FROM buyers WHERE email = $1`, [email]);
       buyer = found.rows[0] || null;
+      // Google and Apple have checked this address. If nobody had, whoever typed it at sign-up may not
+      // own it: their password and logins end here, and the real owner keeps the account.
+      if (buyer && !buyer.email_ok_at) {
+        buyer = (await pool.query(`UPDATE buyers SET email_ok_at = now(), password_hash = NULL, session_version = session_version + 1 WHERE id = $1 RETURNING ${FIELDS}`, [buyer.id])).rows[0];
+      }
     }
     if (!buyer) {
       const ins = await pool.query(
-        `INSERT INTO buyers (email, name, phone, last_login_at, channel) VALUES ($1, $2, $3, now(), 'web')
+        `INSERT INTO buyers (email, name, phone, last_login_at, channel, email_ok_at, consent_at) VALUES ($1, $2, $3, now(), 'web', CASE WHEN $1::text IS NULL THEN NULL ELSE now() END, now())
          RETURNING ${FIELDS}`, [email || null, name || '', phone || '']);
       buyer = ins.rows[0];
     }
@@ -670,6 +802,8 @@ module.exports = function buyers(app, d) {
   app.get('/api/buyer/oauth/google/start', oauthStart('google', googleOn));
   app.get('/api/buyer/oauth/apple/start', oauthStart('apple', appleOn));
 
+  // These sign-ins have no second step of their own, so an account that has one uses its password.
+  const needsPassword = (b) => b.totp_enabled || waitsForParent(b);
   async function finishSignIn(res, buyer, provider, ip) {
     await pool.query('UPDATE buyers SET last_login_at = now() WHERE id = $1', [buyer.id]);
     await logContact({ name: buyer.name, phone: buyer.phone, email: buyer.email, consent: false });
@@ -702,6 +836,7 @@ module.exports = function buyers(app, d) {
       provider: 'google', subject: String(info.sub),
       email: auth.normaliseEmail(info.email), name: cleanText(info.name, 120, 'Your name'), phone: '',
     });
+    if (needsPassword(buyer)) return res.redirect(302, '/account?error=password');
     await finishSignIn(res, buyer, 'google', clientIp(req));
     res.redirect(302, state.next);
   }));
@@ -736,6 +871,7 @@ module.exports = function buyers(app, d) {
       provider: 'apple', subject: String(claims.sub),
       email: auth.normaliseEmail(claims.email), name, phone: '',
     });
+    if (needsPassword(buyer)) return res.redirect(302, '/account?error=password');
     await finishSignIn(res, buyer, 'apple', clientIp(req));
     res.redirect(302, state.next);
   });
@@ -820,6 +956,7 @@ module.exports = function buyers(app, d) {
     }
     await pool.query('DELETE FROM buyer_otp WHERE phone = $1', [phone]);
     const buyer = await upsertIdentity({ provider: 'phone', subject: phone, email: '', name: '', phone });
+    if (needsPassword(buyer)) throw httpError(403, 'Please log in with your email and password.');
     await finishSignIn(res, buyer, 'phone', ip);
     res.json({ ok: true, account: accountView(buyer) });
   }));
@@ -865,19 +1002,22 @@ module.exports = function buyers(app, d) {
     if (typeof b.website === 'string' && b.website !== '') return res.json({ ok: true }); // honeypot
     const ip = clientIp(req);
     await appLimited(ip);
-    const { email, password, name, phone } = signupDetails(b);
+    const { email, password, name, phone, guardian } = signupDetails(b);
     const taken = await pool.query('SELECT 1 FROM buyers WHERE email = $1', [email]);
     if (taken.rowCount) throw httpError(400, 'An account already uses that email. Please log in instead.');
     let buyer;
     try {
       const ins = await pool.query(
-        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel) VALUES ($1, $2, $3, $4, now(), 'app')
-         RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password)]);
+        `INSERT INTO buyers (email, name, phone, password_hash, last_login_at, channel, guardian_name, guardian_email, is_public, consent_at) VALUES ($1, $2, $3, $4, now(), 'app', $5, $6, $6 = '', now())
+         RETURNING ${FIELDS}`, [email, name, phone, await auth.hashPassword(password), guardian.name, guardian.email]);
       buyer = ins.rows[0];
     } catch (err) {
       if (/duplicate key/i.test(err.message)) throw httpError(400, 'An account already uses that email. Please log in instead.');
       throw err;
     }
+    welcome(buyer);
+    if (waitsForParent(buyer)) return res.status(202).json({ waiting: true, message: PARENT_WAIT });
+    twofactor.noteLogin('buyers', buyer, req, siteBase());
     await logContact({ name, phone, email, consent: b.news === true });
     security.log('app_register', { ip, buyer: buyer.id, news: b.news === true });
     appEvent('register', name || email);
@@ -890,10 +1030,12 @@ module.exports = function buyers(app, d) {
     const ip = clientIp(req);
     await appLimited(ip);
     const email = auth.normaliseEmail(b.email);
-    const buyer = await checkLogin(email, b.password, ip, {
+    const who = {
       locked: (who) => { security.log('app_login_locked', { ip, buyer: who.id }); appEvent('login_locked', who.name || email); },
-      failed: (who) => { security.log('app_login_failed', { ip, known: !!who }); appEvent('login_failed', who ? (who.name || email) : 'unknown account'); }
-    });
+      failed: (who) => { security.log('app_login_failed', { ip, known: !!who }); appEvent('login_failed', who ? (who.name || email) : 'unknown account'); }};
+    const buyer = await checkLogin(email, b.password, ip, who);
+    await finishCheck(buyer, b, ip, who);
+    twofactor.noteLogin('buyers', buyer, req, siteBase());
     failed.delete(ip);
     await pool.query('UPDATE buyers SET failed_logins = 0, locked_until = NULL, last_login_at = now() WHERE id = $1', [buyer.id]);
     await logContact({ name: buyer.name, phone: buyer.phone, email: buyer.email, consent: false });

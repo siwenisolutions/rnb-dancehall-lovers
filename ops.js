@@ -89,6 +89,14 @@ async function runChecks() {
     return 'The home page is answering';
   })) });
 
+  // The nightly copy (backup.js). Two days without one is a problem worth hearing about.
+  const copied = await require('./backup').last().catch(() => '');
+  if (copied) {
+    const fresh = Date.now() - Date.parse(copied) < 48 * 3600000;
+    results.push({ name: 'backup', ok: fresh, ms: 0, detail: `Last copy ${copied}` });
+    if (!fresh) reportInBackground({ source: 'worker', message: `No database backup since ${copied}`, page: 'timer' });
+  }
+
   for (const r of results) {
     await pool.query('INSERT INTO ops_checks (name, ok, ms, detail) VALUES ($1, $2, $3, $4)',
       [r.name, r.ok, r.ms, r.detail]).catch(() => {});

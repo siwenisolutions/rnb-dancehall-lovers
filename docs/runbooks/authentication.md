@@ -25,6 +25,14 @@ Covers admin logins, password resets, lockouts and buyer sessions. Implementatio
 - Cloudflare rate limits add: 10 login attempts/minute per address, and 10 failures/15 minutes per address.
 - "Log out everywhere" and changing the password end all other sessions.
 
+### Two-step login (twofactor.js)
+
+- Admin → Account → **Two-step login**: scan with an authenticator app, then keep the 10 recovery codes.
+  A code can also be sent to the login's own email. Every code works once; wrong codes count towards the lock.
+- **Required for every staff login from 2 January 2027** (`STAFF_2FA_FROM` in `server.js`). Until it is on, only
+  the Account page works. Setting `ADMIN_RESET_PASSWORD` also turns it off for that login.
+- Customers can turn on the same thing under Settings. A login from a new device is announced by email.
+
 ### Sessions
 
 Signed `__Host-` cookie (`HttpOnly; Secure; SameSite=Strict`), 12 hours, or 30 days with

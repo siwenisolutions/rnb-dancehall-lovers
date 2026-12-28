@@ -12,7 +12,7 @@
 // lists everyone, can export a CSV for WhatsApp/email tools, and can delete a
 // contact when someone asks to be removed.
 
-const { hourly } = require('./shared');
+const { hourly, csvLine } = require('./shared');
 const express = require('express');
 const crypto = require('crypto');
 const security = require('./security');
@@ -254,11 +254,10 @@ module.exports = function contacts(app, admin, d) {
 
   admin.get('/contacts.csv', wrap(async (req, res) => {
     const list = await everyone();
-    const esc = (s) => { let v = String(s ?? ''); if (/^[=@\t\r]|^[+-](?![\d\s]+$)/.test(v)) v = `'${v}`; return /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
     const lines = ['Name,WhatsApp,Email,Source,Interests,Agreed to updates,Agreed on,Signed up'];
     for (const c of list) {
-      lines.push([c.name, c.phone, c.email, SOURCES[c.source] || 'Website signup', (c.interests || []).join('; '),
-        c.consent ? 'Yes' : 'No', c.consent_at ? new Date(c.consent_at).toISOString().slice(0, 10) : '', new Date(c.created_at).toISOString().slice(0, 10)].map(esc).join(','));
+      lines.push(csvLine([c.name, c.phone, c.email, SOURCES[c.source] || 'Website signup', (c.interests || []).join('; '),
+        c.consent ? 'Yes' : 'No', c.consent_at ? new Date(c.consent_at).toISOString().slice(0, 10) : '', new Date(c.created_at).toISOString().slice(0, 10)]));
     }
     res.set('Content-Type', 'text/csv; charset=utf-8');
     res.set('Content-Disposition', `attachment; filename="rnb-contacts-${new Date().toISOString().slice(0, 10)}.csv"`);

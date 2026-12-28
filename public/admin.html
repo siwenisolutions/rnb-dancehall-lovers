@@ -10,8 +10,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Anton&family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/admin.css?v=20261228b">
+<link rel="stylesheet" href="/css/admin.css?v=20261228c">
 <link rel="stylesheet" href="/css/admin-cavalry.css">
+<link rel="stylesheet" href="/css/twostep.css">
 </head>
 <body data-sales="merch">
 
@@ -33,6 +34,11 @@
       </div>
       <input type="text" id="loginWebsite" name="website" class="hp-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
       <label class="check login-remember"><input type="checkbox" id="loginRemember"> Keep me logged in on this device for 30 days</label>
+      <div id="loginCodeBox" hidden>
+        <label for="loginCode">Code from your authenticator app, or a recovery code</label>
+        <input type="text" id="loginCode" inputmode="text" autocomplete="one-time-code" maxlength="12">
+        <button type="button" class="link-btn" id="loginSendCode">Email me a code instead</button>
+      </div>
       <div class="ts-box" id="loginCheck"></div>
       <button class="btn btn-dark btn-block" type="submit">Log in</button>
       <div class="msg err" id="loginMsg" hidden></div>
@@ -986,20 +992,22 @@
         <div class="card-row wrap">
           <div>
             <h3><svg class="h-ic" viewBox="0 0 24 24"><path d="M4 10v4l4 .8L18 19V5L8 9.2zM8 14.5V19"/></svg>Message everyone</h3>
-            <p class="hint" style="margin-top:4px">One message for everyone marked <b>Agreed</b>. People who haven't agreed are left out - only consented contacts are included. Nothing is sent from this panel; it opens WhatsApp or your email app for you to send from your own account.</p>
+            <p class="hint" style="margin-top:4px">One message for everyone marked <b>Agreed</b>. Emails go out from the website, each with a link to stop them. WhatsApp opens on your own phone or computer for you to send.</p>
           </div>
         </div>
         <div class="ct-bc-grid">
           <label for="ctMsg">Your message</label>
-          <textarea id="ctMsg" rows="4" maxlength="1000" placeholder="e.g. We're back at Bakerloo Bar this Friday! Doors 8pm. Tap for tickets."></textarea>
+          <textarea id="ctMsg" rows="4" maxlength="5000" placeholder="e.g. We're back at Bakerloo Bar this Friday! Doors 8pm. Tap for tickets."></textarea>
           <label for="ctSubject">Email subject <small>(email only)</small></label>
           <input type="text" id="ctSubject" maxlength="120" placeholder="e.g. RnB Dancehall Lovers - this Friday">
           <div class="ct-bc-actions">
             <button class="btn btn-dark" type="button" id="ctWaAll">Open WhatsApp chats</button>
-            <button class="btn btn-light" type="button" id="ctEmailAll">Email everyone (BCC)</button>
+            <button class="btn btn-light" type="button" id="ctEmailTest">Send me a test email</button>
+            <button class="btn btn-light" type="button" id="ctEmailAll">Email everyone</button>
           </div>
           <p class="hint" id="ctBcNote"></p>
           <div class="msg" id="ctBcMsg" hidden></div>
+          <div id="ctSent" class="ct-sent"></div>
         </div>
       </div>
 
@@ -1168,6 +1176,7 @@
         <div class="card" id="finOrdersCard">
           <div class="card-row wrap">
             <h3><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>Orders</h3>
+            <a class="btn btn-light" href="/api/admin/shop/orders.csv" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>Download sales</a>
             <div class="pill-tabs" role="radiogroup" id="orderSeg">
               <button type="button" role="radio" aria-checked="true" data-val="todo">To send</button>
               <button type="button" role="radio" aria-checked="false" data-val="pending">Waiting for payment</button>
@@ -1377,6 +1386,11 @@
         </form>
 
         <div class="card">
+          <div class="card-head"><span class="card-ic"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><h3>Two-step login</h3></div>
+          <div id="twoStepBox"></div>
+        </div>
+
+        <div class="card">
           <div class="card-head"><span class="card-ic"><svg viewBox="0 0 24 24"><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 17l5-5-5-5M15 12H3"/></svg></span><h3>Lost a phone?</h3></div>
           <p class="hint">Log out on every phone and computer at once, including this one. You'll need your password to log in again.</p>
           <button class="btn btn-light" type="button" id="signOutAll" style="margin-top:14px;">Log out everywhere</button>
@@ -1536,7 +1550,8 @@
 <script src="/js/season.js"></script>
 <script src="/js/ui.js"></script>
 <script src="/js/docdates.js"></script>
-<script src="/js/admin.js?v=20261228b"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
+<script src="/js/twostep.js"></script>
+<script src="/js/admin.js?v=20261228c"></script><!-- QR codes for the Database and Tickets pages (qrcode-generator, MIT) -->
 <script src="/js/qrcode.js"></script>
 <script src="/js/turnstile.js"></script>
 </body>
