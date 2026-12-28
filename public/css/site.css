@@ -26,7 +26,7 @@ body{
   color:var(--text);
   font-family:'Archivo', sans-serif;
   -webkit-font-smoothing:antialiased;
-  overflow-x:hidden;
+  overflow-x:hidden; overflow-x:clip;
   /* Room for the event countdown bar, when one is on the page (see .promo-bar). */
   padding-top:var(--promo-h);
 }
@@ -1821,3 +1821,4 @@ body.has-promo{--promo-h:56px;}
 .cr-picks{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:16px 0 10px} .cr-picks button{height:48px; border:1px solid var(--line); border-radius:14px; background:#fff; font:800 16px 'Archivo',sans-serif; cursor:pointer}
 .credit-card .co-form .btn{margin-top:12px}
 .cr-list{display:grid; margin-top:18px} .cr-list>div{display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-top:1px solid var(--line); font-size:14.5px} .cr-list small{display:block; margin-top:2px; color:var(--muted); font-size:12.5px} .cr-list .in{color:#1d6b00}
+html{overflow-x:clip}
