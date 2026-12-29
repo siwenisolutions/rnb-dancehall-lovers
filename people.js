@@ -66,7 +66,7 @@ function people(app, admin, d) {
     const list = alerts.map((a) => ({ ...a, unread: new Date(a.at).getTime() > seen }));
     return {
       official: await official,
-      profile: { ...author(s), category: me.category || '', bio: me.bio || '', link: me.link || '', followers: s.followers, following: s.following, tags: s.allow_tags },
+      profile: { ...author(s), category: me.category || '', bio: me.bio || '', link: me.link || '', links: me.links || {}, followers: s.followers, following: s.following, tags: s.allow_tags },
       team: s.team === true, following: following.rows.map(author), blocked: blocked.rows.map(author), saved: saved.rows.map((r) => r.post),
       alerts: list, unread: list.filter((a) => a.unread).length,
     };
@@ -148,7 +148,7 @@ function people(app, admin, d) {
       p.blocked ? { rows: [] } : pool.query(`${POSTS} WHERE p.id IN (SELECT substr(t.post, 2)::int FROM app_mentions t WHERE t.buyer_id = $2 AND t.comment_id IS NULL AND t.post ~ '^u[0-9]+$') AND p.kind <> 'story' AND p.hidden_at IS NULL AND (b.is_public OR b.official) AND ${FRIENDLY('b.id')} ORDER BY p.id DESC LIMIT 60`, [id, p.id]),
     ]);
     const s = st.rows[0];
-    res.json({ person: { ...card(s), bio: p.bio || '', link: p.link || '', following: s.following, followed: s.followed, follows_you: s.follows_you, blocked: p.blocked, me: p.id === id }, posts: shared.rows.map((r) => postOut(r, me)), tagged: tagged.rows.map((r) => postOut(r, me)) });
+    res.json({ person: { ...card(s), bio: p.bio || '', link: p.link || '', links: p.links || {}, following: s.following, followed: s.followed, follows_you: s.follows_you, blocked: p.blocked, me: p.id === id }, posts: shared.rows.map((r) => postOut(r, me)), tagged: tagged.rows.map((r) => postOut(r, me)) });
   }));
   app.get('/api/app/people/:id/:list(followers|following)', cors, wrap(async (req, res) => {
     const me = await who(req), p = await find(req.params.id, me), out = req.params.list === 'following';

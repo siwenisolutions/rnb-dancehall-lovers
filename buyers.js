@@ -12,6 +12,7 @@ const { readSigned } = require('./shared');
 const crypto = require('crypto');
 const express = require('express');
 const auth = require('./auth');
+const { cleanLinks } = require('./sociallinks');
 const security = require('./security');
 const audit = require('./audit');
 const mail = require('./mail');
@@ -26,7 +27,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
 const COOKIE = 'rnb_buyer_id';
 const DAYS = 120;
-const FIELDS = 'id, email, name, phone, city, address, handle, category, bio, link, photo, is_public, session_version, password_changed_at, last_login_at, created_at, totp_enabled, recovery_codes, known_devices, email_ok_at, guardian_name, guardian_email, guardian_ok_at';
+const FIELDS = 'id, email, name, phone, city, address, handle, category, bio, link, links, photo, is_public, session_version, password_changed_at, last_login_at, created_at, totp_enabled, recovery_codes, known_devices, email_ok_at, guardian_name, guardian_email, guardian_ok_at';
 
 // The same wording the "Get event updates" prompt uses.
 const NEWS_TEXT = CONSENT_TEXT;
@@ -624,7 +625,7 @@ module.exports = function buyers(app, d) {
   app.get('/api/buyer/my-data', requireBuyer, careful, wrap(async (req, res) => {
     const id = req.buyer.id, all = (sql, a = [id]) => pool.query(sql, a).then((r) => r.rows);
     const [me, orders, tickets, posts, organiser, comments, likes, following, saved, blocked, tagged, credit, contact] = await Promise.all([
-      all('SELECT name, email, phone, city, address, handle, category, bio, link, is_public, allow_tags, channel, created_at, last_login_at, email_ok_at, consent_at, guardian_name, guardian_email, guardian_ok_at, credit_cents FROM buyers WHERE id = $1'),
+      all('SELECT name, email, phone, city, address, handle, category, bio, link, links, is_public, allow_tags, channel, created_at, last_login_at, email_ok_at, consent_at, guardian_name, guardian_email, guardian_ok_at, credit_cents FROM buyers WHERE id = $1'),
       all('SELECT ref, kind, status, items, total_cents, pay_method, name, phone, email, city, address, note, created_at, paid_at FROM orders WHERE buyer_id = $1 ORDER BY id'),
       all('SELECT t.code, t.tier_name, t.status, t.price_cents, t.sold_at, t.used_at, e.title AS event FROM tickets t JOIN orders o ON o.id = t.order_id LEFT JOIN events e ON e.id = t.event_id WHERE o.buyer_id = $1 ORDER BY t.id'),
       all('SELECT id, kind, caption, place, created_at FROM app_posts WHERE buyer_id = $1 ORDER BY id'),
@@ -682,6 +683,7 @@ module.exports = function buyers(app, d) {
     const category = has('category') ? cleanText(b.category, 60, 'Category') : buyer.category;
     const bio = has('bio') ? cleanText(b.bio, 300, 'Bio') : buyer.bio;
     const link = has('link') ? cleanProfileLink(b.link) : buyer.link;
+    const links = has('links') ? cleanLinks(b.links, { child: !!buyer.guardian_email }) : buyer.links || {};
     const photo = has('photo') ? cleanPhoto(b.photo) : buyer.photo;
     if (!buyer.official && handle !== buyer.handle && likeOfficial(handle)) throw httpError(400, 'That username is not available.');
     if (handle && handle !== buyer.handle && (await pool.query('SELECT 1 FROM buyers WHERE lower(handle) = $1 AND id <> $2', [handle, buyer.id])).rowCount) throw httpError(400, 'That username is taken. Please choose another one.');
@@ -690,8 +692,8 @@ module.exports = function buyers(app, d) {
     const isPublic = typeof b.is_public === 'boolean' && !buyer.owner_id ? b.is_public : null; // a business is shown once the team approves it
     const r = await pool.query(
       `UPDATE buyers SET name = $2, handle = $3, category = $4, bio = $5, link = $6, photo = $7,
-         is_public = COALESCE($8::boolean, is_public)
-       WHERE id = $1 RETURNING ${FIELDS}`, [buyer.id, name, handle, category, bio, link, photo, isPublic]);
+         is_public = COALESCE($8::boolean, is_public), links = $9
+       WHERE id = $1 RETURNING ${FIELDS}`, [buyer.id, name, handle, category, bio, link, photo, isPublic, JSON.stringify(links)]);
     if (buyer.owner_id) await pool.query('UPDATE organisers SET name = $2, category = $3, bio = $4 WHERE buyer_id = $1', [buyer.owner_id, name, category, bio]);
     else if (!buyer.official) await logContact({ name, phone: buyer.phone, email: buyer.email, consent: false });
     return r.rows[0];

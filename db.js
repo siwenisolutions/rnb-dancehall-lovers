@@ -524,6 +524,8 @@ ALTER TABLE buyers ADD COLUMN IF NOT EXISTS handle text NOT NULL DEFAULT '' CHEC
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT '' CHECK (length(category) <= 60);
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '' CHECK (length(bio) <= 300);
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS link text NOT NULL DEFAULT '' CHECK (length(link) <= 200);
+-- Instagram, WhatsApp and the others on a profile in the app (sociallinks.js).
+ALTER TABLE buyers ADD COLUMN IF NOT EXISTS links jsonb NOT NULL DEFAULT '{}';
 ALTER TABLE buyers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '' CHECK (length(photo) <= 400000);
 -- The member who invited this one, from an invite link (buyers.js inviteFriends
 -- sends ?ref=<handle>); empty for accounts that arrived on their own.
@@ -859,7 +861,7 @@ ${HOLD_TICKETS}
 `;
 
 // Bump when SCHEMA changes: the daily job runs it again once.
-const SCHEMA_VERSION = 'cf-34';
+const SCHEMA_VERSION = 'cf-35';
 
 // Statements that must take effect on the very first run after a deploy, even
 // though the sliced loop below may not reach them for a while. The buyer
@@ -898,6 +900,7 @@ const CRITICAL_REPAIRS = [
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT '';",
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS bio text NOT NULL DEFAULT '';",
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS link text NOT NULL DEFAULT '';",
+  "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS links jsonb NOT NULL DEFAULT '{}';",
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS photo text NOT NULL DEFAULT '';",
   // The inviter recorded on an account made through an invite link.
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS referred_by text NOT NULL DEFAULT '';",
