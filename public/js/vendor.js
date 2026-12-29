@@ -62,7 +62,7 @@
     var form = el('form', { novalidate: true }, kids);
     c.appendChild(el('img', { src: '/img/logo.png', alt: 'RnB Dancehall Lovers', class: 'login-logo' }));
     c.appendChild(el('h1', { class: 'display', text: join ? 'Trade at our nights' : inv ? 'Welcome, ' + invite.name : 'Vendor workspace' }));
-    c.appendChild(el('p', { class: 'muted', text: join ? 'Tell us about your business. We look at every application.' : inv ? 'Choose a password and your workspace is ready.' : 'Your items, payments and details in one place.' }));
+    c.appendChild(el('p', { class: 'muted', text: join ? 'Tell us about your business. We look at every application. Once approved, your business name, city and items show in the R&B app. Your phone and email do not.' : inv ? 'Choose a password and your workspace is ready.' : 'Your items, payments and details in one place.' }));
     c.appendChild(form);
     if (!inv) c.appendChild(el('p', { class: 'swap' }, [join ? 'Already with us? ' : 'New here? ', el('button', { type: 'button', text: join ? 'Log in' : 'Apply to be a vendor', onclick: function () { gate(join ? 'login' : 'join'); } })]));
     var check = window.RnbCheck ? window.RnbCheck.attach(ts, join ? 'vendor_join' : inv ? 'vendor_invite' : 'vendor_login') : null;
@@ -93,7 +93,7 @@
       stat(pays ? 'You have paid' : 'We have paid you', money(total), 'Since you joined', ICON.done)]));
   }
   function items(p) {
-    var box = el('div', { class: 'card' }, [el('h2', { text: 'My items' }), el('p', { class: 'hint', text: 'The R&B team sees this list when they plan the night.' })]);
+    var box = el('div', { class: 'card' }, [el('h2', { text: 'My items' }), el('p', { class: 'hint', text: 'Once you are approved, people see the items on sale in the R&B app.' })]);
     function line(i) {
       var name = el('input', { type: 'text', maxlength: '100', value: i ? i.name : '', placeholder: 'Item name', 'aria-label': 'Item name' });
       var price = el('input', { type: 'text', inputmode: 'decimal', value: i ? String(i.price_cents / 100) : '', placeholder: 'Price $', 'aria-label': 'Price in dollars' });
@@ -119,7 +119,7 @@
     var v = W.vendor, f = {};
     function row(k, label, max, area, wide) { f[k] = el(area ? 'textarea' : 'input', { id: 'm_' + k, type: area ? null : 'text', rows: area ? '3' : null, maxlength: max, value: v[k] || '' }); return el('div', { class: wide ? 'wide' : '' }, [el('label', { for: 'm_' + k, text: label }), f[k]]); }
     f.kind = el('select', { id: 'm_kind' }, W.kinds.map(function (k) { return el('option', { value: k, text: k }); })); f.kind.value = v.kind;
-    p.appendChild(el('div', { class: 'card' }, [el('h2', { text: 'My details' }), el('form', { class: 'plain', onsubmit: function (e) { e.preventDefault(); var b = {}; Object.keys(f).forEach(function (k) { b[k] = f[k].value; }); run(this.querySelector('button'), call('PUT', '/details', b), 'Saved'); } }, [
+    p.appendChild(el('div', { class: 'card' }, [el('h2', { text: 'My details' }), el('p', { class: 'hint', text: 'Your business name, city, what you sell and the About text show in the R&B app. Your name, phone and email stay with our team.' }), el('form', { class: 'plain', onsubmit: function (e) { e.preventDefault(); var b = {}; Object.keys(f).forEach(function (k) { b[k] = f[k].value; }); run(this.querySelector('button'), call('PUT', '/details', b), 'Saved'); } }, [
       row('name', 'Business name', '120'), el('div', {}, [el('label', { for: 'm_kind', text: 'What you sell or do' }), f.kind]), row('contact_name', 'Your name', '120'), row('phone', 'WhatsApp number', '30'), row('city', 'City', '80'),
       el('div', {}, [el('label', { text: 'Email you log in with' }), el('input', { type: 'text', value: v.email, readonly: true })]), row('about', 'About your business', '1000', true, true), el('div', { class: 'wide' }, [el('button', { class: 'btn btn-dark', type: 'submit', text: 'Save' })])])]));
     var cur = el('input', { type: 'password', id: 'pwNow', autocomplete: 'current-password' }), nw = el('input', { type: 'password', id: 'pwNew', autocomplete: 'new-password' });

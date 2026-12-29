@@ -170,3 +170,32 @@ module.exports = function vendors(admin, d) {
   }));
 };
 module.exports.KINDS = KINDS;
+
+// What the app shows of a vendor: approved stalls, and approved business accounts of the app. Phone, email,
+// contact person, notes, fees and payments never leave the CRM. `merch` and `tickets` say which section it is in.
+module.exports.publicVendors = async function publicVendors(pool, upcoming) {
+  const [stalls, items, business] = await Promise.all([
+    pool.query(`SELECT v.id, v.name, v.kind, v.city, v.about,
+        ARRAY(SELECT b.event_id FROM vendor_bookings b WHERE b.vendor_id = v.id AND b.status IN ('confirmed', 'arrived')) AS event_ids
+      FROM vendors v WHERE v.status = 'approved' AND v.money = 'in' AND v.password_hash <> 'team' ORDER BY lower(v.name), v.id LIMIT 100`),
+    pool.query(`SELECT i.vendor_id, i.name, i.price_cents FROM vendor_items i JOIN vendors v ON v.id = i.vendor_id
+      WHERE i.available AND v.status = 'approved' AND v.money = 'in' ORDER BY lower(i.name), i.id LIMIT 2000`),
+    pool.query(`SELECT b.id, b.name, b.handle, b.category, b.bio, CASE WHEN b.photo <> '' THEN left(md5(b.photo), 8) ELSE '' END AS photo,
+        ARRAY(SELECT i.event_id FROM organiser_items i WHERE i.buyer_id = o.buyer_id AND i.status = 'live' AND i.event_id IS NOT NULL) AS event_ids,
+        ARRAY(SELECT i.product_id FROM organiser_items i JOIN products p ON p.id = i.product_id AND p.active WHERE i.buyer_id = o.buyer_id AND i.status = 'live') AS product_ids
+      FROM organisers o JOIN buyers b ON b.owner_id = o.buyer_id WHERE o.status = 'yes' AND b.is_public ORDER BY lower(b.name), b.id LIMIT 100`),
+  ]);
+  return stalls.rows.map((v) => stallOut(v, items.rows, upcoming)).concat(business.rows.map((b) => businessOut(b, upcoming)));
+};
+function stallOut(v, items, upcoming) {
+  const event_ids = v.event_ids.filter((id) => upcoming.includes(id)), outlet = v.kind === 'Ticket outlet';
+  return { key: 'v' + v.id, name: v.name, kind: v.kind, city: v.city, about: v.about, photo: '', handle: '', event_ids, product_ids: [],
+    items: items.filter((i) => i.vendor_id === v.id).slice(0, 60).map((i) => ({ name: i.name, price_cents: i.price_cents })), merch: !outlet, tickets: outlet || event_ids.length > 0 };
+}
+function businessOut(b, upcoming) {
+  const event_ids = b.event_ids.filter((id) => upcoming.includes(id)), merch = b.category === 'Brand' || b.product_ids.length > 0;
+  return { key: 'b' + b.id, name: b.name, kind: b.category, city: '', about: b.bio, photo: b.photo ? `/api/app/people/${b.id}/photo?v=${b.photo}` : '', handle: b.handle || '',
+    event_ids, product_ids: b.product_ids, items: [], merch, tickets: b.category !== 'Brand' || event_ids.length > 0 };
+}
+module.exports.stallOut = stallOut;
+module.exports.businessOut = businessOut;

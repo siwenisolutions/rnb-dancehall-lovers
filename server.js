@@ -690,6 +690,13 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
     e.reserve = e.own_tiers.length > 0 && e.own_tiers.every((t) => t.sold_out);
     if (e.reserve) e.own_tiers.forEach((t) => { t.sold_out = false; t.left = null; });
   }
+  // Vendors with stall packages on sale for a night: the cheapest one, for the app's Tickets page.
+  for (const e of out) {
+    const stalls = appTiers.rows.filter((t) => t.event_id === e.id && t.audience === 'vendor' && t.left >= t.qty);
+    e.stall_from_cents = e.upcoming && stalls.length ? Math.min(...stalls.map((t) => t.price_cents)) : null;
+  }
+  const vendors = await require('./vendors').publicVendors(pool, out.filter((e) => e.upcoming).map((e) => e.id))
+    .catch((err) => { console.warn('[vendors]', err.message); return []; });
   const paySet = await shopApi.shopSettings();
   res.json({
     pay_ready: paySet.online,
@@ -706,6 +713,7 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
       id: p.id, name: p.name, description: p.description, price_cents: p.price_cents, category: p.category, in_stock: p.in_stock !== false,
       sizes: String(p.sizes || '').split(/\n|,/).map((x) => x.trim()).filter(Boolean), photo_ids: p.photo_ids,
     })),
+    vendors,
     generated_at: new Date().toISOString(),
   });
 }));
