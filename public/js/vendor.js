@@ -138,6 +138,6 @@
   call('GET', '/session').then(function (s) {
     gate.kinds = s.kinds;
     if (m) { history.replaceState(null, '', '/vendor'); return call('POST', '/invite/look', { token: m[1] }).then(function (v) { gate('invite', { token: m[1], name: v.name, email: v.email }); }, function (e) { if (s.vendor) take(s); else gate('login'); UI.toast(e.message, 'bad'); }); }
-    if (s.vendor) take(s); else gate('login');
+    if (s.vendor) take(s); else gate(location.hash === '#apply' ? 'join' : 'login');
   }).catch(function (e) { gate('login'); UI.toast(e.message, 'bad'); });
 })();

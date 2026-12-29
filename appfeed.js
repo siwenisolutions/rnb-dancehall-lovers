@@ -216,7 +216,8 @@ module.exports = function appFeed(app, admin, d) {
     const id = (v) => (/^[1-9]\d{0,8}$/.test(String(v || '')) ? Number(v) : null);
     const caption = cleanText(b.caption, 2200, 'Your caption'), place = cleanText(b.place, 60, 'The place');
     const tags = cleanText(b.tags, 400, 'The people'); // "@ann @ben": tagged without being in the caption
-    let eventId = id(b.event_id), productId = id(b.product_id);
+    // Merch and tickets are posted by R&B Dancehall Lovers only.
+    let eventId = req.me.official ? id(b.event_id) : null, productId = req.me.official ? id(b.product_id) : null;
     if (eventId && !(await pool.query('SELECT 1 FROM events WHERE id = $1', [eventId])).rowCount) eventId = null;
     if (productId && !(await pool.query('SELECT 1 FROM products WHERE id = $1 AND active', [productId])).rowCount) productId = null;
     // A story is one photo, one video, or only words on a colour.

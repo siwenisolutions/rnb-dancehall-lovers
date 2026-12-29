@@ -2009,10 +2009,10 @@ const appFeed = require('./appfeed')(app, admin, {
   pool, httpError, wrap, cleanText, parseId, currentAppBuyer: buyers.currentAppBuyer, saveProfile: buyers.saveProfile, upload: makeUpload, processImage, insertMedia, forgetMediaFiles,
   assertRoomFor: (n) => assertRoomFor(n), later,
 });
-// Organiser accounts, and the events and merch they send in (organisers.js).
+// Business accounts in the app (organisers.js).
 require('./organisers')(app, admin, {
-  pool, httpError, wrap, cleanText, parseId, parseEventTime, upload, processImage, insertMedia, forgetMediaFiles, later,
-  assertRoomFor: (n) => assertRoomFor(n), cors: appFeed.cors, member: appFeed.member, clearPublicCache, siteUrl: () => SITE_URL,
+  pool, httpError, wrap, cleanText, parseId, parseEventTime, forgetMediaFiles, later,
+  cors: appFeed.cors, member: appFeed.member, clearPublicCache, siteUrl: () => SITE_URL,
 });
 
 // How the checkout takes a card right now: the payment company, the staff practice card, or not yet.

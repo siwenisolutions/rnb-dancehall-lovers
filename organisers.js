@@ -1,18 +1,15 @@
 'use strict';
 // Business accounts in the app, by invitation: the team invites a member in the CRM (Vendors → Business
 // accounts), and the member fills in the details. The business is then its own account in the app, with its
-// own profile (people.js). It sends in events and merch; each one waits
-// until the team puts it live, and then it is an ordinary event or shop item on the website.
+// own profile (people.js). It posts, but events and merch are added by the team only. Ones sent in before
+// that rule can still be put live or declined in the CRM.
 const express = require('express');
 const security = require('./security');
 const audit = require('./audit');
 const mail = require('./mail');
-const { detectVideo } = require('./images');
 const { likeOfficial } = require('./people');
 
 const CATS = ['Event organiser', 'Venue', 'Artist', 'DJ', 'Brand'];
-const MERCH = ['clothing', 'headwear', 'accessories', 'drinkware'];
-const MAX_WAITING = 10;
 
 // One order as its organiser sees it.
 function orderOut(o, items) {
@@ -28,7 +25,7 @@ function orderOut(o, items) {
 }
 
 module.exports = function organisers(app, admin, d) {
-  const { pool, httpError, wrap, cleanText, parseId, parseEventTime, upload, processImage, insertMedia, forgetMediaFiles, assertRoomFor, cors, member, clearPublicCache, later, siteUrl } = d;
+  const { pool, httpError, wrap, cleanText, parseId, parseEventTime, forgetMediaFiles, cors, member, clearPublicCache, later, siteUrl } = d;
   const body = express.json({ limit: '10kb' });
   app.options(/^\/api\/app\/organiser(\/|$)/, cors);
 
@@ -69,43 +66,6 @@ module.exports = function organisers(app, admin, d) {
     res.status(201).json({ organiser: orgOut(await mine(req.me.id)) });
   }));
 
-  // What was typed, checked the way the CRM checks its own events and shop items.
-  function eventFrom(b) {
-    const title = cleanText(b.title, 120, 'The event name'), venue = cleanText(b.venue, 80, 'The venue'), city = cleanText(b.city, 40, 'The city');
-    if (title.length < 3) throw httpError(400, 'Give the event a name.');
-    if (venue.length < 2) throw httpError(400, 'Add the venue.');
-    if (new Date(parseEventTime(b.starts_at)) < Date.now() + 3600000) throw httpError(400, 'Pick a start time at least an hour from now.');
-    let list; try { list = JSON.parse(b.tiers || '[]'); } catch { list = []; }
-    if (!Array.isArray(list) || !list.length || list.length > 6) throw httpError(400, 'Add between 1 and 6 ticket types.');
-    const tiers = list.map((t) => {
-      const name = cleanText(t && t.name, 40, 'The ticket name'), cents = Math.round(Number(t && t.price) * 100), stock = Number(t && t.qty);
-      if (name.length < 2) throw httpError(400, 'Name every ticket type.');
-      if (!(cents > 0 && cents <= 500000)) throw httpError(400, 'Ticket prices must be between $0.01 and $5,000.');
-      if (!Number.isInteger(stock) || stock < 1 || stock > 20000) throw httpError(400, 'Each ticket type needs 1 to 20,000 tickets.');
-      return { name, price_cents: cents, stock };
-    });
-    return { title, venue, city, starts_at: b.starts_at, about: cleanText(b.about, 1000, 'About'), tiers };
-  }
-  function merchFrom(b) {
-    const title = cleanText(b.title, 80, 'The product name'), cents = Math.round(Number(b.price) * 100);
-    if (title.length < 2) throw httpError(400, 'Give the product a name.');
-    if (!(cents > 0 && cents <= 200000)) throw httpError(400, 'The price must be between $0.01 and $2,000.');
-    return { title, price_cents: cents, category: MERCH.includes(b.category) ? b.category : '', sizes: cleanText(b.sizes, 120, 'The sizes'), about: cleanText(b.about, 1000, 'The description') };
-  }
-  app.post('/api/app/organiser/items', cors, member, upload.single('photo'), wrap(async (req, res) => {
-    const o = await mine(req.me.id), b = req.body || {}, kind = b.kind === 'merch' ? 'merch' : 'event';
-    if (!o || o.status !== 'yes') throw httpError(403, 'The team has to approve your business account first.');
-    const data = kind === 'event' ? eventFrom(b) : merchFrom(b);
-    const n = await pool.query("SELECT count(*)::int AS n FROM organiser_items WHERE buyer_id = $1 AND status = 'waiting'", [req.me.id]);
-    if (n.rows[0].n >= MAX_WAITING) throw httpError(429, `You already have ${MAX_WAITING} waiting for the team.`);
-    if (!req.file) throw httpError(400, 'Add a photo.');
-    if (detectVideo(req.file.buffer)) throw httpError(400, 'Please add a photo, not a video.');
-    await assertRoomFor(req.file.size);
-    const media = await insertMedia({ category: 'app', caption: '', eventId: null, img: await processImage(req.file.buffer, req.file.thumb && req.file.thumb.buffer) });
-    const { rows } = await pool.query('INSERT INTO organiser_items (buyer_id, kind, data, media_id) VALUES ($1, $2, $3, $4) RETURNING id', [req.me.id, kind, JSON.stringify(data), media]);
-    audit.log('web', 'organiser_sent', req.me.email || 'member', `${kind}: ${data.title}`);
-    res.status(201).json({ item: itemOut((await pool.query(`${ITEMS} WHERE i.id = $1`, [rows[0].id])).rows[0]) });
-  }));
   const dropPhoto = async (id) => { if (!id) return; await pool.query('DELETE FROM media WHERE id = $1', [id]); forgetMediaFiles(id); };
   // Something not live yet can simply be taken back.
   app.delete('/api/app/organiser/items/:id', cors, member, wrap(async (req, res) => {
@@ -145,7 +105,7 @@ module.exports = function organisers(app, admin, d) {
     if (r.rowCount) {
       audit.log('admin', 'organiser_' + what, req.admin.email, r.rows[0].name || 'invitation');
       if (r.rows[0].name) tell(r.rows[0].email, what === 'yes' ? 'Your business account is approved' : 'About your business account',
-        what === 'yes' ? ['You can now post as your business, and send in events and merch: open your profile in the app, then your business.', 'The team checks each event and product before it goes live.'] : ['Your business account is closed for now. Reply to this email if you have questions.']);
+        what === 'yes' ? ['You can now post as your business: open your profile in the app, then your business.'] : ['Your business account is closed for now. Reply to this email if you have questions.']);
     }
     res.json({ ok: true });
   }));

@@ -49,6 +49,8 @@ This is the website, the CRM (`/admin`), the vendor workspace (`/vendor`) and th
 - Ticket phases change by date and by stock on their own (`tierstock.js`). There is no switch.
 - An order is paid only when the payment company itself confirms it, for the right order and the full amount.
 - A vendor sees only their own rows. Every query in `vendorportal.js` is limited by the vendor's own id.
+- What the app shows of a vendor comes only from `publicVendors` in `vendors.js`: never add a phone number, email, contact person, note, fee or payment to it.
+- Only R&B Dancehall Lovers posts merch and tickets in the app. The posts route drops the event and product of anyone else, and a business account cannot send any in.
 - The Operations page has its own login and three places at most.
 - The R&B app reads the same API. Do not rename or remove a field without changing the app in the same piece of work.
 
