@@ -488,7 +488,8 @@ app.post('/api/csp-report', express.json({ type: ['application/csp-report', 'app
 app.post('/api/report', express.text({ type: '*/*', limit: '8kb' }), wrap(async (req, res) => {
   const skip = security.crossSite(req) || await security.limited('beacon', `report:${clientIp(req)}`);
   res.status(204).end();
-  if (skip) return;
+  // Search engines and other robots skip files and break pages on their own.
+  if (skip || visits.BOT.test(req.get('user-agent') || '')) return;
   let body = {};
   try { body = JSON.parse(req.body || '{}'); } catch { return; }
   ops.reportInBackground({

@@ -154,7 +154,7 @@ async function upToDate() {
   return false;
 }
 
-let schemaChecked = false;
+let schemaReady = null;
 
 // Hourly-ish jobs, each on its own so one failure doesn't stop the rest.
 async function tidyUp() {
@@ -180,11 +180,14 @@ export default {
     // After a deploy, bring the database up to date straight away (not only on the timer).
     // The one-time merch import runs only in the 6-hourly tidy-up: it asks the database, and doing
     // that for every new Worker instance used up the free plan's database hours.
-    if (!schemaChecked) {
-      schemaChecked = true;
-      ctx.waitUntil(upToDate().catch((err) => jobFailed('schema', err)));
+    if (!schemaReady) {
+      schemaReady = upToDate().catch((err) => jobFailed('schema', err));
+      ctx.waitUntil(schemaReady);
     }
     try {
+      // Right after a deploy the new code may ask for a column that is not there yet, so data
+      // requests wait for the update (at most 8 seconds). At any other time this is instant.
+      if (url.pathname.startsWith('/api/')) await Promise.race([schemaReady, new Promise((ok) => setTimeout(ok, 8000))]);
       if (url.pathname === '/api/app/listen') return await listen(request, url, env);
       if (url.pathname.startsWith('/media/')) return withHsts(await serveMedia(request, url, ctx), url);
       return withHsts(await handleAsNodeRequest(PORT, request), url);

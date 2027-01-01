@@ -29,9 +29,25 @@ class StorageError extends Error {
   constructor(message, status) { super(message); this.status = status; this.notFound = status === 404; }
 }
 
+// The storage company's front door sometimes turns a good request away for a moment, with a
+// plain web page (a real refusal comes as XML with an error code). Every request here can
+// safely be sent again, so it is tried up to three times. aws4fetch itself already repeats
+// the "too busy" answers (429 and 5xx).
+const WAITS = [400, 1500];
+async function steadyFetch(url, options) {
+  for (let n = 0; ; n++) {
+    let res, lost;
+    try { res = await client().fetch(url, options); } catch (err) { lost = err; }
+    const again = lost || (res.status === 403 && /html/i.test(res.headers.get('content-type') || ''));
+    if (!again || n >= WAITS.length) { if (lost) throw lost; return res; }
+    if (res && res.body) await res.body.cancel().catch(() => {});
+    await new Promise((ok) => setTimeout(ok, WAITS[n]));
+  }
+}
+
 async function send(method, key, { body, headers = {}, query = '' } = {}) {
   const url = key === null ? `${ENDPOINT}/${BUCKET}${query}` : urlOf(key) + query;
-  const res = await client().fetch(url, { method, body, headers });
+  const res = await steadyFetch(url, { method, body, headers });
   if (!res.ok && !(method === 'GET' && res.status === 206)) {
     const text = await res.text().catch(() => '');
     throw new StorageError(`storage ${method} ${key || ''} answered ${res.status} ${text.slice(0, 200)}`, res.status);

@@ -52,9 +52,19 @@
       } catch (e) { /* reporting is optional */ }
     }
     window.addEventListener('error', function (e) {
-      // A failed image or script has no message, only a target.
+      // "Script error." with no file is a script that is not ours: apps like Instagram and
+      // Facebook put their own into every page they open. The same goes for a file from
+      // another site, which our rules block on purpose.
+      if (e && e.message && !e.filename && /^script error/i.test(e.message)) return;
       if (e && e.message) report('error', e.message, (e.filename || '') + ':' + (e.lineno || 0) + ':' + (e.colno || 0));
-      else if (e && e.target && e.target.tagName) report('error', 'Failed to load ' + e.target.tagName.toLowerCase(), String(e.target.src || e.target.href || '').slice(-140));
+      // A failed image or script has no message, only a target. A video with another
+      // source after the failed one plays that one, so nothing is broken yet.
+      else if (e && e.target && e.target.tagName) {
+        var el = e.target, file = String(el.src || el.href || '');
+        if (file.indexOf(location.origin + '/') !== 0) return;
+        if (el.tagName === 'SOURCE' && el.nextElementSibling && el.nextElementSibling.tagName === 'SOURCE') return;
+        report('error', 'Failed to load ' + el.tagName.toLowerCase(), file.slice(-140));
+      }
     }, true);
     window.addEventListener('unhandledrejection', function (e) {
       var r = e && e.reason;

@@ -97,4 +97,4 @@ async function tidy() {
   await pool.query('DELETE FROM visit_visitors WHERE day < current_date - 400');
 }
 
-module.exports = { record, summary, tidy, cleanPath, sourceOf };
+module.exports = { BOT, record, summary, tidy, cleanPath, sourceOf };

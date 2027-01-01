@@ -30,8 +30,8 @@ const CSP = [
   // Outside scripts: only Cloudflare Turnstile (the bot check on forms) and
   // Cloudflare Web Analytics.
   `script-src 'self' ${TURNSTILE_ORIGIN} ${ANALYTICS_SCRIPT}`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   // OpenFreeMap (the map's vector tiles and fonts) and the OSRM routing

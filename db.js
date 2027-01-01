@@ -894,6 +894,7 @@ ALTER TABLE orders ADD COLUMN IF NOT EXISTS reminded_at timestamptz;
 END $$;`;
 const CRITICAL_REPAIRS = [
   'ALTER TABLE buyers ADD COLUMN IF NOT EXISTS password_changed_at timestamptz;',
+  'ALTER TABLE app_posts ADD COLUMN IF NOT EXISTS look smallint;',
   // Profile fields the account page selects (buyers.js): without these every
   // sign-in fails, so they must exist before the first request after deploy.
   "ALTER TABLE buyers ADD COLUMN IF NOT EXISTS handle text NOT NULL DEFAULT '';",
