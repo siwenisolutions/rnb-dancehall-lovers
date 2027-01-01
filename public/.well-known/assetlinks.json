@@ -1,0 +1,10 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "zw.co.rnbdancehalllovers.app",
+    "sha256_cert_fingerprints": [
+      "20:4E:52:76:9B:22:F5:16:D1:D4:AB:F2:A6:12:AC:70:F4:04:FA:1D:C6:05:53:8D:0A:00:7C:F1:4B:15:B3:D1"
+    ]
+  }
+}]
