@@ -14,6 +14,7 @@
 
 const express = require('express');
 const security = require('./security');
+const { mediaKey } = require('./shared');
 const audit = require('./audit');
 const auth = require('./auth');
 const { detectVideo } = require('./images');
@@ -85,7 +86,7 @@ module.exports = function appFeed(app, admin, d) {
      FROM app_posts p JOIN buyers b ON b.id = p.buyer_id`;
   const postOut = (r, me) => ({
     key: 'u' + r.id, id: r.id, kind: r.kind, caption: r.caption, place: r.place, event_id: r.event_id, product_id: r.product_id, track: r.track,
-    no_comments: r.no_comments, in_feed: r.in_feed, at: r.created_at, author: author(r), tagged: r.tagged || [], media: r.media || [], mine: !!me && r.buyer_id === me.id,
+    no_comments: r.no_comments, in_feed: r.in_feed, at: r.created_at, author: author(r), tagged: r.tagged || [], media: (r.media || []).map((m) => ({ ...m, k: mediaKey(m.id) })), mine: !!me && r.buyer_id === me.id,
   });
 
   app.options(/^\/api\/app\/(feed|likes|comments|posts|reports|privacy|delete-account)(\/|$)/, cors);
@@ -113,7 +114,8 @@ module.exports = function appFeed(app, admin, d) {
 
   // A member's photo is kept in their account as text; this serves it as a picture.
   app.get('/api/app/people/:id/photo', cors, wrap(async (req, res) => {
-    const { rows } = await pool.query('SELECT photo FROM buyers WHERE id = $1', [parseId(req.params.id)]);
+    // A private person's photo only opens with the address we gave out (v is a fingerprint of the picture).
+    const { rows } = await pool.query("SELECT photo FROM buyers WHERE id = $1 AND (is_public OR official OR left(md5(photo), 8) = $2)", [parseId(req.params.id), String(req.query.v || '')]);
     const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(rows[0] ? rows[0].photo : '');
     if (!m) throw httpError(404, 'No photo.');
     res.set({ 'Cache-Control': 'public, max-age=604800', 'Content-Type': m[1] }).send(Buffer.from(m[2], 'base64'));

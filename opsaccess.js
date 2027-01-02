@@ -16,8 +16,6 @@ const { pool } = require('./db');
 // Exactly three people may hold an Operations sign-in. Removing one frees a
 // place; the limit is enforced on every create.
 const MAX_USERS = 3;
-// Lock the account after this many wrong passwords in a row (password or code).
-const ACCOUNT_MAX_FAILS = 5;
 
 function fail(status, message) { return Object.assign(new Error(message), { status }); }
 
@@ -65,9 +63,10 @@ async function remove(id) {
   const r = await pool.query('DELETE FROM ops_users WHERE id = $1', [id]);
   if (!r.rowCount) throw fail(404, 'That sign-in was already removed.');
 }
-async function setPassword(id, password) {
+async function setPassword(id, password, current) {
   const user = await find(id);
   if (!user) throw fail(404, 'That sign-in no longer exists.');
+  if (!await auth.verifyPassword(String(current || '').slice(0, 1000), user.password_hash)) throw fail(403, 'Your current password is not right.');
   const problem = auth.passwordProblem(password, user.email);
   if (problem) throw fail(400, problem);
   // Raising session_version signs this person out of every other browser.
@@ -78,18 +77,9 @@ async function setPassword(id, password) {
 }
 
 // ---------- sign-in ----------
-function lockMinutes(fails) {
-  const round = Math.floor(fails / ACCOUNT_MAX_FAILS);
-  return Math.min(60, 15 * 2 ** Math.max(0, round - 1));
-}
 async function recordFailure(user, event) {
-  const fails = (user.failed_logins || 0) + 1;
-  const lock = fails % ACCOUNT_MAX_FAILS === 0 ? lockMinutes(fails) : 0;
-  await pool.query(
-    `UPDATE ops_users SET failed_logins = failed_logins + 1,
-       locked_until = CASE WHEN $2 > 0 THEN now() + make_interval(mins => $2) ELSE locked_until END
-     WHERE id = $1`, [user.id, lock]);
-  security.log(event, { ops: user.id, fails, lock });
+  const { fails, locked } = await auth.countWrong(pool, 'ops_users', user.id);
+  security.log(event, { ops: user.id, fails, locked });
 }
 // Checks an email, password and (when switched on) a 6-digit code. Returns the
 // user on success; throws 401/429 with a plain message otherwise. An unknown
@@ -102,7 +92,7 @@ async function authenticate(email, password, token) {
   }
   const ok = await auth.verifyPassword(password, user && user.password_hash);
   if (user && ok && user.totp_enabled) {
-    if (!totp.stepOf(user.totp_secret, token)) {
+    if (!totp.stepOf(await security.decryptSecret(user.totp_secret), token)) {
       await recordFailure(user, 'ops_2fa_failed');
       throw fail(403, 'Enter the current 6-digit code from your authenticator app.');
     }
@@ -121,15 +111,17 @@ async function authenticate(email, password, token) {
 async function twoFactorSetup(id) {
   const user = await find(id);
   if (!user) throw fail(404, 'That sign-in no longer exists.');
+  // Starting again would switch the second step off, so that needs the password first (twoFactorDisable).
+  if (user.totp_enabled) throw fail(400, 'Two-factor is already on.');
   const secret = totp.newSecret();
-  // Stored but not yet required: only switching it on (a correct code) counts.
-  await pool.query('UPDATE ops_users SET totp_secret = $2, totp_enabled = false WHERE id = $1', [id, secret]);
+  // Stored encrypted, and not yet required: only switching it on (a correct code) counts.
+  await pool.query('UPDATE ops_users SET totp_secret = $2 WHERE id = $1 AND NOT totp_enabled', [id, await security.encryptSecret(secret)]);
   return { secret, url: totp.link(secret, user.email, 'RnB Operations') };
 }
 async function twoFactorEnable(id, token) {
   const user = await find(id);
   if (!user || !user.totp_secret) throw fail(400, 'Start the two-factor setup again.');
-  if (!totp.stepOf(user.totp_secret, token)) throw fail(400, 'That code did not match. Check your phone and try again.');
+  if (!totp.stepOf(await security.decryptSecret(user.totp_secret), token)) throw fail(400, 'That code did not match. Check your phone and try again.');
   await pool.query('UPDATE ops_users SET totp_enabled = true WHERE id = $1', [id]);
 }
 async function twoFactorDisable(id, password) {

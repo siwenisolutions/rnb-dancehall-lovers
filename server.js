@@ -185,7 +185,7 @@ function readCookie(req, name) {
   const header = req.headers.cookie || '';
   for (const part of header.split(';')) {
     const [k, ...rest] = part.trim().split('=');
-    if (k === name) return decodeURIComponent(rest.join('='));
+    if (k === name) { try { return decodeURIComponent(rest.join('=')); } catch { return undefined; } }
   }
   return undefined;
 }
@@ -219,12 +219,7 @@ function recordFailure(ip) {
   const entry = failedLogins.get(ip);
   if (!entry || entry.reset < now) failedLogins.set(ip, { count: 1, reset: now + 15 * 60 * 1000 });
   else entry.count += 1;
-}
-// Each further 5 wrong passwords locks for longer: 15, 30, then 60 minutes.
-const ACCOUNT_MAX_FAILS = 5;
-function lockMinutes(fails) {
-  const round = Math.floor(fails / ACCOUNT_MAX_FAILS);
-  return Math.min(60, 15 * 2 ** Math.max(0, round - 1));
+  if (failedLogins.size > 5000) failedLogins.clear(); // keep memory bounded under attack
 }
 
 // Paths an admin may use before choosing their own password.
@@ -718,6 +713,18 @@ app.get('/api/app', appCors, cachedApi, wrap(async (req, res) => {
     generated_at: new Date().toISOString(),
   });
 }));
+// Every photo of every night that has happened, by event, and the gallery: ids only, for the app's posts.
+app.get('/api/app/photos', appCors, cachedApi, wrap(async (req, res) => {
+  const { rows } = await pool.query(
+    `SELECT m.event_id, array_agg(m.id ORDER BY (m.id = e.cover_media_id) DESC NULLS LAST, m.created_at, m.id) AS ids
+       FROM media m LEFT JOIN events e ON e.id = m.event_id
+      WHERE m.mime LIKE 'image/%' AND m.in_bucket AND m.slot IS DISTINCT FROM 'poster'
+        AND ((m.event_id IS NULL AND m.category = 'gallery') OR (m.category = 'event' AND e.starts_at <= now()))
+      GROUP BY m.event_id`);
+  const events = {};
+  for (const r of rows) if (r.event_id) events[r.event_id] = r.ids;
+  res.json({ events, gallery: (rows.find((r) => !r.event_id) || { ids: [] }).ids });
+}));
 app.options('/api/app', appCors, (req, res) => {
   res.set({ 'Access-Control-Allow-Methods': 'GET', 'Access-Control-Max-Age': '86400' }).status(204).end();
 });
@@ -924,13 +931,8 @@ app.post('/api/admin/login', express.json({ limit: '10kb' }), wrap(async (req, r
   const countFailure = async () => {
     recordFailure(ip);
     if (a) {
-      const fails = (a.failed_logins || 0) + 1;
-      const lock = fails % ACCOUNT_MAX_FAILS === 0 ? lockMinutes(fails) : 0;
-      await pool.query(
-        `UPDATE admins SET failed_logins = failed_logins + 1,
-           locked_until = CASE WHEN $2 > 0 THEN now() + make_interval(mins => $2) ELSE locked_until END
-         WHERE id = $1`, [a.id, lock]);
-      if (lock) security.log('login_lockout', { ip, admin: a.id, minutes: lock, fails });
+      const { fails, locked } = await auth.countWrong(pool, 'admins', a.id);
+      if (locked) security.log('login_lockout', { ip, admin: a.id, fails });
     }
   };
   if (!a || !ok) {
@@ -1246,7 +1248,9 @@ admin.delete('/ops/access/users/:id', wrap(async (req, res) => {
 // A person may change only their own password. Doing so signs out their other
 // browsers (the session version goes up); this browser is signed back in.
 admin.put('/ops/access/password', wrap(async (req, res) => {
-  await opsAccess.setPassword(req.opsUser.id, (req.body || {}).password);
+  const b = req.body || {};
+  if (await security.limited('login', 'ops:' + req.opsUser.id)) throw httpError(429, 'Too many attempts. Please wait a minute.');
+  await opsAccess.setPassword(req.opsUser.id, b.password, b.current);
   const fresh = await opsAccess.find(req.opsUser.id);
   const sess = makeOpsSession(fresh, true);
   setOpsCookie(res, sess.value, sess.maxAge);

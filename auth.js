@@ -51,4 +51,15 @@ function validEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 200;
 }
 
-module.exports = { hashPassword, verifyPassword, passwordProblem, normaliseEmail, validEmail };
+// Counts a wrong password or code. Every fifth one locks the login, longer each time, up to an hour.
+// One statement, so many tries sent at the same moment cannot slip past the lock.
+async function countWrong(pool, table, id) {
+  if (!['admins', 'buyers', 'ops_users'].includes(table)) throw new Error('Unknown account type');
+  const { rows } = await pool.query(
+    `UPDATE ${table} SET failed_logins = failed_logins + 1,
+       locked_until = CASE WHEN (failed_logins + 1) % 5 = 0 THEN now() + make_interval(mins => LEAST(60, 15 * (2 ^ LEAST(5, (failed_logins + 1) / 5 - 1))::int)) ELSE locked_until END
+     WHERE id = $1 RETURNING failed_logins AS fails, failed_logins % 5 = 0 AS locked`, [id]);
+  return rows[0] || { fails: 0, locked: false };
+}
+
+module.exports = { countWrong, hashPassword, verifyPassword, passwordProblem, normaliseEmail, validEmail };

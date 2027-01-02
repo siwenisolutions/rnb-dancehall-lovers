@@ -98,11 +98,11 @@ module.exports = function shop(app, admin, d) {
   }
   function parseReply(text) {
     const out = {};
+    const read = (v) => { try { return decodeURIComponent(v.replace(/\+/g, ' ')); } catch { return ''; } }; // not from Paynow: its hash will not match
     for (const pair of String(text || '').split('&')) {
       if (!pair) continue;
       const i = pair.indexOf('=');
-      const k = decodeURIComponent((i < 0 ? pair : pair.slice(0, i)).replace(/\+/g, ' '));
-      out[k.toLowerCase()] = decodeURIComponent((i < 0 ? '' : pair.slice(i + 1)).replace(/\+/g, ' '));
+      out[read(i < 0 ? pair : pair.slice(0, i)).toLowerCase()] = read(i < 0 ? '' : pair.slice(i + 1));
     }
     return out;
   }
@@ -221,6 +221,9 @@ module.exports = function shop(app, admin, d) {
     if (status === 'paid') {
       await credits.addTopup(orderId);
       await pool.query("UPDATE tickets SET status = 'sold', sold_at = COALESCE(sold_at, now()) WHERE order_id = $1 AND status = 'reserved'", [orderId]);
+      // Paid after its tickets had gone back on sale: the buyer has none, so the team must hear about it.
+      const none = await pool.query("SELECT ref FROM orders o WHERE id = $1 AND kind = 'ticket' AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.order_id = o.id)", [orderId]);
+      if (none.rowCount) await ops.reportInBackground({ source: 'api', message: `Order ${none.rows[0].ref} is paid but has no tickets. Give the buyer tickets or a refund.`, page: 'payments' });
       // The tickets or receipt by email. A failed email never undoes a payment: it is reported and the order stays paid.
       analytics.paid((await pool.query('SELECT ref, kind, pay_method, total_cents, channel FROM orders WHERE id = $1', [orderId])).rows[0]);
       later(mail.sendOrder(pool, orderId, siteUrl()).catch((err) => ops.reportInBackground({ source: 'api', message: `Order email failed: ${err.message}`, page: 'order email' })));
@@ -230,11 +233,17 @@ module.exports = function shop(app, admin, d) {
       await pool.query("UPDATE tickets SET status = 'void' WHERE order_id = $1 AND status = 'sold'", [orderId]);
     }
   }
+  // Money for an order that was already cancelled: nothing is changed by itself, the team is told (Operations).
+  async function paidTooLate(id) {
+    const { rows } = await pool.query("SELECT ref FROM orders WHERE id = $1 AND status = 'cancelled'", [id]);
+    if (rows.length) await ops.reportInBackground({ source: 'api', message: `Payment arrived for cancelled order ${rows[0].ref}. Refund it or mark it paid.`, page: 'payments' });
+  }
   async function setPaid(id, status, paynowRef) {
     const r = await pool.query(
       `UPDATE orders SET status = $2, paynow_ref = COALESCE($3, paynow_ref), updated_at = now(),
               paid_at = CASE WHEN $2 = 'paid' AND paid_at IS NULL THEN now() ELSE paid_at END, seen = CASE WHEN $2 = 'paid' THEN false ELSE seen END
         WHERE id = $1 AND (status = 'pending' OR (status = 'failed' AND $2 = 'paid'))`, [id, status, paynowRef || null]);
+    if (!r.rowCount && status === 'paid') await paidTooLate(id);
     if (r.rowCount > 0) await syncTickets(id, status).catch((err) => console.warn('[tickets] sync failed:', err.message));
     return r.rowCount > 0;
   }
@@ -411,8 +420,9 @@ module.exports = function shop(app, admin, d) {
     // next order (any device) is already filled in.
     if (buyer) {
       await pool.query(
-        `UPDATE buyers SET name = $2, phone = $3, email = $4, city = $5, address = $6 WHERE id = $1`,
-        [buyer.id, name, phone, email || buyer.email, city, address]);
+        // Never the email: that is the login, and it changes only on the account page, with the password.
+        `UPDATE buyers SET name = $2, phone = $3, city = $4, address = $5 WHERE id = $1`,
+        [buyer.id, name, phone, city, address]);
     }
     const order = ins.rows[0];
     security.log('order_created', { order: ref, cents: total, lines: items.length, method: payMethod, ip });

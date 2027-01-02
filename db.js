@@ -893,6 +893,8 @@ ALTER TABLE buyers ADD COLUMN IF NOT EXISTS guardian_ok_at timestamptz;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS reminded_at timestamptz;
 END $$;`;
 const CRITICAL_REPAIRS = [
+  // First of all: a brand-new database has nowhere to remember how far the update got.
+  'CREATE TABLE IF NOT EXISTS settings (key text PRIMARY KEY, value text NOT NULL)',
   'ALTER TABLE buyers ADD COLUMN IF NOT EXISTS password_changed_at timestamptz;',
   'ALTER TABLE app_posts ADD COLUMN IF NOT EXISTS look smallint;',
   // Profile fields the account page selects (buyers.js): without these every

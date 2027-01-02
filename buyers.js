@@ -8,7 +8,7 @@
 // password, hashed with scrypt (auth.js), and the cookie is signed with
 // SESSION_SECRET just like the admin one.
 
-const { readSigned } = require('./shared');
+const { readSigned, mediaKey } = require('./shared');
 const crypto = require('crypto');
 const express = require('express');
 const auth = require('./auth');
@@ -117,7 +117,7 @@ function readCookie(req, name) {
   const header = req.headers.cookie || '';
   for (const part of header.split(';')) {
     const [k, ...rest] = part.trim().split('=');
-    if (k === name) return decodeURIComponent(rest.join('='));
+    if (k === name) { try { return decodeURIComponent(rest.join('=')); } catch { return undefined; } }
   }
   return undefined;
 }
@@ -270,7 +270,6 @@ module.exports = function buyers(app, d) {
     if (r.rowCount) await mail.sendConfirm({ to: b.email, site: siteBase(), link: `${siteBase()}/confirm-email?t=${mailToken('e1', b, b.email, 7)}` });
     return !!r.rowCount;
   }
-  // Every fifth wrong password locks the account for longer, up to an hour.
   async function checkLogin(email, typed, ip, log) {
     const { rows } = await pool.query('SELECT * FROM buyers WHERE email = $1', [email]);
     const buyer = rows[0];
@@ -282,14 +281,7 @@ module.exports = function buyers(app, d) {
     const ok = await auth.verifyPassword(String(typed || '').slice(0, 1000), buyer && buyer.password_hash);
     if (buyer && ok) return buyer;
     recordFailure(ip);
-    if (buyer) {
-      const fails = (buyer.failed_logins || 0) + 1;
-      const lock = fails % 5 === 0 ? Math.min(60, 15 * 2 ** (Math.floor(fails / 5) - 1)) : 0;
-      await pool.query(
-        `UPDATE buyers SET failed_logins = failed_logins + 1,
-           locked_until = CASE WHEN $2 > 0 THEN now() + make_interval(mins => $2) ELSE locked_until END
-         WHERE id = $1`, [buyer.id, lock]);
-    }
+    if (buyer) await auth.countWrong(pool, 'buyers', buyer.id);
     log.failed(buyer);
     throw httpError(401, log.wrong || 'Wrong email or password.');
   }
@@ -299,9 +291,7 @@ module.exports = function buyers(app, d) {
     if (waitsForParent(buyer)) throw httpError(403, PARENT_WAIT);
     await twofactor.gate('buyers', buyer, b, async () => {
       recordFailure(ip);
-      const fails = (buyer.failed_logins || 0) + 1;
-      await pool.query(`UPDATE buyers SET failed_logins = failed_logins + 1,
-        locked_until = CASE WHEN $2 % 5 = 0 THEN now() + interval '15 minutes' ELSE locked_until END WHERE id = $1`, [buyer.id, fails]);
+      await auth.countWrong(pool, 'buyers', buyer.id);
       log.failed(buyer);
     });
   }
@@ -480,7 +470,7 @@ module.exports = function buyers(app, d) {
       stats: { posts: shared.rows.length ? shared.rows[0].total : 0, followers: counts.rows[0].followers, following: counts.rows[0].following },
       viewer: { loggedIn: !!viewer, self: !!viewer && viewer.id === id, following: following.rowCount > 0 },
       suggested: suggested.rows.map(publicMember),
-      posts: shared.rows.filter((p) => p.id).map((p) => ({ id: p.id, caption: p.caption })),
+      posts: shared.rows.filter((p) => p.id).map((p) => ({ id: p.id, k: mediaKey(p.id), caption: p.caption })),
     });
   }));
 
@@ -755,6 +745,9 @@ module.exports = function buyers(app, d) {
     return buyer;
   }
 
+  // Only an address Google or Apple has checked itself may open the account that uses it.
+  const checkedEmail = (who) => (String(who.email_verified) === 'true' ? auth.normaliseEmail(who.email) : '');
+
   // A fetch that answers null (instead of throwing) so a provider outage is a
   // tidy "try again", never a 500.
   async function fetchJson(url, init) {
@@ -791,12 +784,23 @@ module.exports = function buyers(app, d) {
     return `${data}.${Buffer.from(sig).toString('base64url')}`;
   }
 
+  // A sign-in only finishes in the browser that started it. Otherwise a link could log someone in to a stranger's account.
+  const OAUTH_COOKIE = 'rnb_oauth';
+  function startedHere(req, res, value) {
+    const state = readState(value), mine = readCookie(req, OAUTH_COOKIE);
+    res.append('Set-Cookie', `${OAUTH_COOKIE}=; Path=/api/buyer/oauth/; HttpOnly; Max-Age=0${IS_PROD ? '; SameSite=None; Secure' : ''}`);
+    return state && mine && mine === state.n ? state : null;
+  }
+
   // Send the buyer off to the provider, remembering where to bring them back.
   function oauthStart(provider, on) {
     return wrap(async (req, res) => {
       if (!on()) throw httpError(404, 'Not found');
+      const n = crypto.randomBytes(16).toString('hex');
+      // Apple answers with a form sent from its own site, so this one cookie must be allowed from there.
+      res.append('Set-Cookie', `${OAUTH_COOKIE}=${n}; Path=/api/buyer/oauth/; HttpOnly; Max-Age=600; ${IS_PROD ? 'SameSite=None; Secure' : 'SameSite=Lax'}`);
       const state = signState({
-        n: crypto.randomBytes(16).toString('hex'),
+        n,
         exp: Date.now() + 10 * 60 * 1000,
         next: safeNext(req.query.next),
       });
@@ -832,7 +836,7 @@ module.exports = function buyers(app, d) {
 
   app.get('/api/buyer/oauth/google/callback', wrap(async (req, res) => {
     if (!googleOn()) throw httpError(404, 'Not found');
-    const state = readState(req.query.state);
+    const state = startedHere(req, res, req.query.state);
     if (!state) return res.redirect(302, '/account?error=expired');
     const code = String(req.query.code || '');
     if (!code) return res.redirect(302, '/account?error=cancelled');
@@ -852,7 +856,7 @@ module.exports = function buyers(app, d) {
     if (!info || !info.sub) return res.redirect(302, '/account?error=google');
     const buyer = await upsertIdentity({
       provider: 'google', subject: String(info.sub),
-      email: auth.normaliseEmail(info.email), name: cleanText(info.name, 120, 'Your name'), phone: '',
+      email: checkedEmail(info), name: cleanText(info.name, 120, 'Your name'), phone: '',
     });
     if (needsPassword(buyer)) return res.redirect(302, '/account?error=password');
     await finishSignIn(res, buyer, 'google', clientIp(req));
@@ -862,7 +866,7 @@ module.exports = function buyers(app, d) {
   const appleCallback = wrap(async (req, res) => {
     if (!appleOn()) throw httpError(404, 'Not found');
     const src = Object.assign({}, req.query, req.body);
-    const state = readState(src.state);
+    const state = startedHere(req, res, src.state);
     if (!state) return res.redirect(302, '/account?error=expired');
     const code = String(src.code || '');
     if (!code) return res.redirect(302, '/account?error=cancelled');
@@ -887,7 +891,7 @@ module.exports = function buyers(app, d) {
     }
     const buyer = await upsertIdentity({
       provider: 'apple', subject: String(claims.sub),
-      email: auth.normaliseEmail(claims.email), name, phone: '',
+      email: checkedEmail(claims), name, phone: '',
     });
     if (needsPassword(buyer)) return res.redirect(302, '/account?error=password');
     await finishSignIn(res, buyer, 'apple', clientIp(req));
@@ -967,11 +971,10 @@ module.exports = function buyers(app, d) {
       'SELECT id, code_hash, attempts, expires_at FROM buyer_otp WHERE phone = $1 ORDER BY created_at DESC LIMIT 1', [phone]);
     const row = rows[0];
     if (!row || new Date(row.expires_at) < new Date()) throw httpError(400, 'That code has expired. Please ask for a new one.');
-    if (row.attempts >= OTP_MAX_TRIES) throw httpError(429, 'Too many wrong codes. Please ask for a new one.');
-    if (!sameHash(otpHash(phone, code), row.code_hash)) {
-      await pool.query('UPDATE buyer_otp SET attempts = attempts + 1 WHERE id = $1', [row.id]);
-      throw httpError(400, 'That code is not right.');
-    }
+    // Counted before it is compared, so many tries at once cannot pass the limit.
+    const t = await pool.query('UPDATE buyer_otp SET attempts = attempts + 1 WHERE id = $1 AND attempts < $2', [row.id, OTP_MAX_TRIES]);
+    if (!t.rowCount) throw httpError(429, 'Too many wrong codes. Please ask for a new one.');
+    if (!sameHash(otpHash(phone, code), row.code_hash)) throw httpError(400, 'That code is not right.');
     await pool.query('DELETE FROM buyer_otp WHERE phone = $1', [phone]);
     const buyer = await upsertIdentity({ provider: 'phone', subject: phone, email: '', name: '', phone });
     if (needsPassword(buyer)) throw httpError(403, 'Please log in with your email and password.');

@@ -16,6 +16,14 @@ exports.readSigned = (token, kind, sign) => {
   return { id: Number(id), version: Number(version) };
 };
 
+// The key that opens one picture or video from the app. Pictures of a private or hidden post only open with it,
+// and only people who may see the post are given it.
+exports.mediaKey = (id) => crypto.createHmac('sha256', process.env.SESSION_SECRET || '').update(`media.${id}`).digest('base64url').slice(0, 22);
+exports.mediaKeyOk = (id, key) => {
+  const given = Buffer.from(String(key || '')), want = Buffer.from(exports.mediaKey(id));
+  return (process.env.SESSION_SECRET || '').length >= 32 && given.length === want.length && crypto.timingSafeEqual(given, want);
+};
+
 // How many tries one address made in the last hour: limited(ip, max) is true above max.
 exports.hourly = () => {
   const recent = new Map(); // ip -> [times]

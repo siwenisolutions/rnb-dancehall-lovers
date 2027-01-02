@@ -716,18 +716,20 @@
   }
 
   function opsPasswordForm(onDone) {
+    var old = el('input', { type: 'password', autocomplete: 'current-password' });
     var pw = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'At least 10 characters' });
     var btn = el('button', { class: 'btn btn-light btn-sm', type: 'button', text: 'Change my password' });
     btn.addEventListener('click', function () {
       busy(btn, true, 'Saving…');
-      call('PUT', '/api/admin/ops/access/password', { password: pw.value })
-        .then(function () { pw.value = ''; toast('Password changed'); if (onDone) onDone(); })
+      call('PUT', '/api/admin/ops/access/password', { password: pw.value, current: old.value })
+        .then(function () { old.value = pw.value = ''; toast('Password changed'); if (onDone) onDone(); })
         .catch(function (err) { toast(err.message); })
         .then(function () { busy(btn, false); });
     });
     return el('div', { class: 'ops-access-block' }, [
       el('h4', { text: 'My password' }),
       el('p', { class: 'muted', text: 'Only you can change it. Changing it signs you out on every other browser.' }),
+      el('div', { class: 'ops-field' }, [el('label', { text: 'Current password' }), old]),
       el('div', { class: 'ops-field' }, [el('label', { text: 'New password' }), pw]),
       btn,
     ]);
@@ -2482,7 +2484,7 @@
       call('POST', '/api/admin/app-posts/' + kind + '/' + p.id + '/' + what).then(function () { toast(done); loadAppPosts(); }).catch(function (err) { RnbUI.toast(err.message, 'bad'); });
     }
     return el('div', { class: 'app-post' }, [
-      m ? (/^video/.test(m.mime) ? el('video', { src: '/media/' + m.id, controls: true, preload: 'metadata', playsinline: true }) : el('span', { class: 'alb-tile', style: "background-image:url('" + media(m.id, true) + "')" })) : null,
+      m ? (/^video/.test(m.mime) ? el('video', { src: '/media/' + m.id + '?k=' + m.k, controls: true, preload: 'metadata', playsinline: true }) : el('span', { class: 'alb-tile', style: "background-image:url('" + media(m.id, true) + '&k=' + m.k + "')" })) : null,
       el('strong', { text: p.author.name }),
       el('p', { text: kind === 'post' ? (p.caption || 'No caption') : 'Comment: ' + p.text }),
       p.reports ? el('p', { class: 'muted', text: 'Reported by ' + p.reports + ': ' + p.reasons.join(', ') + (p.hidden ? '. Hidden until you decide.' : '') }) : null,

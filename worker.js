@@ -31,6 +31,7 @@ const { seedMerch } = require('./merch-seed');
 const news = require('./news');
 const push = require('./push');
 const backup = require('./backup');
+const { mediaKeyOk } = require('./shared');
 
 const PORT = 3000;
 app.listen(PORT);
@@ -76,9 +77,17 @@ async function serveMedia(request, url, ctx) {
   const hit = await cache.match(new Request(keyUrl, { headers: range ? { Range: range } : {} }));
   if (hit) return withDownload(hit, id, dl, wantJpg);
 
-  const { rows } = await pool.query("SELECT mime FROM media WHERE id = $1 AND in_bucket AND category <> 'document'", [id]);
-  if (!rows.length) return jsonError(404, 'Photo not found.');
-  const mime = rows[0].mime;
+  // Pictures people posted in the app: open to everyone while the post is, otherwise only with their key (shared.js).
+  const { rows } = await pool.query(
+    `SELECT mime, category = 'app' AS app, category <> 'app' OR EXISTS (
+        SELECT 1 FROM app_post_media pm JOIN app_posts p ON p.id = pm.post_id JOIN buyers b ON b.id = p.buyer_id
+         WHERE pm.media_id = media.id AND p.hidden_at IS NULL AND (b.is_public OR b.official)
+           AND (p.kind <> 'story' OR p.created_at > now() - interval '24 hours')) AS open
+       FROM media WHERE id = $1 AND in_bucket AND category <> 'document'`, [id]);
+  if (!rows.length || (!rows[0].open && !mediaKeyOk(id, url.searchParams.get('k')))) return jsonError(404, 'Photo not found.');
+  const mime = rows[0].mime, open = rows[0].open;
+  // A post can be hidden or taken down later, so its pictures are kept for an hour only.
+  const keep = !open ? 'private, max-age=3600' : rows[0].app ? 'public, max-age=3600' : IMMUTABLE;
   const video = mime.startsWith('video/');
 
   let src;
@@ -93,8 +102,8 @@ async function serveMedia(request, url, ctx) {
   if (wantJpg && mime.startsWith('image/')) {
     const jpg = await asJpeg(src.body);
     if (jpg) {
-      const res = new Response(jpg.body, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': IMMUTABLE, ...SECURITY } });
-      ctx.waitUntil(cache.put(keyUrl, res.clone()));
+      const res = new Response(jpg.body, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': keep, ...SECURITY } });
+      if (open) ctx.waitUntil(cache.put(keyUrl, res.clone()));
       return withDownload(res, id, dl, true);
     }
     src = await storage.getMedia(id); // couldn't convert: send the photo as stored
@@ -102,18 +111,19 @@ async function serveMedia(request, url, ctx) {
 
   const headers = {
     'Content-Type': mime,
-    'Cache-Control': IMMUTABLE,
+    'Cache-Control': keep,
     'Accept-Ranges': 'bytes',
     ...SECURITY,
   };
   for (const h of ['Content-Length', 'Content-Range']) if (src.headers.get(h)) headers[h] = src.headers.get(h);
   const res = new Response(request.method === 'HEAD' ? null : src.body, { status: src.status === 206 ? 206 : 200, headers });
 
+  if (!open) return withDownload(res, id, dl, wantJpg);
   if (src.status === 206) {
     // Fill the cache with the whole video in the background, so later
     // visitors (and later pieces) come from Cloudflare.
     ctx.waitUntil(storage.getMedia(id).then((full) => cache.put(keyUrl, new Response(full.body, {
-      headers: { 'Content-Type': mime, 'Cache-Control': IMMUTABLE, 'Accept-Ranges': 'bytes', 'Content-Length': full.headers.get('Content-Length') || '' },
+      headers: { 'Content-Type': mime, 'Cache-Control': keep, 'Accept-Ranges': 'bytes', 'Content-Length': full.headers.get('Content-Length') || '' },
     }))).catch(() => {}));
   } else if (request.method === 'GET') {
     ctx.waitUntil(cache.put(keyUrl, res.clone()).catch(() => {}));

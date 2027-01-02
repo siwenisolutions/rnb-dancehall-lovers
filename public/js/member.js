@@ -162,7 +162,7 @@
     }
     var grid = el('div', { class: 'mposts' });
     posts.forEach(function (p) {
-      var src = p.url || (p.id ? R.mediaUrl(p.id, true) : '');
+      var src = p.url || (p.id ? R.mediaUrl(p.id, true) + '&k=' + p.k : '');
       if (src) grid.appendChild(el('img', { src: src, alt: p.caption || '', loading: 'lazy' }));
     });
     return grid;

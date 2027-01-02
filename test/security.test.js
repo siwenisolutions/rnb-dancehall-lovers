@@ -218,3 +218,15 @@ test('ticket types are read from a Megaticket event page', () => {
   ]);
   assert.deepStrictEqual(megaticket.parseTiers('<p>About this event</p><p>Details soon.</p>'), []);
 });
+
+test('the key of a private picture opens that picture only', () => {
+  const { mediaKey, mediaKeyOk } = require('../shared');
+  const was = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = 'x'.repeat(40);
+  const k = mediaKey(12);
+  assert.ok(mediaKeyOk(12, k));
+  for (const bad of ['', null, k + 'a', k.slice(1), mediaKey(13)]) assert.ok(!mediaKeyOk(12, bad));
+  process.env.SESSION_SECRET = '';
+  assert.ok(!mediaKeyOk(12, mediaKey(12)));
+  if (was === undefined) delete process.env.SESSION_SECRET; else process.env.SESSION_SECRET = was;
+});

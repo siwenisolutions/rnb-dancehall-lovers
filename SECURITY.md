@@ -47,3 +47,12 @@ Email the address in `/.well-known/security.txt`. Please don't test against the 
 - `GET /api/app` is public on purpose (CORS `*`): events, gallery and shop data that is already on the website. It never returns contacts, orders or admin data.
 - `GET /api/buyer` only tells the browser whether it has the `rnb_buyer` cookie (HttpOnly, 400 days). The cookie holds no personal data. It is set after a ticket details form is saved.
 - The ticket window frames only the https ticket providers (`frame-src https:`) via `/api/ticket-frame`.
+
+## Notes added 2027-01-02 (full security pass)
+- **Wrong passwords** (shoppers, admins, Operations) are counted in one database step (`auth.countWrong`), so many tries sent at the same moment are all counted. Every fifth wrong try pauses the account for 15, 30, then 60 minutes. Text-message codes are counted before they are compared.
+- **Google and Apple sign-in** only finishes in the browser that started it (cookie `rnb_oauth`), and only an email the provider has verified opens an account.
+- **Private pictures in the app:** media of private or hidden posts and of expired stories opens only with its key (`?k=`, made by `shared.mediaKey`). Any new answer that lists post media must send `k`, and the apps must add it to the address.
+- **Operations:** changing a password needs the current one. Two-step sign-in cannot be switched off by starting its setup again, and its secret is stored encrypted.
+- **Shop:** paying never changes the email an account signs in with. Money that arrives for a cancelled order, or a paid ticket order without tickets, is reported to Operations.
+- **Attack tests:** `node tools/dev/attack-test.mjs` runs 26 attacks against a local copy. Never run it against the live site.
+- `wrangler` (used only to publish) still has open npm warnings with no fixed version. Nothing that runs live is affected.
