@@ -1696,7 +1696,7 @@ admin.put('/settings', wrap(async (req, res) => {
       if (bad) throw httpError(400, `Reels: this link could not be read: ${bad.slice(0, 80)}. Open the video, press Share, choose Copy link, and use the full link (not a short one).`);
       updates[key] = lines.slice(0, 60).join('\n');
     }
-    else if (key === 'season') updates[key] = ['auto', 'off', 'newyear', 'christmas', 'valentines', 'easter', 'independence', 'halloween'].includes(body[key]) ? body[key] : 'auto';
+    else if (key === 'season') updates[key] = ['auto', 'off', 'christmas', 'valentines', 'easter', 'independence', 'halloween'].includes(body[key]) ? body[key] : 'auto';
     else if (key === 'contact_email') updates[key] = cleanEmail(body[key]);
     else updates[key] = cleanText(body[key], 2000, label);
   }

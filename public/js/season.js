@@ -8,7 +8,6 @@
     return Date.UTC(y, Math.floor(n / 31) - 1, n % 31 + 1);
   }
   var S = {
-    newyear: { hi: 'Happy New Year', a: '#1b1f4b', b: '#ffd34d', c: '#ff5c7e', d: '#5fe3c0', shape: 'bits', hang: 'star' },
     christmas: { hi: 'Merry Christmas', a: '#b3122a', b: '#0b6b3a', c: '#ffd34d', d: '#ffffff', shape: 'snow', hang: 'bulb' },
     valentines: { hi: 'Happy Valentine’s Day', a: '#d81e5b', b: '#ff8fae', c: '#ff5c7e', d: '#ffd1de', shape: 'heart', hang: 'heart' },
     easter: { hi: 'Happy Easter', a: '#6a4bc4', b: '#ffd86b', c: '#7fd8be', d: '#ff9fb6', shape: 'egg', hang: 'egg' },
@@ -17,8 +16,7 @@
   };
   function today(now) {
     var p = new Date((now || Date.now()) + 72e5), y = p.getUTCFullYear(), md = (p.getUTCMonth() + 1) * 100 + p.getUTCDate(), e = easter(y), t = Date.UTC(y, p.getUTCMonth(), p.getUTCDate());
-    if (md >= 1228 || md <= 103) return 'newyear';
-    if (md >= 1201) return 'christmas';
+    if (md >= 1201 && md <= 1227) return 'christmas';
     if (md >= 207 && md <= 214) return 'valentines';
     if (t >= e - 3 * 864e5 && t <= e + 864e5) return 'easter';
     if (md >= 415 && md <= 418) return 'independence';

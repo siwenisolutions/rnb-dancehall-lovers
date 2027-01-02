@@ -1204,7 +1204,7 @@
         facts.appendChild(el('dt', { text: f[0] }));
         facts.appendChild(el('dd', { text: f[1] || '-' }));
       });
-    var names = { auto: 'By date', off: 'Off', newyear: 'New Year', christmas: 'Christmas', valentines: 'Valentine’s', easter: 'Easter', independence: 'Independence Day', halloween: 'Halloween' };
+    var names = { auto: 'By date', off: 'Off', christmas: 'Christmas', valentines: 'Valentine’s', easter: 'Easter', independence: 'Independence Day', halloween: 'Halloween' };
     var pick = el('select', { 'aria-label': 'Seasonal theme' }, Object.keys(names).map(function (k) { return el('option', { value: k, text: names[k] }); }));
     pick.value = settings.season || 'auto';
     pick.addEventListener('change', function () {
